@@ -163,6 +163,10 @@ _ASKS_FOR_ITSELF = {
     "agent/tools/journal.py": (
         "appende al diario del progetto: non passa dai tool file, ha il suo gate"
     ),
+    "agent/tools/page.py": (
+        "una sezione, una pagina nuova o una divisione, su una pagina indicata per nome: "
+        "non un percorso; ha il suo gate"
+    ),
     "agent/tools/note.py": (
         "una riga nel diario, in fondo a una pagina, in USER.md o nell'AGENTS.md del posto: "
         "destinazioni che sceglie il codice, non un percorso; ha il suo gate"
@@ -519,6 +523,21 @@ async def _probe_note(root: Path, readonly: bool) -> str:
     return out
 
 
+async def _probe_page(root: Path, readonly: bool) -> str:
+    from jenny.agent.tools.page import PageTool
+
+    project = root / "wikis" / "viaggio"
+    (project / "wiki").mkdir(parents=True)
+    page = project / "wiki" / "tappe.md"
+    page.write_text("# Tappe\n\n## Torino\n\nUna notte.\n", encoding="utf-8")
+    with _turn(project, readonly):
+        out = await PageTool(workspace=root).execute(
+            action="replace_section", page="Tappe", heading="Torino", text="Due notti.")
+    if readonly:
+        assert "Una notte." in page.read_text(encoding="utf-8")
+    return out
+
+
 async def _probe_app_tool(root: Path, readonly: bool) -> str:
     import json
     from unittest.mock import patch
@@ -621,6 +640,7 @@ _PROBES: dict[str, Probe] = {
     "agent/tools/app_update.py": _probe_app_update,
     "agent/tools/journal.py": _probe_journal,
     "agent/tools/note.py": _probe_note,
+    "agent/tools/page.py": _probe_page,
     "agent/tools/app_tool.py": _probe_app_tool,
     "agent/tools/board.py": _probe_board,
     "agent/tools/notebook.py": _probe_notebook,

@@ -78,7 +78,11 @@ TOOL_FAMILIES: dict[str, str] = {
     **dict.fromkeys(("grep", "find_files", "web_search", "find_place"), "search"),
     # Scrive: lascia un segno.
     **dict.fromkeys(
-        ("write_file", "edit_file", "apply_patch", "journal_append", "note", "board", "app"), "write"
+        (
+            "write_file", "edit_file", "apply_patch", "journal_append", "note", "page",
+            "board", "app",
+        ),
+        "write",
     ),
     # Esce: qualcosa fuori da questo telefono.
     **dict.fromkeys(

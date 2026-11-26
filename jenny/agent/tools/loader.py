@@ -71,6 +71,7 @@ _HARDCODED_TOOL_MODULES = [
     "cron",
     "journal",
     "note",
+    "page",
     "app_tool",
     "self",
     "memory_recall",

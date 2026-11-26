@@ -638,12 +638,20 @@ def current_place() -> Place | None:
     if scope.place is not None:
         return scope.place
     from jenny.config.paths import get_workspace_path
+    from jenny.utils.wiki_paths import is_wiki_root
 
     try:
-        workspace = get_workspace_path()
+        place = place_of_path(get_workspace_path(), scope.project_path)
     except RuntimeError:
-        return None
-    return place_of_path(workspace, scope.project_path)
+        place = None
+    if (place is None or place.is_main) and is_wiki_root(scope.project_path):
+        # Uno scope legato a mano sulla cartella di un quaderno che la radice
+        # dell'installazione non spiega (non c'è, o è un'altra): il quaderno è
+        # quella cartella, e il workspace è due livelli sopra.
+        root = scope.project_path
+        place = Place(kind="notebook", name=root.name, workspace=root.parent.parent,
+                      root=root, work_root=root)
+    return place
 
 
 def current_notebook_root() -> Path | None:

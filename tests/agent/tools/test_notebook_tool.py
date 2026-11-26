@@ -163,16 +163,20 @@ async def test_jenny_cannot_remove_pages(notebook_chat: Path) -> None:
     assert (notebook_chat / "wiki" / "pino.md").exists()
 
 
-async def test_only_from_a_notebook_chat(root: Path) -> None:
-    scope = bind_workspace_scope(build_workspace_scope(root, "restricted"))
-    req = bind_request_context(RequestContext(channel="websocket", chat_id="default",
-                                              session_key="unified:default"))
+async def test_from_the_main_chat_a_notebook_is_read_by_naming_it(root: Path) -> None:
+    """Leggere è libero ovunque: fino al 26/11/2026 funzionava solo nella sua chat."""
+    workspace = root.parents[1]
+    scope = bind_workspace_scope(build_workspace_scope(workspace, "restricted"))
+    tool = NotebookReadTool(workspace=workspace)
     try:
-        out = await NotebookReadTool().execute(action="check")
+        unnamed = await tool.execute(action="check")
+        named = await tool.execute(action="check", notebook=root.name)
+        unknown = await tool.execute(action="check", notebook="nessuno")
     finally:
-        reset_request_context(req)
         reset_workspace_scope(scope)
-    assert out.startswith("Error: not from here")
+    assert unnamed.startswith("Error: the main chat has no pages yet")
+    assert not named.startswith("Error")
+    assert "No notebook named 'nessuno'" in unknown
 
 
 # ── Le letture ───────────────────────────────────────────────────────────────

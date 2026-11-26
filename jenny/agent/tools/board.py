@@ -1,10 +1,11 @@
-"""Il tool ``board``: l'editore dei quaderni cambia la bacheca come l'ha chiesto l'utente.
+"""Il tool ``board``: la bacheca di un quaderno cambiata come l'ha chiesto l'utente.
 
-Esiste solo per il subagent ``notebook-editor`` (scope ``notebook``): né la
-chat né ``operator`` lo ereditano. Dal 09/10/2026 un quaderno si cambia tutto
-su richiesta — pagine, mappa e bacheca — e lo cambia l'editore che Jenny lancia
-dalla chat del quaderno. Il giardiniere resta l'altra metà, e non si toccano:
-lui lavora di sua iniziativa, propone e basta (``jenny/agent/board_tools.py``).
+Ce l'hanno Jenny (scope ``core`` e ``orchestrator``) e l'editore dei quaderni
+(scope ``notebook``). Fino al 26/11/2026 era solo dell'editore: per spostare una
+scheda serviva un aiutante. Gli altri aiutanti non lo ereditano. Dal 09/10/2026
+un quaderno si cambia tutto su richiesta — pagine, mappa e bacheca. Il
+giardiniere resta l'altra metà, e non si toccano: lui lavora di sua iniziativa,
+propone e basta (``jenny/agent/board_tools.py``).
 
 Ogni scrittura passa da :mod:`jenny.board.edit`, la stessa strada
 dell'interfaccia, e vale come dell'utente: il giardiniere non può disfarla
@@ -12,8 +13,10 @@ dell'interfaccia, e vale come dell'utente: il giardiniere non può disfarla
 cui pagine cambiano lo riscrive l'editore stesso, con le regole della passata
 (:mod:`jenny.board.drawers`).
 
-Lavora per la conversazione del quaderno da cui è partito l'editore, mai per un
-cron o per il giardiniere, e mai in un turno di sola lettura.
+Lavora sul quaderno del turno (``security.workspace_access.current_place``), o
+su uno nominato dall'utente (``notebook=``). Un promemoria che scatta la legge e
+non la cambia — una scrittura qui vale come dell'utente, e lì l'utente non c'è —
+e così un turno di sola lettura.
 """
 
 from __future__ import annotations
@@ -23,7 +26,8 @@ from pathlib import Path
 from typing import Any
 
 from jenny.agent.tools.base import Tool, tool_parameters
-from jenny.agent.tools.context import current_request_session_key
+from jenny.agent.tools.context import current_request_context
+from jenny.agent.tools.place_files import place_for
 from jenny.agent.tools.schema import (
     ArraySchema,
     BooleanSchema,
@@ -40,11 +44,8 @@ from jenny.board.cron_link import (
 )
 from jenny.board.drawers import DrawerError, as_list, page_text, pages_fingerprint, write_drawer
 from jenny.board.store import read_board, read_card_summary
-from jenny.security.workspace_access import (
-    READONLY_TOOL_REFUSAL,
-    current_notebook_root,
-    current_turn_is_readonly,
-)
+from jenny.cron.session_turns import is_cron_turn
+from jenny.security.workspace_access import READONLY_TOOL_REFUSAL, current_turn_is_readonly
 
 _WRITES = (
     "add_card", "rename_card", "move_card", "remove_card", "restore_card", "move_pages",
@@ -122,20 +123,30 @@ _SECTION = ObjectSchema(
     brief=StringSchema("write_drawer: one or two sentences — the state of this subject now."),
     sections=ArraySchema(_SECTION, description="write_drawer: the skeleton sections that "
                                                "have material in the card's pages."),
+    notebook=StringSchema("Another notebook's board, by name — to change it, only when the "
+                          "user named it. Empty: the notebook you are in."),
     required=["action"],
 ))
 class BoardTool(Tool):
     """La bacheca di un quaderno, cambiata come l'ha chiesto l'utente."""
 
-    _scopes = {"notebook"}
+    # ``notebook`` per l'editore dei quaderni, che lo carica accanto a
+    # ``subagent``: per questo qui ``subagent`` non c'è (due classi con lo stesso
+    # nome in un registro sono un errore all'avvio).
+    _scopes = {"notebook", "core", "orchestrator"}
 
     def __init__(self, origin_session_key: str | None = None, cron: Any = None,
-                 timezone: str | None = None) -> None:
-        # La conversazione per cui si lavora: dentro il giro dell'editore la
-        # sessione di richiesta e' la sua, non quella del quaderno.
+                 timezone: str | None = None, workspace: str | Path | None = None,
+                 actions: tuple[str, ...] | None = None) -> None:
+        # Tenuto per chi lo passava: il quaderno ora viene dal posto del turno,
+        # che un aiutante eredita da chi lo lancia.
         self._origin = origin_session_key
         self._cron = cron
         self._timezone = timezone
+        self._workspace = Path(workspace) if workspace else None
+        # Le azioni che questa istanza concede; ``None`` = tutte. Chi monta una
+        # cassetta stretta (un passaggio interno) ne passa poche.
+        self._actions = actions
 
     @classmethod
     def enabled(cls, ctx: Any) -> bool:
@@ -145,7 +156,8 @@ class BoardTool(Tool):
     def create(cls, ctx: Any) -> Tool:
         return cls(origin_session_key=getattr(ctx, "origin_session_key", None),
                    cron=getattr(ctx, "cron_service", None),
-                   timezone=getattr(ctx, "timezone", None))
+                   timezone=getattr(ctx, "timezone", None),
+                   workspace=getattr(ctx, "workspace", None))
 
     @property
     def name(self) -> str:
@@ -154,29 +166,32 @@ class BoardTool(Tool):
     @property
     def description(self) -> str:
         return (
-            "Change this notebook's board exactly as the user asked: cards, which pages each "
+            "A notebook's board, changed exactly as the user asked: cards, which pages each "
             "holds, threads, notes, reminders, drawers, the envelope. Every write counts as the "
             "user's own. Start with action=show. When a card's pages change, the reply lists "
             "the drawers to rewrite: rewrite each with action=write_drawer, from its pages."
         )
 
-    def _root(self) -> Path | None:
-        from jenny.session.keys import is_project_session_key
-
-        key = self._origin or current_request_session_key() or ""
-        return current_notebook_root() if is_project_session_key(key) else None
-
-    async def execute(self, action: str = "", **kw: Any) -> str:
-        root = self._root()
-        if root is None:
-            return ("Not from here: a board is changed only for a notebook's chat. "
-                    "Nothing was written.")
-        if action not in _ACTIONS:
-            return f"Unknown action: use {', '.join(_ACTIONS)}."
+    async def execute(self, action: str = "", notebook: str = "", **kw: Any) -> str:
+        allowed = _ACTIONS if self._actions is None else self._actions
+        if action not in allowed:
+            return f"Unknown action: use {', '.join(allowed)}."
+        place, refusal = place_for(notebook, workspace=self._workspace, writes=action != "show")
+        if refusal:
+            return refusal
+        if place is None or not place.is_notebook:
+            return ("Not from here: the main chat has no board. Name the notebook whose "
+                    "board you mean in `notebook`. Nothing was done.")
+        root = place.root
         if action == "show":
             return await asyncio.to_thread(show, root)
         if current_turn_is_readonly():
             return READONLY_TOOL_REFUSAL
+        request = current_request_context()
+        if request is not None and is_cron_turn(request.metadata):
+            return ("Not now: a reminder that fires reads the board and does not change it — "
+                    "a change here counts as the user's own, and the user is not in this "
+                    "turn. Say what you would change, and they can ask for it.")
         try:
             if action in _ON_THE_LOOP:
                 out = await self._write_on_the_loop(root, action, kw)

@@ -11,9 +11,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from jenny.agent.memory_search import similarity
-from jenny.security.subagent_policy import StagedWriteRequiredError, must_stage, note_write
+from jenny.security.subagent_policy import (
+    StagedWriteRequiredError,
+    current_subagent_policy,
+    must_stage,
+    note_write,
+)
 from jenny.security.subagent_policy import check_write as check_subagent_write
+from jenny.security.workspace_access import current_place
 from jenny.security.workspace_policy import refuse_board_write, resolve_allowed_path
+from jenny.session.places import Place, main_place, notebook_place
 from jenny.utils.path import atomic_write
 from jenny.utils.wiki_paths import (
     WIKI_INDEX_FILENAME,
@@ -23,12 +30,53 @@ from jenny.utils.wiki_paths import (
     resolve_wikilink,
 )
 
-__all__ = ["fenced_path", "find_page", "page_title", "write_page"]
+__all__ = ["fenced_path", "find_page", "page_title", "place_for", "write_page"]
 
 PAGES_DIRNAME = "wiki"
 
 # Quante pagine vicine si propongono quando il nome non ne trova una.
 _CANDIDATES = 3
+
+
+def place_for(
+    notebook: str, *, workspace: Path | None, writes: bool
+) -> tuple[Place | None, str]:
+    """Il posto su cui lavora una chiamata: ``(posto, "")`` o ``(None, rifiuto)``.
+
+    Senza *notebook* è il posto del turno. Con un nome è quel quaderno: per
+    **leggerlo** basta che esista; per **scriverci** l'utente deve averlo
+    nominato in questo scambio (``note.user_named``), e un aiutante non esce dal
+    posto in cui lavora. La stessa regola per ``page``, ``board`` e ``notebook``.
+    """
+    from jenny.agent.tools.context import current_turn_facts
+    from jenny.agent.tools.journal import notebook_roots
+    from jenny.agent.tools.note import user_named
+
+    here = current_place()
+    root = here.workspace if here is not None else workspace
+    if root is None:
+        return None, "No place to work in: nothing was done."
+    here = here or main_place(root)
+    name = (notebook or "").strip()
+    if not name or (here.is_notebook and name == here.name):
+        return here, ""
+    roots = notebook_roots(root)
+    other = notebook_place(root, name) if name in roots else None
+    if other is None:
+        known = ", ".join(sorted(roots)) or "none"
+        return None, f"No notebook named '{name}' (existing: {known}). Nothing was done."
+    if not writes:
+        return other, ""
+    if current_subagent_policy() is not None:
+        return None, "A helper changes things only in the place it works in. Nothing was written."
+    facts = current_turn_facts()
+    if not (facts.by_user and user_named(name, exchange=facts.exchange())):
+        return None, (
+            f"The user did not name the notebook '{name}' in this exchange, so it is not "
+            "changed from here. Nothing was written: keep the fact with "
+            f"note notebook='{name}', or ask them."
+        )
+    return other, ""
 
 
 def fenced_path(root: Path, target: Path) -> Path:

@@ -239,6 +239,31 @@ async def _root_journal(env: Env) -> Path:
     return created[0].parents[2]
 
 
+async def _root_note(env: Env) -> Path:
+    """``note``: la radice è quella sotto cui compare ``raw/journal/``."""
+    from jenny.agent.tools.note import NoteTool
+
+    # Per differenza: nella prova d'insieme la sonda di ``journal_append`` ha già
+    # lasciato la sua pagina.
+    before = set(env.tmp.rglob("raw/journal/*.md"))
+    out = await NoteTool(workspace=env.ws).execute(text="una riga")
+    assert out.startswith("Noted in"), out
+    created = sorted(set(env.tmp.rglob("raw/journal/*.md")) - before)
+    assert len(created) == 1, f"una sola pagina di diario attesa, trovate {created}"
+    return created[0].parents[2]
+
+
+async def _root_page(env: Env) -> Path:
+    """``page create``: la radice è quella sotto cui nasce la pagina."""
+    from jenny.agent.tools.page import PageTool
+
+    out = await PageTool(workspace=env.ws).execute(action="create", page="Sonda", text="x")
+    assert out.startswith("Page [[Sonda]] created"), out
+    created = list(env.tmp.rglob("wiki/sonda.md"))
+    assert len(created) == 1, f"una sola pagina attesa, trovate {created}"
+    return created[0].parents[1]
+
+
 async def _root_ssh_transfer(env: Env) -> Path:
     """``ssh_transfer`` in discesa: scrive sul telefono il file del remoto."""
     from types import SimpleNamespace
@@ -402,6 +427,8 @@ _SURFACES: dict[str, tuple[str, Callable[[Env], Awaitable[Path]]]] = {
     "python_exec superficie os": ("python_exec.py", _root_python_exec_os),
     "download_file": ("download.py", _root_download),
     "journal_append": ("journal.py", _root_journal),
+    "note": ("note.py", _root_note),
+    "page (create)": ("page.py", _root_page),
     "ssh_transfer (down)": ("ssh.py", _root_ssh_transfer),
     "app (place)": ("app_tool.py", _root_app_tool),
     "cron del quaderno (add)": ("cron.py", _root_cron),
@@ -485,7 +512,16 @@ def _attribute_reads(path: Path) -> set[str]:
     return reads
 
 
-_WRITE_ROOT_HELPERS = frozenset({"current_write_root", "current_notebook_root"})
+# ``current_place``/``place_for`` rispondono «dove lavora questo turno» per chi
+# indica le cose per nome (``note``, ``page``, ``board``, ``notebook``): la
+# stessa domanda, per un'altra strada.
+_WRITE_ROOT_HELPERS = frozenset({
+    "current_write_root", "current_notebook_root", "current_place", "place_for",
+})
+
+# L'aiutante che fa la domanda per conto degli strumenti: lo provano le sonde
+# di chi lo chiama.
+_ASKS_FOR_OTHERS = frozenset({"place_files.py"})
 
 
 def test_every_module_that_asks_for_the_write_root_has_a_probe() -> None:
@@ -496,7 +532,7 @@ def test_every_module_that_asks_for_the_write_root_has_a_probe() -> None:
     """
     asking = {
         p.name for p in sorted(_TOOLS_DIR.glob("*.py")) if "write_root" in _attribute_reads(p)
-    }
+    } - _ASKS_FOR_OTHERS
     assert asking == _PROBED_MODULES, (
         "questi moduli chiedono la radice scrivibile e non hanno una sonda in "
         f"_SURFACES: {sorted(asking - _PROBED_MODULES)}; questi hanno una sonda ma non "

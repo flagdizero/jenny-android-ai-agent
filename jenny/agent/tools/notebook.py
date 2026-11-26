@@ -37,8 +37,8 @@ from pathlib import Path
 from typing import Any
 
 from jenny.agent.tools.base import Tool, tool_parameters
-from jenny.agent.tools.context import current_request_session_key
 from jenny.agent.tools.file_state import FileStates, current_file_states
+from jenny.agent.tools.place_files import place_for
 from jenny.agent.tools.schema import (
     ArraySchema,
     IntegerSchema,
@@ -50,11 +50,7 @@ from jenny.board import notebook_ops as ops
 from jenny.security.subagent_policy import check_write as check_subagent_write
 from jenny.security.subagent_policy import must_stage as must_stage_subagent_write
 from jenny.security.subagent_policy import note_write as note_subagent_write
-from jenny.security.workspace_access import (
-    READONLY_TOOL_REFUSAL,
-    current_notebook_root,
-    current_turn_is_readonly,
-)
+from jenny.security.workspace_access import READONLY_TOOL_REFUSAL, current_turn_is_readonly
 from jenny.security.workspace_policy import (
     is_path_within,
     refuse_board_write,
@@ -135,6 +131,7 @@ def _schema(edit: bool) -> dict[str, Any]:
                             minimum=1, maximum=400),
         max_chars=IntegerSchema(description="read_many: at most this many characters per file.",
                                 minimum=200, maximum=14000),
+        notebook=StringSchema("Another notebook to read, by name. Empty: the one you are in."),
         **extra,
         required=["action"],
     )
@@ -148,10 +145,11 @@ class _NotebookTool(Tool):
 
     def __init__(self, origin_session_key: str | None = None,
                  file_states: FileStates | None = None, timezone: str | None = None,
-                 cron: Any = None) -> None:
-        # Dentro il giro dell'editore la sessione di richiesta è la sua, non
-        # quella del quaderno: come ``BoardTool``.
+                 cron: Any = None, workspace: str | Path | None = None) -> None:
+        # Tenuto per chi lo passava: il quaderno ora viene dal posto del turno,
+        # come per ``BoardTool``.
         self._origin = origin_session_key
+        self._workspace = Path(workspace) if workspace else None
         self._explicit_file_states = file_states
         self._fallback_file_states = FileStates()
         self._timezone = timezone
@@ -166,7 +164,8 @@ class _NotebookTool(Tool):
         return cls(origin_session_key=origin if isinstance(origin, str) else None,
                    file_states=states if isinstance(states, FileStates) else None,
                    timezone=tz if isinstance(tz, str) else None,
-                   cron=getattr(ctx, "cron_service", None))
+                   cron=getattr(ctx, "cron_service", None),
+                   workspace=getattr(ctx, "workspace", None))
 
     @property
     def name(self) -> str:
@@ -178,19 +177,19 @@ class _NotebookTool(Tool):
             return self._explicit_file_states
         return current_file_states(self._fallback_file_states)
 
-    def _root(self) -> Path | None:
-        from jenny.session.keys import is_project_session_key
-
-        key = self._origin or current_request_session_key() or ""
-        return current_notebook_root() if is_project_session_key(key) else None
-
-    async def execute(self, action: str = "", **kw: Any) -> str:
+    async def execute(self, action: str = "", notebook: str = "", **kw: Any) -> str:
         if action not in self._actions:
             return f"Error: unknown action {action!r}: use {', '.join(self._actions)}."
-        root = self._root()
-        if root is None:
-            return ("Error: not from here — the notebook tool works only in a notebook's chat. "
-                    "Nothing was read.")
+        place, refusal = place_for(
+            notebook, workspace=self._workspace, writes=action == "remove_pages")
+        if refusal:
+            return f"Error: {refusal}"
+        if place is None or not place.exists:
+            return "Error: no notebook here. Nothing was read."
+        if place.is_main and not place.pages_dir.is_dir():
+            return ("Error: the main chat has no pages yet — name the notebook to read in "
+                    "`notebook`. Nothing was read.")
+        root = place.root
         if action == "check":
             return await asyncio.to_thread(self._check, root, kw)
         if action == "map":
@@ -400,7 +399,8 @@ class NotebookReadTool(_NotebookTool):
     @property
     def description(self) -> str:
         return (
-            "Read this notebook in bulk, from its chat: check lists its defects (dead links, "
+            "Read a notebook in bulk — the one you are in, or the one named in `notebook`: "
+            "check lists its defects (dead links, "
             "missing sources, pages without state or over the ceiling, board pointing at missing "
             "pages) — the structural checks, not the full lint; map shows which files mention "
             "which subject with which topic; read_many reads up to 30 files at once. Read-only."

@@ -55,7 +55,7 @@ def test_the_contract_asks_to_say_checked_or_guessed() -> None:
 
 def test_the_orchestrator_hands_apps_to_a_builder() -> None:
     text = render_template("agent/orchestrator.md")
-    assert "One write is yours: `note`" in text and "still a spawn" in text
+    assert "Three writes are yours" in text and "still a spawn" in text
     assert "`app-builder`" in text and "app action=publish" in text
     assert len(text) < 3_200
 

@@ -24,6 +24,7 @@ __all__ = [
     "pending_notes",
     "settle_notes",
     "split_notes",
+    "with_body",
 ]
 
 NOTES_MARKER = "<!-- jenny:notes -->"
@@ -60,6 +61,11 @@ def _join(body: str, notes: list[str]) -> str:
         return body
     block = "\n".join([NOTES_MARKER, *notes]) + "\n"
     return f"{body.rstrip(chr(10))}\n\n{block}" if body.strip() else block
+
+
+def with_body(text: str, body: str) -> str:
+    """*text* col corpo sostituito da *body*, e le sue note lasciate dove sono."""
+    return _join(body, split_notes(text)[1])
 
 
 def add_note(text: str, note: str) -> str:

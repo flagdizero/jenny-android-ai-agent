@@ -53,6 +53,9 @@ _JOURNALED: dict[str, tuple[str, str]] = {
     "agent/tools/place_files.py": (
         "agent/tools/place_files.py", "fenced_path → check_write, per le pagine indicate per nome",
     ),
+    "agent/tools/page.py": (
+        "agent/tools/place_files.py", "ogni scrittura passa da place_files.write_page",
+    ),
     "agent/tools/note.py": (
         "agent/tools/note.py",
         "la pagina passa da place_files.write_page, il diario da append_journal_line, "

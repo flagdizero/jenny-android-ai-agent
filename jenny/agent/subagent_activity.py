@@ -673,6 +673,28 @@ def _end_board(args: Mapping[str, Any], outcome: _Outcome) -> str:
     return _generic_end(outcome)
 
 
+# -- page (una sezione, una pagina nuova, una divisione) ---------------------
+
+
+def _start_page(args: Mapping[str, Any]) -> str:
+    action = _arg_text(args, "action", limit=16) or "replace_section"
+    page = _arg_text(args, "page", limit=40)
+    return f"page {action} {page}".strip()
+
+
+def _end_page(args: Mapping[str, Any], outcome: _Outcome) -> str:
+    head = outcome.head
+    if head.startswith("Section"):
+        return "section added" if head.rstrip(".").endswith("added") else "section rewritten"
+    if head.startswith("Page"):
+        return "page created"
+    if head.startswith("Moved"):
+        return "sections moved to a new page"
+    if "read-only" in head.lower():
+        return "read-only: nothing written"
+    return "not written"
+
+
 # -- notebook (letture in blocco e remove_pages) -----------------------------
 
 
@@ -1188,6 +1210,7 @@ _FORMATTERS: dict[str, tuple[_StartFn, _EndFn]] = {
     "note": (_start_journal_append, _end_journal_append),
     "app": (_start_app, _end_app),
     "board": (_start_board, _end_board),
+    "page": (_start_page, _end_page),
     "notebook": (_start_notebook, _end_notebook),
     "web_search": (_start_web_search, _end_web_search),
     "web_fetch": (_start_web_fetch, _end_web_fetch),

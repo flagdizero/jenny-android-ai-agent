@@ -67,9 +67,7 @@ PENDING: dict[str, dict[str, int]] = {
     },
     KEY: {
         "agent/tools/app_tool.py": 2,
-        "agent/tools/board.py": 2,
         "agent/tools/cron.py": 2,
-        "agent/tools/notebook.py": 2,
         "agent/tools/python_exec.py": 2,
         "agent/tools/spawn.py": 2,
         "agent/loop.py": 2,
@@ -93,10 +91,8 @@ PENDING: dict[str, dict[str, int]] = {
     },
     TURN_ROOT: {
         "agent/tools/app_tool.py": 2,
-        "agent/tools/board.py": 2,
         "agent/tools/cron.py": 2,
         "agent/tools/journal.py": 2,
-        "agent/tools/notebook.py": 2,
         "apps/permissions.py": 2,
     },
 }
