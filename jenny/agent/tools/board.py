@@ -74,52 +74,40 @@ _SECTION = ObjectSchema(
 @tool_parameters(tool_parameters_schema(
     action=StringSchema(
         "show: the board as the user sees it — read it first. "
-        "add_card (title, pages?, glyph?, near?): a new card; pages already on another card "
-        "move to it. rename_card (card, title). move_card (card, near): put it next to another "
-        "card. remove_card (card): into the trash, restorable; for a drawer with no card, "
-        "deletes it. restore_card (card). "
-        "move_pages (pages, card): onto that card, from another card or from off the board. "
-        "remove_pages (pages, card?): off that card, or off every card when card is empty; "
-        "also for pages that no longer exist. The files stay in the wiki (to delete them, "
-        "`notebook action=remove_pages`). "
-        "connect (card, other, label?) / disconnect (card, other): a thread. "
-        "add_note (card, text). add_reminder (card?, text, date, precision?, why?): tie it to "
-        "the card it is about, or leave card empty for the whole notebook — you decide; it "
-        "rings once, on its date, in this notebook's chat, and then it is gone. "
-        "attach_reminder (card?, id): put an existing reminder on that card (empty: the "
-        "whole notebook); a reminder sits on one card only, so this moves it (and gives it a "
-        "new id). update_reminder (id, text?, date?, precision?, why?, clear_why?): correct a "
-        "reminder; why is the wiki page that explains it, clear_why=true removes it. "
-        "close_reminder (id): done, noted in the journal. drop_reminder (id): remove it. "
+        "Cards: add_card (title, pages?, glyph?, near?); rename_card (card, title); "
+        "move_card (card, near); remove_card (card) to the trash, restore_card (card) back. "
+        "Pages: move_pages (pages, card) onto a card; remove_pages (pages, card?) off that "
+        "card, or off every card — the files stay in the wiki. "
+        "Threads: connect (card, other, label?), disconnect (card, other). "
+        "add_note (card, text). "
+        "Reminders: add_reminder (card?, text, date, precision?, why?) rings once, on its "
+        "date, in the notebook's chat — tie it to the card it is about, or leave card empty "
+        "for the whole notebook; attach_reminder (card?, id) moves one to another card (it "
+        "gets a new id); update_reminder (id, text?, date?, precision?, why?, clear_why?); "
+        "close_reminder (id): done, noted in the journal; drop_reminder (id). "
         "remove_section (card, id). "
         "set_skeleton (skeleton): the drawer sections, only while the board has no cards. "
         "answer_proposal (id, answer): yes / no / later to a proposal in the envelope. "
         "write_drawer (card, brief, sections): rewrite a drawer from its pages.",
         enum=list(_ACTIONS),
     ),
-    card=StringSchema("A card's id or title. For move_pages, the card the pages go to."),
+    card=StringSchema("A card's id or title."),
     other=StringSchema("connect / disconnect: the other card."),
     near=StringSchema("add_card / move_card: the card to put it next to."),
-    title=StringSchema("add_card / rename_card: the card's name, in the user's words."),
-    glyph=StringSchema("add_card: an icon name, e.g. leaf, tree, trees, flower, book, coin."),
-    pages=ArraySchema(StringSchema("A page path relative to wiki/, as `show` lists it."),
-                      description="add_card / move_pages / remove_pages: the pages."),
+    title=StringSchema("The card's name, in the user's words."),
+    glyph=StringSchema("add_card: an icon name, e.g. leaf, tree, flower, book, coin."),
+    pages=ArraySchema(StringSchema("A page path relative to wiki/, as `show` lists it.")),
     label=StringSchema("connect: why the two belong together, in a few words."),
-    text=StringSchema("add_note / add_reminder / update_reminder: the text, in the user's "
-                      "language."),
-    date=StringSchema("add_reminder / update_reminder: YYYY-MM-DD. For 'in March', the first "
-                      "of the month."),
-    precision=StringSchema("add_reminder / update_reminder: `day`, or `month` for 'in March'.",
-                           enum=["day", "month"]),
-    why=StringSchema("add_reminder / update_reminder: the page that explains the reminder, "
-                     "relative to wiki/ (it must exist). Omitted or empty: unchanged."),
+    text=StringSchema("A note's or a reminder's text, in the user's language."),
+    date=StringSchema("A reminder's day, YYYY-MM-DD. For 'in March', the first of the month."),
+    precision=StringSchema("`day`, or `month` for 'in March'.", enum=["day", "month"]),
+    why=StringSchema("The page that explains the reminder, relative to wiki/ (it must exist)."),
     clear_why=BooleanSchema(description="update_reminder: true removes the reminder's page."),
-    id=StringSchema("attach_reminder / close_reminder / drop_reminder / update_reminder: the "
-                    "reminder id. "
-                    "remove_section: the section id. answer_proposal: the proposal id."),
+    id=StringSchema("attach_reminder / update_reminder / close_reminder / drop_reminder: the "
+                    "reminder id. remove_section: the section id. answer_proposal: the "
+                    "proposal id."),
     answer=StringSchema("answer_proposal.", enum=list(edit.ANSWERS)),
-    skeleton=ArraySchema(StringSchema("A section title."),
-                         description="set_skeleton: the drawer sections, in order."),
+    skeleton=ArraySchema(StringSchema("A section title.")),
     brief=StringSchema("write_drawer: one or two sentences — the state of this subject now."),
     sections=ArraySchema(_SECTION, description="write_drawer: the skeleton sections that "
                                                "have material in the card's pages."),
