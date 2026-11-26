@@ -546,11 +546,13 @@ def test_orphan_journals_are_swept(ws: Path) -> None:
         with _at_work(policy):
             _write(ws / "wikis/piante/wiki" / page, "x")
     saved = lambda: [p for p in objects_dir_for(ws).rglob("*") if p.is_file()]  # noqa: E731
-    assert len(saved()) == 2
+    # Di una pagina si tiene il «prima» e il «dopo» (serve a toglierne le righe
+    # aggiunte): due «prima», e un «dopo» solo perché le due scritture sono uguali.
+    assert len(saved()) == 3
     assert sweep_orphan_journals(ws, keep={"vivo"}) == 1
     assert _entries(ws, "vivo") and not _entries(ws, "orfano")
     # Il contenuto salvato dall'orfano se ne va con lui; quello del vivo resta.
-    assert len(saved()) == 1
+    assert len(saved()) == 2
 
 
 def test_a_pending_drafts_journal_is_not_swept(ws: Path) -> None:
@@ -906,12 +908,13 @@ def test_dropped_journals_take_their_saved_contents_with_them(ws: Path) -> None:
     with bind_journal(write_journal.journal_for(ws, drop)):
         _write(ws / "wikis/piante/wiki/felce.md", "due")
     saved = lambda: [p for p in objects_dir_for(ws).rglob("*") if p.is_file()]  # noqa: E731
-    assert len(saved()) == 2
+    # Per ogni pagina il «prima» e il «dopo».
+    assert len(saved()) == 4
     assert write_journal.drop_journals(ws, [drop, "turn-che-non-c-e"]) == 1
     assert write_journal.journal_entries(ws, drop) == []
     assert write_journal.live_journal(ws, drop) is None
     assert write_journal.journal_entries(ws, keep)
-    assert len(saved()) == 1
+    assert len(saved()) == 2
 
 
 def test_an_undo_of_a_turn_is_not_swept_with_the_plans(ws: Path) -> None:
@@ -921,3 +924,111 @@ def test_an_undo_of_a_turn_is_not_swept_with_the_plans(ws: Path) -> None:
         _write(ws / "wikis/piante/wiki/acero.md", "uno")
     assert sweep_orphan_journals(ws, keep=set(), keep_keys={"plan-altro"}) == 0
     assert write_journal.journal_entries(ws, key)
+
+
+# -- i file su cui si scrive in coda: l'annulla toglie le righe aggiunte -------
+#
+# ``USER.md``, il diario di un quaderno, le note in fondo a una pagina: più turni
+# ci aggiungono una riga ciascuno. Senza l'annulla per righe, una nota presa dopo
+# rendeva impossibile tornare a prima di quella presa prima.
+
+
+def _append(path: Path, line: str) -> None:
+    before = path.read_text(encoding="utf-8") if path.exists() else ""
+    _write(path, before + line)
+
+
+def test_a_line_added_to_a_shared_file_is_taken_back_when_others_added_after(ws: Path) -> None:
+    user = ws / "USER.md"
+    user.write_text("# About the user\n\n- Vive a Torino\n", encoding="utf-8")
+    a, b = _helper(ws, "linA", "tA"), _helper(ws, "linB", "tB")
+    with _at_work(a):
+        _append(user, "- Allergico al polline\n")
+    with _at_work(b):
+        _append(user, "- Ha un cane, Brio\n")
+
+    report = a.journal.undo()
+
+    assert user.read_text() == "# About the user\n\n- Vive a Torino\n- Ha un cane, Brio\n"
+    assert report.kept == [] and report.restored == ["USER.md"]
+
+
+def test_then_the_other_can_be_taken_back_too_and_the_file_is_as_it_was(ws: Path) -> None:
+    user = ws / "USER.md"
+    original = "# About the user\n\n- Vive a Torino\n"
+    user.write_text(original, encoding="utf-8")
+    a, b = _helper(ws, "linA", "tA"), _helper(ws, "linB", "tB")
+    with _at_work(a):
+        _append(user, "- Allergico al polline\n")
+    with _at_work(b):
+        _append(user, "- Ha un cane, Brio\n")
+
+    a.journal.undo()
+    b.journal.undo()
+
+    assert user.read_text() == original
+
+
+def test_the_notes_block_of_a_page_loses_only_the_undone_note(ws: Path) -> None:
+    from jenny.utils.page_notes import NOTES_MARKER, add_note, pending_notes
+
+    page = ws / "wikis/piante/wiki/acero.md"
+    original = page.read_text()
+    a, b = _helper(ws, "linA", "tA"), _helper(ws, "linB", "tB")
+    with _at_work(a):
+        _write(page, add_note(page.read_text(), "- 2026-11-26 14:05 — [said] Potato"))
+    with _at_work(b):
+        _write(page, add_note(page.read_text(), "- 2026-11-26 15:00 — [said] Concimato"))
+
+    a.journal.undo()
+
+    assert pending_notes(page.read_text()) == ["- 2026-11-26 15:00 — [said] Concimato"]
+    assert page.read_text().count(NOTES_MARKER) == 1
+
+    b.journal.undo()
+
+    assert page.read_text() == original, "tolta l'ultima nota, se ne va anche il segno"
+
+
+def test_a_line_someone_already_removed_is_not_a_conflict(ws: Path) -> None:
+    """Dream ha integrato la nota nella pagina e l'ha tolta dal fondo: tornare a
+    prima del turno che l'aveva presa non ha più una riga da togliere."""
+    user = ws / "USER.md"
+    user.write_text("- Vive a Torino\n", encoding="utf-8")
+    a = _helper(ws, "linA", "tA")
+    with _at_work(a):
+        _append(user, "- Allergico al polline\n")
+    user.write_text("- Vive a Torino\n- Ha un cane, Brio\n", encoding="utf-8")
+
+    report = a.journal.undo()
+
+    assert user.read_text() == "- Vive a Torino\n- Ha un cane, Brio\n"
+    assert report.kept == []
+
+
+def test_a_rewrite_is_still_not_undone_by_pieces(ws: Path) -> None:
+    """Solo chi aggiunge righe si disfa per righe: una riscrittura cambiata dopo
+    da altri resta com'è, come prima."""
+    page = ws / "wikis/piante/wiki/acero.md"
+    a = _helper(ws, "linA", "tA")
+    with _at_work(a):
+        _write(page, "# acero.md\n\nriscritta dall'aiutante\n")
+    page.write_text("# acero.md\n\nriscritta dall'utente, dopo\n", encoding="utf-8")
+
+    report = a.journal.undo()
+
+    assert "dall'utente" in page.read_text()
+    assert report.kept == [{"path": "wikis/piante/wiki/acero.md", "reason": KEPT_CHANGED_AFTER}]
+
+
+def test_reverting_lines_keeps_what_others_wrote_around_them() -> None:
+    from jenny.agent.write_journal import _ConflictError, _revert_lines
+
+    before = "a\nb\n"
+    after = "a\nb\nmia\n"
+    assert _revert_lines(before, after, "a\nb\nmia\naltrui\n") == "a\nb\naltrui\n"
+    assert _revert_lines(before, after, "zero\na\nb\nmia\n") == "zero\na\nb\n"
+    assert _revert_lines(before, after, after) == before
+    assert _revert_lines(before, before, "qualunque\n") == "qualunque\n"
+    with pytest.raises(_ConflictError):
+        _revert_lines("a\nb\n", "a\nB\n", "a\nB\nc\n")

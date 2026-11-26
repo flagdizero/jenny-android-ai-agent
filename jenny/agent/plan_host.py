@@ -243,6 +243,16 @@ class LoopPlanHost:
 
         return discard(Path(self._loop.workspace), draft_id)
 
+    def set_turn_notes(self, turn: str, *, retracted: bool) -> int:
+        """Ritira (o rimette) le righe che *turn* ha scritto nel registro.
+
+        Per ``turn.undo``/``turn.redo`` della casa: passano di qui perché il
+        registro ha un solo scrittore, il ``MemoryStore`` dell'agente (il suo
+        lock dà i cursori, e una seconda istanza ne darebbe di doppi).
+        """
+        store = self._loop.context.memory
+        return store.retract_turn(turn) if retracted else store.restore_turn(turn)
+
     def append_note(self, session_key: str, text: str) -> None:
         sessions = self._loop.sessions
         session = sessions.get_or_create(session_key)

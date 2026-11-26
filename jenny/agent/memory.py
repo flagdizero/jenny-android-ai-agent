@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
@@ -204,6 +204,27 @@ def _pack_entries(entries: list[str], budget_chars: int | None) -> tuple[list[st
         kept.append(entry)
         used += cost
     return kept, len(entries) - len(kept)
+
+
+# I due segni con cui «Torna a prima» ritira e rimette le righe di un turno
+# (``MemoryStore.retract_turn``). Stanno nel campo ``kind`` di una riga vuota.
+RETRACT_KIND = "retract"
+RESTORE_KIND = "restore"
+_TURN_MARKS = (RETRACT_KIND, RESTORE_KIND)
+
+
+def retracted_turns(entries: Iterable[Mapping[str, Any]]) -> set[str]:
+    """I turni le cui righe sono ritirate, letti nell'ordine in cui stanno su disco."""
+    gone: set[str] = set()
+    for entry in entries:
+        turn = entry.get("turn")
+        if not isinstance(turn, str):
+            continue
+        if entry.get("kind") == RETRACT_KIND:
+            gone.add(turn)
+        elif entry.get("kind") == RESTORE_KIND:
+            gone.discard(turn)
+    return gone
 
 
 def iter_fact_lines(text: str) -> list[tuple[str, str]]:
@@ -770,8 +791,45 @@ class MemoryStore:
         return self._next_cursor() - 1
 
     def read_unprocessed_history(self, since_cursor: int) -> list[dict[str, Any]]:
-        """Return history entries with a valid cursor > *since_cursor*."""
-        return [e for e, c in self._iter_valid_entries() if c > since_cursor]
+        """Return history entries with a valid cursor > *since_cursor*.
+
+        Senza le righe ritirate (:meth:`retract_turn`) e senza i segni che le
+        ritirano: per chi legge il registro, quelle non ci sono.
+        """
+        return [e for e, c in self._live_entries() if c > since_cursor]
+
+    def _live_entries(self) -> list[tuple[dict[str, Any], int]]:
+        """Le voci valide meno quelle di un turno ritirato, e meno i segni stessi."""
+        entries = list(self._iter_valid_entries())
+        gone = retracted_turns(entry for entry, _ in entries)
+        return [
+            (entry, cursor) for entry, cursor in entries
+            if entry.get("kind") not in _TURN_MARKS and entry.get("turn") not in gone
+        ]
+
+    def retract_turn(self, turn: str) -> int:
+        """Ritira le righe scritte dal turno *turn*; torna quante erano.
+
+        «Torna a prima» di un turno rimette i file, e una nota è anche una riga
+        qui: senza ritirarla resterebbe nel diario di chi legge, e chi riscrive
+        le pagine alla chiusura la rimetterebbe dove l'utente l'ha appena tolta.
+        Il file è append-only: non si cancella niente, si appende un segno, e
+        :meth:`restore_turn` ne appende un altro che lo disfa.
+        """
+        return self._mark_turn(turn, RETRACT_KIND)
+
+    def restore_turn(self, turn: str) -> int:
+        """Rimette le righe del turno *turn* dopo un :meth:`retract_turn`."""
+        return self._mark_turn(turn, RESTORE_KIND)
+
+    def _mark_turn(self, turn: str, kind: str) -> int:
+        rows = sum(
+            1 for entry, _ in self._iter_valid_entries()
+            if entry.get("turn") == turn and entry.get("kind") not in _TURN_MARKS
+        )
+        if rows:
+            self.append_history("", kind=kind, turn=turn, prompt_visible=False)
+        return rows
 
     @classmethod
     def _is_personal_history_session(cls, session_key: str | None) -> bool:

@@ -583,3 +583,48 @@ class TestDreamCursor:
         with pytest.raises(OSError):
             store.set_last_dream_cursor(9)
         assert store.get_last_dream_cursor() == 3
+
+
+# -- le righe di un turno a cui l'utente è tornato prima ------------------------
+
+
+def test_the_rows_of_a_retracted_turn_are_not_there_for_who_reads(tmp_path) -> None:
+    """«Torna a prima» rimette i file; la riga della nota si ritira qui, o chi
+    riscrive le pagine alla chiusura la rimetterebbe dov'era."""
+    store = MemoryStore(tmp_path)
+    store.append_history("Ficus rinvasato", kind="said", about="piante", turn="t1")
+    store.append_history("Dentista domani", kind="said", turn="t2")
+
+    assert store.retract_turn("t1") == 1
+
+    assert [e["content"] for e in store.read_unprocessed_history(0)] == ["Dentista domani"]
+
+
+def test_a_retracted_turn_can_be_put_back(tmp_path) -> None:
+    store = MemoryStore(tmp_path)
+    store.append_history("Ficus rinvasato", kind="said", turn="t1")
+    store.retract_turn("t1")
+
+    assert store.restore_turn("t1") == 1
+
+    assert [e["content"] for e in store.read_unprocessed_history(0)] == ["Ficus rinvasato"]
+
+
+def test_retracting_appends_and_never_rewrites(tmp_path) -> None:
+    store = MemoryStore(tmp_path)
+    store.append_history("Ficus rinvasato", kind="said", turn="t1")
+    before = store.history_file.read_text(encoding="utf-8")
+
+    store.retract_turn("t1")
+
+    assert store.history_file.read_text(encoding="utf-8").startswith(before)
+
+
+def test_a_turn_that_wrote_nothing_leaves_no_mark(tmp_path) -> None:
+    store = MemoryStore(tmp_path)
+    store.append_history("Ficus rinvasato", kind="said", turn="t1")
+    before = store.history_file.read_text(encoding="utf-8")
+
+    assert store.retract_turn("altro") == 0
+
+    assert store.history_file.read_text(encoding="utf-8") == before

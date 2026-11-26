@@ -34,6 +34,7 @@ from typing import Any
 
 from loguru import logger
 
+from jenny.agent.memory import RESTORE_KIND, RETRACT_KIND, retracted_turns
 from jenny.agent.memory_archive import (
     ArchiveChain,
     ArchivedEntry,
@@ -387,6 +388,7 @@ def _read_history(memory_dir: Path) -> list[dict[str, Any]]:
     paths = sorted(history_archive_dir(memory_dir).glob("*.jsonl"))
     paths.append(memory_dir / "history.jsonl")
     by_cursor: dict[Any, dict[str, Any]] = {}
+    marks: list[dict[str, Any]] = []
     for path in paths:
         if not path.exists():
             continue
@@ -398,7 +400,12 @@ def _read_history(memory_dir: Path) -> list[dict[str, Any]]:
         for rec in iter_jsonl(raw.splitlines()):
             if rec.get("content"):
                 by_cursor[rec.get("cursor")] = rec
-    out = list(by_cursor.values())
+            elif rec.get("kind") in (RETRACT_KIND, RESTORE_KIND):
+                marks.append(rec)
+    # Le righe di un turno a cui l'utente è tornato prima («Torna a prima»): per
+    # chi cerca nel registro non ci sono (``MemoryStore.retract_turn``).
+    gone = retracted_turns(sorted(marks, key=_cursor_key))
+    out = [rec for rec in by_cursor.values() if rec.get("turn") not in gone]
     out.sort(key=_cursor_key, reverse=True)
     return out
 

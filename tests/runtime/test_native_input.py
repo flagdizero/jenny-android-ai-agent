@@ -183,6 +183,19 @@ class TestDelivery:
         assert msg.content == "ricordamelo domani"
         assert msg.metadata[ni.NATIVE_SOURCE_KEY] == ni.SOURCE_NOTIFICATION
 
+    async def test_every_native_message_opens_a_turn_of_its_own(self):
+        """L'id lega il registro dell'annulla (``agent.turn_work``): senza, una
+        nota presa dalla tendina o dall'orologio non si poteva togliere."""
+        from jenny.agent.turn_work import turn_id_of
+
+        bus = await _bound()
+        assert ni.on_native_text("uno") is True
+        assert ni.on_native_text("due") is True
+        await wait_until(lambda: len(bus.inbound) == 2)
+
+        ids = [turn_id_of(msg.metadata) for msg in bus.inbound]
+        assert all(ids) and ids[0] != ids[1]
+
     async def test_lands_on_the_single_conversation(self):
         """La ragione per cui questa funzionalità vale: stessa conversazione.
 

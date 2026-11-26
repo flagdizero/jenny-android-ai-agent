@@ -45,12 +45,19 @@ from __future__ import annotations
 
 import asyncio
 import re
+import uuid
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
-from jenny.bus.events import FLOATING_CHANNEL, NOTIFICATION_CHANNEL, WEAR_CHANNEL, InboundMessage
+from jenny.bus.events import (
+    FLOATING_CHANNEL,
+    NOTIFICATION_CHANNEL,
+    WEAR_CHANNEL,
+    WEBUI_TURN_METADATA_KEY,
+    InboundMessage,
+)
 from jenny.runtime.screen import SCREEN_META_KEY, parse_summary
 
 if TYPE_CHECKING:
@@ -226,7 +233,14 @@ async def _publish(
     ``publish_inbound`` fa backpressure da solo (coda limitata): se il gateway è
     sommerso, questo task attende il proprio turno invece di scartare.
     """
-    metadata: dict[str, Any] = {NATIVE_SOURCE_KEY: source}
+    # Un id di turno, come lo dà Telegram ai suoi messaggi: senza, il turno non
+    # legava un registro (``agent.turn_work``) e quel che scriveva — una nota
+    # presa dall'orologio — non si poteva annullare. Il finale entra nel filo
+    # della casa con questo id, ed è lì che compare «Ho fatto».
+    metadata: dict[str, Any] = {
+        NATIVE_SOURCE_KEY: source,
+        WEBUI_TURN_METADATA_KEY: str(uuid.uuid4()),
+    }
     if thread:
         # Solo se c'è: una chiave a ``None`` nei metadata è una chiave che ogni
         # lettore a valle deve imparare a ignorare.
