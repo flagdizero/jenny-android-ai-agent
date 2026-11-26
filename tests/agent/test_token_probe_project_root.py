@@ -4,9 +4,10 @@ Passo **T3.8** delle correzioni al taccuino.
 
 ``Consolidator.estimate_session_prompt_tokens`` chiamava ``build_messages``
 **senza** ``workspace=``: per una sessione ``project:*`` il prompt di prova
-veniva costruito sulla radice dell'installazione, dove ``is_wiki_root`` e' falso
-— quindi il blocco di progetto (mappa, pagine, i due conteggi, l'``AGENTS.md``
-del progetto) restava fuori dalla stima.
+veniva costruito sulla radice dell'installazione — quindi cio' che il prompt di
+un quaderno ha di suo (il blocco del posto, l'``AGENTS.md`` del quaderno)
+restava fuori dalla stima. Dal 26/11/2026 le pagine non entrano piu' nel prompt:
+il grosso di cio' che un quaderno aggiunge sono le sue istruzioni.
 
 Non era un numero curioso. Quel numero ha **due** consumatori:
 
@@ -40,9 +41,11 @@ PROJECT = "casa"
 PROJECT_KEY = f"project:{PROJECT}"
 PERSONAL_KEY = "unified:default"
 
-# Una mappa e due pagine grosse: il blocco vero misura migliaia di caratteri, e
-# un blocco piccolo non distinguerebbe "conta" da "non conta".
+# Istruzioni grosse e due pagine: quel che il quaderno aggiunge al prompt misura
+# migliaia di caratteri, e un blocco piccolo non distinguerebbe "conta" da "non
+# conta".
 _MAP = "# casa\n\n## Pagine\n\n- [[furgone]] — il Ducato\n- [[tetto]] — i coppi\n"
+_INSTRUCTIONS = "# Come si lavora in casa\n\n" + ("Qui si misura due volte e si taglia una. " * 130)
 _PAGES = {
     "furgone.md": "---\nstate: open\n---\n\n# Furgone\n\n" + ("Ducato 2011, turbo da cambiare. " * 90),
     "tetto.md": "---\nstate: decided\n---\n\n# Tetto\n\n" + ("Coppi rotti sul lato nord. " * 90),
@@ -57,6 +60,7 @@ def _empty_project(root: pathlib.Path) -> pathlib.Path:
 
 
 def _fill(project: pathlib.Path) -> None:
+    (project / "AGENTS.md").write_text(_INSTRUCTIONS, encoding="utf-8")
     (project / "wiki" / "index.md").write_text(_MAP, encoding="utf-8")
     for name, body in _PAGES.items():
         (project / "wiki" / name).write_text(body, encoding="utf-8")
@@ -90,9 +94,8 @@ def _session(sessions: SessionManager, key: str):
 
 
 def _block_chars(builder: ContextBuilder, project: pathlib.Path) -> int:
-    """I caratteri di contenuto che il blocco inietta: mappa piu' pagine."""
-    block = builder._project_block_vars(project)
-    return len(block["project_map"]) + len(block["project_pages"])
+    """I caratteri che il quaderno aggiunge di suo al prompt: le sue istruzioni."""
+    return len((project / "AGENTS.md").read_text(encoding="utf-8"))
 
 
 # ── (a) la stima cresce col blocco ────────────────────────────────────────

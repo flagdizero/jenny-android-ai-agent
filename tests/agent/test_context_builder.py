@@ -1144,10 +1144,26 @@ class TestWhichFileAFactBelongsIn:
         )
 
     @pytest.mark.parametrize(
-        "name", ["USER.md", "SOUL.md", "AGENTS.md", "memory/MEMORY.md", "skills/<name>/SKILL.md"]
+        "name", ["USER.md", "SOUL.md", "AGENTS.md", "skills/<name>/SKILL.md"]
     )
     def test_every_destination_is_named(self, name):
         assert name in self._contract()
+
+    @pytest.mark.parametrize(
+        "way", ['note about="user"', 'note about="rules"', "note notebook=<name>"]
+    )
+    def test_who_keeps_facts_with_note_is_told_how(self, way):
+        """Dal 26/11/2026 chi ha ``note`` non sceglie un file: sceglie di cosa
+        parla il fatto. ``memory/MEMORY.md`` non è più una destinazione."""
+        contract = self._contract()
+
+        assert way in contract
+        assert "memory/MEMORY.md" not in contract.split("Which File a Fact Belongs In")[1]
+
+    def test_who_has_no_note_tool_still_gets_the_four_documents(self):
+        """Dream ha i suoi strumenti e non ``note``: a lui restano i quattro file."""
+        assert "memory/MEMORY.md" in self._contract(
+            TestTheToolContractIsGatedByTool.DREAM_TOOLS)
 
     def test_it_survives_the_tool_gate(self):
         """Sta nella coda non gated di proposito: è Dream che ne ha più bisogno."""
@@ -1164,7 +1180,7 @@ class TestWhichFileAFactBelongsIn:
         contract = self._contract()
 
         assert "timezone" in contract
-        assert "stale the moment it is saved" in contract
+        assert "the runtime measures those every turn" in contract
 
 
 # ---------------------------------------------------------------------------

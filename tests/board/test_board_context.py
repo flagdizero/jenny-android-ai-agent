@@ -81,14 +81,25 @@ def test_a_problem_reaches_the_block(tmp_path) -> None:
     assert "[PROBLEM" in board_block(root, alert=lambda s: True)
 
 
-def test_the_board_replaces_the_map_in_the_project_block(tmp_path) -> None:
+def _fed(builder: ContextBuilder, root) -> dict:
+    """Le variabili del blocco del posto per il quaderno *root*."""
+    place = builder._turn_place(root, None)
+    assert place is not None and place.is_notebook
+    return builder._place_block_vars(place)
+
+
+def test_the_board_takes_the_place_of_the_page_list(tmp_path) -> None:
+    """Senza schede il quaderno ha in mano i titoli delle sue pagine; con le
+    schede, una riga per scheda. Mai la mappa né le pagine intere (26/11/2026)."""
     root = _notebook(tmp_path)
     builder = ContextBuilder(tmp_path)
-    assert "LA-MAPPA-INTERA" in builder._project_block_vars(root)["project_map"]
+    before = _fed(builder, root)
+    assert before["place_board"] == "" and before["place_pages"]
+    assert "LA-MAPPA-INTERA" not in before["place_pages"]
     _cards(root, 2, brief="In vaso 14.")
-    fed = builder._project_block_vars(root)
-    assert fed["project_map"] == ""
-    assert "**Pianta 0** — In vaso 14." in fed["project_board"]
+    fed = _fed(builder, root)
+    assert fed["place_pages"] == ""
+    assert "**Pianta 0** — In vaso 14." in fed["place_board"]
 
 
 def test_naming_a_card_brings_its_drawer_into_the_turn(tmp_path) -> None:
@@ -252,52 +263,50 @@ def test_a_notebook_without_pages_waits_for_them(tmp_path) -> None:
     assert board_absence(root) == "no_pages"
 
 
-def test_the_prompt_tells_why_there_is_no_board_and_what_does_not_decide_it(tmp_path) -> None:
+def _place_text(tmp_path, root, *tools: str) -> str:
     from jenny.utils.prompt_templates import render_template
 
-    ws, root = _research_archive(tmp_path)
-    fed = ContextBuilder(ws)._project_block_vars(root)
-    assert fed["project_board"] == ""
-    assert fed["project_board_absence"] == "research"
-
-    text = render_template("agent/project.md", project_path="wikis/finanza", **fed)
-    assert "This notebook has no board yet" in text
-    assert "research archive" in text
-    assert "not the pages' frontmatter" in text
+    return render_template(
+        "agent/place.md", has=lambda name: name in tools, capture=True, plan_running=False,
+        **_fed(ContextBuilder(tmp_path), root))
 
 
-def test_a_board_with_cards_keeps_the_absence_out_of_the_prompt(tmp_path) -> None:
-    from jenny.utils.prompt_templates import render_template
+def test_a_notebook_without_a_board_says_so_and_who_can_build_one(tmp_path) -> None:
+    """Fino al 26/11/2026 il prompt elencava sei ragioni per cui la bacheca non
+    c'era, tutte del giardiniere (proposta, rimandata, rifiutata…). Ora una
+    bacheca nasce quando l'utente la chiede, e la costruisce chi ha lo strumento."""
+    root = _notebook(tmp_path)
 
+    text = _place_text(tmp_path, root, "board")
+
+    assert "This notebook has no board yet: build one with `board` when the user asks" in text
+    assert "gardener" not in text
+    assert "has no board yet" not in _place_text(tmp_path, root, "read_file")
+
+
+def test_a_board_with_cards_is_shown_and_the_absence_is_not(tmp_path) -> None:
     root = _notebook(tmp_path)
     _cards(root, 1, brief="In vaso 14.")
-    fed = ContextBuilder(tmp_path)._project_block_vars(root)
-    assert fed["project_board_absence"] == ""
 
-    text = render_template("agent/project.md", project_path="wikis/piante", **fed)
-    assert "This notebook opens on its **board**" in text
+    text = _place_text(tmp_path, root, "board")
+
+    assert "## The Board, As It Stands" in text and "**Pianta 0** — In vaso 14." in text
     assert "has no board yet" not in text
 
 
-def test_who_changes_the_board_is_said_to_each_reader(tmp_path) -> None:
-    """La chat lancia l'editore, l'editore usa il tool, gli altri subagent non la
-    toccano. Fino al 09/10/2026 la chat leggeva «you do not change it: the
-    gardener proposes», e mandava al giardiniere richieste che non poteva fare."""
-    from jenny.utils.prompt_templates import render_template
-
+def test_who_changes_the_board_is_said_to_who_can(tmp_path) -> None:
+    """Chi ha lo strumento la cambia, come l'utente chiede; chi non l'ha non
+    riceve un invito a toccarla. Fino al 26/11/2026 la chat leggeva «is the job
+    of a notebook-editor» e lanciava un aiutante per spostare una scheda."""
     root = _notebook(tmp_path)
     _cards(root, 1, brief="In vaso 14.")
-    fed = ContextBuilder(tmp_path)._project_block_vars(root)
 
-    def render(*tools: str) -> str:
-        return render_template("agent/project.md", project_path="wikis/piante",
-                               has=lambda name: name in tools, **fed)
+    with_tool = _place_text(tmp_path, root, "board", "spawn")
+    without = _place_text(tmp_path, root, "write_file")
 
-    chat = render("spawn", "journal_append")
-    assert "is the job of a `notebook-editor`" in chat and "ask once first" in chat
-    assert "you do not change it" not in chat
-    assert "the `board` tool, exactly as asked" in render("board", "write_file")
-    assert "you do not change it — the main agent does" in render("write_file")
+    assert "Change the board with `board`, exactly as they ask and only\nwhen they ask" in with_tool
+    assert "notebook-editor`: spawn it" not in with_tool
+    assert "Change the board" not in without
 
 
 def test_the_chat_knows_what_waits_in_the_envelope(tmp_path) -> None:

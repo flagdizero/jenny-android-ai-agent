@@ -35,7 +35,7 @@ from jenny.agent.context import ContextBuilder
 # cosa che dice *dove* quel blocco è finito, e non dipende dal contenuto che
 # l'utente ci ha scritto.
 BOOTSTRAP_MARKER = "## AGENTS.md"
-PROJECT_MARKER = "# Project Folder"
+PROJECT_MARKER = "# Where You Are"
 SCHEDULING_MARKER = "# Work for Later"
 
 

@@ -203,7 +203,9 @@ def place_of_session(
     cron di quaderno e un passaggio di Dream su un posto
     (``dream:<id del posto>:<timbro>``). Il resto del lavoro interno no.
     """
-    if not session_key:
+    # Una chiave che non è una stringa non è di nessun posto: arriva così da chi
+    # costruisce un turno a mano, e qui non deve diventare un errore.
+    if not session_key or not isinstance(session_key, str):
         return None
     if session_key == UNIFIED_SESSION_KEY:
         return main_place(workspace)

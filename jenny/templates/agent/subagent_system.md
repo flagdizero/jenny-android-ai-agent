@@ -22,7 +22,7 @@ When you need several files, ask for all of them in the same response: they run 
 ## Workspace
 {{ workspace }}
 {% if project %}
-{% include 'agent/project.md' %}
+{% include 'agent/place.md' %}
 {% else %}
 Files you produce go under `{{ output_dir }}` — create a topic subfolder there when a
 single job produces several. Never create a new file in the workspace root: it holds a

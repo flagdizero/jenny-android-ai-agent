@@ -46,7 +46,7 @@ _SYSTEM_PROMPT_TEMPLATES = [
     "agent/board_pass.md",
     "agent/notebook_greeting.md",
     "agent/scheduling.md",
-    "agent/project.md",
+    "agent/place.md",
     "agent/readonly.md", "agent/project_init.md", "agent/tidy.md",
     "agent/orchestrator.md", "agent/tool_inventory.md",
     "agent/plan_mode.md", "agent/plan_step.md", "agent/plan_done.md",

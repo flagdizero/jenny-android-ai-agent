@@ -57,6 +57,8 @@ REFREEZE_AFTER_NEW = 12
 MAX_SHARP_LINES = 30
 
 _KIND_LABEL = {"said": "the user said", "inferred": "you noted"}
+#: Il ``ref`` di una riga che è un fatto sull'utente (``tools/note.py``, ``about="user"``).
+USER_REF = "USER.md"
 _TS = "%Y-%m-%d %H:%M"
 # I giorni in inglese a mano: ``%a`` segue il locale del processo, e il prompt
 # non deve cambiare lingua con il telefono.
@@ -193,9 +195,11 @@ def visible_rows(entries: Sequence[Mapping[str, Any]], session_key: str) -> list
     - la chat personale: tutte, tranne quelle ``untrusted`` nate altrove (il
       riciclo attraverso la memoria: una riga nata con una pagina web in vista
       non deve arrivare come un fatto in un'altra conversazione);
-    - un quaderno: solo le righe che parlano di lui (``about``) nate fuori dalla
-      sua chat — le sue le ha già nel journal. Mai le righe di un altro quaderno:
-      «chi sei viaggia, dove altro lavori no»;
+    - un quaderno: le **sue** (dal 26/11/2026: le pagine non entrano più nel
+      prompt, e le note prese qui negli ultimi giorni sono ciò che resta in
+      mano), quelle che parlano di lui (``about``) nate altrove, e i fatti
+      sull'utente (:data:`USER_REF`), che viaggiano ovunque. Mai le righe di un
+      altro quaderno: «chi sei viaggia, dove altro lavori no»;
     - tutto il resto (cron, Dream, il giardiniere, i subagent): niente.
     """
     kind = session_kind(session_key)
@@ -211,7 +215,9 @@ def visible_rows(entries: Sequence[Mapping[str, Any]], session_key: str) -> list
         own = row.get("session_key") == session_key
         if row.get("untrusted") and not own:
             continue
-        if notebook is not None and (own or row.get("about") != notebook):
+        if notebook is not None and not (
+            own or row.get("about") == notebook or row.get("ref") == USER_REF
+        ):
             continue
         rows.append(row)
     return rows

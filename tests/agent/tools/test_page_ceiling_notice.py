@@ -23,7 +23,6 @@ from pathlib import Path
 import pytest
 
 from jenny.agent import context as context_module
-from jenny.agent.context import ContextBuilder
 from jenny.agent.gardener import GardenerStore
 from jenny.agent.tools.apply_patch import ApplyPatchTool
 from jenny.agent.tools.filesystem import EditFileTool, WriteFileTool, _page_over_ceiling_note
@@ -331,22 +330,6 @@ class TestAllSayTheSameThing:
             chars = len(page.read_text(encoding="utf-8").strip())
             assert _page_over_ceiling_note(rel, chars, CEILING) in result
 
-    async def test_the_warned_page_is_the_one_the_injector_skips(self, ws) -> None:
-        """La prova che l'avviso parla del guasto vero: la pagina di cui ha
-        parlato **non arriva piu'** nel blocco di progetto, e quella di cui ha
-        taciuto ci arriva."""
-        root, project = ws
-        grown = _page(project, "cresciuta.md", "# Cresciuta\n\nCODA")
-        remaining = _page(project, "rimasta.md", "# Rimasta\n\nbreve")
-
-        notice = await _append_with_edit(root, grown, "CODA", "x" * 400)
-        injected = ContextBuilder(root)._read_project_pages(project).text
-
-        assert FIRED in notice
-        assert "`cresciuta.md`" not in injected
-        assert "xxxx" not in injected  # ne' intera ne' troncata
-        assert "`rimasta.md`" in injected
-        assert remaining.read_text(encoding="utf-8").strip() in injected
 
     async def test_the_gardener_inventory_says_the_same_number(self, ws) -> None:
         """L'avviso in scrittura e l'annotazione della passata dopo (T3.14)
@@ -362,35 +345,4 @@ class TestAllSayTheSameThing:
         assert f"{chars:,}" in notice
         assert f"over the ceiling: {chars} characters" in inventory
 
-    async def test_trailing_empty_lines_do_not_count(self, ws) -> None:
-        """Il tetto guarda il testo **spogliato** ai bordi, come l'iniettore e
-        come il lint: 200 caratteri e centocinquanta righe vuote sono una pagina
-        da 200, e l'iniettore la inietta."""
-        root, project = ws
-        blank_tail = "x" * 200 + "\n" * 150
-        assert len(blank_tail) > CEILING >= len(blank_tail.strip())
 
-        result = await _write_tool(root).execute(
-            path=str(project / "wiki" / "vuota.md"), content=blank_tail
-        )
-        injected = ContextBuilder(root)._read_project_pages(project).text
-
-        assert FIRED not in result
-        assert "`vuota.md`" in injected
-
-    async def test_a_crlf_file_is_measured_as_the_injector_reads_it(self, ws) -> None:
-        """**La misura e' quella di ``read_text``**, che traduce ``\\r\\n`` in
-        ``\\n`` e quindi accorcia. Questa pagina pesa 330 byte e 219 caratteri:
-        contarla coi ``\\r`` dentro la direbbe non iniettabile mentre l'iniettore
-        la inietta, che e' il modo di avvisare su una pagina che entrava."""
-        root, project = ws
-        crlf = "a\r\n" * 110
-        assert len(crlf.strip()) > CEILING >= len(crlf.replace("\r\n", "\n").strip())
-
-        result = await _write_tool(root).execute(
-            path=str(project / "wiki" / "crlf.md"), content=crlf
-        )
-        injected = ContextBuilder(root)._read_project_pages(project).text
-
-        assert FIRED not in result
-        assert "`crlf.md`" in injected

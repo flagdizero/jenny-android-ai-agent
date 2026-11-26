@@ -178,24 +178,3 @@ def test_the_section_does_not_import_the_word_budget_of_the_research_layout(
     )
 
 
-def test_the_pointer_and_the_section_name_the_same_operation(skill: str) -> None:
-    """Il puntatore in ``agent/project.md`` e questa sezione devono combaciare.
-
-    Il puntatore dice «`compile` carries a section for this one». Se qualcuno
-    rinomina l'operazione da una parte e non dall'altra, il blocco di progetto —
-    che si paga a ogni turno — manda a cercare una sezione che non c'è, e il
-    silenzio è identico a quello del 26/08.
-    """
-    template = (
-        Path(__file__).resolve().parents[3]
-        / "jenny" / "templates" / "agent" / "project.md"
-    )
-    pointer = _flat(template.read_text(encoding="utf-8"))
-
-    assert "`compile` carries a section for this one" in pointer
-    assert "is that operation" in pointer, (
-        "il puntatore deve dire che una richiesta di sistemare la wiki *è* "
-        "quell'operazione: fino al 26/08 diceva solo che il layout della skill non "
-        "era questo progetto, e il modello ha improvvisato"
-    )
-    assert "### 1. `compile`" in skill, "l'operazione a cui il puntatore manda"

@@ -392,16 +392,6 @@ class TestTheIndexFilenameHasOneDefinition:
         (root / "wiki" / "semine.md").write_text("# Semine\n", encoding="utf-8")
         return root
 
-    def test_the_injector_reads_the_map_the_constant_names(self, tmp_path, monkeypatch):
-        from jenny.agent.context import _read_map_source
-
-        root = self._project(tmp_path)
-
-        assert "La mappa" in _read_map_source(root)
-
-        self._move_the_name(monkeypatch, "mappa.md")
-
-        assert "La mappa nuova" in _read_map_source(root)
 
     def test_the_gardener_writes_the_map_the_constant_names(self, tmp_path, monkeypatch):
         from jenny.agent.gardener import GardenerStore
@@ -498,13 +488,3 @@ class TestOneMapReaderForPromptAndGardener:
     (sostituendo i byte guasti) e lo troncava al tetto.
     """
 
-    def test_a_latin1_map_has_the_same_size_for_both(self, tmp_path):
-        from jenny.agent.context import _read_map_source
-        from jenny.agent.gardener import GardenerStore
-
-        root = tmp_path / "wikis" / "viaggio"
-        (root / "wiki").mkdir(parents=True)
-        (root / "wiki" / "index.md").write_bytes(("Città — " * 400).encode("latin-1", "replace"))
-        store = GardenerStore(root, tmp_path)
-        assert store.map_chars() == len(_read_map_source(root)) > 2000
-        assert store.map_needs_pruning() is True

@@ -53,7 +53,7 @@ def install(tmp_path: pathlib.Path) -> pathlib.Path:
         (project / "wiki").mkdir(parents=True)
         (project / "AGENTS.md").write_text(
             # Lo scope di ``etna`` porta il marcatore dell'elenco: e' quel che il
-            # blocco ``## Wikis`` mostra alla chat personale e a nessun progetto.
+            # blocco ``## Wikis`` mostra, in ogni posto (dal 26/11/2026).
             f"---\nsummary: {name}{' PAROLA-RUBRICA' if name == 'etna' else ''}\n---\n\n"
             f"# {name}\n\n{secret}\n", encoding="utf-8"
         )
@@ -84,16 +84,16 @@ def test_a_project_turn_carries_nothing_of_the_other_project(install: pathlib.Pa
     assert "PAROLA-ETNA" not in prompt, "quelle dell'altro no"
 
 
-def test_a_project_turn_does_not_even_name_the_other(install: pathlib.Path) -> None:
-    """Non è solo il contenuto: è l'*elenco*.
+def test_a_project_turn_names_the_other_but_carries_nothing_of_it(install: pathlib.Path) -> None:
+    """L'*elenco* sì, il contenuto no.
 
-    «Claude Code non ti parla degli altri tuoi repository». L'elenco delle
-    wiki è il catalogo di dove sta la roba, e dentro un progetto
-    la scoperta è già finita — col chip l'hai scelto tu.
+    Fino al 26/11/2026 dentro un quaderno gli altri non si nominavano nemmeno.
+    Ora ogni posto ha una riga per quaderno — è ciò che permette di dire «scrivilo
+    in etna» da qui — e le pagine dell'altro restano dove sono: si aprono.
     """
     prompt = _prompt(install, "palestra")
-    assert "etna" not in prompt.lower()
-    assert "PAROLA-RUBRICA" not in prompt
+    assert "**etna** — etna PAROLA-RUBRICA" in prompt, "il nome e lo scope, come ovunque"
+    assert "PAROLA-ETNA" not in prompt
 
 
 def test_the_two_projects_do_not_leak_into_each_other(install: pathlib.Path) -> None:

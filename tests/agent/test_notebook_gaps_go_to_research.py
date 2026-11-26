@@ -34,7 +34,8 @@ def _flat(text: str) -> str:
 
 def _project(plan_running: bool = False, **has: bool) -> str:
     return _flat(render_template(
-        "agent/project.md", project_path="/data/workspace/wikis/x", capture=True,
+        "agent/place.md", place_kind="notebook", place_name="x",
+        place_path="/data/workspace/wikis/x", capture=True,
         has=lambda name: has.get(name, False), plan_running=plan_running,
     ))
 

@@ -197,7 +197,7 @@ def test_read_only_removes_the_capture_rule(tmp_path) -> None:
     """T2: la cattura è una scrittura, quindi in sola lettura non si chiede.
 
     Non c'è un secondo divieto da scrivere: ce n'è uno di **ordine**. Dal 22/08
-    ``agent/project.md`` dice di scrivere nel diario prima di rispondere, e
+    ``agent/place.md`` dice di tenere una nota prima di rispondere, e
     ``agent/readonly.md`` dice che niente su questo telefono può cambiare. Le due
     frasi si contraddicono per costruzione, e quella che vince è **l'ultima** —
     per la stessa ragione per cui il blocco readonly sta in fondo (v. il commento
@@ -235,7 +235,7 @@ def test_read_only_removes_the_capture_rule(tmp_path) -> None:
     finally:
         reset_workspace_scope(token)
 
-    assert "# Project Folder" in prompt and "# Read-Only Turn" in prompt
+    assert "# Where You Are" in prompt and "# Read-Only Turn" in prompt
     # **La regola di cattura non c'è affatto**, ed è la correzione del collaudo
     # del 22/08: con la regola presente e il divieto più in basso — cioè
     # nell'ordine che vince — l'agente ha provato due volte a catturare, e al
@@ -246,7 +246,7 @@ def test_read_only_removes_the_capture_rule(tmp_path) -> None:
     assert "Do not ask permission" not in prompt
     # La pianta però resta: in sola lettura si legge e si descrive, e per farlo
     # bisogna sapere com'è fatta la cartella.
-    assert "raw/journal/YYYYMMDD.md" in prompt
+    assert "raw/journal/" in prompt
 
 
 def test_a_writable_turn_has_the_capture_rule_and_no_read_only_block(tmp_path) -> None:
@@ -281,7 +281,7 @@ def test_a_writable_turn_has_the_capture_rule_and_no_read_only_block(tmp_path) -
     finally:
         reset_workspace_scope(token)
 
-    assert "# Project Folder" in prompt
+    assert "# Where You Are" in prompt
     assert "# Read-Only Turn" not in prompt
     assert "before you answer" in prompt
 
@@ -295,7 +295,7 @@ def test_the_cron_refusal_stayed_out_of_the_prompt() -> None:
     Se un domani qualcuno mettesse anche quella regola in un blocco, il criterio
     smetterebbe di essere un criterio e tornerebbe a essere un'abitudine.
     """
-    for name in ("project.md", "readonly.md", "scheduling.md"):
+    for name in ("place.md", "readonly.md", "scheduling.md"):
         text = (TEMPLATES / name).read_text(encoding="utf-8").lower()
         assert "cannot schedule" not in text, (
             f"{name}: il rifiuto dei promemoria dentro un progetto vive nel tool "
