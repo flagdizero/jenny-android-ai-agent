@@ -70,6 +70,7 @@ _HARDCODED_TOOL_MODULES = [
     "subagent_control",
     "cron",
     "journal",
+    "note",
     "app_tool",
     "self",
     "memory_recall",

@@ -204,11 +204,18 @@ def stage(
     *,
     sources: tuple[str, ...],
     task_id: str,
+    op: dict[str, Any] | None = None,
 ) -> StagedRef:
     """Mette in bozza *content* per *target_rel*. Una bozza per file e lavoro.
 
     Se lo stesso lavoro mette in bozza di nuovo lo stesso file, la bozza si
     sostituisce: è il caso di ``write_file`` che riscrive per intero.
+
+    Con *op* la bozza non è il file intero ma **un'operazione** su di lui
+    (:func:`apply_op`): una voce da aggiungere a ``USER.md``, una regola per
+    ``AGENTS.md``. Installarla la riapplica al file com'è in quel momento, così
+    una bozza approvata il giorno dopo non cancella ciò che nel frattempo è
+    entrato. *content* è allora la riga, per chi la mostra.
     """
     root = Path(root)
     with _LOCK:
@@ -233,6 +240,8 @@ def stage(
             "task_id": task_id,
             "created_ms": _now_ms(),
         }
+        if op is not None:
+            meta["op"] = op
         # Il registro dell'annulla di chi l'ha scritta (``agent.write_journal``):
         # installata, la bozza conta come suo lavoro, e il suo annulla la toglie.
         journal, step = _current_journal_key()
@@ -308,13 +317,26 @@ def install(root: Path, staged_id: str, expected_sha: str | None) -> str:
             logger.warning("Staged change {} points outside the workspace; discarded", staged_id)
             _forget(root, staged_id)
             return "missing"
-        if sha256_of(target) != expected_sha:
+        op = meta.get("op") if isinstance(meta.get("op"), dict) else None
+        if op is None and sha256_of(target) != expected_sha:
             return "conflict"
+        if op is not None:
+            # Un'operazione si riapplica al file com'è adesso: non c'è una
+            # versione mostrata da confrontare, c'è un esito possibile o no.
+            try:
+                current = target.read_text(encoding="utf-8") if target.is_file() else ""
+            except (OSError, UnicodeDecodeError):
+                return "conflict"
+            applied = apply_op(current, op)
+            if applied is None:
+                return "conflict"
+            content = applied.encode("utf-8")
         journal = _journal_of(root, meta)
         with _bound(journal, meta.get("journal_step")):
             if journal is not None:
                 journal.touch(target)
             try:
+                target.parent.mkdir(parents=True, exist_ok=True)
                 atomic_write(target, _keep_wiki_id(target, content))
             finally:
                 if journal is not None:
@@ -326,6 +348,36 @@ def install(root: Path, staged_id: str, expected_sha: str | None) -> str:
     logger.info("Installed staged change {} into {}", staged_id, meta["target"])
     _notify(root, "installed", staged_id, meta["target"])
     return "installed"
+
+
+def apply_op(text: str, op: dict[str, Any]) -> str | None:
+    """*text* dopo l'operazione di una bozza, o ``None`` se non si può applicare.
+
+    Due tipi, quelli che ``note`` mette in bozza: ``memory_entry`` (aggiunge una
+    voce, o ne sostituisce una indicata con qualche parola) e ``rule`` (una riga
+    nel blocco delle regole). Una sostituzione la cui voce non c'è più non si
+    applica: meglio dirlo che aggiungere una seconda formulazione accanto alla
+    prima.
+    """
+    kind = op.get("kind")
+    fact = str(op.get("text") or "").strip()
+    if not fact:
+        return None
+    if kind == "rule":
+        from jenny.agent.tools.note import add_rule
+
+        return add_rule(text, fact)
+    if kind == "memory_entry":
+        from jenny.agent.tools.memory_entries import add_entry, replace_entry
+
+        if op.get("action") == "replace":
+            new_text, why = replace_entry(text, str(op.get("replaces") or ""), fact)
+            return None if why else new_text
+        new_text, why = add_entry(text, fact)
+        if why.startswith("already present"):
+            return text
+        return None if why else new_text
+    return None
 
 
 def _current_journal_key() -> tuple[str | None, str | None]:

@@ -1253,6 +1253,12 @@ class MemoryEntryTool(Tool):
         if self._entry_archiver is not None:
             self._entry_archiver(path, text)
         self._file_states.record_write_attempt()
+        # Il «prima» per l'annulla di chi sta scrivendo (``agent.write_journal``):
+        # da quando una voce si scrive anche nel turno (``tools/note.py``), «Torna
+        # a prima» deve poterla togliere. Senza registro legato non fa niente.
+        from jenny.security.subagent_policy import journal_touch
+
+        journal_touch(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         # Stesso ``atomic_write`` dei cursori di Dream: su Android il processo
         # può morire in qualsiasi momento, e questi file non hanno un formato che

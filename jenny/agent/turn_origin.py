@@ -1,0 +1,108 @@
+"""Chi ha aperto il turno: l'utente con un messaggio, o il sistema.
+
+La risposta la usano gli strumenti che scrivono (``tools/note.py``): solo in un
+turno dell'utente una riga può essere «detta da te», e solo le sue parole — di
+questo turno e dello scambio appena prima — nominano un quaderno in cui scrivere.
+Sta in un modulo suo perché è una funzione pura dei metadati del turno, e così
+si prova senza un loop.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from jenny.agent.tools.context import INTERNAL_ORIGIN, USER_ORIGIN, TurnFacts
+from jenny.cron.session_turns import is_cron_turn
+from jenny.plan.meta import PLAN_ID_META
+from jenny.session.history_meta import INJECTED_EVENT_META
+from jenny.session.keys import session_kind
+from jenny.utils.helpers import content_text
+
+# Il canale dei turni che il sistema apre da sé (il rientro di un aiutante, un
+# annuncio): l'origine vera sta nel ``chat_id``.
+_SYSTEM_CHANNEL = "system"
+
+# Quanto dello scambio precedente si tiene: basta a ritrovare un nome, non a
+# rimettere in gioco una conversazione.
+_BEFORE_MAX_CHARS = 2000
+
+
+def opened_by_user(
+    *,
+    user_text: str | None,
+    channel: str,
+    session_key: str | None,
+    metadata: Mapping[str, Any] | None,
+    ephemeral: bool = False,
+    peer_act: Any = None,
+) -> bool:
+    """Vero se il turno nasce da un messaggio dell'utente in una sua conversazione.
+
+    Falso per tutto ciò che il sistema apre da sé, anche dentro la chat
+    dell'utente: un promemoria che scatta, il passo di un piano, il rientro di
+    un aiutante, un turno chiesto da un'altra Jenny, un passaggio interno.
+    """
+    meta = metadata or {}
+    return bool(
+        user_text is not None
+        and not ephemeral
+        and channel != _SYSTEM_CHANNEL
+        and session_kind(session_key or "") in ("personal", "project")
+        and not is_cron_turn(meta)
+        and not meta.get(INJECTED_EVENT_META)
+        and not meta.get(PLAN_ID_META)
+        and peer_act is None
+    )
+
+
+def exchange_before(
+    messages: Sequence[Mapping[str, Any]] | None, current: str | None
+) -> tuple[str, ...]:
+    """L'ultimo messaggio dell'utente prima di questo e la risposta che ha avuto.
+
+    Serve a un «sì, mettilo lì»: il quaderno l'ha nominato la proposta, non la
+    risposta. Solo le righe scritte davvero: un rientro di aiutante o il passo di
+    un piano hanno ruolo ``user`` ma non sono parole dell'utente.
+    """
+    if not messages:
+        return ()
+    rows = list(messages)
+    # Il messaggio di questo turno può essere già in storia (salvato in anticipo).
+    if rows and rows[-1].get("role") == "user" and current is not None:
+        if content_text(rows[-1].get("content")).strip() == current.strip():
+            rows.pop()
+    reply = ""
+    asked = ""
+    for row in reversed(rows):
+        role = row.get("role")
+        if not reply:
+            if role == "assistant":
+                reply = content_text(row.get("content")).strip()
+            continue
+        if role == "user" and not row.get(INJECTED_EVENT_META):
+            asked = content_text(row.get("content")).strip()
+            break
+    return tuple(text[-_BEFORE_MAX_CHARS:] for text in (asked, reply) if text)
+
+
+def turn_facts_for(
+    *,
+    user_text: str | None,
+    channel: str,
+    session_key: str | None,
+    metadata: Mapping[str, Any] | None,
+    history: Sequence[Mapping[str, Any]] | None = None,
+    ephemeral: bool = False,
+    peer_act: Any = None,
+) -> TurnFacts:
+    if not opened_by_user(
+        user_text=user_text, channel=channel, session_key=session_key,
+        metadata=metadata, ephemeral=ephemeral, peer_act=peer_act,
+    ):
+        return TurnFacts(origin=INTERNAL_ORIGIN)
+    return TurnFacts(
+        origin=USER_ORIGIN,
+        user_texts=[user_text] if user_text else [],
+        before=exchange_before(history, user_text),
+    )

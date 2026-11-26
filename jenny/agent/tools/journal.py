@@ -330,13 +330,7 @@ class JournalAppendTool(Tool):
         return roots[notebook], ""
 
     def _notebooks(self) -> dict[str, Path]:
-        from jenny.config.paths import get_wikis_path
-        from jenny.utils.wiki_paths import discover_wiki_roots
-
-        workspace = Path(getattr(self._memory, "workspace", "") or ".")
-        with suppress(OSError):
-            return discover_wiki_roots(get_wikis_path(workspace))
-        return {}
+        return notebook_roots(Path(getattr(self._memory, "workspace", "") or "."))
 
     async def _personal(self, fact: str, attribution: str) -> str:
         """Una riga del diario personale: un fatto che non e' di nessun quaderno."""
@@ -431,6 +425,16 @@ class JournalAppendTool(Tool):
             logger.warning("journal_append: diary mirror failed: {}", exc)
 
 
+def notebook_roots(workspace: Path) -> dict[str, Path]:
+    """I quaderni che ci sono: ``{nome: cartella}``. Vuoto se non si leggono."""
+    from jenny.config.paths import get_wikis_path
+    from jenny.utils.wiki_paths import discover_wiki_roots
+
+    with suppress(OSError):
+        return discover_wiki_roots(get_wikis_path(workspace))
+    return {}
+
+
 def append_journal_entry(page: Path, day: date, entry: str) -> int:
     """Appende *entry* (una riga già formata) alla pagina di diario *page*.
 
@@ -492,7 +496,6 @@ class SuggestNotebookTool(Tool):
 
     def __init__(self, memory_store: Any = None) -> None:
         self._memory = memory_store
-        self._lookup = JournalAppendTool(memory_store=memory_store)
 
     @classmethod
     def enabled(cls, ctx: Any) -> bool:
@@ -512,7 +515,7 @@ class SuggestNotebookTool(Tool):
             "Offer to continue in one of the user's notebooks: a button to open it appears "
             "under your reply, and the user decides. Use it only when the conversation has "
             "become work on that notebook's subject — several exchanges, pages or a board to "
-            "write — never for a passing fact (file that with journal_append). Offer it once: "
+            "write — never for a passing fact (keep that with note). Offer it once: "
             "if the user stays here, go on here. Personal chat in the app only."
         )
 
@@ -527,7 +530,7 @@ class SuggestNotebookTool(Tool):
                     "go on in this conversation.")
         if current_subagent_policy() is not None:
             return "A subagent cannot move the user's conversation. Nothing was offered."
-        roots = self._lookup._notebooks()
+        roots = notebook_roots(Path(getattr(self._memory, "workspace", "") or "."))
         if name not in roots:
             known = ", ".join(sorted(roots)) or "none"
             return f"No notebook named '{name}' (existing: {known}). Nothing was offered."
@@ -551,4 +554,7 @@ class SuggestNotebookTool(Tool):
         )
 
 
-TOOLS = [JournalAppendTool, SuggestNotebookTool]
+# ``JournalAppendTool`` non è più nella lista: l'agente e gli aiutanti tengono le
+# cose con ``note`` (``tools/note.py``), che ne porta anche il nome vecchio. La
+# classe resta finché la monta, a mano, chi costruisce una cassetta sua.
+TOOLS = [SuggestNotebookTool]

@@ -349,11 +349,18 @@ def test_it_is_registered_in_the_loader() -> None:
     from jenny.agent.tools import loader
 
     src = Path(loader.__file__).read_text(encoding="utf-8")
-    assert '"journal",' in src
+    assert '"journal",' in src and '"note",' in src
 
     from jenny.agent.tools.journal import TOOLS, SuggestNotebookTool
+    from jenny.agent.tools.note import TOOLS as NOTE_TOOLS
+    from jenny.agent.tools.note import NoteTool
 
-    assert TOOLS == [JournalAppendTool, SuggestNotebookTool]
+    # Dal 26/11/2026 chi tiene una cosa usa ``note``: ``journal_append`` resta un
+    # nome che ``note`` accetta, e una classe che monta a mano chi ha una
+    # cassetta sua.
+    assert TOOLS == [SuggestNotebookTool]
+    assert NOTE_TOOLS == [NoteTool]
+    assert "journal_append" in NoteTool.aliases
 
 
 # ── L'attribuzione: di chi è il fatto che la riga registra ───────────────────

@@ -217,14 +217,14 @@ class TestShape:
 
 
 def test_the_drawers_rule_comes_with_the_tool_that_files(tmp_path):
-    """Dire «archivia con journal_append» a chi non ce l'ha e' un invito a sbagliare."""
+    """Dire «tienilo con note» a chi non ce l'ha e' un invito a sbagliare."""
     from jenny.agent.context import _WIKIS_BLOCK_DRAWERS
 
     workspace = _workspace(tmp_path)
     _wiki(workspace, "camper", summary="Il camper: manutenzione e viaggi")
     builder = ContextBuilder(workspace)
     with_tool = builder.build_system_prompt(session_key="unified:default",
-                                            available_tools=["journal_append", "read_file"])
+                                            available_tools=["note", "read_file"])
     without = builder.build_system_prompt(session_key="unified:default",
                                           available_tools=["read_file"])
     assert _WIKIS_BLOCK_DRAWERS in with_tool

@@ -101,7 +101,7 @@ _WIKIS_BLOCK_LEAD = (
 _WIKIS_BLOCK_DRAWERS = (
     "These notebooks are your drawers. When the user tells you something that will still be "
     "true next week and belongs to one of them — a fact, a decision, a date, something done — "
-    "file it with `journal_append` and `notebook=<name>` before answering, one line per fact; "
+    "keep it with `note` and `notebook=<name>` before answering, one line per fact; "
     "the user does not have to open the notebook. When they ask you to find something out "
     "about one of these subjects (\"informati su…\", \"look into…\"), what you answer goes "
     "into that notebook too, in a line or two with where it comes from — also when you answer "
@@ -112,7 +112,7 @@ _WIKIS_BLOCK_DRAWERS = (
     "while talking about one. Only if two notebooks could fit, use the likelier and say which "
     "in half a sentence. Never create a notebook: when a subject with no notebook keeps coming "
     "back on different days, ask whether to open one; until then, an event worth dating can "
-    "go to your own diary (`journal_append` without `notebook`)."
+    "stay here (`note` without `notebook`)."
 )
 
 # «Ci spostiamo?»: quando proporre di passare in un quaderno. Solo con il tool.
@@ -881,7 +881,7 @@ class ContextBuilder:
         # invito a sbagliare. Il template non nomina l'elenco in nessun punto,
         # quindi togliergliela non lascia una promessa scoperta (T6.12).
         if not (is_project or is_gardener):
-            wikis_block = self._get_wikis_context(drawers=has("journal_append"),
+            wikis_block = self._get_wikis_context(drawers=has("note"),
                                                   move=has("suggest_notebook"))
             if wikis_block:
                 memory_sections.append(wikis_block)

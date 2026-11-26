@@ -401,11 +401,11 @@ def test_the_gesture_is_a_tool_call_and_not_a_file_instruction(tmp_path) -> None
     Il collaudo del 22/08: ``orchestrator_mode`` toglie la scrittura all'agente
     principale, quindi «appendi una riga» si traduceva in uno spawn di subagent —
     una corsa intera per una riga, a ogni turno con un fatto dentro.
-    ``journal_append`` (T2.5) la rende una chiamata, e il prompt deve nominarla
+    ``note`` (``journal_append`` fino al 26/11/2026) la rende una chiamata, e il prompt deve nominarla
     con il nome che il registry le dà. Le due frasi che *spiegano* perché non è
     uno spawn stanno in ``_PROJECT_MD_RULES``.
     """
-    assert "journal_append" in _project_prompt(tmp_path)
+    assert "`note`" in _project_prompt(tmp_path)
 
 
 def test_it_does_not_ask_permission_to_write(tmp_path) -> None:
@@ -491,7 +491,7 @@ def test_the_orchestrator_block_names_the_one_write_it_may_do() -> None:
     """Misurato sul telefono il 22/08, e per la terza volta in un giorno ha deciso
     **la posizione**: ``agent/orchestrator.md`` si rende *dopo*
     ``agent/project.md``, e dice a chiare lettere «non puoi scrivere file» e
-    «delega la scrittura di file». Con `journal_append` nei 22 tool registrati e
+    «delega la scrittura di file». Con `note` fra i tool registrati e
     l'istruzione di usarlo scritta più su, l'agente ha comunque spawnato un
     subagent — che è la prosa più in basso che vince, non un capriccio.
 
@@ -501,7 +501,7 @@ def test_the_orchestrator_block_names_the_one_write_it_may_do() -> None:
     riscriverle altrove.
     """
     text = (SRC / "templates" / "agent" / "orchestrator.md").read_text(encoding="utf-8")
-    assert "journal_append" in text
+    assert "`note`" in text
     # E la regola generale resta: l'eccezione è una riga, non una porta aperta.
     assert "still a spawn" in text
 

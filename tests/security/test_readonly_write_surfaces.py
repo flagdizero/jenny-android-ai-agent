@@ -163,6 +163,10 @@ _ASKS_FOR_ITSELF = {
     "agent/tools/journal.py": (
         "appende al diario del progetto: non passa dai tool file, ha il suo gate"
     ),
+    "agent/tools/note.py": (
+        "una riga nel diario, in fondo a una pagina, in USER.md o nell'AGENTS.md del posto: "
+        "destinazioni che sceglie il codice, non un percorso; ha il suo gate"
+    ),
     "agent/tools/app_tool.py": (
         "scrive il codice delle app in apps/.drafts, che i tool file non possono "
         "scrivere, e le pose sulla bacheca: ha il suo gate"
@@ -202,6 +206,10 @@ _OUT_OF_SCOPE = {
         "`for_write` che rifiuta prima del confine di path)"
     ),
     "agent/tools/apply_patch.py": "passa da `_resolve_write` dei tool file",
+    "agent/tools/place_files.py": (
+        "la scrittura di una pagina indicata per nome, per `note` e `page`: chi la chiama "
+        "ha già chiesto `current_turn_is_readonly` prima di decidere dove scrivere"
+    ),
     "agent/tools/memory_entries.py": (
         "non è registrato fra i tool (nessun TOOLS): ci scrive solo Dream, "
         "che è una sessione interna e non ha un messaggio da cui leggere il flag"
@@ -497,6 +505,20 @@ async def _probe_journal(root: Path, readonly: bool) -> str:
     return out
 
 
+async def _probe_note(root: Path, readonly: bool) -> str:
+    from jenny.agent.tools.note import NoteTool
+
+    project = root / "wikis" / "viaggio"
+    (project / "wiki").mkdir(parents=True)
+    (project / "wiki" / "tappe.md").write_text("# Tappe\n", encoding="utf-8")
+    with _turn(project, readonly):
+        out = await NoteTool(workspace=root).execute(text="un fatto", page="Tappe")
+    if readonly:
+        assert not (project / "raw" / "journal").exists(), "niente diario in sola lettura"
+        assert (project / "wiki" / "tappe.md").read_text(encoding="utf-8") == "# Tappe\n"
+    return out
+
+
 async def _probe_app_tool(root: Path, readonly: bool) -> str:
     import json
     from unittest.mock import patch
@@ -598,6 +620,7 @@ _PROBES: dict[str, Probe] = {
     "agent/tools/cron.py": _probe_cron,
     "agent/tools/app_update.py": _probe_app_update,
     "agent/tools/journal.py": _probe_journal,
+    "agent/tools/note.py": _probe_note,
     "agent/tools/app_tool.py": _probe_app_tool,
     "agent/tools/board.py": _probe_board,
     "agent/tools/notebook.py": _probe_notebook,

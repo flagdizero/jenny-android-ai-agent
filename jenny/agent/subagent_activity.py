@@ -741,8 +741,14 @@ def _start_journal_append(args: Mapping[str, Any]) -> str:
 
 def _end_journal_append(args: Mapping[str, Any], outcome: _Outcome) -> str:
     head = outcome.head
-    if head.startswith("Appended to"):
-        return "noted in the journal"
+    # «Appended to» è la risposta di ``journal_append``, che resta nei lavori già
+    # registrati; ``note`` risponde «Noted…», «Corrected…», «Kept as a rule…».
+    if head.startswith(("Appended to", "Noted", "Corrected", "Kept as a rule")):
+        return "noted"
+    if head.startswith("Saved as a draft"):
+        return "saved as a draft to approve"
+    if head.startswith(("Already known", "That rule is already there")):
+        return "already noted"
     if "not one" in head or "No journal here" in head:
         return "no project to note it in"
     if "read-only" in head.lower():
@@ -1179,6 +1185,7 @@ _FORMATTERS: dict[str, tuple[_StartFn, _EndFn]] = {
     "list_dir": (_start_list_dir, _end_list_dir),
     "apply_patch": (_start_apply_patch, _end_apply_patch),
     "journal_append": (_start_journal_append, _end_journal_append),
+    "note": (_start_journal_append, _end_journal_append),
     "app": (_start_app, _end_app),
     "board": (_start_board, _end_board),
     "notebook": (_start_notebook, _end_notebook),

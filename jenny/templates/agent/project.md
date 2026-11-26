@@ -35,16 +35,16 @@ What the user tells you is material, like a document. **If it will still be true
 write it down before you answer**: a constraint, a decision, a preference, a name, a date. Not
 moods, courtesies or the thread of the talk.
 
-- **One `journal_append` call per fact**, not per turn. Nothing else: no page to create,
-  no folder to choose, no subagent to spawn.
+- **One `note` call per fact**, not per turn. Name the `page` it belongs on when one fits.
+  Nothing else: no page to create, no folder to choose, no subagent to spawn.
 - **Split by thing, not by punctuation.** One message often carries several facts: one line for
   each thing that could become a page of its own. A clause that names nothing (*because it is
   cheaper*) is not a fact; a clause that **names a thing is a thing** — *we stop in Turin because
   the supplier is there* is two lines, the stop and the supplier. Two facts fused in one line cost
   a later pass a second line saying almost the same thing. Splitting it here costs nothing.
-- **Only this project's facts.** Something about the person — their health, their family, what
-  they own — stays out of this journal: if it would still matter after the project were deleted,
-  it is not this project's.
+- **Only this project's facts here.** Something about the person — their health, their family,
+  what they own — is `note about="user"`: if it would still matter after the project were
+  deleted, it is not this project's.
 - **`attribution`**: `said` when the user stated it, `inferred` when you concluded it — including
   when they only picked or rejected one of your options. Only a `said` line can become a decided
   page.

@@ -34,6 +34,7 @@ from jenny.agent.tools.context import (
     RequestContext,
     bind_request_context,
     bind_turn_id,
+    current_turn_facts,
     current_turn_id,
     reset_request_context,
     reset_turn_id,
@@ -1707,6 +1708,9 @@ class AgentLoop(
                         note_turn_taint(taint)
                 else:
                     message[MID_TURN_META] = True
+                    # Scritto dall'utente a turno in corso: sono parole sue.
+                    if isinstance(content, str):
+                        current_turn_facts().add_user_text(content)
                 return message
 
             items: list[dict[str, Any]] = []

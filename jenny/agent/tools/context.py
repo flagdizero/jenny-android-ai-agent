@@ -90,6 +90,74 @@ def current_turn_id() -> str | None:
     return _CURRENT_TURN_ID.get()
 
 
+# ── Chi ha aperto il turno, e con quali parole ───────────────────────────────
+#
+# Due domande che uno strumento di scrittura deve poter fare e che il contesto
+# della richiesta non sa dire: «questo turno l'ha aperto l'utente?» e «l'utente
+# l'ha scritto lui?». Senza, «detto da te» era una dichiarazione del modello
+# (``journal_append attribution=said``), e il 24/08 ha certificato come scelta
+# dell'utente l'opzione di una domanda di Jenny. Qui la risposta è del codice.
+
+USER_ORIGIN = "user"
+INTERNAL_ORIGIN = "internal"
+
+
+@dataclass
+class TurnFacts:
+    """L'origine del turno in corso e le parole dell'utente che contiene.
+
+    ``origin`` è ``"user"`` solo per un turno aperto da un messaggio
+    dell'utente in una sua conversazione; un promemoria che scatta, il passo di
+    un piano, il rientro di un aiutante, Dream sono ``"internal"``. ``user_texts``
+    sono il messaggio che ha aperto il turno e quelli arrivati mentre girava;
+    ``before`` è lo scambio appena precedente (l'ultimo messaggio dell'utente e
+    la risposta), per un «sì, mettilo lì» che risponde a una proposta.
+    """
+
+    origin: str = INTERNAL_ORIGIN
+    user_texts: list[str] = field(default_factory=list)
+    before: tuple[str, ...] = ()
+
+    @property
+    def by_user(self) -> bool:
+        return self.origin == USER_ORIGIN
+
+    def add_user_text(self, text: str) -> None:
+        if text and self.by_user:
+            self.user_texts.append(text)
+
+    def said(self) -> str:
+        """Le parole dell'utente in questo turno, in un testo solo."""
+        return "\n".join(self.user_texts)
+
+    def exchange(self) -> str:
+        """Le parole di questo turno e dello scambio appena precedente."""
+        return "\n".join((*self.before, *self.user_texts))
+
+
+_CURRENT_TURN_FACTS: ContextVar[TurnFacts | None] = ContextVar(
+    "jenny_tool_turn_facts",
+    default=None,
+)
+
+
+def bind_turn_facts(facts: TurnFacts) -> Token[TurnFacts | None]:
+    return _CURRENT_TURN_FACTS.set(facts)
+
+
+def reset_turn_facts(token: Token[TurnFacts | None]) -> None:
+    _CURRENT_TURN_FACTS.reset(token)
+
+
+def current_turn_facts() -> TurnFacts:
+    """I fatti del turno in corso. Fuori da un turno: origine interna, nessuna parola.
+
+    Il default è il lato prudente: chi non sa di chi è il turno non può
+    scrivere «detto da te».
+    """
+    return _CURRENT_TURN_FACTS.get() or TurnFacts()
+
+
 @dataclass
 class ToolContext:
     config: Any

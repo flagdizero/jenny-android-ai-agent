@@ -550,6 +550,8 @@ class MemoryStore:
         about: str | None = None,
         ref: str | None = None,
         untrusted: bool = False,
+        page: str | None = None,
+        turn: str | None = None,
     ) -> int:
         """Append *entry* to history.jsonl and return its auto-incrementing cursor.
 
@@ -620,6 +622,11 @@ class MemoryStore:
         Senza ``kind`` la voce e' una nota del consolidatore, come tutte quelle
         gia' su disco. Come ``prompt_visible``, ogni chiave si scrive solo quando
         dice qualcosa.
+
+        **Le note** (``tools/note.py``, dal 26/11/2026) aggiungono ``page`` — la
+        pagina in fondo a cui la riga e' stata scritta, relativa al quaderno — e
+        ``turn``, il turno che l'ha scritta: «Torna a prima» di quel turno ritira
+        anche la riga, e chi riscrive le pagine alla chiusura sa dove andava.
         """
         limit = max_chars if max_chars is not None else _HISTORY_ENTRY_HARD_CAP
         ts = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -656,7 +663,8 @@ class MemoryStore:
             # sempre comportate le voci gia' su disco.
             if not prompt_visible:
                 record["prompt_visible"] = False
-            for key, value in (("kind", kind), ("about", about), ("ref", ref)):
+            for key, value in (("kind", kind), ("about", about), ("ref", ref),
+                               ("page", page), ("turn", turn)):
                 if value:
                     record[key] = value
             if untrusted:

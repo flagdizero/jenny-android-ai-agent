@@ -88,8 +88,8 @@ const HISTORY_PAGE_SIZE = 50;
    li' e' un messaggio come gli altri. */
 const THREAD_NODES = ':scope > .home-msg, :scope > .home-msg-work, :scope > .home-boundary, :scope > .home-note';
 
-/** Quel che un turno ha messo nei cassetti: le chiamate a `journal_append` con un
- *  quaderno, riuscite. Gli eventi arrivano due volte (inizio e fine) e la storia
+/** Quel che un turno ha messo nei cassetti: le chiamate a `note` con un quaderno
+ *  (`journal_append` nelle conversazioni di prima del 26/11/2026), riuscite. Gli eventi arrivano due volte (inizio e fine) e la storia
  *  li fonde per `call_id`: conta la fine, e solo se il tool ha scritto davvero —
  *  un rifiuto («No notebook named…») non e' un'annotazione.
  *  @param {any[]} events  `tool_events` dal vivo o `toolEvents` della storia */
@@ -97,10 +97,11 @@ export function journalNotes(events) {
   const out = [];
   const seen = new Set();
   for (const ev of Array.isArray(events) ? events : []) {
-    if (!ev || ev.name !== 'journal_append' || ev.phase !== 'end') continue;
+    if (!ev || (ev.name !== 'note' && ev.name !== 'journal_append') || ev.phase !== 'end') continue;
     const args = ev.arguments || {};
     const notebook = typeof args.notebook === 'string' ? args.notebook.trim() : '';
-    if (!notebook || !String(ev.result || '').startsWith('Appended to')) continue;
+    const result = String(ev.result || '');
+    if (!notebook || !(result.startsWith('Noted in') || result.startsWith('Appended to'))) continue;
     const key = ev.call_id || `${notebook}\u0000${args.text}`;
     if (seen.has(key)) continue;
     seen.add(key);

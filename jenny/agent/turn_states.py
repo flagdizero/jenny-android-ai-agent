@@ -16,8 +16,10 @@ from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
+from jenny.agent.tools.context import bind_turn_facts, reset_turn_facts
 from jenny.agent.tools.message import MessageTool
 from jenny.agent.tools.nothing_to_report import NothingToReportTool
+from jenny.agent.turn_origin import turn_facts_for
 from jenny.agent.turn_persistence import prepare_save_boundary, record_sent_content
 from jenny.agent.turn_types import TurnState
 from jenny.bus.events import WEBSOCKET_CHANNEL
@@ -400,23 +402,41 @@ class StateHandlersMixin:
             "running",
             started_at=ctx.visible_run_started_at,
         )
-        result = await self._run_agent_loop(
-            ctx.initial_messages,
-            on_progress=ctx.on_progress,
-            on_stream=ctx.on_stream,
-            on_stream_end=ctx.on_stream_end,
-            on_retry_wait=ctx.on_retry_wait,
-            session=ctx.session,
+        # Chi ha aperto il turno e con quali parole (``agent.turn_origin``): lo
+        # chiedono gli strumenti che scrivono. Legato qui e non nel giro del
+        # modello, perché solo questa strada parte da un messaggio dell'utente: i
+        # turni che il sistema apre da sé restano col default, che è «interno».
+        from jenny.peers import gate as peer_gate
+
+        facts_token = bind_turn_facts(turn_facts_for(
+            user_text=ctx.msg.content if isinstance(ctx.msg.content, str) else None,
             channel=ctx.msg.channel,
-            chat_id=ctx.msg.chat_id,
-            message_id=ctx.msg.metadata.get("message_id"),
-            metadata=ctx.msg.metadata,
             session_key=ctx.session_key,
-            pending_queue=ctx.pending_queue,
+            metadata=ctx.msg.metadata,
+            history=getattr(ctx.session, "messages", None),
             ephemeral=ctx.ephemeral,
-            tools=ctx.tools,
-            turn_token=ctx.turn_token,
-        )
+            peer_act=peer_gate.act_of(ctx.msg.metadata),
+        ))
+        try:
+            result = await self._run_agent_loop(
+                ctx.initial_messages,
+                on_progress=ctx.on_progress,
+                on_stream=ctx.on_stream,
+                on_stream_end=ctx.on_stream_end,
+                on_retry_wait=ctx.on_retry_wait,
+                session=ctx.session,
+                channel=ctx.msg.channel,
+                chat_id=ctx.msg.chat_id,
+                message_id=ctx.msg.metadata.get("message_id"),
+                metadata=ctx.msg.metadata,
+                session_key=ctx.session_key,
+                pending_queue=ctx.pending_queue,
+                ephemeral=ctx.ephemeral,
+                tools=ctx.tools,
+                turn_token=ctx.turn_token,
+            )
+        finally:
+            reset_turn_facts(facts_token)
         final_content, tools_used, all_msgs, stop_reason, had_injections = result
         ctx.final_content = final_content
         ctx.tools_used = tools_used

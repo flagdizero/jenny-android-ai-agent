@@ -181,6 +181,13 @@ class Tool(ABC):
 
     _scopes: set[str] = {"core"}
 
+    # Nomi con cui questo strumento si lasciava chiamare prima. Non stanno nella
+    # lista che il modello riceve: servono a un registro per portare qui una
+    # chiamata fatta col nome vecchio (una cronologia lunga lo insegna ancora)
+    # invece di rispondere «non esiste». Un registro che ha uno strumento vero
+    # con quel nome lo preferisce.
+    aliases: tuple[str, ...] = ()
+
     @classmethod
     def enabled(cls, ctx: ToolContext) -> bool:
         return True
