@@ -6,7 +6,7 @@ import os
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -25,6 +25,7 @@ from jenny.session.keys import (
     project_name,
     project_session_key,
 )
+from jenny.session.places import Place, main_place, notebook_place, place_of_path
 from jenny.utils.errors import StatusError
 from jenny.utils.path import safe_expanduser
 from jenny.utils.wiki_paths import notebook_dir
@@ -102,6 +103,12 @@ class WorkspaceScope:
     # messaggio dell'utente; le sessioni interne (cron, Dream) non ne
     # hanno uno, e un default a ``False`` le spegnerebbe tutte in silenzio.
     writable: bool = True
+    # Il posto del turno (``session.places``): la chat principale o un quaderno.
+    # Lo mette il risolutore, che conosce la radice dell'installazione; uno scope
+    # ricostruito da un percorso (il record di un aiutante riletto dal disco) non
+    # lo porta, e :func:`current_place` lo ricava dalla cartella. Fuori dal
+    # confronto: due scope sulla stessa cartella restano lo stesso scope.
+    place: Place | None = field(default=None, compare=False)
 
     @property
     def project_name(self) -> str:
@@ -221,10 +228,22 @@ class WorkspaceScopeResolver:
         return self.default().sandbox_status
 
     def default(self) -> WorkspaceScope:
-        return default_workspace_scope(
+        scope = default_workspace_scope(
             self.default_workspace,
             self.default_restrict_to_workspace,
         )
+        return replace(scope, place=main_place(safe_expanduser(self.default_workspace)))
+
+    def _placed(self, scope: WorkspaceScope) -> WorkspaceScope:
+        """*scope* col posto a cui appartiene la sua cartella, se ne ha uno."""
+        if scope.place is not None:
+            return scope
+        place = place_of_path(
+            safe_expanduser(self.default_workspace),
+            scope.project_path,
+            wikis_dir=self.projects_subdir,
+        )
+        return scope if place is None else replace(scope, place=place)
 
     def for_message(
         self,
@@ -264,12 +283,12 @@ class WorkspaceScopeResolver:
             # Il turno di un cron del quaderno: lo stesso recinto della sua chat.
             scope = self.for_project(project_session_key(notebook))
         else:
-            scope = resolve_effective_workspace_scope(
+            scope = self._placed(resolve_effective_workspace_scope(
                 message_metadata=message_metadata,
                 session_metadata=session_metadata,
                 default_workspace=self.default_workspace,
                 default_restrict_to_workspace=self.default_restrict_to_workspace,
-            )
+            ))
         # La sola lettura si applica **dopo**, a qualunque scope sia uscito.
         # Dentro un progetto il ramo sopra torna prima di guardare i metadati —
         # e' la decisione del 21/08, la cartella si deduce dalla chiave — quindi
@@ -309,7 +328,10 @@ class WorkspaceScopeResolver:
                 session_key,
                 project,
             )
-        return build_workspace_scope(project, "restricted")
+        place = notebook_place(
+            safe_expanduser(self.default_workspace), name, wikis_dir=self.projects_subdir
+        )
+        return replace(build_workspace_scope(project, "restricted"), place=place)
 
 
 def readonly_from_metadata(message_metadata: Any) -> bool:
@@ -600,6 +622,28 @@ def current_write_root(default: Path) -> Path:
     """
     scope = current_workspace_scope()
     return scope.write_root() if scope is not None else default
+
+
+def current_place() -> Place | None:
+    """Il posto del turno in corso: la chat principale, un quaderno, o ``None``.
+
+    **È la risposta a «dove sono»** per chi gira dentro un turno: uno strumento,
+    il prompt, un aiutante (che eredita lo scope di chi lo lancia). ``None`` solo
+    senza uno scope legato — lavoro interno senza posto, test — o con uno scope
+    su una cartella fuori dal workspace.
+    """
+    scope = current_workspace_scope()
+    if scope is None:
+        return None
+    if scope.place is not None:
+        return scope.place
+    from jenny.config.paths import get_workspace_path
+
+    try:
+        workspace = get_workspace_path()
+    except RuntimeError:
+        return None
+    return place_of_path(workspace, scope.project_path)
 
 
 def current_notebook_root() -> Path | None:

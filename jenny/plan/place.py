@@ -25,10 +25,13 @@ from jenny.board.model import BOARD_DIR
 from jenny.bus.events import WEBUI_DEFAULT_CHAT_ID
 from jenny.config.paths import DEFAULT_WIKIS_DIR
 from jenny.session.keys import UNIFIED_SESSION_KEY, is_project_session_key, project_name
+from jenny.session.places import MAIN_ID, NOTEBOOK_ID_PREFIX
 from jenny.utils.wiki_paths import JOURNAL_DIRNAME
 
-PERSONAL = "personal"
-NOTEBOOK_PREFIX = "nb:"
+# Gli stessi id dei posti (``session/places.py``): stanno scritti nelle righe dei
+# piani, e un piano gira nel posto che porta quel nome.
+PERSONAL = MAIN_ID
+NOTEBOOK_PREFIX = NOTEBOOK_ID_PREFIX
 
 # ── Gruppi ───────────────────────────────────────────────────────────────────
 #
