@@ -880,11 +880,11 @@ class AgentLoop(
         token su 29,8k sul telefono di prova; il tocco sulla mascotte o una
         risposta da Telegram, ~70%). Quindi:
 
-        - fuori dalla lista resta solo quel che dipende dalla **chat**:
-          ``recall_history`` nei quaderni (rifiuta), ``notebook`` fuori da un
-          quaderno, ``screen`` e ``suggest_notebook`` fuori dalla chat personale,
-          i tool del piano dove non si pianifica, ``nothing_to_report`` fuori
-          dai giri silenziosi;
+        - fuori dalla lista resta solo quel che dipende dal **tipo di sessione**,
+          mai dal posto (dal 26/11/2026: stessi strumenti nella chat principale
+          e in un quaderno): i tool del piano dove non si pianifica,
+          ``nothing_to_report`` fuori dai giri silenziosi, lo schermo, le altre
+          Jenny e le mani sul telefono fuori da una conversazione dell'utente;
         - quel che dipende dal **turno** resta nella lista e risponde col motivo:
           ``screen`` senza un tocco sulla mascotte e ``suggest_notebook`` fuori
           dall'app lo fanno da se'; i tool del piano e quelli che la
@@ -909,13 +909,9 @@ class AgentLoop(
             session_key.startswith(CRON_SESSION_PREFIX)
             and not session_key.startswith(NOTEBOOK_CRON_SESSION_PREFIX)
         )
-        root: Path | None = None
-        if in_project:
-            from jenny.utils.wiki_paths import is_wiki_root
-
-            root = self.workspace_scopes.for_message(msg, session.metadata).project_path
-            if root is not None and not is_wiki_root(root):
-                root = None
+        # Una conversazione dell'utente: la chat principale o quella di un
+        # quaderno. È il tipo di sessione, non il posto, a decidere cosa si elenca.
+        user_chat = personal or in_project
         # I tool del piano a lista: il proprio filtro, che legge lo stato del
         # piano una volta per turno (``loop_plan.py``).
         plan_verdict = self._plan_tool_filter(msg, session_key)
@@ -927,49 +923,39 @@ class AgentLoop(
             if name == "nothing_to_report":
                 return not silent
             # Lo schermo si legge solo nel turno nato da un tocco sulla
-            # mascotte (``runtime/screen.py``), che arriva nella chat personale:
-            # negli altri turni di quella chat il tool risponde che non c'e'
-            # niente da leggere.
+            # mascotte (``runtime/screen.py``): negli altri turni il tool
+            # risponde che non c'e' niente da leggere.
             if name == "screen":
-                return not personal
-            # «Ci spostiamo?» e' un tasto sotto la risposta nella chat personale;
-            # da Telegram o da una notifica il tool risponde che non si puo'.
+                return not user_chat
+            # «Ci spostiamo?» e' un tasto sotto la risposta: da Telegram o da
+            # una notifica il tool risponde che non si puo'.
             if name == "suggest_notebook":
-                return in_project or silent
-            # ``notebook`` lavora solo nella chat di un quaderno (fuori risponde
-            # «not from here»): ~2,9k caratteri di schema in ogni turno della
-            # chat personale, per uno strumento che li' non puo' servire. La
-            # stessa radice che il tool risolve (``NotebookReadTool._root``).
-            if name == "notebook":
-                return root is None
-            # Le altre Jenny: si chiede dalla chat personale (e dai suoi
-            # monitor), e solo quando ce n'e' una abbinata (cambia con un
-            # abbinamento, come una config). ``peer_attach`` vive solo nel turno
-            # di risposta, che ha la sua vista.
+                return silent
+            # Le altre Jenny: si chiede da una conversazione dell'utente (e dai
+            # monitor personali), e solo quando ce n'e' una abbinata (cambia con
+            # un abbinamento, come una config). ``peer_attach`` vive solo nel
+            # turno di risposta, che ha la sua vista.
             if name == "peer_ask":
-                return not (personal or personal_cron) or not self._peers_available()
-            # Passare la linea: solo dalla chat personale (non dai suoi
-            # promemoria: lo chiede l'utente, adesso). ``line_move`` serve a chi
-            # la linea la riceve, nella chat di sempre e in quelle dei quaderni;
-            # fuori da un turno arrivato da una linea risponde col motivo.
+                return not (user_chat or personal_cron) or not self._peers_available()
+            # Passare la linea: la linea appartiene alla chat principale
+            # (``peers/line.py``), e la chiede l'utente, adesso. ``line_move``
+            # serve a chi la linea la riceve; fuori da un turno arrivato da una
+            # linea risponde col motivo.
             if name == "peer_line":
                 return not personal or not self._peers_available()
             if name == "line_move":
-                return not (personal or in_project) or not self._peers_available()
+                return not user_chat or not self._peers_available()
             if name == "peer_attach":
                 return True
             if peer_act_session and name == "install_update":
                 return True
-            # Le mani sul telefono: dalla chat personale (app, mascotte,
-            # Telegram, notifica, orologio: è la stessa sessione), dai suoi
-            # promemoria e su richiesta di un'altra Jenny. In un quaderno no.
-            # Se in quel turno si possa davvero lo decide il consenso
-            # (``jenny.phone.consent``), che risponde col motivo.
+            # Le mani sul telefono: da una conversazione dell'utente, dai suoi
+            # promemoria e su richiesta di un'altra Jenny. Se in quel turno si
+            # possa davvero lo decide il consenso (``jenny.phone.consent``), che
+            # risponde col motivo.
             if name in ("phone_snapshot", "phone_do"):
-                return not (personal or personal_cron or peer_act_session)
-            if not in_project:
-                return False
-            return name == "recall_history"
+                return not (user_chat or personal_cron or peer_act_session)
+            return False
 
         def refused(name: str, _tool: Any) -> str | None:
             verdict = plan_verdict(name)

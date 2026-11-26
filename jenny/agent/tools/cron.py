@@ -49,6 +49,10 @@ _CRON_PARAMETERS = tool_parameters_schema(
         "The notebook this job belongs to, by name. In a notebook chat it defaults to that "
         "notebook; leave it empty in the personal chat for a personal job."
     ),
+    personal=BooleanSchema(
+        description="In a notebook chat: true for a reminder that is the user's own and not "
+                    "this notebook's (a dentist, a call). It rings in the main chat.",
+    ),
     card=StringSchema(
         "Only for a notebook job: the card (title or id) this job is about — it hangs from "
         "that card on the board. Leave it empty when the job concerns the whole notebook, "
@@ -391,7 +395,8 @@ class CronTool(Tool, ContextAware):
         # pianificazione personale Jenny deve poter vedere cosa è già programmato).
         if current_turn_is_readonly() and action != "list":
             return READONLY_TOOL_REFUSAL
-        notebook, root, err = self._target_notebook(kwargs.get("notebook"))
+        personal = kwargs.get("personal") is True and action == "add"
+        notebook, root, err = self._target_notebook(kwargs.get("notebook"), personal=personal)
         if err:
             return err
         if action == "list":
@@ -434,7 +439,8 @@ class CronTool(Tool, ContextAware):
             if why:
                 return "Error: `why` is a page of a notebook's wiki; it needs `notebook`."
             return self._add_personal_job(name, message, schedule, mode, condition=condition,
-                                          once=once, autonomous=autonomous)
+                                          once=once, autonomous=autonomous,
+                                          to_main=in_notebook_chat)
         return await self._add_notebook_job(notebook, root, kwargs.get("card"), name, message,
                                             schedule, mode, condition=condition, why=why,
                                             once=once, autonomous=autonomous)
@@ -507,31 +513,38 @@ class CronTool(Tool, ContextAware):
         return CronSchedule(kind="zone", lat=lat, lng=lng, radius_m=radius,
                             zone_name=str(zone.get("name") or "").strip(), until_ms=until)
 
-    def _target_notebook(self, requested: Any) -> tuple[str | None, Any, str | None]:
+    def _target_notebook(
+        self, requested: Any, *, personal: bool = False
+    ) -> tuple[str | None, Any, str | None]:
         """Il quaderno del job: ``(nome, cartella, errore)``; tutto ``None`` = personale.
 
-        Dalla chat di un quaderno la cartella è la radice scrivibile del turno
-        (``WorkspaceScope.write_root``): lo stesso confine di ogni altra scrittura,
-        e da lì non si programma per un altro quaderno. Dalla chat personale il
-        quaderno si cerca per nome.
+        Nella chat di un quaderno il job è di quel quaderno, se non si dice
+        altro; ma da lì si programma anche per un altro quaderno, per nome, e un
+        promemoria dell'utente (*personal*). Fino al 26/11/2026 da un quaderno si
+        poteva solo il suo: una sveglia per il dentista chiesta lì restava
+        attaccata al quaderno in cui si stava parlando.
         """
         from jenny.board.cron_link import notebook_root
-        from jenny.security.workspace_access import current_notebook_root
+        from jenny.security.workspace_access import current_place
 
+        # «Qui» dalla chiave della sessione, e non dal solo scope: una chat che
+        # porta il nome di un quaderno che non c'è non deve creare niente — né
+        # un job di quel quaderno, né uno personale al suo posto.
         session = self._session_key.get()
         here = project_name(session) if is_project_session_key(session) else None
+        if here is not None:
+            place = current_place()
+            mine = (place.root if place is not None and place.is_notebook
+                    and place.name == here and place.exists else notebook_root(here))
+            if mine is None:
+                return None, None, f"No notebook «{here}» behind this chat."
+        if personal:
+            return None, None, None
         name = str(requested or "").strip() or here
         if name is None:
             return None, None, None
-        if here is not None:
-            if name != here:
-                return None, None, (
-                    f"Not from here: this chat is the notebook «{here}». Ask in the personal "
-                    f"chat or in «{name}» for a job of that notebook.")
-            root = current_notebook_root()
-            if root is None:
-                return None, None, f"No notebook «{name}» behind this chat."
-            return name, root, None
+        if here is not None and name == here:
+            return name, mine, None
         root = notebook_root(name)
         if root is None:
             return None, None, f"No notebook «{name}»."
@@ -634,6 +647,7 @@ class CronTool(Tool, ContextAware):
         condition: Any = None,
         once: bool = False,
         autonomous: bool = False,
+        to_main: bool = False,
     ) -> str:
         if not message:
             return (
@@ -656,6 +670,14 @@ class CronTool(Tool, ContextAware):
             session_key = UNIFIED_SESSION_KEY
         origin_channel = self._origin_channel.get()
         origin_chat_id = self._origin_chat_id.get()
+        if to_main:
+            # Un promemoria dell'utente chiesto dalla chat di un quaderno: suona
+            # nella chat principale, non in quella in cui è stato chiesto.
+            from jenny.bus.events import WEBSOCKET_CHANNEL, WEBUI_DEFAULT_CHAT_ID
+            from jenny.session.keys import UNIFIED_SESSION_KEY
+
+            session_key = UNIFIED_SESSION_KEY
+            origin_channel, origin_chat_id = WEBSOCKET_CHANNEL, WEBUI_DEFAULT_CHAT_ID
         if not origin_channel or not origin_chat_id:
             return "Error: scheduled cron jobs must be created from a chat session"
         job_mode = (mode or _DEFAULT_JOB_MODE).strip() or _DEFAULT_JOB_MODE

@@ -653,10 +653,10 @@ async def test_suggesting_a_notebook_leaves_the_handoff_line(tmp_path) -> None:
     assert out.startswith("The user now sees a button")
     [row] = _history(tmp_path)
     assert row["about"] == "camper" and row["kind"] == "inferred"
-    assert row["content"].startswith("From the personal chat: Stavamo mettendo")
+    assert row["content"].startswith("From the main chat: Stavamo mettendo")
 
 
-async def test_no_offer_from_a_notebook_from_telegram_or_for_a_missing_one(tmp_path) -> None:
+async def test_no_offer_to_the_same_notebook_from_telegram_or_for_a_missing_one(tmp_path) -> None:
     from jenny.agent.memory import MemoryStore
     from jenny.agent.tools.context import (
         RequestContext,
@@ -670,7 +670,7 @@ async def test_no_offer_from_a_notebook_from_telegram_or_for_a_missing_one(tmp_p
     token = _bind(project)
     try:
         assert (await tool.execute(notebook="camper", context="x")).startswith(
-            "You are already in a notebook")
+            "You are already in that notebook")
     finally:
         reset_workspace_scope(token)
     request = bind_request_context(RequestContext(channel="telegram", chat_id="1",

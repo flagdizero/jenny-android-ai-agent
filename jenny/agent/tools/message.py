@@ -283,7 +283,10 @@ class MessageTool(Tool, ContextAware):
                     path = Path(p)
                 local = p if path.is_absolute() else str(workspace / path)
             else:
-                local = str(resolve_workspace_path(p, workspace, access.allowed_root))
+                # Un allegato è una lettura: il confine è l'installazione, come
+                # per ``read_file``, non la cartella del quaderno in cui si scrive.
+                # I percorsi relativi partono ancora dalla cartella del turno.
+                local = str(resolve_workspace_path(p, workspace, self._workspace))
             if self._is_config_file(Path(local)):
                 raise ValueError(
                     f"'{p}' is a gateway configuration file and cannot be sent as an attachment"

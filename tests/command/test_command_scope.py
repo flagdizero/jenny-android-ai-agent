@@ -46,19 +46,19 @@ def _spec(command: str):
 # ── La regola ───────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("command", ["/new", "/stop", "/status", "/history", "/help"])
+@pytest.mark.parametrize(
+    "command", ["/new", "/stop", "/status", "/history", "/help", "/model", "/skill"])
 def test_a_command_about_this_conversation_works_in_both(command: str) -> None:
     assert available(_spec(command), UNIFIED_SESSION_KEY)
     assert available(_spec(command), _PROJECT)
 
 
-@pytest.mark.parametrize("command", ["/dream", "/model", "/skill"])
+@pytest.mark.parametrize("command", ["/dream"])
 def test_a_command_about_the_person_or_the_install_stops_at_a_project(command: str) -> None:
-    """*Chi sei viaggia, dove altro lavori no*: la riga di confine dei prompt.
-
-    ``/dream`` consolida ``MEMORY.md``, che una sessione di progetto per
-    costruzione non alimenta; ``/model`` e
-    ``/skill`` sono stato dell'installazione.
+    """``/dream`` consolida la memoria personale, che una sessione di progetto
+    per costruzione non alimenta. ``/model`` e ``/skill`` — stato
+    dell'installazione — dal 26/11/2026 si danno da ogni posto: stesse capacità
+    ovunque.
     """
     assert available(_spec(command), UNIFIED_SESSION_KEY)
     assert not available(_spec(command), _PROJECT)
@@ -91,7 +91,7 @@ def test_the_two_scopes_are_not_one_inside_the_other() -> None:
     personal = {spec.command for spec in visible_specs(UNIFIED_SESSION_KEY)}
     project = {spec.command for spec in visible_specs(_PROJECT)}
 
-    assert personal - project == {"/dream", "/model", "/skill"}
+    assert personal - project == {"/dream"}
     assert project - personal == {"/gardener", "/tidy", "/init"}
 
 

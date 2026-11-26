@@ -118,10 +118,6 @@ BUILTIN_COMMAND_SPECS: tuple[BuiltinCommandSpec, ...] = (
         "Show or switch the active model preset.",
         "brain",
         "[preset]",
-        scope="personal",
-        scope_note=(
-            "It switches the preset for the whole installation, not for one notebook."
-        ),
     ),
     BuiltinCommandSpec(
         "/history",
@@ -164,8 +160,6 @@ BUILTIN_COMMAND_SPECS: tuple[BuiltinCommandSpec, ...] = (
         "List skills",
         "List enabled skills and their descriptions.",
         "puzzle",
-        scope="personal",
-        scope_note="It lists what the installation has, not what this notebook holds.",
     ),
     BuiltinCommandSpec(
         "/tidy",

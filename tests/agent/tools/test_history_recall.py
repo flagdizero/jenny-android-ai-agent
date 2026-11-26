@@ -196,14 +196,16 @@ class TestTheArchivedPart:
 
 
 class TestProjectBoundary:
-    async def test_inside_a_project_stays_silent(self, tmp_path):
+    async def test_inside_a_project_it_reads_too(self, tmp_path):
+        """Leggere è libero ovunque (dal 26/11/2026). Prima qui taceva: un
+        quaderno scrive in pagine che a volte stanno in un repository pubblico,
+        ed è rimasta una cosa da sapere, non un recinto."""
         root = _workspace(tmp_path, [_entry(1, "- personale")])
         project = tmp_path / "wikis" / "qualcosa"
         project.mkdir(parents=True)
         with enter_workspace_scope(_Scope(project_path=project)):
             out = await _tool(root).execute()
-        assert "scoped to a project" in out
-        assert "personale" not in out
+        assert "personale" in out
 
     async def test_outside_a_project_reads(self, tmp_path):
         root = _workspace(tmp_path, [_entry(1, "- personale")])
@@ -216,13 +218,13 @@ class TestProjectBoundary:
         assert "personale" in await _tool(root).execute()
 
     async def test_also_when_opening_a_cursor(self, tmp_path):
-        """Il confine vale sull'apertura come sull'elenco, non solo sulla vetrina."""
+        """L'apertura come l'elenco: da un quaderno si apre una voce."""
         root = _workspace(tmp_path, [_entry(1, "- personale")])
         project = tmp_path / "wikis" / "qualcosa"
         project.mkdir(parents=True)
         with enter_workspace_scope(_Scope(project_path=project)):
             out = await _tool(root).execute(cursors=["1"])
-        assert "personale" not in out
+        assert "personale" in out
 
 
 class TestAlongsideRecall:

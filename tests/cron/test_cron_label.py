@@ -201,10 +201,29 @@ async def test_a_notebook_job_from_the_personal_chat_runs_and_delivers_in_the_no
     assert job.schedule.precision == "day"
 
 
-async def test_a_notebook_chat_cannot_schedule_for_another_notebook(tmp_path, casa) -> None:
+async def test_a_notebook_chat_schedules_for_another_notebook_only_if_it_exists(
+    tmp_path, casa
+) -> None:
+    """Dal 26/11/2026 da un quaderno si programma anche per un altro, per nome;
+    uno che non c'è resta un rifiuto."""
     tool = _tool(tmp_path, key="project:casa")
     out = await tool.execute(action="add", notebook="orto", message="x", every_seconds=3600)
-    assert out.startswith("Not from here")
+    assert out.startswith("No notebook «orto»")
+
+
+async def test_a_personal_reminder_asked_in_a_notebook_rings_in_the_main_chat(
+    tmp_path, casa
+) -> None:
+    """Una sveglia per il dentista chiesta in un quaderno restava attaccata al
+    quaderno in cui si stava parlando."""
+    tool = _tool(tmp_path, key="project:casa")
+    out = await tool.execute(action="add", personal=True, message="dentista",
+                             every_seconds=3600)
+    job = tool._cron.list_jobs()[-1]
+    assert out.startswith("Created job")
+    assert job.notebook is None
+    assert job.payload.session_key == "unified:default"
+    assert (job.payload.origin_channel, job.payload.origin_chat_id) == ("websocket", "default")
 
 
 async def test_a_condition_without_a_cadence_is_refused(tmp_path) -> None:

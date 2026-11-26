@@ -68,7 +68,9 @@ async def test_a_notebook_turn_sees_only_what_it_can_use(notebook: Path) -> None
     # Le app passano tutte da ``use_app``: la scrittura di un'app non posata la
     # rifiuta l'esecutore, non la lista (dal 03/11/2026).
     assert "use_app" in offered and not any(n.startswith(("etf_", "todo_")) for n in offered)
-    assert "recall_history" not in offered and "nothing_to_report" not in offered
+    assert "nothing_to_report" not in offered
+    # Dal 26/11/2026 leggere è libero ovunque: prima ``recall_history`` qui non c'era.
+    assert "recall_history" in offered
     # La vista e' ancora l'orchestratore: il suo prompt c'e'.
     assert "# Orchestrator Mode" in _system_prompt(captured)
 
@@ -118,8 +120,9 @@ async def test_placing_an_app_mid_turn_leaves_the_tool_list_alone(notebook: Path
     assert (view or loop.tools).get_definitions() == before
 
 
-async def test_the_move_offer_is_only_for_the_personal_chat(notebook: Path) -> None:
-    """«Ci spostiamo?» e' un tasto della chat personale: un quaderno non ce l'ha.
+async def test_the_move_offer_is_listed_in_every_conversation(notebook: Path) -> None:
+    """«Ci spostiamo?» si offre da ogni conversazione, anche da un quaderno verso
+    un altro (dal 26/11/2026: prima un quaderno non ce l'aveva).
 
     Da Telegram la chat e' la stessa, quindi la lista resta quella dell'app (una
     lista diversa faceva ripagare la conversazione al provider, dal 03/11/2026):
@@ -133,7 +136,7 @@ async def test_the_move_offer_is_only_for_the_personal_chat(notebook: Path) -> N
     captured.clear()
     await loop._process_message(InboundMessage(
         channel="websocket", sender_id="u", chat_id="project:soldi", content="ciao"))
-    assert "suggest_notebook" not in _offered_names(captured)
+    assert "suggest_notebook" in _offered_names(captured)
     captured.clear()
     await loop._process_message(InboundMessage(
         channel="telegram", sender_id="u", chat_id="42", content="ciao"))
@@ -212,17 +215,19 @@ async def test_the_personal_chat_offers_one_tool_list_from_every_channel(noteboo
         # Un promemoria personale, e la richiesta di fare di un'altra Jenny.
         ("websocket", "default", "cron:job1", True),
         ("websocket", "default", "peer:" + "a" * 32 + ":act", True),
-        # Un quaderno e il suo promemoria: no.
-        ("websocket", "project:codice", "project:codice", False),
+        # Un quaderno: sì, come la chat principale (dal 26/11/2026). Il suo
+        # promemoria no: lì non c'è nessuno a rispondere alla domanda di consenso.
+        ("websocket", "project:codice", "project:codice", True),
         ("websocket", "default", "cron:nb:codice:job1", False),
     ],
 )
 def test_the_phone_tools_are_offered_where_the_plan_says(
     notebook: Path, channel: str, chat_id: str, key: str, offered: bool,
 ) -> None:
-    """Le mani sul telefono: dalla chat personale per ogni canale, dai suoi
-    promemoria e su richiesta di un'altra Jenny; mai da un quaderno. Se in quel
-    turno si possa davvero lo decide il consenso, che risponde col motivo."""
+    """Le mani sul telefono: da una conversazione dell'utente — la chat principale
+    per ogni canale, o un quaderno —, dai promemoria personali e su richiesta di
+    un'altra Jenny. Se in quel turno si possa davvero lo decide il consenso, che
+    risponde col motivo."""
     from jenny.agent.tools.phone import PhoneDoTool, PhoneSnapshotTool
 
     (notebook / "wikis" / "codice").mkdir(parents=True)

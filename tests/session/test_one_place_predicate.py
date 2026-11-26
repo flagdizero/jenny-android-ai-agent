@@ -57,7 +57,6 @@ KEEPS: dict[str, set[str]] = {
 PENDING: dict[str, dict[str, int]] = {
     FOLDER: {
         "agent/tools/journal.py": 2,
-        "agent/loop.py": 2,
         "agent/subagent_prompt.py": 3,
         "agent/context.py": 3,
         "agent/gardener.py": 4,
@@ -89,8 +88,6 @@ PENDING: dict[str, dict[str, int]] = {
     },
     TURN_ROOT: {
         "agent/tools/app_tool.py": 2,
-        "agent/tools/cron.py": 2,
-        "agent/tools/journal.py": 2,
         "apps/permissions.py": 2,
     },
 }

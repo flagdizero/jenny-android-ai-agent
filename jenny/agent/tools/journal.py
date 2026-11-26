@@ -50,7 +50,7 @@ from jenny.security.subagent_policy import (
 )
 from jenny.security.workspace_access import (
     READONLY_TOOL_REFUSAL,
-    current_notebook_root,
+    current_place,
     current_turn_is_readonly,
     current_workspace_scope,
 )
@@ -516,15 +516,16 @@ class SuggestNotebookTool(Tool):
             "under your reply, and the user decides. Use it only when the conversation has "
             "become work on that notebook's subject — several exchanges, pages or a board to "
             "write — never for a passing fact (keep that with note). Offer it once: "
-            "if the user stays here, go on here. Personal chat in the app only."
+            "if the user stays here, go on here. In the app only."
         )
 
     async def execute(self, notebook: str = "", context: str = "", **_: Any) -> str:
         name = (notebook or "").strip()
         line = " ".join((context or "").split())
         request = current_request_context()
-        if current_notebook_root() is not None:
-            return "You are already in a notebook: there is nowhere to move. Nothing was offered."
+        here = current_place()
+        if here is not None and here.is_notebook and here.name == name:
+            return "You are already in that notebook: there is nowhere to move. Nothing was offered."
         if request is not None and request.channel != WEBSOCKET_CHANNEL:
             return ("A notebook opens only in the app, not from here. Nothing was offered: "
                     "go on in this conversation.")
@@ -538,8 +539,9 @@ class SuggestNotebookTool(Tool):
             return "Say in `context` what you were working on: it is what the notebook picks up."
         line = clip(line, _MIRROR_MAX_CHARS)
         try:
+            came_from = f"the notebook '{here.name}'" if here and here.is_notebook else "the main chat"
             await asyncio.to_thread(
-                self._memory.append_history, f"From the personal chat: {line}",
+                self._memory.append_history, f"From {came_from}: {line}",
                 session_key=(request.session_key if request is not None else None)
                 or UNIFIED_SESSION_KEY,
                 kind="inferred", about=name, untrusted=bool(current_turn_taint()),
