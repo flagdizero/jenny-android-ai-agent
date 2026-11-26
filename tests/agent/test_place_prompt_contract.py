@@ -594,6 +594,17 @@ def test_a_notebook_with_no_pages_has_no_list(tmp_path) -> None:
         workspace=project, session_key="project:vuoto")
 
     assert PAGES_SECTION not in prompt and BOARD_SECTION not in prompt
+    assert "There are no pages here yet" in prompt
+
+
+def test_a_place_with_no_pages_says_so(tmp_path) -> None:
+    """Senza la frase il modello va a cercarle: sull'emulatore (27/11/2026) alla
+    domanda «quali pagine ho qui?» nella chat principale, che non ne aveva, ha
+    fatto 20 ``list_dir`` per 348 mila token prima di rispondere."""
+    prompt = ContextBuilder(tmp_path).build_system_prompt(session_key="unified:default")
+
+    assert "There are no pages here yet, so there is nothing to look for." in prompt
+    assert PAGES_SECTION not in prompt
 
 
 def test_the_board_takes_the_place_of_the_page_list(tmp_path) -> None:
@@ -620,6 +631,7 @@ def test_the_main_chat_lists_its_own_pages(tmp_path) -> None:
 
     assert "- Abitudini (`abitudini.md`)" in prompt.split(PAGES_SECTION, 1)[1]
     assert "CORPO" not in prompt
+    assert "There are no pages here yet" not in prompt
 
 
 def test_an_unreadable_page_does_not_break_the_turn(tmp_path) -> None:
