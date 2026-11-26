@@ -34,7 +34,11 @@ from jenny.security.subagent_policy import check_write as check_subagent_write
 from jenny.security.subagent_policy import current_subagent_policy
 from jenny.security.subagent_policy import must_stage as must_stage_subagent_write
 from jenny.security.subagent_policy import note_write as note_subagent_write
-from jenny.security.workspace_access import current_tool_workspace, current_turn_is_readonly
+from jenny.security.workspace_access import (
+    current_tool_workspace,
+    current_turn_is_readonly,
+    refuse_other_place_write,
+)
 from jenny.security.workspace_policy import (
     ReadOnlyTurnError,
     _path_key,
@@ -420,6 +424,9 @@ class _FsTool(Tool):
         # La bacheca di un quaderno si scrive solo dai suoi imbuti (v.
         # ``BoardWriteError``): qui passano write_file, edit_file e apply_patch.
         refuse_board_write(resolved)
+        # Un lavoro, un posto: dalla chat principale i file di un quaderno si
+        # scrivono lavorando in quel quaderno, non passando dalla radice.
+        refuse_other_place_write(resolved)
         check_subagent_write(resolved)
         return resolved
 

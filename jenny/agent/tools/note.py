@@ -331,7 +331,8 @@ class NoteTool(Tool):
                 "here, or ask the user whether to open one."
             )
         facts = current_turn_facts()
-        return other, facts.by_user and user_named(notebook, exchange=facts.exchange()), ""
+        named = facts.by_user and user_named(notebook, exchange=facts.exchange())
+        return other, named or facts.plan_step, ""
 
     def _on_page(self, target: Place, name: str, note: str) -> tuple[str, str]:
         """Aggiunge *note* in fondo alla pagina *name*: ``(percorso, perché no)``."""

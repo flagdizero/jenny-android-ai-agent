@@ -519,9 +519,11 @@ _WRITE_ROOT_HELPERS = frozenset({
     "current_write_root", "current_notebook_root", "current_place", "place_for",
 })
 
-# L'aiutante che fa la domanda per conto degli strumenti: lo provano le sonde
-# di chi lo chiama.
-_ASKS_FOR_OTHERS = frozenset({"place_files.py"})
+# Chi fa la domanda per conto di altri: ``place_files`` per gli strumenti che lo
+# chiamano (lo provano le loro sonde), ``spawn`` per l'aiutante che lancia (non
+# scrive lui: gli passa lo scope, e le scritture dell'aiutante passano dai
+# cancelli dei suoi strumenti).
+_ASKS_FOR_OTHERS = frozenset({"place_files.py", "spawn.py"})
 
 
 def test_every_module_that_asks_for_the_write_root_has_a_probe() -> None:

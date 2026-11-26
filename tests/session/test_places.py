@@ -199,7 +199,7 @@ def test_current_place_reads_the_bound_scope(workspace: Path) -> None:
     assert current_place() is None
     with enter_workspace_scope(_resolver(workspace).for_project("project:piante")):
         assert current_place().id == "nb:piante"
-    with enter_workspace_scope(_resolver(workspace).default()):
+    with enter_workspace_scope(_resolver(workspace).main()):
         assert current_place().is_main
 
 

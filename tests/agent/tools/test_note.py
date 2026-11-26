@@ -76,7 +76,7 @@ class _Turn:
         @contextmanager
         def bound():
             scope = (self._resolver.for_project(f"project:{place}") if place
-                     else self._resolver.default())
+                     else self._resolver.main())
             facts = (TurnFacts(origin="user", user_texts=[said] if said else [], before=before)
                      if said is not None else TurnFacts())
             with ExitStack() as stack:

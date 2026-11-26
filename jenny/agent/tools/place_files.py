@@ -70,7 +70,9 @@ def place_for(
     if current_subagent_policy() is not None:
         return None, "A helper changes things only in the place it works in. Nothing was written."
     facts = current_turn_facts()
-    if not (facts.by_user and user_named(name, exchange=facts.exchange())):
+    # Il passo di un piano lavora dove il piano approvato lo manda.
+    named = facts.by_user and user_named(name, exchange=facts.exchange())
+    if not (named or facts.plan_step):
         return None, (
             f"The user did not name the notebook '{name}' in this exchange, so it is not "
             "changed from here. Nothing was written: keep the fact with "

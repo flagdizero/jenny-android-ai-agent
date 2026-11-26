@@ -69,7 +69,6 @@ PENDING: dict[str, dict[str, int]] = {
         "agent/tools/app_tool.py": 2,
         "agent/tools/cron.py": 2,
         "agent/tools/python_exec.py": 2,
-        "agent/tools/spawn.py": 2,
         "agent/loop.py": 2,
         "agent/loop_plan.py": 2,
         "apps/storage.py": 2,
@@ -84,7 +83,6 @@ PENDING: dict[str, dict[str, int]] = {
     PERSONAL_KEY: {
         "agent/tools/app_tool.py": 2,
         "agent/tools/peer.py": 2,
-        "agent/tools/spawn.py": 2,
         "agent/loop.py": 2,
         "agent/context.py": 3,
         "agent/memory.py": 4,

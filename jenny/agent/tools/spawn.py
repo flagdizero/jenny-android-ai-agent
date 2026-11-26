@@ -20,7 +20,11 @@ from jenny.agent.tools.schema import (
     StringSchema,
     tool_parameters_schema,
 )
-from jenny.security.workspace_access import current_workspace_scope
+from jenny.security.workspace_access import (
+    current_place,
+    current_turn_is_readonly,
+    current_workspace_scope,
+)
 
 if TYPE_CHECKING:
     from jenny.agent.subagent import SubagentManager
@@ -43,8 +47,7 @@ if TYPE_CHECKING:
             "a login or a site's own search box), read/list/write files, NO code "
             "execution — use it for gathering material online. "
             "'writer': read/list/write files and apply_patch, NO network — use it "
-            "for docs and synthesis of material already gathered, outside a notebook "
-            "(in a notebook, the notebook-editor writes). "
+            "for docs and synthesis of material already gathered. "
             "'coder': filesystem, search, apply_patch, python_exec, exec sessions "
             "and logs, no web tools (python_exec reaches public sites only through "
             "its http_get/http_post) — use it to write or change code. "
@@ -59,9 +62,9 @@ if TYPE_CHECKING:
             "publish its work with `app action=publish`. It writes code only: it cannot use "
             "the app's actions (add a record, mark an item), so do that yourself after "
             "publishing. "
-            "'notebook-editor': only in a notebook's chat — changes this notebook as the "
-            "user asks: its pages, the map and the board (cards, which pages each holds, "
-            "drawers, reminders, threads), NO network. Every change to a notebook goes to it. "
+            "'notebook-editor': the big jobs on a notebook — rewriting, merging or "
+            "reorganising several pages, rebuilding the board, deleting pages — NO network. "
+            "One section or one card you change yourself, with `page` and `board`. "
             "'operator': the whole subagent toolset except SSH (fallback for tasks that fit "
             "none of the above; never a way around a missing tool).",
             enum=AGENT_TYPE_NAMES,
@@ -69,6 +72,11 @@ if TYPE_CHECKING:
         app=StringSchema(
             "For agent_type=app-builder: the slug of the app it works on. A follow-up on "
             "an app goes back to the builder that already worked on it, which knows the code."
+        ),
+        notebook=StringSchema(
+            "The notebook the helper works in, by name, when it is not the place you are in "
+            "— only when the user named it. Its files are written there, and its result "
+            "comes back here. Empty: this place."
         ),
         quick=BooleanSchema(
             description=(
@@ -185,6 +193,7 @@ class SpawnTool(Tool, ContextAware):
         quick: bool = False,
         app: str | None = None,
         steps: int | None = None,
+        notebook: str | None = None,
         **kwargs: Any,
     ) -> str:
         """Spawn a subagent to execute the given task."""
@@ -204,11 +213,10 @@ class SpawnTool(Tool, ContextAware):
             and request.metadata.get("plan_mode") is True
             and wanted not in PLANNING_HELPER_TYPES
         ):
-            # Il rifiuto non nomina una via che il posto rifiuta: l'editore
-            # esiste solo nella chat di un quaderno (v. sotto).
-            from jenny.session.keys import is_project_session_key
-
-            if is_project_session_key(self._session_key.get() or ""):
+            # Il rifiuto dice cosa si può guardare da qui: in un quaderno
+            # l'editore, in sola lettura; nella chat principale i propri strumenti.
+            here = current_place()
+            if here is not None and here.is_notebook:
                 look = (
                     "now you only look at the notebook. A notebook-editor can take stock "
                     "of it for you (read-only)."
@@ -228,28 +236,39 @@ class SpawnTool(Tool, ContextAware):
         # comunque scrivere (il tool ``app`` lo rifiuta), quindi lo si dice qui,
         # prima di spendere un giro intero.
         if (agent_type or "") == "app-builder":
-            from jenny.session.keys import is_personal_session_key, is_project_session_key
+            from jenny.session.keys import session_kind
 
             key = self._session_key.get() or ""
-            if not (is_personal_session_key(key) or is_project_session_key(key)):
+            if session_kind(key) not in ("personal", "project"):
                 return ("Cannot spawn an app-builder here: apps are written only for a "
                         "conversation with the user (the personal chat or a notebook's chat).")
             routed = await self._to_known_builder(key, task, app)
             if routed is not None:
                 return routed
-        # Un quaderno lo cambia l'editore, e solo l'editore: il ``writer`` scriveva
-        # le pagine senza poter toccare la bacheca, e Jenny doveva scegliere fra due
-        # tipi che si sovrapponevano. Lo separa il codice, non il prompt.
-        if (agent_type or "") in ("notebook-editor", "writer"):
-            from jenny.session.keys import is_project_session_key
+        # Su quale posto lavora: quello del turno, o un quaderno nominato
+        # dall'utente (la stessa regola di ``page`` e ``board``). Fino al
+        # 26/11/2026 il tipo decideva il posto — l'editore solo nella chat del
+        # suo quaderno, il ``writer`` solo fuori — e dalla chat principale un
+        # quaderno si cambiava attraverso la radice del workspace, senza recinto.
+        scope = current_workspace_scope()
+        target = (notebook or "").strip()
+        if target:
+            from jenny.agent.tools.place_files import place_for
+            from jenny.security.workspace_access import scope_for_notebook
+            from jenny.session.plan_probe import plan_running_in_session
 
-            in_notebook = is_project_session_key(self._session_key.get() or "")
-            if agent_type == "notebook-editor" and not in_notebook:
-                return ("Cannot spawn a notebook-editor here: it changes a notebook only from "
-                        "that notebook's chat.")
-            if agent_type == "writer" and in_notebook:
-                return ("Cannot spawn a writer in a notebook: spawn a notebook-editor, which "
-                        "writes the pages and the board.")
+            place, refusal = place_for(target, workspace=None, writes=True)
+            if refusal or place is None:
+                return f"Cannot spawn there: {refusal or 'no such place.'}"
+            if place.is_notebook and (scope is None or scope.place != place):
+                if plan_running_in_session(place.session_key):
+                    # Un quaderno tenuto da un piano si scrive solo dal piano: un
+                    # aiutante lanciato da fuori avrebbe lo stesso recinto dei suoi.
+                    return (f"Cannot spawn in '{place.name}' now: a plan is running "
+                            "there, and until it ends only the plan changes that notebook.")
+                scope = scope_for_notebook(place)
+                if current_turn_is_readonly():
+                    scope = scope.without_write_access()
         # L'invariante di concorrenza vive nel manager (dove sta lo stato); qui
         # si formatta soltanto il messaggio per il modello.
         try:
@@ -261,7 +280,7 @@ class SpawnTool(Tool, ContextAware):
                 session_key=self._session_key.get(),
                 origin_message_id=self._origin_message_id.get(),
                 temperature=temperature,
-                workspace_scope=current_workspace_scope(),
+                workspace_scope=scope,
                 agent_type=agent_type or DEFAULT_AGENT_TYPE,
                 quick=bool(quick),
                 steps=_positive_int(steps),

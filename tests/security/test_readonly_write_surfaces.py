@@ -210,6 +210,10 @@ _OUT_OF_SCOPE = {
         "`for_write` che rifiuta prima del confine di path)"
     ),
     "agent/tools/apply_patch.py": "passa da `_resolve_write` dei tool file",
+    "agent/tools/spawn.py": (
+        "non scrive: sceglie lo scope dell'aiutante, e da un turno in sola lettura glielo "
+        "passa senza scrittura (`without_write_access`)"
+    ),
     "agent/tools/place_files.py": (
         "la scrittura di una pagina indicata per nome, per `note` e `page`: chi la chiama "
         "ha già chiesto `current_turn_is_readonly` prima di decidere dove scrivere"

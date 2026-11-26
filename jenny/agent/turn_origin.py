@@ -100,7 +100,7 @@ def turn_facts_for(
         user_text=user_text, channel=channel, session_key=session_key,
         metadata=metadata, ephemeral=ephemeral, peer_act=peer_act,
     ):
-        return TurnFacts(origin=INTERNAL_ORIGIN)
+        return TurnFacts(origin=INTERNAL_ORIGIN, plan_step=bool((metadata or {}).get(PLAN_ID_META)))
     return TurnFacts(
         origin=USER_ORIGIN,
         user_texts=[user_text] if user_text else [],

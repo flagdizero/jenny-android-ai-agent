@@ -79,6 +79,9 @@ _NOT_JOURNALED: dict[str, str] = {
         "si annulla togliendolo. Un job nato in un passo di un piano resta dopo il ritorno"
     ),
     "agent/tools/app_update.py": "non è nello scope di un aiutante; installa un APK",
+    "agent/tools/spawn.py": (
+        "non scrive file: sceglie lo scope su cui lavorerà l'aiutante, che ha il suo registro"
+    ),
     "agent/tools/ssh_jobs.py": "stato locale dei job SSH, non un file del lavoro",
     "agent/tools/ssh_transport.py": "stato locale del trasporto SSH",
     "apps/storage.py": (
@@ -107,6 +110,7 @@ _OUTSIDE_UNDO: dict[str, tuple[str, str] | str] = {
         "(``turn_work.note_job``), e il ritorno al turno li toglie"
     ),
     "agent/tools/app_update.py": ("agent/tools/app_update.py", "install_update"),
+    "agent/tools/spawn.py": "non scrive: il lavoro dell'aiutante sta nel suo registro",
     "agent/tools/ssh_jobs.py": ("agent/tools/ssh.py", "ssh_job"),
     "agent/tools/ssh_transport.py": ("agent/tools/ssh.py", "ssh_exec, ssh_job, ssh_transfer"),
     "apps/storage.py": ("agent/tools/app_actions.py", "use_app, le azioni che scrivono"),

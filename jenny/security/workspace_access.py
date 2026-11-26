@@ -20,6 +20,7 @@ from jenny.config.runtime_env import (
     WORKSPACE_SANDBOX_PROVIDER_ENV,
 )
 from jenny.session.keys import (
+    UNIFIED_SESSION_KEY,
     is_project_session_key,
     notebook_of_cron_session,
     project_name,
@@ -228,11 +229,20 @@ class WorkspaceScopeResolver:
         return self.default().sandbox_status
 
     def default(self) -> WorkspaceScope:
-        scope = default_workspace_scope(
+        """Lo scope sulla radice dell'installazione, **senza un posto**.
+
+        È lo scope del lavoro interno (un passaggio, un promemoria personale):
+        lavora sulla radice ma non è la chat principale. Il posto lo mette
+        :meth:`for_turn` quando la sessione ne ha uno.
+        """
+        return default_workspace_scope(
             self.default_workspace,
             self.default_restrict_to_workspace,
         )
-        return replace(scope, place=main_place(safe_expanduser(self.default_workspace)))
+
+    def main(self) -> WorkspaceScope:
+        """Lo scope della chat principale: la radice, e il posto principale."""
+        return replace(self.default(), place=main_place(safe_expanduser(self.default_workspace)))
 
     def _placed(self, scope: WorkspaceScope) -> WorkspaceScope:
         """*scope* col posto a cui appartiene la sua cartella, se ne ha uno."""
@@ -275,7 +285,9 @@ class WorkspaceScopeResolver:
         per tutto il resto (uno scope scelto a mano, i test).
         """
         if channel != self.scoped_channel:
-            return self.default()
+            # Telegram, una notifica, la mascotte, l'orologio: la conversazione
+            # unica, quindi il posto principale. Un lavoro interno non ne ha uno.
+            return self.main() if session_key == UNIFIED_SESSION_KEY else self.default()
         notebook = notebook_of_cron_session(session_key) if session_key else None
         if session_key and is_project_session_key(session_key):
             scope = self.for_project(session_key)
@@ -283,12 +295,18 @@ class WorkspaceScopeResolver:
             # Il turno di un cron del quaderno: lo stesso recinto della sua chat.
             scope = self.for_project(project_session_key(notebook))
         else:
-            scope = self._placed(resolve_effective_workspace_scope(
+            scope = resolve_effective_workspace_scope(
                 message_metadata=message_metadata,
                 session_metadata=session_metadata,
                 default_workspace=self.default_workspace,
                 default_restrict_to_workspace=self.default_restrict_to_workspace,
-            ))
+            )
+            # Il posto solo a una conversazione dell'utente: una sessione interna
+            # (un promemoria personale, un passaggio) lavora sulla radice senza
+            # essere la chat principale, e il recinto «un lavoro, un posto» non
+            # la riguarda (v. :func:`refuse_other_place_write`).
+            if session_key == UNIFIED_SESSION_KEY:
+                scope = self._placed(scope)
         # La sola lettura si applica **dopo**, a qualunque scope sia uscito.
         # Dentro un progetto il ramo sopra torna prima di guardare i metadati —
         # e' la decisione del 21/08, la cartella si deduce dalla chiave — quindi
@@ -422,6 +440,35 @@ def refuse_held_notebook_write(path: str | Path) -> None:
         from jenny.security.workspace_policy import HeldNotebookWriteError
 
         raise HeldNotebookWriteError(name, f"refused write to {path}")
+
+
+def refuse_other_place_write(path: str | Path) -> None:
+    """Rifiuta una scrittura della chat principale dentro la cartella di un quaderno.
+
+    **Un lavoro, un posto.** Fino al 26/11/2026 la chat personale e i suoi
+    aiutanti scrivevano in ogni quaderno attraverso la radice del workspace: non
+    un permesso deciso, il confine di scrittura che cadeva lì. Ora in un
+    quaderno si scrive lavorandoci: con gli strumenti che lo indicano per nome
+    (``note``, ``page``, ``board`` con ``notebook=``) o con un aiutante lanciato
+    su di lui (``spawn notebook=``) — le strade che chiedono che l'utente
+    l'abbia nominato.
+
+    Vale per chi ha il posto principale **sullo scope**: la chat principale e
+    gli aiutanti che lancia. Un lavoro interno sulla radice (uno scope senza
+    posto) non passa di qui. Lo chiamano le due vie che scrivono un percorso
+    qualunque — i tool dei file e ``python_exec`` —, non gli imbuti che hanno
+    già scelto il quaderno.
+    """
+    scope = current_workspace_scope()
+    place = scope.place if scope is not None else None
+    if place is None or not place.is_main:
+        return
+    other = place_of_path(place.workspace, path)
+    if other is None or not other.is_notebook or not other.exists:
+        return
+    from jenny.security.workspace_policy import OtherPlaceWriteError
+
+    raise OtherPlaceWriteError(other.name, f"refused write to {path}")
 
 
 def workspace_sandbox_status(
@@ -622,6 +669,16 @@ def current_write_root(default: Path) -> Path:
     """
     scope = current_workspace_scope()
     return scope.write_root() if scope is not None else default
+
+
+def scope_for_notebook(place: Place) -> WorkspaceScope:
+    """Lo scope di chi lavora **su** un quaderno: la sua cartella, e niente altro.
+
+    Lo stesso che ha la chat di quel quaderno (``WorkspaceScopeResolver.for_project``):
+    serve a un aiutante lanciato da un altro posto perché l'utente ha nominato
+    quel quaderno.
+    """
+    return replace(build_workspace_scope(place.root, "restricted"), place=place)
 
 
 def current_place() -> Place | None:

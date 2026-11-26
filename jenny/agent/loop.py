@@ -33,11 +33,14 @@ from jenny.agent.subagent import SubagentManager
 from jenny.agent.tools.context import (
     RequestContext,
     bind_request_context,
+    bind_turn_facts,
     bind_turn_id,
     current_turn_facts,
     current_turn_id,
     reset_request_context,
+    reset_turn_facts,
     reset_turn_id,
+    turn_facts_bound,
 )
 from jenny.agent.tools.file_state import FileStateStore, bind_file_states, reset_file_states
 from jenny.agent.tools.message import MessageTool
@@ -45,6 +48,7 @@ from jenny.agent.tools.nothing_to_report import declared_marker_lines
 from jenny.agent.tools.registry import ToolRegistry
 from jenny.agent.tools.self import MyTool
 from jenny.agent.turn_epochs import TurnEpochs, TurnToken
+from jenny.agent.turn_origin import turn_facts_for
 from jenny.agent.turn_persistence import (
     SKIP_USER_PERSIST_META,
     FollowupState,
@@ -1791,6 +1795,13 @@ class AgentLoop(
         journal_token = set_journal(plan_journal, step=plan_step)
         turn_work_token = turn_work.bind(turn_ref)
         peer_gate_token = peer_gate.bind(peer_act)
+        # I fatti del turno (``agent.turn_origin``): un turno dell'utente li ha
+        # già, legati dalla sua strada; ogni altro — un annuncio, un passo —
+        # riceve qui quelli di un turno del sistema, col piano se ne fa parte.
+        turn_facts_token = None if turn_facts_bound() else bind_turn_facts(turn_facts_for(
+            user_text=None, channel=channel, session_key=active_session_key,
+            metadata=metadata,
+        ))
         async def _on_context_overflow(new_window: int) -> None:
             """Called by the runner when a context_length error occurs.
 
@@ -1866,6 +1877,8 @@ class AgentLoop(
             if turn_ref is not None:
                 turn_work.end(turn_ref, plan_journal)
             peer_gate.reset(peer_gate_token)
+            if turn_facts_token is not None:
+                reset_turn_facts(turn_facts_token)
             reset_turn_taint(turn_taint_token)
             reset_workspace_scope(workspace_token)
             reset_request_context(request_token)

@@ -117,6 +117,9 @@ class TurnFacts:
     origin: str = INTERNAL_ORIGIN
     user_texts: list[str] = field(default_factory=list)
     before: tuple[str, ...] = ()
+    # Il turno è lavoro di un passo di un piano che l'utente ha approvato: non
+    # sono parole sue, ma il piano dice già dove si lavora.
+    plan_step: bool = False
 
     @property
     def by_user(self) -> bool:
@@ -147,6 +150,11 @@ def bind_turn_facts(facts: TurnFacts) -> Token[TurnFacts | None]:
 
 def reset_turn_facts(token: Token[TurnFacts | None]) -> None:
     _CURRENT_TURN_FACTS.reset(token)
+
+
+def turn_facts_bound() -> bool:
+    """Se questo turno ha già i suoi fatti legati (v. ``agent.turn_origin``)."""
+    return _CURRENT_TURN_FACTS.get() is not None
 
 
 def current_turn_facts() -> TurnFacts:

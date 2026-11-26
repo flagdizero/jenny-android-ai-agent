@@ -144,6 +144,27 @@ class HeldNotebookWriteError(PermissionError):
         self.notebook = notebook
 
 
+class OtherPlaceWriteError(PermissionError):
+    """Sollevata quando la chat principale scrive un file dentro un quaderno.
+
+    Un quaderno si scrive lavorandoci (v.
+    ``workspace_access.refuse_other_place_write``): il messaggio dice le strade,
+    perché chi lo riceve è un modello che ha appena provato quella sbagliata.
+    """
+
+    def __init__(self, notebook: str, detail: str = "") -> None:
+        super().__init__(
+            f"That file belongs to the notebook '{notebook}', and this job works in the "
+            f"main place. Work in that notebook instead: `page` or `board` with "
+            f"notebook='{notebook}' for one section or one card, `note` with "
+            f"notebook='{notebook}' to keep a fact, or a helper launched with "
+            f"`spawn` notebook='{notebook}' for a bigger job. They work when the user "
+            "named that notebook."
+            + (f" ({detail})" if detail else "")
+        )
+        self.notebook = notebook
+
+
 class AppCodeWriteError(PermissionError):
     """Sollevata quando uno strumento generico prova a scrivere il codice di un'app.
 

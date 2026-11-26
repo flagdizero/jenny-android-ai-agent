@@ -427,23 +427,126 @@ async def test_an_app_builder_is_spawned_only_for_a_user_conversation() -> None:
     assert await tool.execute(task="fai un'app", agent_type="app-builder") == "started"
 
 
-async def test_a_notebook_is_changed_by_its_editor_and_only_by_it() -> None:
-    """L'editore lavora solo dalla chat di un quaderno, e li' il ``writer`` non
-    entra: due tipi che si sovrapponevano li separa il codice, non il prompt."""
+async def test_any_helper_type_can_be_launched_from_any_place() -> None:
+    """Fino al 26/11/2026 il tipo decideva il posto: l'editore solo nella chat di
+    un quaderno, il ``writer`` solo fuori. Stesse capacità ovunque."""
     from jenny.agent.tools.context import RequestContext
     from jenny.agent.tools.spawn import SpawnTool
 
     mgr = MagicMock()
     mgr.spawn = AsyncMock(return_value="started")
     tool = SpawnTool(mgr)
-    tool.set_context(RequestContext(channel="internal", chat_id="j", session_key="cron:job"))
-    out = await tool.execute(task="dividi la scheda", agent_type="notebook-editor")
-    assert out.startswith("Cannot spawn a notebook-editor here")
     tool.set_context(RequestContext(channel="websocket", chat_id="project:piante",
                                     session_key="project:piante"))
-    out = await tool.execute(task="scrivi la pagina", agent_type="writer")
-    assert out.startswith("Cannot spawn a writer in a notebook") and not mgr.spawn.await_count
+    assert await tool.execute(task="scrivi la pagina", agent_type="writer") == "started"
     assert await tool.execute(task="dividi la scheda", agent_type="notebook-editor") == "started"
     tool.set_context(RequestContext(channel="websocket", chat_id="unified:default",
                                     session_key="unified:default"))
+    assert await tool.execute(task="riordina gli appunti", agent_type="notebook-editor") == "started"
     assert await tool.execute(task="scrivi un documento", agent_type="writer") == "started"
+
+
+@pytest.fixture
+def two_notebooks(tmp_path):
+    for name in ("piante", "viaggi"):
+        (tmp_path / "wikis" / name / "wiki").mkdir(parents=True)
+    return tmp_path
+
+
+def _spawn_from_main(workspace, *, said: str | None):
+    """``SpawnTool`` in un turno della chat principale; torna (tool, manager, uscita)."""
+    from contextlib import contextmanager
+
+    from jenny.agent.tools.context import (
+        RequestContext,
+        TurnFacts,
+        bind_turn_facts,
+        reset_turn_facts,
+    )
+    from jenny.agent.tools.spawn import SpawnTool
+    from jenny.security.workspace_access import WorkspaceScopeResolver, enter_workspace_scope
+
+    mgr = MagicMock()
+    mgr.spawn = AsyncMock(return_value="started")
+    tool = SpawnTool(mgr)
+    tool.set_context(RequestContext(channel="websocket", chat_id="default",
+                                    session_key="unified:default"))
+    resolver = WorkspaceScopeResolver(
+        default_workspace=workspace, default_restrict_to_workspace=True)
+
+    @contextmanager
+    def turn(readonly: bool = False):
+        scope = resolver.main()
+        facts = TurnFacts(origin="user", user_texts=[said]) if said else TurnFacts()
+        token = bind_turn_facts(facts)
+        try:
+            with enter_workspace_scope(scope.without_write_access() if readonly else scope):
+                yield
+        finally:
+            reset_turn_facts(token)
+
+    return tool, mgr, turn
+
+
+async def test_a_helper_is_launched_on_the_notebook_the_user_named(two_notebooks) -> None:
+    """Dalla chat principale un quaderno si cambiava attraverso la radice del
+    workspace, senza recinto: ora l'aiutante lavora **su** quel quaderno."""
+    tool, mgr, turn = _spawn_from_main(
+        two_notebooks, said="nel quaderno piante riordina le pagine del ficus")
+
+    with turn():
+        out = await tool.execute(task="riordina", agent_type="notebook-editor", notebook="piante")
+
+    assert out == "started"
+    scope = mgr.spawn.await_args.kwargs["workspace_scope"]
+    assert scope.project_path == (two_notebooks / "wikis" / "piante").resolve()
+    assert scope.place.id == "nb:piante" and scope.restrict_to_workspace and scope.writable
+    # Il risultato torna nella chat da cui è partito.
+    assert mgr.spawn.await_args.kwargs["session_key"] == "unified:default"
+
+
+async def test_a_helper_is_not_sent_to_a_notebook_the_user_did_not_name(two_notebooks) -> None:
+    tool, mgr, turn = _spawn_from_main(two_notebooks, said="riordina le pagine del ficus")
+
+    with turn():
+        out = await tool.execute(task="riordina", agent_type="notebook-editor", notebook="piante")
+        missing = await tool.execute(task="x", agent_type="writer", notebook="ricette")
+
+    assert out.startswith("Cannot spawn there") and "did not name the notebook 'piante'" in out
+    assert "No notebook named 'ricette'" in missing
+    assert not mgr.spawn.await_count
+
+
+async def test_a_helper_from_a_read_only_turn_cannot_write_in_the_named_notebook(
+    two_notebooks,
+) -> None:
+    tool, mgr, turn = _spawn_from_main(two_notebooks, said="guarda nel quaderno piante")
+
+    with turn(readonly=True):
+        await tool.execute(task="controlla", agent_type="notebook-editor", notebook="piante")
+
+    assert mgr.spawn.await_args.kwargs["workspace_scope"].writable is False
+
+
+async def test_no_helper_enters_from_outside_a_notebook_held_by_a_plan(
+    two_notebooks, monkeypatch
+) -> None:
+    """Un quaderno tenuto da un piano si scrive solo dal piano: un aiutante
+    lanciato da fuori avrebbe lo stesso recinto dei suoi, e passerebbe."""
+    from jenny.session import plan_probe
+
+    class _Probe:
+        def plan_running(self, session_key: str) -> bool:
+            return session_key == "project:piante"
+
+        def plan_open(self, session_key: str) -> bool:
+            return False
+
+    monkeypatch.setattr(plan_probe, "_plan_probe", _Probe())
+    tool, mgr, turn = _spawn_from_main(two_notebooks, said="nel quaderno piante sistema il ficus")
+
+    with turn():
+        out = await tool.execute(task="sistema", agent_type="notebook-editor", notebook="piante")
+
+    assert "a plan is running there" in out
+    assert not mgr.spawn.await_count

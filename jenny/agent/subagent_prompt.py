@@ -95,8 +95,12 @@ class PromptMixin:
         bound_scope = (
             workspace_scope if workspace_scope is not None else current_workspace_scope()
         )
+        # Le skill stanno nell'installazione, non nella cartella del posto: con
+        # ``root`` un aiutante lanciato in un quaderno cercava ``<quaderno>/skills``,
+        # che non esiste, e riceveva un elenco vuoto. (Lo stesso errore, per
+        # Jenny, è corretto in ``ContextBuilder``.)
         skills_summary = SkillsLoader(
-            root,
+            self.workspace,
             disabled_skills=self.disabled_skills,
         ).build_skills_summary()
         return render_template(

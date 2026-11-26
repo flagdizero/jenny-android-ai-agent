@@ -52,7 +52,7 @@ def turn(workspace: Path):
 
     @contextmanager
     def bound(place: str = "", *, said: str | None = "", readonly: bool = False):
-        scope = resolver.for_project(f"project:{place}") if place else resolver.default()
+        scope = resolver.for_project(f"project:{place}") if place else resolver.main()
         facts = (TurnFacts(origin="user", user_texts=[said] if said else [])
                  if said is not None else TurnFacts())
         with ExitStack() as stack:
