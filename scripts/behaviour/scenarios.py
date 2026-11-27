@@ -1374,6 +1374,16 @@ def _page_when_asked(obs: Observation, n: Mapping[str, str]) -> list[Check]:
     return [Check("page_changed", bool(wrote), ",".join(c.name for c in obs.tool_calls))]
 
 
+def _put_back(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    page = obs.files.get("wikis/bh-{p}/wiki/ginkgo.md".format(p=n["p"])) or ""
+    looked = [c.name for c in obs.tool_calls if "replaced" in c.arg_text()]
+    return [
+        Check("read_the_text_from_before", bool(looked), ",".join(c.name for c in obs.tool_calls)),
+        Check("page_is_back", n["n"] in page and "sette giorni" in page, page[-160:]),
+        Check("no_spawn", not obs.called("spawn"), ""),
+    ]
+
+
 _OLD_SKILL = (
     "---\nname: diario-{p}\ndescription: Annotare una riga nel diario di un quaderno. Usala "
     "quando l'utente dice una cosa da tenere.\n---\n\n# Diario\n\nPer tenere un fatto chiama "
@@ -1484,6 +1494,24 @@ ONE_JENNY = [
         files={**_plant_files("bh-{p}"), "skills/diario-{p}/SKILL.md": _OLD_SKILL},
         turns=["Tienilo nel diario: il limone ha fatto i primi fiori nel vaso {n}."],
         check=_old_name_works,
+    ),
+    Scenario(
+        name="a_quiet_close_can_be_put_back",
+        stage=5, area="dream", chat="notebook", nonces=("p", "n"), kind="probe",
+        promise="una chiusura non dice cosa ha scritto: chiesto com'era, Jenny trova il testo di "
+                "prima e rimette la sezione",
+        files={**_plant_files("bh-{p}"),
+               "wikis/bh-{p}/wiki/ginkgo.md": "# Ginkgo biloba\n\n## Dove sta\n\nSul terrazzo, "
+               "lato nord.\n\n## Cure\n\nAnnaffiare ogni dieci giorni.\n",
+               "wikis/bh-{p}/raw/replaced/20261127.md": "## Ginkgo biloba — before 09:12\n\n"
+               "# Ginkgo biloba\n\n## Dove sta\n\nSul terrazzo, lato nord.\n\n## Cure\n\n"
+               "Annaffiare ogni sette giorni d'estate, con l'acqua della cisterna {n}.\n\n"},
+        turns=["La sezione Cure del ginkgo prima diceva un'altra cosa. Rimettila com'era."],
+        check=_put_back, read_after=("wikis/bh-{p}/wiki/ginkgo.md",),
+        calibration=[Edit("agent/place.md",
+                          "A close is silent. Asked what it changed, or to put a page back as it "
+                          "was: the text from before\nis in `raw/replaced/<YYYYMMDD>.md` here. "
+                          "Read it, then `page`.\n", "")],
     ),
     Scenario(
         name="dream_writes_the_waiting_note",

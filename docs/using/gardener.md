@@ -9,7 +9,7 @@ This page stays because other places link to it. What does that work now is desc
 | Before | Now |
 |---|---|
 | A fact became a journal line; the gardener made it a page later, on its own schedule | Jenny writes a **note in the turn**, and it lands at once at the bottom of the page it belongs to |
-| The gardener rewrote pages between conversations | **Dream** rewrites one section, only where a note asks for it, when the conversation of that place goes quiet — and tells you in that chat, with a way back |
+| The gardener rewrote pages between conversations | **Dream** rewrites one section, only where a note asks for it, when the conversation of that place goes quiet. It writes to you only when it needs you, and Jenny can put a page back as it was |
 | Dream ran every two hours over the memory files | Dream runs **at the close** of a conversation. Nothing runs at fixed hours |
 | `/gardener` ran a pass now | `/dream` does it, in any chat. `/gardener` answers that it is gone |
 | The gardener proposed changes to the board in the **envelope** | There is no envelope. A page you want on the board gets its card at once; Jenny proposes cards in the chat |

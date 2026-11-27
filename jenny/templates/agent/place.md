@@ -49,6 +49,9 @@ wait at the bottom of their page and are written into it when the conversation c
 Use `page` only when they ask for a page to be changed or made: one section at a time, read it
 first, and pass in `settles` the numbers of the waiting notes the new text takes in.
 Rewriting, merging or reorganising several pages is a `notebook-editor`'s job.
+
+A close is silent. Asked what it changed, or to put a page back as it was: the text from before
+is in `raw/replaced/<YYYYMMDD>.md` here. Read it, then `page`.
 {% endif %}{# The researcher's web tools share web_search's switch, so has('web_search') says it can work. #}
 {% if place_kind == "notebook" and has is defined and has('spawn') and has('web_search') %}
 

@@ -96,7 +96,7 @@ Jenny uses three related stores:
 | Memory | `<workspace>/USER.md`, the pages of each place (`<workspace>/memory/wiki/`, `<workspace>/wikis/<name>/wiki/`) and the register `<workspace>/memory/history.jsonl` | What Jenny wrote down: it survives session compaction |
 | Wikis | `<workspace>/wikis/<name>/` | Your own knowledge bases; the personal prompt lists them by name and scope, read from disk, and opens pages on demand |
 
-Dream (`jenny/agent/dream.py`) is not a periodic job: it runs when a conversation goes quiet, on that place only, before the conversation is compacted. It keeps what was said and nobody noted, writes the notes waiting at the bottom of pages into their sections, and brings the board's drawers up to date — with a closed set of tools (no helpers, no web, no code), at most five pages a pass. What it changed is a message in that chat, built by code, with the same way back every turn has. The register is capped at 1000 entries; older ones move to `memory/history-archive/`.
+Dream (`jenny/agent/dream.py`) is not a periodic job: it runs when a conversation goes quiet, on that place only, before the conversation is compacted. It keeps what was said and nobody noted, writes the notes waiting at the bottom of pages into their sections, and brings the board's drawers up to date — with a closed set of tools (no helpers, no web, no code), at most five pages a pass. An automatic pass writes in that chat only when it needs the user (a lost name or number, a decision, three failures), in a message built by code with the same way back every turn has; the text of each page it changed is kept in `raw/replaced/` for 30 days. The register is capped at 1000 entries; older ones move to `memory/history-archive/`.
 
 ## Tools and safety
 

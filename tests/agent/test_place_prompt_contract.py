@@ -525,7 +525,7 @@ def test_the_block_stays_small(tmp_path) -> None:
     le pagine (6.000) a ogni turno."""
     notebook, main = _prompts(tmp_path)
 
-    assert len(_block(notebook)) < 3_800
+    assert len(_block(notebook)) < 4_000
     assert len(_block(main)) < 2_600
 
 

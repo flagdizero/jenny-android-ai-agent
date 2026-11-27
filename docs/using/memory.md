@@ -6,10 +6,10 @@ Jenny remembers in plain text files in your workspace. There are three kinds:
 - **pages** — the pages of each [notebook](./projects.md), and her own pages in `memory/wiki/` for what belongs to no notebook;
 - **the register** — `memory/history.jsonl`, one line for everything she noted and for every stretch of conversation that was summarised.
 
-Two things keep them up to date, and both happen where you can see them:
+Two things keep them up to date:
 
 1. **Jenny writes a note in the turn**, while she answers you.
-2. **Dream puts a place in order when its conversation goes quiet**, tells you what it changed in that chat, and you can take it back.
+2. **Dream puts a place in order when its conversation goes quiet.** It writes to you only when it needs you, and what it changed can be put back.
 
 Nothing runs at fixed hours. Until version 2.0.0 three background jobs did this work (a timed Dream, the gardener and the board pass); they are gone. If you update from that version, see [What changed](./gardener.md).
 
@@ -70,20 +70,28 @@ The limits are in the code, not in the instructions:
 - It works only in the place it was started for.
 - It never writes `SOUL.md` or a skill. A habit of yours worth turning into a skill is a line in its message, for you to decide.
 
-### You see it, and you can take it back
+### It is quiet, and you can take it back
 
-When a pass changed something, a message appears **in that place's chat**: how many pages it updated (by title), how many notes it kept. It is built by code, not written by the model. There is no Android notification and no Telegram copy: it waits for you there. A pass that changed nothing says nothing.
+A pass that runs by itself **writes nothing in the chat** for ordinary tidying: an updated page is seen by opening it. It leaves a message in that place's chat only when it needs you:
 
-Under the message is the same chip every turn has: **what was done · go back to before this turn**. Going back restores the files and withdraws the notes of that pass from the register, so the next pass does not write them again.
+- a rewritten section lost a name or a number (see below);
+- it found something only you can decide — several notes about a subject that has no page, a note that contradicts a page;
+- it failed three times in a row. It says so once.
 
-If you start writing in that chat while a pass is running, it stops at its next write, keeps its place, and tries again at the next quiet moment. After three failures in a row it tells you once.
+That message is built by code, not written by the model. There is no Android notification and no Telegram copy: it waits for you there, and under it is the same chip every turn has, **what was done · go back to before this turn**.
+
+**To take back a quiet pass, ask Jenny.** The text of every page a pass changed is kept, as it was before, in `raw/replaced/<day>.md` of that place for 30 days. Ask what changed on a page, or to put it back as it was: she reads it there and writes the section back.
+
+`/dream` is different because you asked: it always answers with what it did, and its message carries the chip. See [Slash commands](./slash-commands.md#dream--run-memory-consolidation-now).
+
+If you start writing in that chat while a pass is running, it stops at its next write, keeps its place, and tries again at the next quiet moment.
 
 ### Names and numbers are the fact
 
 A rewritten section can lose a detail. After every pass the code — not the model — compares the names and numbers of each page before and after. If one is gone:
 
-- the message names it, page by page;
-- the text as it was before is kept in `raw/replaced/<day>.md` of that place, until you delete it.
+- a message in that chat names it, page by page;
+- the text as it was before is in `raw/replaced/<day>.md` of that place, like for every page a pass changes.
 
 Names and numbers are found by code: a capitalised word that does not open a sentence, a number with three or more digits, a date, or a number with letters attached such as `42k`. A name never written with a capital letter is not seen.
 
@@ -92,7 +100,7 @@ Names and numbers are found by code: a capitalised word that does not open a sen
 `USER.md` is in front of Jenny at every message, so it has a ceiling: **4,000 characters** of sentences (`dream.userInHandChars`; `0` turns the ceiling off).
 
 - A note that goes over the ceiling **is still written**. Nothing is refused while you talk.
-- At the next close, the code moves sentences out of her hand until the file fits. They become **only in the register**: filed in `memory/archive/`, marked `shelved`. Dream's message says which ones.
+- At the next close, the code moves sentences out of her hand until the file fits. They become **only in the register**: filed in `memory/archive/`, marked `shelved`. No message is written for it: the Memory room lists them.
 - The code chooses, by one rule: a sentence must be able to come back. A sentence with no name or number in it ("does not eat mushrooms") has nothing to recall it by, so it never leaves. Among the others, the ones with the most names and numbers leave first: they are the details, and the easiest to recall.
 - A sentence you **pinned** or corrected yourself never leaves.
 - If what may leave is not enough, the file stays over the ceiling. That is your choice to make: unpin something, or raise the ceiling.
@@ -256,7 +264,7 @@ When a conversation counts as closed is `agents.defaults.idleCompactAfterMinutes
 
 - **A pass costs tokens.** One model conversation per place that has something new, with a small prompt and a closed set of tools. A day in which you used three notebooks is about three passes.
 - **Dream never deletes to tidy.** The only changes it makes are the ones a note asks for. A section that reads badly stays as it is until you ask Jenny, or a helper, to rewrite it.
-- **A note on no page stays in the diary.** If several notes are about a subject that has no page, Dream's message says so; making the page is your call, or Jenny's when you ask.
+- **A note on no page stays in the diary.** If several notes are about a subject that has no page, Dream says so in that chat; making the page is your call, or Jenny's when you ask.
 - **`USER.md` can stay over its ceiling.** When every sentence that could leave has left, the rest is pinned or has no name to be recalled by. The room shows what is pinned.
 - **Going back to before a pass is available for 14 days**, like every other turn.
 - **If the provider is down when a conversation closes, the conversation waits.** Nothing is compacted before Dream has read it.

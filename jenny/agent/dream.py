@@ -40,7 +40,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -91,6 +91,10 @@ MAX_PASSES_PER_HOUR = 4
 
 # Dopo quanti fallimenti di fila lo si dice all'utente, una volta.
 FAILURES_ARE_NOTABLE = 3
+
+# Per quanti giorni resta in ``raw/replaced/`` il testo di prima di una pagina
+# che un passaggio ha cambiato.
+REPLACED_KEPT_DAYS = 30
 
 # Nei metadati del turno interno: le parole dell'utente nel tratto che il
 # passaggio legge. Le prende ``agent/turn_origin.py``, perché una nota scritta
@@ -219,6 +223,17 @@ class Outcome:
     @property
     def changed(self) -> bool:
         return bool(self.pages or self.notes or self.shelved)
+
+    @property
+    def needs_the_user(self) -> bool:
+        """Se un passaggio che nessuno ha chiesto ha qualcosa da dire.
+
+        Il riordino di ogni giorno tace: una pagina aggiornata si vede aprendola.
+        Parla quando serve l'utente — una riscrittura ha perso un nome o un
+        numero, il modello ha una cosa che solo lui può decidere, o il passaggio
+        non riesce.
+        """
+        return bool(self.lost or self.tell) or self.status == "failed"
 
 
 # ── raccolta ────────────────────────────────────────────────────────────
@@ -641,11 +656,12 @@ def _work_of(place: Place, turn: str) -> tuple[tuple[str, ...], dict[str, tuple[
             before, after = raw.decode("utf-8"), path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
+        if before.strip() != after.strip():
+            _keep_replaced(place, title, before)
         dropped, _ = anchors.delta(_facts(before), _facts(after))
         if dropped:
             forms = anchors.surface_forms([before])
             lost[title] = tuple(sorted(forms.get(key, key) for key in dropped))
-            _keep_replaced(place, title, before)
     return tuple(pages), lost
 
 
@@ -666,14 +682,19 @@ def _title_of(place: Place, path: Path) -> str:
 
 
 def _keep_replaced(place: Place, title: str, before: str) -> None:
-    """Il testo di prima di una pagina che ha perso un nome o un numero.
+    """Il testo di prima di una pagina che il passaggio ha cambiato.
 
-    In ``raw/replaced/<giorno>.md`` del posto: il registro del turno lo tiene
-    quattordici giorni, questo file finché l'utente non lo butta.
+    In ``raw/replaced/<giorno>.md`` del posto, per :data:`REPLACED_KEPT_DAYS`
+    giorni. È la via di ritorno di un passaggio che non ha detto niente: Jenny
+    lo legge quando l'utente chiede com'era, o di rimetterlo.
     """
     target = place.root / "raw" / "replaced" / f"{datetime.now():%Y%m%d}.md"
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
+        oldest = f"{datetime.now() - timedelta(days=REPLACED_KEPT_DAYS):%Y%m%d}"
+        for old in target.parent.glob("*.md"):
+            if old.stem.isdigit() and len(old.stem) == 8 and old.stem < oldest:
+                old.unlink(missing_ok=True)
         with target.open("a", encoding="utf-8") as handle:
             handle.write(f"## {title} — before {datetime.now():%H:%M}\n\n{before.rstrip()}\n\n")
     except OSError as exc:
@@ -882,7 +903,8 @@ async def run_dream(
 
     *manual* è ``/dream``: l'ha chiesto l'utente, quindi non cede il passo a un
     suo messaggio, non conta sul tetto del giorno e risponde lui a chi l'ha
-    chiesto. *say* porta l'esito nella chat del posto quando qualcosa è cambiato.
+    chiesto. *say* porta l'esito nella chat del posto solo quando serve
+    l'utente (:attr:`Outcome.needs_the_user`): il riordino di ogni giorno tace.
     *material* è quel che c'era da leggere, raccolto da chi sta per buttarlo:
     ``/new`` azzera la conversazione, e la chiude prima.
     """
@@ -894,11 +916,11 @@ async def run_dream(
             return Outcome("nothing")
         if material is None:
             if not manual and not due(agent, place):
-                return await _nothing_to_read(place, say, manual=manual)
+                return _nothing_to_read(place)
             material = gather(agent, place)
         if not material.has_work:
             _commit(agent, material)
-            return await _nothing_to_read(place, say, manual=manual)
+            return _nothing_to_read(place)
         if not manual:
             held = _held_by(agent, place)
             if held:
@@ -923,26 +945,21 @@ async def run_dream(
             _FAILURES.pop(place.id, None)
         if outcome.closed:
             outcome = replace(outcome, shelved=_shelve(place))
-        if say is not None and not manual and (outcome.changed or outcome.tell
-                                               or outcome.status == "failed"):
+        if say is not None and not manual and outcome.needs_the_user:
             await _deliver(say, place, outcome)
         return outcome
     finally:
         _IN_FLIGHT.discard(place.id)
 
 
-async def _nothing_to_read(
-    place: Place, say: Callable[[Place, Outcome], Awaitable[None]] | None, *, manual: bool,
-) -> Outcome:
+def _nothing_to_read(place: Place) -> Outcome:
     """La chiusura di un posto in cui non c'è niente da leggere.
 
     Resta una cosa che non chiede un modello: quel che Jenny ha in mano su di
-    te può essere oltre il suo tetto, per una nota presa altrove.
+    te può essere oltre il suo tetto, per una nota presa altrove. Non lo dice
+    in chat: le frasi uscite dalla mano si leggono nella pagina Memoria.
     """
-    quiet = Outcome("nothing", shelved=_shelve(place))
-    if quiet.shelved and say is not None and not manual:
-        await _deliver(say, place, quiet)
-    return quiet
+    return Outcome("nothing", shelved=_shelve(place))
 
 
 async def _deliver(say: Callable[[Place, Outcome], Awaitable[None]], place: Place,
@@ -1005,8 +1022,12 @@ def _prune(agent: Any) -> None:
 # ── dirlo ───────────────────────────────────────────────────────────────────
 
 
-def describe(outcome: Outcome) -> str:
-    """Il messaggio per l'utente, costruito dal codice e nella sua lingua."""
+def describe(outcome: Outcome, *, asked: bool = True) -> str:
+    """Il messaggio per l'utente, costruito dal codice e nella sua lingua.
+
+    *asked* è ``/dream``: chi l'ha chiesto legge tutto quel che è cambiato. Un
+    passaggio partito da solo dice solo quel per cui serve l'utente.
+    """
     from jenny.runtime.user_text import say as text
 
     if outcome.status == "failed":
@@ -1015,6 +1036,12 @@ def describe(outcome: Outcome) -> str:
         return text("dream.held")
     if outcome.status == "yielded":
         return text("dream.yielded")
+    if not asked:
+        lines = [text("dream.lost", page=title, names=", ".join(names))
+                 for title, names in outcome.lost.items()]
+        if outcome.tell:
+            lines.append(outcome.tell)
+        return "\n\n".join(lines)
     parts: list[str] = []
     if outcome.pages:
         listed = ", ".join(f"[[{title}]]" for title in outcome.pages)

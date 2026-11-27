@@ -118,7 +118,7 @@ The journal is append-only by construction — nothing rewrites a line once it i
 Things that follow from this design:
 
 - **Jenny does not ask permission to write, and does not announce it.** The switch already answered that question. If you do not want a turn to capture, flip the workshop's switch to Read-only — in read-only the capture instructions are not even part of the prompt.
-- **A note is not yet the page.** The page is rewritten — one section, the one the note belongs to — when you ask, or by [Dream](./memory.md#dream-putting-a-place-in-order) when the conversation goes quiet. Dream tells you in this chat what it changed, and you can go back to before.
+- **A note is not yet the page.** The page is rewritten — one section, the one the note belongs to — when you ask, or by [Dream](./memory.md#dream-putting-a-place-in-order) when the conversation goes quiet. Dream does it quietly; ask Jenny how a page was before and she puts it back.
 - **Said or inferred.** A note records whether you stated the fact or Jenny concluded it. The code decides, not the model: *said* needs the note's names and numbers to be in your own message.
 - **A fact about you leaves the notebook.** Your health, your family, what you like: that goes to `USER.md`, from any chat.
 

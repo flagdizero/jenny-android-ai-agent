@@ -12,6 +12,7 @@ Dati inventati: un quaderno «piante» con un ficus.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -141,10 +142,14 @@ async def test_a_waiting_note_is_written_into_its_page_and_the_bookmarks_advance
     session = loop.sessions.get_or_create("project:piante")
     assert session.metadata[CLOSED_UNTIL_METADATA_KEY] == 2
     assert dream.due(loop, place) is False
-    # Detto nella chat del posto, e col turno il cui lavoro si può disfare.
-    assert said and said[0][0] == "nb:piante" and said[0][1].turn == outcome.turn
+    # Un riordino senza perdite non scrive in chat; il lavoro resta disfacibile,
+    # e il testo di prima è dove Jenny lo ritrova. Chi ha chiesto `/dream` legge tutto.
+    assert said == []
     assert turn_work.read_row(workspace, outcome.turn) is not None
+    kept = next((place.root / "raw" / "replaced").glob("*.md")).read_text(encoding="utf-8")
+    assert "## Ficus benjamina — before" in kept and "[said] Rinvasato nel vaso da 30 cm" in kept
     assert "[[Ficus benjamina]]" in dream.describe(outcome)
+    assert dream.describe(outcome, asked=False) == ""
 
 
 async def test_the_pass_can_be_taken_back_like_any_turn(workspace: Path) -> None:
@@ -287,13 +292,36 @@ async def test_a_dropped_name_is_told_and_the_old_text_is_kept(workspace: Path) 
         text="Annaffiare ogni dieci giorni. Rinvasato nel vaso da 30 cm.", settles=[1]))
     _talk(loop, "project:piante", ("user", SAID))
     place = notebook_place(workspace, "piante")
+    said: list[Any] = []
 
-    outcome = await dream.run_dream(loop, place)
+    async def say(where: Any, outcome: Any) -> None:
+        said.append((where.id, outcome))
+
+    outcome = await dream.run_dream(loop, place, say=say)
 
     assert outcome.lost == {"Ficus benjamina": ("Verdello",)}
     kept = next((place.root / "raw" / "replaced").glob("*.md")).read_text(encoding="utf-8")
     assert "comprato da Verdello" in kept
+    # È il caso in cui serve l'utente: detto nella chat del posto, col turno da
+    # disfare, e solo la perdita — non il conto delle pagine.
+    assert said == [("nb:piante", outcome)] and said[0][1].turn == outcome.turn
+    told = dream.describe(outcome, asked=False)
+    assert "Verdello" in told and "page updated" not in told and "pagin" not in told
     assert "Verdello" in dream.describe(outcome)
+
+
+def test_the_text_from_before_is_kept_for_a_month(workspace: Path) -> None:
+    place = notebook_place(workspace, "piante")
+    folder = place.root / "raw" / "replaced"
+    folder.mkdir(parents=True)
+    old = datetime.now() - timedelta(days=dream.REPLACED_KEPT_DAYS + 1)
+    (folder / f"{old:%Y%m%d}.md").write_text("## Ficus — before 10:00\n\nvecchio\n", "utf-8")
+    (folder / "appunti.md").write_text("miei\n", "utf-8")
+
+    dream._keep_replaced(place, "Ficus benjamina", "testo di prima")
+
+    assert sorted(p.name for p in folder.iterdir()) == sorted(
+        ["appunti.md", f"{datetime.now():%Y%m%d}.md"])
 
 
 async def test_it_stands_back_while_a_helper_works_there(workspace: Path) -> None:
@@ -415,11 +443,12 @@ async def test_a_summary_written_after_the_switch_is_not_read_again(workspace: P
 # ── quel che sa di te, in mano ───────────────────────────────────────────
 
 
-async def test_the_close_moves_what_does_not_fit_in_hand_and_says_so(
+async def test_the_close_moves_what_does_not_fit_in_hand_without_a_message(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Senza chiamare il modello: chi esce lo decide il codice
-    (``memory_service.shelve_over_budget``), e la chiusura lo dice nella chat."""
+    (``memory_service.shelve_over_budget``). Non lo dice nella chat del posto
+    che si è chiuso per primo: le frasi uscite si leggono nella pagina Memoria."""
     (workspace / "USER.md").write_text(
         "# User\n\n- Name: Alex Doe\n- Does not eat mushrooms\n"
         "- The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025\n",
@@ -436,7 +465,7 @@ async def test_the_close_moves_what_does_not_fit_in_hand_and_says_so(
     assert not requests and outcome.status == "nothing"
     assert outcome.shelved == (
         "The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025",)
-    assert told == [outcome]
+    assert told == []
     assert "Calidus K24" in dream.describe(outcome)
     assert "Does not eat mushrooms" in (workspace / "USER.md").read_text(encoding="utf-8")
 
@@ -476,6 +505,11 @@ def test_the_message_is_built_by_code() -> None:
 
     assert "[[Ficus]], [[Orchidea]]" in text and text.endswith("Serve una pagina.")
     assert dream.describe(dream.Outcome("done")) == dream.describe(dream.Outcome("nothing"))
+    # Da solo dice solo quel per cui serve l'utente.
+    assert dream.describe(done, asked=False) == "Serve una pagina."
+    assert dream.Outcome("done", pages=("Ficus",), notes=2, shelved=("x",)).needs_the_user is False
+    assert dream.Outcome("failed").needs_the_user and dream.describe(
+        dream.Outcome("failed"), asked=False) == dream.describe(dream.Outcome("failed"))
 
 
 async def test_a_fact_the_turn_already_noted_is_not_noted_again(workspace: Path) -> None:

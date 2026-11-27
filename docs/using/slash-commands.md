@@ -181,7 +181,7 @@ The message can carry more lines:
 - when a rewritten section lost a name or a number (see [Names and numbers are the fact](./memory.md#names-and-numbers-are-the-fact)):
 
   ```text
-  On [[Watering]] these are no longer there: 250 ml, Tuesday. The text from before is kept in the notebook's `raw/replaced/`.
+  On [[Watering]] these are no longer there: 250 ml, Tuesday. Ask me and I put the page back as it was.
   ```
 
 - when what Jenny keeps in hand about you was over its ceiling:
