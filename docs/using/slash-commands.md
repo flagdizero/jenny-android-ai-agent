@@ -10,17 +10,16 @@ You can type them by hand — the only way in the home — or, in the workshop's
 
 ## Where a command works
 
-**The subject decides.** Each command acts on one of three things, and that is what says where it can be sent from:
+**The subject decides.** Each command acts on one of two things, and that is what says where it can be sent from:
 
 | Acts on | Commands | Where |
 |---|---|---|
-| **this conversation** | `/new` `/stop` `/status` `/history` `/help` | anywhere |
-| **the personal memory, or the installation** | `/dream` `/model` `/skill` | the personal chat only |
-| **this notebook** | `/gardener` `/tidy` `/init` | inside a [notebook](./projects.md) only |
+| **this conversation, or the installation** | `/new` `/stop` `/status` `/history` `/help` `/dream` `/model` `/skill` | anywhere |
+| **this notebook** | `/tidy` `/init` | inside a [notebook](./projects.md) only |
 
-Both halves are enforced, and both are visible: `/help` lists what this conversation can do — entering a notebook *removes* `/dream` and friends as well as adding `/tidy` — and the workshop's Commands chip shows the same list. Sending one anyway is refused with a line that says where it does work, and the refusal comes from the command layer: it never reaches the model as a message.
+`/help` lists what this conversation can do, and the workshop's Commands chip shows the same list. Sending a notebook command from the main chat is refused with a line that says where it does work, and the refusal comes from the command layer: it never reaches the model as a message.
 
-Two consequences worth naming. Working on a notebook is always done **from inside** it: no command takes a notebook name, the same way the journal tool has no argument to reach another notebook's journal. And on Telegram — always the personal conversation — the notebook commands simply do not exist.
+Working on a notebook with `/tidy` or `/init` is always done **from inside** it: no command takes a notebook name. On Telegram — always the main conversation — those two do not exist.
 
 Two commands — `/stop` and `/status` — are handled on a "priority" fast path that runs even while a turn is actively streaming or a tool is executing. The rest wait for the current dispatch to be free, which in practice is rarely noticeable.
 
@@ -35,20 +34,19 @@ Server-side command responses follow the language set for Jenny (`agents.default
 | `/status` | none | Shows a runtime snapshot: version, model, token usage, context budget, session size, uptime, active tasks |
 | `/model` | `[preset]` | Shows the current model/preset, or switches the active preset |
 | `/history` | `[n]` | Prints the last `n` persisted user/assistant messages (default 10, max 50) |
-| `/dream` | none | Manually triggers a memory consolidation (Dream) run in the background |
-| `/gardener` | none | Runs one [gardener](./gardener.md) pass on the notebook you are in, now |
+| `/dream` | none | Puts the place you are in — the main chat or a notebook — in order now |
 | `/skill` | none | Lists the currently enabled skills with their descriptions |
 | `/help` | none | Lists the commands of this conversation |
 
 Two more, `/tidy` and `/init`, appear in the workshop's Commands chip and in `/help` but are not in the list above because they are not commands in the same sense: inside a [notebook](./projects.md) each is expanded into an ordinary agent turn — one restructures that notebook's wiki, the other writes its `AGENTS.md`. Outside a notebook they are refused like any other notebook command.
 
-**The knobs are not here.** Dream's budgets and review cadence, and everything about the periodic gardener pass, used to be arguments of `/dream` and `/gardener`. They are settings, so they live in the workshop's **Memory** drawer — in the *Dream* and *Gardener* groups — next to the numbers they act on. Typing the old form answers with where it went.
+`/gardener` is gone with the [gardener](./gardener.md): typing it answers that `/dream` does that work now.
 
 Full details and exact output text for each command follow.
 
 ### `/new` — start a fresh conversation
 
-Cancels any active task first, then clears the model's context (the LLM stops remembering everything before this point) and archives the discarded messages into long-term memory for later Dream processing. The response is rendered as a separator line in the chat, not a bubble:
+Cancels any active task first. Then, if the conversation holds something Dream has not read yet, Dream reads it — so what you said is kept before it goes — and the model's context is cleared: the LLM stops remembering everything before this point. The response is rendered as a separator line in the chat, not a bubble:
 
 ```text
 New session started.
@@ -58,7 +56,7 @@ There are three ways to run it. In the workshop Console: the **New chat** button
 
 **The screen starts again from the separator.** The conversation before it is not deleted: the separator is a page break in the visible history, and scrolling up loads the previous session as an older page. Right after `/new` the screen is too short to scroll, so a **Show the previous conversation** button at the top does the same. That's true after closing and reopening the app too — the chat comes back starting at the last separator, not at the top of everything.
 
-**And the model really does start empty.** Two things would otherwise leak back into the very next turn's system prompt through the `# Recent History` block ([the agent turn](../internals/agent-turn.md)): the summaries of any auto-compaction that happened during the cleared conversation, and the summary `/new` itself writes when archiving it. Neither is injected any more — a per-session floor covers the first, and the archived summary is marked as Dream-only for the second. Dream still consolidates both into long-term memory: `/new` resets what is *in front of* the model, and never deletes what it has already learned.
+**And the model really does start empty.** The summaries of the cleared conversation are not carried into the next turn's prompt. What `/new` resets is what is *in front of* the model; the notes taken from that conversation stay where they were written.
 
 If a conversation seems to keep dragging in an old topic — or to ignore a rule you added to `AGENTS.md` halfway through, which it re-reads from disk on every turn — this is the command you want. A model imitates its own history, and the history is what `/new` takes away.
 
@@ -152,59 +150,67 @@ This reads the persisted session history, not the on-screen transcript: the two 
 
 ### `/dream` — run memory consolidation now
 
-Triggers Dream (the long-term memory consolidation job) in the background. It replies immediately:
+Puts the place you are in in order, now: the same pass that runs by itself when a conversation goes quiet (see [Memory and Dream](./memory.md#dream-putting-a-place-in-order)). It works in the main chat and in every notebook, and acts on that place only. It replies immediately:
 
 ```text
-Dreaming...
+Putting this place in order...
 ```
 
-and later, once the run finishes, with a separate message giving the outcome — one of:
+and later, once the pass finishes, with a separate message built by code — one of:
 
 ```text
-Dream completed in 4.2s.
+I put this place in order: 2 pages updated ([[Ficus benjamina]], [[Watering]]) · 1 note kept.
 ```
 ```text
-Dream completed in 4.2s but consolidated nothing from its batch (no memory file grew); memory cursor was not advanced, so those entries come back next run.
+Nothing to put in order here.
 ```
 ```text
-Dream completed in 4.2s but wrote nothing (attempts blocked/refused); memory cursor was not advanced.
+Not now: someone is working here. I will do it when it is quiet.
 ```
 ```text
-Dream did not complete after 4.2s; memory cursor was not advanced.
+I stopped because you came back; I will finish when it is quiet.
 ```
 ```text
-Dream failed after 4.2s: <error>
+I could not put this place in order (three tries). Nothing is lost: the notes are where you left them.
 ```
 
-Dream runs one cycle at a time. If one is already going (the periodic one, or an earlier `/dream`), the command does not start a second and answers instead of `Dreaming...` with:
+Under a message that changed something is the chip every turn has, with **go back to before this turn**.
+
+The message can carry more lines:
+
+- when a rewritten section lost a name or a number (see [Names and numbers are the fact](./memory.md#names-and-numbers-are-the-fact)):
+
+  ```text
+  On [[Watering]] these are no longer there: 250 ml, Tuesday. The text from before is kept in the notebook's `raw/replaced/`.
+  ```
+
+- when what Jenny keeps in hand about you was over its ceiling:
+
+  ```text
+  What I keep in hand about you was full, so one fact is now only in the register: «…». It comes back when you name it, and Memory puts it back in hand.
+  ```
+
+- one sentence from the pass itself, when something needs you: several notes about a subject that has no page, or a note that contradicts a page.
+
+If a pass is already running in that place, the command does not start a second one:
 
 ```text
-A Dream cycle is already running, so this one did not start — Dream runs one cycle at a time, or both take the same batch off the same cursor and each pays for its own review pass. Nothing would be lost, only spent twice. Try again once it has finished.
+I am already putting this place in order.
 ```
 
-Every so often the run begins with a **memory review pass** (see [Memory and Dream](./memory.md)). When it does, its result is written as a line in front of the outcome, in the same message, for example `A memory review pass ran first and freed 1,240 chars across MEMORY.md, USER.md, SOUL.md.`, or `…ran first; nothing was freed across…`, or `…ran first but did not complete cleanly…`. It can go on to say that some writes were refused by their size budget and never landed (the Memory drawer shows which file is full), and that facts were moved into `memory/archive/`, naming their ids so you can find them again with `recall`.
+The command takes no arguments and has no settings screen: the three keys it reads are in [Configuration](../reference/configuration.md).
 
-After a run, the outcome can end with one more line, when shorter rewrites have left names or numbers out of the entries of `USER.md` and `memory/MEMORY.md` (see [Names and numbers are the fact](./memory.md#names-and-numbers-are-the-fact)):
+### `/gardener` — gone
+
+The [gardener](./gardener.md) no longer exists. The command is still recognised, so that it does not reach the model as a message, and answers:
 
 ```text
-Of the 151 names and numbers your profile's entries have held, 67 are no longer in it: shorter rewrites left them out. The older wordings are still in `memory/archive/`.
+`/gardener` is gone: Jenny now puts a place in order by herself when the conversation goes quiet. `/dream` does it now.
 ```
-
-If there's no new history to process yet (common on a fresh or short chat, since Dream only reads from `memory/history.jsonl`, which is only populated after compaction), you get a longer explanation instead, ending with suggestions like enabling `idleCompactAfterMinutes`. See [Memory and Dream](./memory.md) for the full model.
-
-The command takes no arguments. The three file budgets, the review cadence, and Dream's own schedule are in the workshop's **Memory** drawer (*How much she remembers* and *Dream*), which also shows what each file currently measures — the number the budget is chosen from. `/dream budget …` answers with a line saying so.
-
-### `/gardener` — run a gardener pass on this notebook
-
-Inside a [notebook](./projects.md), `/gardener` runs one [gardener](./gardener.md) pass on that notebook right now: it acknowledges with `Gardening <name>...` and follows up when the pass finishes. It takes no arguments — the notebook you are in *is* the subject.
-
-Outside a notebook it is refused, and the refusal says to open one. There is no way to garden a notebook from the personal chat: that is deliberate, and it matches the tool layer, where the journal has no argument for reaching another notebook either.
-
-The periodic pass — whether it runs at all, how often it looks, how much silence it waits for, how long before it returns to the same notebook — is in the workshop's **Memory** drawer, in the *Gardener* group. Turning it off there leaves `/gardener` working by hand. `/gardener settings` and the other old words answer with a line saying where they went.
 
 ### `/tidy` — restructure this notebook's wiki
 
-Only inside a notebook, and like `/init` it is not answered by the command layer: it becomes a full agent turn, in this conversation, with the notebook's pages and your answers in hand. It splits pages that have outgrown the per-turn budget, moves prose out of an oversized map, and realigns the page list — the operation a periodic gardener pass cannot do, because it has nobody to ask. If the wiki is already in good shape it says so in one line and changes nothing.
+Only inside a notebook, and like `/init` it is not answered by the command layer: it becomes a full agent turn, in this conversation, with your answers in hand. It splits pages that have grown too long, moves prose out of an oversized map, and realigns the page list — work Dream never does, because Dream only changes what a note asks for. If the wiki is already in good shape it says so in one line and changes nothing.
 
 ### `/init` — write this notebook's instructions
 
@@ -218,8 +224,6 @@ Outside a notebook, the same refusal every notebook command gives:
 Open the notebook from Notebooks and send `/init` there.
 ```
 
-The other direction is refused the same way: `/dream`, `/model` or `/skill` sent from inside a notebook answer that the command does not act on this notebook and should be sent from the personal chat.
-
 ### `/skill` — list enabled skills
 
 ```text
@@ -227,7 +231,7 @@ Available skills (3):
 
 - **weather** — Look up current weather and forecasts.
 - **app-creator** — Guide the user through building a new Jenny App.
-- **llm-wiki** — Maintain the workspace wiki (scaffold, ingest, compile).
+- **llm-wiki** — How a notebook's pages are written and kept.
 ```
 
 or, if none are enabled:
@@ -238,7 +242,7 @@ No skills available.
 
 ### `/help` — list the commands of this conversation
 
-In the personal chat:
+In the main chat:
 
 ```text
 ✿ jenny commands:
@@ -247,12 +251,12 @@ In the personal chat:
 /status — Display runtime, provider, and channel status.
 /model [preset] — Show or switch the active model preset.
 /history [n] — Print the last N persisted conversation messages.
-/dream — Manually trigger memory consolidation now. The budgets and the review cadence live in Settings → Workshop → Memory.
+/dream — Put this place in order now: keep what was said, write waiting notes into their pages. Jenny does it by herself when a conversation goes quiet.
 /skill — List enabled skills and their descriptions.
 /help — List available slash commands.
 ```
 
-Inside a notebook the list is a different one, not a longer one: `/dream`, `/model` and `/skill` drop out, and `/gardener`, `/tidy` and `/init` appear.
+Inside a notebook the list is the same, plus `/tidy` and `/init`.
 
 ## What `/new` does and does not delete
 
@@ -263,7 +267,7 @@ Inside a notebook the list is a different one, not a longer one: `/dream`, `/mod
 | The model's context | Cleared. It stops remembering anything before the separator. |
 | The visible chat | Starts again from the separator. Scroll up to reach the previous session; reopening the app shows the same thing. |
 | The persisted transcript | Untouched — it is a separate, permanent log, and the page break only changes where reading starts. |
-| Long-term memory | Untouched. The discarded conversation is archived for Dream, which will consolidate it into `MEMORY.md` as usual. |
+| Long-term memory | Untouched. Before the conversation is cleared, Dream reads what it has not read yet and keeps what you said as notes. |
 
 If you want a conversation to actually go away, deleting it is a different operation: a [notebook](./projects.md) and its conversation are removed together (in the home, press and hold its row in **Notebooks** and choose **Delete**; in the workshop, tap the bin on its row in the scope chip or use the file manager), and the personal conversation's transcript lives in the workspace.
 
@@ -272,7 +276,7 @@ If you want a conversation to actually go away, deleting it is a different opera
 ## See also
 
 - [Chat basics](./chat.md) for the message composer, streaming, and the "Agent running" banner referenced above.
-- [Memory and Dream](./memory.md) for what `/dream` actually processes, and why it can say there's nothing to do.
+- [Memory and Dream](./memory.md) for what `/dream` does, what it cannot do, and why it can say there is nothing to put in order.
 - [Scheduling and proactivity](./scheduling.md) for reminders and monitors.
 - [Configuration reference](../reference/configuration.md) for `modelPresets` and other config-only settings.
 - [Troubleshooting](./troubleshooting.md) if a command's response looks wrong or the chat seems unresponsive.
