@@ -141,3 +141,43 @@ def test_proposals_without_a_title_are_counted_and_not_listed() -> None:
     text = changed_notice.envelope_text(["", ""], "en")
     assert "2 were left in it." in text
     assert "«" not in text
+
+
+def _skill(workspace: Path, name: str, text: str, *, reference: str = "") -> None:
+    folder = workspace / "skills" / name
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(f"---\nname: {name}\n---\n\n{text}\n", encoding="utf-8")
+    if reference:
+        (folder / "references").mkdir()
+        (folder / "references" / "steps.md").write_text(reference, encoding="utf-8")
+
+
+async def test_the_notice_names_the_users_skills_that_still_teach_what_is_gone(
+    workspace: Path,
+) -> None:
+    """Una skill di mesi fa nomina ancora uno strumento sparito, e il modello la
+    segue: l'avviso lo dice, coi nomi. Le skill del pacchetto e quelle pulite no."""
+    _skill(workspace, "diario", "Scrivi una riga con `journal_append`.")
+    _skill(workspace, "seduta", "Chiudi la seduta.", reference="Poi lancia /gardener.")
+    _skill(workspace, "treni", "Controlla gli orari dei treni.")
+    _skill(workspace, "memory", "Bundled name: `journal_append` here is ours to fix.")
+    cron = CronService(workspace)
+    changed_notice.note_retired(cron, "dream")
+    agent = _Agent()
+
+    await announce_what_changed(agent, workspace, cron)
+
+    text = agent.said[0][1]
+    assert "`diario`, `seduta`" in text
+    assert "treni" not in text and "`memory`" not in text
+
+
+async def test_a_workspace_with_clean_skills_gets_the_plain_notice(workspace: Path) -> None:
+    _skill(workspace, "treni", "Controlla gli orari dei treni.")
+    cron = CronService(workspace)
+    changed_notice.note_retired(cron, "dream")
+    agent = _Agent()
+
+    await announce_what_changed(agent, workspace, cron)
+
+    assert agent.said[0][1] == say("changed.notice")

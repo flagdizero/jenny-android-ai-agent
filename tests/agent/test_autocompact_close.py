@@ -179,3 +179,23 @@ async def test_the_slow_round_looks_at_a_settled_conversation_too(world: _World)
     await world.tick()
 
     assert world.events == ["dream unified:default", "dream project:piante"]
+
+
+async def test_a_backlog_of_expired_chats_closes_one_at_a_time_and_a_few_an_hour(
+    world: _World,
+) -> None:
+    """Il primo avvio dopo un aggiornamento trova tutte le chat ferme da tempo
+    scadute insieme: sui dati di un telefono vero dodici quaderni si sono
+    compattati nel primo minuto. Ora una per giro, e non più di poche l'ora."""
+    for n in range(10):
+        world.quiet(f"project:quaderno-{n:02d}")
+
+    await world.tick()
+    assert [e for e in world.events if e.startswith("compact")] == ["compact project:quaderno-00"]
+
+    for _ in range(12):
+        await world.tick()
+
+    done = [e for e in world.events if e.startswith("compact")]
+    assert len(done) == world.auto._CLOSES_PER_HOUR
+    assert len(set(done)) == len(done), "nessuna due volte"

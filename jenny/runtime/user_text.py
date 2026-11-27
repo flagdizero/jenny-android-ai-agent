@@ -160,6 +160,10 @@ _TEXT: dict[str, dict[str, str]] = {
             "it{subjects}. If you still want one, tell me here and I will do it."
         ),
         "changed.envelope_more": " and {count} more",
+        "changed.skills": (
+            "Some skills of yours still describe tools that are gone: {skills}. Until they "
+            "are updated I may follow them the old way. Ask me to update them."
+        ),
         "dream.did": "I put this place in order: {what}.",
         "dream.pages_one": "1 page updated ({pages})",
         "dream.pages_many": "{count} pages updated ({pages})",
@@ -445,6 +449,10 @@ _TEXT: dict[str, dict[str, str]] = {
             "rimaste {count}{subjects}. Se ne vuoi ancora una, dimmelo qui e la faccio."
         ),
         "changed.envelope_more": " e altre {count}",
+        "changed.skills": (
+            "Alcune tue skill descrivono ancora strumenti che non ci sono più: {skills}. "
+            "Finché non sono aggiornate posso seguirle nel modo vecchio. Chiedimi di aggiornarle."
+        ),
         "dream.did": "Ho messo in ordine qui: {what}.",
         "dream.pages_one": "1 pagina aggiornata ({pages})",
         "dream.pages_many": "{count} pagine aggiornate ({pages})",

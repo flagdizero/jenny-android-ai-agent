@@ -56,6 +56,9 @@ CloseHook = Callable[[str], Awaitable[bool]]
 
 class AutoCompact:
     _RECENT_SUFFIX_MESSAGES = 8
+    # Quante conversazioni scadute si chiudono (Dream, poi compattazione) in
+    # un'ora. L'uso normale ne chiude due o tre; il tetto serve all'arretrato.
+    _CLOSES_PER_HOUR = 6
     # Sottoinsieme *deliberatamente stretto* del vocabolario di
     # :mod:`jenny.session.keys`: qui "interna" non vuol dire "non e' l'utente",
     # vuol dire "non deve avere ne archiviazione per inattivita ne reiniezione
@@ -91,6 +94,7 @@ class AutoCompact:
         # chiusura non e' riuscita non si riprova. V. ``_RETRY_AFTER_FAILURE_S``.
         self._retry_not_before: dict[str, float] = {}
         self._last_notes_sweep = time.monotonic()
+        self._recent_closes: list[float] = []
         # L'``updated_at`` che ogni sessione aveva dopo la sua ultima chiusura:
         # finché è quello, nella conversazione non è successo niente e non si
         # richiude. Senza, ogni sessione ferma verrebbe ricaricata e
@@ -201,6 +205,14 @@ class AutoCompact:
                 continue
             if key in self._settled and self._settled[key] == info.get("updated_at"):
                 continue
+            # Una alla volta, e poche l'ora: al primo avvio dopo un aggiornamento
+            # tutte le chat ferme da tempo scadono insieme (sui dati di un
+            # telefono vero, 27/11/2026: dodici quaderni compattati nel primo
+            # minuto, dodici chiamate al modello che nessuno aveva chiesto). Le
+            # altre restano scadute e tocca a loro ai giri dopo.
+            if self._archiving or not self._room_this_hour(now):
+                break
+            self._recent_closes.append(now)
             closing.add(key)
             self._archiving.add(key)
             schedule_background(self._close(key, compact=True))
@@ -219,6 +231,10 @@ class AutoCompact:
                 continue
             self._archiving.add(key)
             schedule_background(self._close(key, compact=False))
+
+    def _room_this_hour(self, now: float) -> bool:
+        self._recent_closes[:] = [t for t in self._recent_closes if now - t < 3600]
+        return len(self._recent_closes) < self._CLOSES_PER_HOUR
 
     def _may_start(self, key: str, active: Collection[str], now: float) -> bool:
         return (key not in self._archiving and key not in active

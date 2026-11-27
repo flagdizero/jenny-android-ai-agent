@@ -233,6 +233,8 @@ class NoteTool(Tool):
         else:
             result = await self._about_here(
                 fact, choice, page.strip(), notebook.strip(), in_helper=in_helper)
+        if result.startswith(_KEPT_PREFIXES) and choice == "said":
+            remark = "\n\n".join(x for x in (remark, _left_out(fact)) if x)
         return f"{result}\n\n{remark}" if remark else result
 
     def _attribution(self, raw: str) -> tuple[str, str]:
@@ -512,6 +514,44 @@ class NoteTool(Tool):
 # perché valga come sua. Una parafrasi cambia qualche parola («preferisco» →
 # «preferisce»: le radici la reggono), non il contenuto.
 _OWN_WORDS_SHARE = 0.6
+
+
+# Come comincia la risposta di una nota riuscita (anche in bozza).
+_KEPT_PREFIXES = ("Noted ", "Kept ", "Saved as a draft")
+_LEFT_OUT_SHOWN = 6
+
+
+def _left_out(fact: str) -> str:
+    """I nomi e i numeri detti dall'utente che nessuna nota del turno tiene ancora.
+
+    Una nota riassume, e riassumendo perde il dettaglio che fa ritrovare il
+    fatto: «confermato dalla dottoressa» senza il nome che l'utente aveva
+    scritto (banco del 27/11/2026, 2 giri su 3). Qui non si rifiuta e non si
+    riscrive: si dice una volta cosa è rimasto fuori, e decide il modello — un
+    nome detto per scherzo si può lasciare. Lo stesso principio di ``page``,
+    che avvisa di quel che una riscrittura ha perso.
+
+    Si guarda a tutte le note del turno, non a questa sola: un messaggio con due
+    fatti ne fa due, e il nome del secondo non manca al primo.
+    """
+    from jenny.agent import anchors
+
+    facts = current_turn_facts()
+    facts.noted_words |= anchors.words(fact)
+    if not (facts.by_user and facts.live):
+        return ""
+    said = facts.said()
+    missing = anchors.extract(said) - facts.noted_words - facts.told_missing
+    if not missing:
+        return ""
+    facts.told_missing |= missing
+    forms = anchors.surface_forms([said])
+    shown = sorted(forms.get(key, key) for key in missing)
+    listed = ", ".join(shown[:_LEFT_OUT_SHOWN])
+    if len(shown) > _LEFT_OUT_SHOWN:
+        listed += f" and {len(shown) - _LEFT_OUT_SHOWN} more"
+    return (f"Their message also has: {listed} — in no note of this turn yet. If one belongs "
+            "to a fact worth keeping, keep it; a name or a number is what finds the fact again.")
 
 
 def said_by_the_user(fact: str, said: str) -> bool:

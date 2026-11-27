@@ -125,6 +125,11 @@ class TurnFacts:
     # che solo l'utente presente decide — cambiare una voce che ha corretto a
     # mano, scrivere in un altro quaderno.
     live: bool = True
+    # Le parole di ogni nota presa in questo turno, piegate (``anchors.words``),
+    # e i nomi e numeri dell'utente di cui si è già detto «non stanno in nessuna
+    # nota»: ``tools/note.py`` li usa per dirlo una volta sola.
+    noted_words: set[str] = field(default_factory=set)
+    told_missing: set[str] = field(default_factory=set)
 
     @property
     def by_user(self) -> bool:

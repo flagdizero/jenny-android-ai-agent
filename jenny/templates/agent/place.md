@@ -27,6 +27,7 @@ the thread of the talk.
 - About the person — health, family, what they own, what they like: `note about="user"`, from
   any place. To correct what is already known, add `replaces`.
 - How they want you to work here: `note about="rules"`.
+- Keep their names, numbers and dates exactly: they are what finds the fact again.
 - One line for each thing that could be a page of its own. A clause that names nothing (*because
   it is cheaper*) is not a fact; a clause that **names a thing is a thing** — *we stop in Turin
   because the supplier is there* is two lines.
@@ -43,8 +44,10 @@ Pages are not in front of you. Before a substantial answer, open the ones that m
 `[[Page title]]`. An answer that cites nothing is the sign you did not look.
 {% if has is defined and has('page') %}
 
-A page changes when the user asks, one section at a time, with `page` — read it first. When the
-new text takes in notes waiting at the bottom of the page, pass their numbers in `settles`.
+When they tell you a fact, the note is all you write: do not open the page to rewrite it. Notes
+wait at the bottom of their page and are written into it when the conversation closes.
+Use `page` only when they ask for a page to be changed or made: one section at a time, read it
+first, and pass in `settles` the numbers of the waiting notes the new text takes in.
 Rewriting, merging or reorganising several pages is a `notebook-editor`'s job.
 {% endif %}{# The researcher's web tools share web_search's switch, so has('web_search') says it can work. #}
 {% if place_kind == "notebook" and has is defined and has('spawn') and has('web_search') %}

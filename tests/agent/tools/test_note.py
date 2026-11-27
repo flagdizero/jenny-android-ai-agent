@@ -591,3 +591,53 @@ async def test_words_from_a_closed_conversation_do_not_open_another_notebook(
     page = workspace / "wikis" / "piante" / "wiki" / "ficus.md"
     assert "jenny:notes" not in page.read_text(encoding="utf-8")
     assert "[said] Rinvasato" in _journal(workspace, "piante")
+
+
+# ── i nomi e i numeri che l'utente ha detto ──────────────────────────────────
+
+
+async def test_a_note_that_leaves_out_a_name_the_user_said_says_so_once(
+    tool: NoteTool, turn: _Turn
+) -> None:
+    """Una nota riassume, e il nome che fa ritrovare il fatto resta fuori (banco
+    del 27/11/2026). Si dice, non si rifiuta: decide il modello."""
+    said = "Mi hanno trovato un'allergia al lattice, me l'ha confermato la dottoressa Brivio."
+    with turn("piante", said=said):
+        first = await tool.execute(text="Allergico al lattice", about="user", attribution="said")
+        second = await tool.execute(text="Il ficus va maneggiato coi guanti",
+                                    attribution="said")
+
+    assert first.startswith("Noted about the user: Allergico al lattice")
+    assert "Their message also has: Brivio" in first
+    assert "Brivio" not in second, "detto una volta sola"
+
+
+async def test_a_note_that_keeps_the_names_says_nothing_more(tool: NoteTool, turn: _Turn) -> None:
+    said = "Il ginkgo l'ho comprato dal vivaio Verdello nel 2019."
+    with turn("piante", said=said):
+        out = await tool.execute(text="Ginkgo comprato dal vivaio Verdello nel 2019",
+                                 attribution="said")
+
+    assert out == "Noted in 'piante': Ginkgo comprato dal vivaio Verdello nel 2019"
+
+
+async def test_two_facts_in_one_message_are_two_notes_and_the_second_fills_the_gap(
+    tool: NoteTool, turn: _Turn
+) -> None:
+    said = "Il ficus sta dal vivaio Verdello fino a marzo, e il limone l'ha potato Oreste."
+    with turn("piante", said=said):
+        first = await tool.execute(text="Il ficus sta dal vivaio Verdello fino a marzo",
+                                   attribution="said")
+        second = await tool.execute(text="Il limone l'ha potato Oreste", attribution="said")
+
+    assert "Their message also has: Oreste" in first
+    assert second == "Noted in 'piante': Il limone l'ha potato Oreste"
+
+
+async def test_an_inferred_note_is_not_measured_against_the_users_words(
+    tool: NoteTool, turn: _Turn
+) -> None:
+    with turn("piante", said="Brivio dice che va bene, tu che ne pensi di Verdello?"):
+        out = await tool.execute(text="Preferisce i vivai piccoli", attribution="inferred")
+
+    assert "Their message also has" not in out

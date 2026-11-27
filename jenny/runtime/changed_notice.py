@@ -43,6 +43,17 @@ RETIRED_WORKERS = frozenset({"dream", "gardener"})
 MAIN = "personal"
 _MAX_SUBJECTS = 6
 
+# Gli strumenti, i comandi e gli script che non ci sono più. Una skill scritta
+# dall'utente (o da Jenny per lui) mesi fa li nomina ancora, e il modello la
+# segue: sul banco del 27/11/2026 una skill che insegnava ``journal_append`` ha
+# fatto lanciare un aiutante per scrivere una riga di diario. **Chi ritira uno
+# strumento o un comando lo aggiunge qui**: è l'unico elenco.
+GONE_NAMES = (
+    "journal_append", "/gardener", "lint_wiki", "audit_review", "scaffold.py",
+    "wiki_lint", "wiki_audit", "wiki_scaffold",
+)
+_SKILL_FILE_MAX = 200_000
+
 
 def note_retired(cron: Any, job_id: str) -> None:
     """Un lavoro di sistema è stato ritirato: se era di prima, c'è da avvisare."""
@@ -77,6 +88,36 @@ def leftover_proposals(notebook_root: Path) -> list[str]:
     return [str(s.get("subject") or "") for s in (board or {}).get("suggestions") or []]
 
 
+def stale_skills(workspace: Path) -> list[str]:
+    """Le skill dell'utente che nominano qualcosa di :data:`GONE_NAMES`.
+
+    Solo quelle che il pacchetto non spedisce: le nostre si riscrivono a ogni
+    avvio. Si legge ogni ``.md`` della skill (le guide in ``references/``
+    comprese), non il codice: è il testo che il modello segue.
+    """
+    import jenny.skills as bundled
+
+    ours = {p.name for p in Path(bundled.__file__).parent.iterdir() if p.is_dir()}
+    root = Path(workspace) / "skills"
+    found: list[str] = []
+    try:
+        folders = sorted(p for p in root.iterdir() if p.is_dir() and p.name not in ours)
+    except OSError:
+        return []
+    for folder in folders:
+        for page in sorted(folder.rglob("*.md")):
+            try:
+                if page.stat().st_size > _SKILL_FILE_MAX:
+                    continue
+                text = page.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if any(name in text for name in GONE_NAMES):
+                found.append(folder.name)
+                break
+    return found
+
+
 def envelope_text(subjects: list[str], language: str | None = None) -> str:
     from jenny.runtime.user_text import say
 
@@ -104,7 +145,11 @@ async def announce_what_changed(agent: Any, workspace: Path, cron: Any) -> int:
 
     todo: list[tuple[str, str, str]] = []
     if MAIN not in told:
-        todo.append((MAIN, main_place(workspace).chat_id, say("changed.notice")))
+        text = say("changed.notice")
+        stale = stale_skills(workspace)
+        if stale:
+            text += "\n\n" + say("changed.skills", skills=", ".join(f"`{s}`" for s in stale))
+        todo.append((MAIN, main_place(workspace).chat_id, text))
     for name, root in sorted(notebook_roots(workspace).items()):
         place = notebook_place(workspace, name)
         subjects = leftover_proposals(root)
