@@ -335,7 +335,8 @@ async def _resolve_page(root: Path, page: Any) -> str:
 
 
 async def board_fix(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
-    """«Correggi» su una sezione: una segnalazione sulla pagina da cui viene."""
+    """«Correggi» su una sezione: una riga detta dall'utente, nel diario e in
+    fondo alla pagina da cui la sezione viene (``board/corrections.py``)."""
     from jenny.board.corrections import create_correction
 
     root = _project(ctx, params)
@@ -359,8 +360,7 @@ async def board_fix(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
     try:
         result = await asyncio.to_thread(
             create_correction, root, card_id=card_id, card_title=card["title"],
-            section=section_title, sources=section["sources"], old_text=section["text"],
-            correction=text,
+            section=section_title, sources=section["sources"], correction=text,
         )
     except FileNotFoundError as exc:
         raise CommandError("not_found", str(exc)) from exc

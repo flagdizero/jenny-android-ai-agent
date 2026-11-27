@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from jenny.board import model
-from jenny.board.corrections import list_corrections, open_corrections, resolve_correction
+from jenny.board.corrections import list_corrections
 from jenny.board.links import page_membership
 from jenny.board.store import (
     mutate_board,
@@ -166,36 +166,52 @@ async def test_seen_marks_the_board_and_a_card(ctx, notebook: Path) -> None:
 
 
 
-async def test_fix_files_a_board_audit_on_the_first_source(ctx, notebook: Path) -> None:
+async def test_a_correction_from_the_drawer_is_something_the_user_said(
+    ctx, notebook: Path
+) -> None:
+    """«Correggi» non scrive il riassunto e non apre una segnalazione a parte:
+    lascia una riga ``[said]`` nel diario e in fondo alla pagina da cui la
+    sezione viene, dove Dream la trova alla chiusura. Sul cassetto la graffetta
+    «in attesa» diventa ✓ quando il diario è stato letto fin lì."""
+    from jenny.agent.journal_cursor import read_cursor, read_journal_delta, write_cursor
+    from jenny.utils.page_notes import pending_notes
+
     _seed(notebook)
     result = await dispatch_command(ctx, "board.fix", {
         "wiki": "piante", "card": "acero", "section": "Vaso e travaso",
         "text": "Il vaso 20 l'ho comprato il 05/09, non il 04.",
     })
+
     assert result["target"] == "travaso-acero.md"
+    line = ("[said] Correction to «Acero», section «Vaso e travaso»: "
+            "Il vaso 20 l'ho comprato il 05/09, non il 04.")
+    day = next((notebook / "raw" / "journal").glob("*.md")).read_text(encoding="utf-8")
+    assert line in day
+    [waiting] = pending_notes((notebook / "wiki" / "travaso-acero.md").read_text("utf-8"))
+    assert waiting.endswith(line)
+    assert not list((notebook / "audit").glob("*.md")), "nessuna segnalazione a parte"
+
     pending = list_corrections(notebook, "acero")
-    assert pending[0]["status"] == "pending"
-    assert pending[0]["section"] == "Vaso e travaso"
-    opened = open_corrections(notebook)
-    assert opened[0]["sources"] == ["travaso-acero.md", "vasi-settembre.md"]
-    # La card mostra la graffetta; chiusa la correzione, la ✓ fino alla prossima apertura.
+    assert [(c["status"], c["section"]) for c in pending] == [("pending", "Vaso e travaso")]
     assert build_card_view(notebook, "acero", corrections=pending)["corrections"]
-    assert resolve_correction(notebook, opened[0]["id"], "Fixed the date in travaso-acero.")
-    done = list_corrections(notebook, "acero")
-    assert done[0]["status"] == "done"
-    assert (notebook / "audit" / "resolved").glob("*.md")
-    assert open_corrections(notebook) == []
+    assert list_corrections(notebook, "monstera") == []
+
+    # Dream ha letto il diario: la correzione è passata.
+    state = read_cursor(notebook)
+    write_cursor(notebook, state.advanced(read_journal_delta(notebook, state)))
+    assert [c["status"] for c in list_corrections(notebook, "acero")] == ["done"]
 
 
-async def test_fix_audit_passes_the_wiki_lint_shape(ctx, notebook: Path) -> None:
+async def test_a_correction_needs_a_page_to_belong_to(ctx, notebook: Path) -> None:
     _seed(notebook)
-    await dispatch_command(ctx, "board.fix", {
-        "wiki": "piante", "card": "acero", "section": "Acqua", "text": "Ogni tre giorni.",
-    })
-    audit = next((notebook / "audit").glob("*.md")).read_text()
-    for key in ("id:", "target:", "target_lines:", "anchor_before:", "anchor_text:",
-                "anchor_after:", "author:", "source: board", "created:", "status: open"):
-        assert key in audit
+    (notebook / "wiki" / "irrigazione-acero.md").unlink()
+
+    with pytest.raises(CommandError) as exc:
+        await dispatch_command(ctx, "board.fix", {
+            "wiki": "piante", "card": "acero", "section": "Acqua", "text": "Ogni tre giorni.",
+        })
+
+    assert exc.value.code == "not_found"
 
 
 async def test_note_section_is_journaled_as_said(ctx, notebook: Path) -> None:
