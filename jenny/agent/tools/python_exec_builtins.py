@@ -8,7 +8,6 @@ enforcement del path. Nessun import runtime verso ``python_exec`` (il tipo
 
 from __future__ import annotations
 
-import io
 import logging
 import os
 import time
@@ -44,27 +43,6 @@ def _compile_script(code: str, filename: str) -> types.CodeType:
     fosse importato normalmente.
     """
     return compile(code, filename, "exec", dont_inherit=True)
-
-
-# Da dove vengono gli script della skill wiki: il pacchetto, mai il workspace
-# (vedi `_load_wiki_script`). L'ordine di `_WIKI_SCRIPT_SIBLINGS` è quello delle
-# dipendenze: ognuno importa per nome solo quelli che lo precedono.
-_WIKI_SCRIPTS_PACKAGE = "jenny.skills"
-_WIKI_SCRIPTS_REL = "llm-wiki/scripts"
-_WIKI_SCRIPT_SIBLINGS = ("reindex_wikis.py", "lint_wiki.py")
-
-
-def _read_packaged_wiki_script(name: str) -> bytes | None:
-    """I byte impacchettati dello script *name* (``None`` se non ci sono)."""
-    from jenny.utils.android_assets import read_asset
-
-    return read_asset(_WIKI_SCRIPTS_PACKAGE, f"{_WIKI_SCRIPTS_REL}/{name}")
-
-
-def _packaged_wiki_scripts_dir() -> Path:
-    import jenny.skills
-
-    return Path(jenny.skills.__file__).resolve().parent / _WIKI_SCRIPTS_REL
 
 
 def _register_builtin_functions(
@@ -189,10 +167,8 @@ def _register_builtin_functions(
 
     def _write_path(path: str) -> Path:
         """Percorso di una scrittura: confinato alla cartella del progetto."""
-        # La sola lettura si controlla qui e **non** in ``_enforce_path``: quello
-        # e' condiviso con ``_wiki_root``, da cui passano anche ``wiki_lint`` e
-        # ``wiki_audit``, che leggono. Bloccare la' avrebbe spento due letture
-        # per chiudere una scrittura.
+        # La sola lettura si controlla qui e **non** in ``_enforce_path``, che
+        # serve anche le letture.
         _refuse_if_readonly(f"refused write to {path}")
         resolved = _enforce_path(path, for_write=True)
         # La bacheca di un quaderno ha i suoi imbuti (``BoardWriteError``).
@@ -490,191 +466,6 @@ def _register_builtin_functions(
         return unquote(encoded)
 
     # ── LLM Wiki ──
-    def _load_wiki_script(name: str):
-        """Carica uno script della skill ``llm-wiki`` dalla copia **impacchettata**.
-
-        Il sorgente viene da ``jenny/skills/llm-wiki/scripts`` (sul telefono
-        l'asset dell'APK, via :func:`read_asset`): gli stessi byte che l'avvio
-        estrae in ``<workspace>/skills``. **Mai dalla copia del workspace**, e
-        la ragione è il bypass qui sotto: quella
-        cartella il modello la scrive con ``write_file``, e caricarla dentro
-        ``_path_guard_bypass()`` eseguiva il suo codice di primo livello senza
-        confine di percorso. Il vecchio commento diceva che qui «non c'è niente
-        da contenere» perché il percorso è fisso: il percorso sì, il contenuto
-        no.
-
-        **Il bypass resta, e ora copre solo codice nostro.** Leggere il
-        pacchetto (una directory fuori dal workspace, o l'APK) è un'operazione
-        dell'host che la guardia rifiuterebbe; e dentro un progetto la radice di
-        lettura di un subagent è la cartella del progetto, quindi senza bypass
-        ``wiki_lint``/``wiki_audit``/``wiki_scaffold`` erano irraggiungibili (il
-        26/08, sul telefono) — con loro il «hard gate» della skill. Il codice di
-        primo livello degli script definisce funzioni e costanti; quel che fanno
-        dopo — leggere la wiki, scrivere il proprio stato — gira fuori dal
-        bypass e resta guardato come prima.
-
-        Gli script si importano fra loro per nome (``import reindex_wikis``,
-        dopo un ``sys.path.insert`` della propria cartella): i fratelli di
-        ``_WIKI_SCRIPT_SIBLINGS`` si caricano prima, dalla stessa copia, e stanno
-        in ``sys.modules`` solo per la durata del caricamento, così l'``import``
-        non cade sulla prima cartella di ``sys.path`` che ne ha uno.
-        """
-        import sys
-
-        from jenny.agent.tools.python_exec import _path_guard_bypass
-
-        with _path_guard_bypass():
-            previous = {
-                sib.removesuffix(".py"): sys.modules.get(sib.removesuffix(".py"))
-                for sib in _WIKI_SCRIPT_SIBLINGS
-            }
-            try:
-                loaded: dict[str, types.ModuleType] = {}
-                for sib in _WIKI_SCRIPT_SIBLINGS:
-                    if sib == name:
-                        break
-                    loaded[sib] = sys.modules[sib.removesuffix(".py")] = _exec_packaged(sib)
-                return loaded.get(name) or _exec_packaged(name)
-            finally:
-                for mod_name, mod in previous.items():
-                    if mod is None:
-                        sys.modules.pop(mod_name, None)
-                    else:
-                        sys.modules[mod_name] = mod
-
-    def _exec_packaged(name: str) -> types.ModuleType:
-        """Esegue lo script impacchettato *name* in un modulo nuovo (sotto bypass)."""
-        import sys
-
-        rel = f"{_WIKI_SCRIPTS_REL}/{name}"
-        source = _read_packaged_wiki_script(name)
-        if source is None:
-            raise FileNotFoundError(f"Packaged wiki script not found: {rel}")
-        mod_name = name.removesuffix(".py")
-        mod = types.ModuleType(mod_name)
-        # `__file__` nella cartella del pacchetto: gli script ne ricavano la
-        # propria directory (`sys.path.insert(0, dirname(abspath(__file__)))`).
-        # Sul telefono quella cartella non ha i sorgenti, e non serve: i
-        # fratelli sono già in `sys.modules`.
-        script_dir = str(_packaged_wiki_scripts_dir())
-        mod.__file__ = os.path.join(script_dir, name)
-        logger.debug("Loading packaged wiki script %s", rel)
-        # Un `@dataclass` risale a `sys.modules[cls.__module__]` mentre la
-        # classe nasce: il modulo ci sta per la durata dell'exec.
-        before = sys.modules.get(mod_name)
-        sys.modules[mod_name] = mod
-        try:
-            # `_compile_script`, non `exec(code, ...)`: vedi lì il perché.
-            exec(_compile_script(source.decode("utf-8"), mod.__file__), mod.__dict__)
-        finally:
-            if before is None:
-                sys.modules.pop(mod_name, None)
-            else:
-                sys.modules[mod_name] = before
-            # Lo script ha messo la propria cartella in testa a `sys.path`:
-            # toglierla evita che la lista cresca a ogni chiamata.
-            if script_dir in sys.path:
-                sys.path.remove(script_dir)
-        return mod
-
-    def _wiki_root(root: str) -> str:
-        """Porta *root* alla stessa base degli altri builtin, prima di passarlo.
-
-        Gli script della wiki fanno ``Path(root)`` per conto proprio, e la loro
-        idea di "relativo" è la cwd del processo (``/`` in ``python_exec``):
-        ``wiki_lint("wikis/erbario")`` finiva quindi su ``/wikis/erbario`` mentre
-        ``read_file("wikis/erbario/...")`` leggeva dal workspace. Passare per
-        ``_enforce_path`` allinea la base e, sotto restrizione, fa fallire subito
-        e con un messaggio chiaro una root fuori dal confine invece di lasciar
-        morire lo script più a valle.
-        """
-        # Confine di **scrittura**: da qui passano `wiki_scaffold` (che crea file)
-        # insieme a `wiki_lint`/`wiki_audit` (che leggono). Un solo helper per
-        # tre operazioni, quindi vince la piu' restrittiva: lasciar scaffoldare
-        # fuori dal progetto sarebbe una breccia, mentre non poter lintare la
-        # wiki di un altro progetto e' una scomodita'.
-        return str(_enforce_path(root, for_write=True))
-
-    def wiki_scaffold(root: str, title: str) -> str:
-        """Bootstrap a new LLM Wiki directory structure at root."""
-        _refuse_if_readonly(f"refused wiki_scaffold in {root}")
-        import contextlib
-
-        mod = _load_wiki_script("scaffold.py")
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            mod.scaffold(_wiki_root(root), title)
-        return buf.getvalue()
-
-    def wiki_lint(root: str) -> str:
-        """Run health check on an LLM Wiki. Returns issues found.
-
-        Cattura **solo stdout** — lo script scrive lì tutto, errori compresi — e
-        quando stdout è vuoto lo dice col codice di uscita invece del vecchio
-        "No output": quella stringa faceva passare per «nessun problema» un lint
-        che non ha girato affatto.
-
-        **Se il lint scoppia, il buffer parziale torna comunque**, con in coda una
-        riga che dice che è parziale e perché. La ragione è tutta nella differenza
-        fra i due esiti per chi chiama: lasciando salire l'eccezione, quel che il
-        modello riceve da ``python_exec`` è un traceback e **zero** risultati —
-        anche i quaranta già stampati prima del passo che è caduto. Non sono
-        risultati dubbi: sono passi conclusi, ognuno col suo conteggio.
-        Buttarli non rende nessuno più sicuro, rende solo il difetto più caro.
-
-        E il verso opposto — «torna il parziale e taci» — è il difetto che T6.6 ha
-        chiuso: un report senza la riga di riepilogo si legge come un report. Il
-        modello non conta i passi che si aspettava, quindi l'*assenza* del
-        riepilogo non è un segnale; un 🔴 che nomina l'eccezione lo è. Quindi
-        tornano entrambe le cose, in quest'ordine.
-        """
-        import contextlib
-        import traceback
-
-        mod = _load_wiki_script("lint_wiki.py")
-        # **Il confine si risolve fuori dal ``try``.** ``_wiki_root`` solleva
-        # ``WorkspaceBoundaryError`` su una root fuori dal workspace, e quella
-        # deve **salire**: è un rifiuto della policy, non un lint andato male, e
-        # ridurla a una stringa nel report la renderebbe indistinguibile da una
-        # wiki con dei problemi (v.
-        # ``tests/agent/tools/test_python_exec_builtins_paths.py``).
-        target = _wiki_root(root)
-        buf = io.StringIO()
-        code: int | None = None
-        crash: str | None = None
-        trace: str | None = None
-        with contextlib.redirect_stdout(buf):
-            try:
-                code = mod.lint(target)
-            except Exception as exc:  # noqa: BLE001 — vedi il docstring
-                crash = f"{type(exc).__name__}: {exc}"
-                # Lo stack si formatta qui, dentro l'``except``, e si scrive
-                # **fuori** dal ``redirect_stdout``: un handler su stdout
-                # finirebbe dentro il buffer che poi torna al modello.
-                trace = traceback.format_exc()
-        if crash is not None:
-            # Il ritorno è per il modello; questo è per chi legge il telefono
-            # dopo, con lo stack che la stringa non porta.
-            logger.error("wiki_lint crashed on %s:\n%s", root, trace)
-            return (
-                f"{buf.getvalue()}\n"
-                f"🔴 the lint crashed before it finished: {crash}\n"
-                "   (everything above was already computed and stands. What comes\n"
-                "    after the last check printed never ran, so this is NOT a clean\n"
-                "    wiki and the count above is not the total.)"
-            )
-        return buf.getvalue() or f"(the lint printed nothing — it exited {code})"
-
-    def wiki_audit(root: str, mode: str = "open") -> str:
-        """List audit feedback grouped by target. Modes: open, resolved, all."""
-        import contextlib
-
-        mod = _load_wiki_script("audit_review.py")
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            mod.main(_wiki_root(root), mode)
-        return buf.getvalue()
-
     # Register all
     functions = {
         "read_file": read_file,
@@ -708,9 +499,6 @@ def _register_builtin_functions(
         "base64_decode": base64_decode,
         "url_encode": url_encode,
         "url_decode": url_decode,
-        "wiki_scaffold": wiki_scaffold,
-        "wiki_lint": wiki_lint,
-        "wiki_audit": wiki_audit,
     }
     for name, func in functions.items():
         ns.register_function(name, func)

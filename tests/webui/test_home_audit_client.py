@@ -167,23 +167,14 @@ def test_nothing_in_the_flow_asks_for_a_severity() -> None:
     dare un voto alla propria lamentela, cioe' un campo da coda di smistamento
     in un posto dove chi segnala e chi corregge sono la stessa persona.
 
-    **Quel che resta da misurare e' il verso opposto**, e in tre punti, perche'
-    sono tre modi diversi di lasciarla rientrare: il client non la manda, il
-    linter non la chiede, e le lingue non ne portano piu' le parole.
+    **Quel che resta da misurare e' il verso opposto**, e in due punti, perche'
+    sono due modi diversi di lasciarla rientrare: il client non la manda, e le
+    lingue non ne portano piu' le parole.
     """
     client = (AUDIT_JS.read_text(encoding="utf-8")
               + API_JS.read_text(encoding="utf-8"))
     assert "severity" not in client
     assert "SEVERITIES" not in client
-
-    lint = (
-        Path(__file__).resolve().parents[2]
-        / "jenny" / "skills" / "llm-wiki" / "scripts" / "lint_wiki.py"
-    ).read_text(encoding="utf-8")
-    assert "VALID_SEVERITIES" not in lint
-    m = re.search(r"AUDIT_REQUIRED_FIELDS = \{([^}]*)\}", lint)
-    assert m, "AUDIT_REQUIRED_FIELDS non trovata"
-    assert "severity" not in m.group(1)
 
     for lang in ("it", "en"):
         data = locale(lang)

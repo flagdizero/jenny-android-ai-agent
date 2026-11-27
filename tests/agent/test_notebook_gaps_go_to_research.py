@@ -112,32 +112,18 @@ def test_the_announcement_of_a_to_research_report_does_not_say_only_be_brief() -
 # ── La skill: compile cerca prima di dire «non documentato» ──────────────────
 
 
-@pytest.fixture(scope="module")
-def compile_op() -> str:
+def test_the_skill_keeps_the_rules_about_what_nobody_looked_up() -> None:
+    """La guida è corta dal 27/11/2026, ma queste quattro righe vengono da
+    misure e restano: quel che una ricerca trova passa da ``raw/`` alla
+    lettera prima della pagina; un vuoto si riporta, non si scrive in pagina;
+    «non documentato» va con le ricerche tentate; riordinare non chiede ricerche."""
     skill = _flat(_SKILL.read_text(encoding="utf-8"))
-    return skill.split("### 1. `compile`", 1)[1].split("### 2. `ingest`", 1)[0]
 
-
-def test_compile_ingests_from_the_web_before_writing_a_gap(compile_op: str) -> None:
-    assert "When `raw/` does not cover what a page must say, ingest before you compile." in compile_op
-    # Cercare non è un ingest, ma ciò che la ricerca trova passa da ``raw/`` prima della
-    # pagina: è il pezzo dell'ingest che resta (principio 6 della skill).
-    assert "What the search finds is saved verbatim in `raw/` first" in compile_op
-    # Un riordino che sposta soltanto non deve pagare una ricerca.
-    assert "A split or a merge only moves what is there and needs no search" in compile_op
-    assert "it names the queries tried" in compile_op
-
-
-def test_both_definitions_of_done_check_the_gaps(compile_op: str) -> None:
-    research, notebook = compile_op.split("#### `compile` in a **project** wiki", 1)
-    assert "No page says \"not documented\" without the queries that were tried." in research
-    assert "ingested into `raw/research/` before the page was written" in notebook
-    assert "**to research**" in notebook
-
-
-def test_a_notebook_source_lands_where_the_researcher_saves_it() -> None:
-    skill = _flat(_SKILL.read_text(encoding="utf-8"))
+    assert "What a search finds is saved verbatim in `raw/` first" in skill
     assert "in a notebook, `raw/research/<YYYY-MM-DD>-<slug>.md`" in skill
+    assert "it goes in your report under **To research**" in skill
+    assert "\"not documented\" only together with the queries that were tried" in skill
+    assert "only moves what is there, and needs no search" in skill
 
 
 # ── Gli aiutanti ─────────────────────────────────────────────────────────────
@@ -214,24 +200,13 @@ def test_the_editor_is_told_to_drop_missing_pages_with_an_action_that_exists() -
     assert "remove_pages" in notebook_tool._EDIT_ACTIONS
 
 
-def test_the_editor_writes_no_report_file_unless_asked_and_then_a_valid_audit() -> None:
-    """Prova 2 (23/10/2026): resoconti scritti nel quaderno senza che nessuno li
-    chiedesse. Un file chiesto è una voce di audit, coi campi che il passo 6 di
-    ``lint_wiki`` pretende: senza, è un 🔴 a ogni controllo."""
-    import importlib.util
-
+def test_the_editor_writes_no_report_file_unless_asked() -> None:
+    """Il risultato di un controllo sta nella risposta finale: un file di
+    rapporto nel quaderno solo se la richiesta o il passo lo chiede."""
     role = _role("notebook-editor")
     assert "Do not write report files in the notebook" in role
     assert "final answer" in role
-    script = (Path(__file__).resolve().parents[2] / "jenny" / "skills" / "llm-wiki" / "scripts"
-              / "lint_wiki.py")
-    spec = importlib.util.spec_from_file_location("lint_wiki_fields", script)
-    assert spec is not None and spec.loader is not None
-    lint = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(lint)
-    for field in lint.AUDIT_REQUIRED_FIELDS:
-        assert f"`{field}`" in role, f"il prompt non nomina il campo obbligatorio {field}"
-    assert "audit-guide.md" in role and "YYYYMMDD-HHMMSS" in role
+    assert "audit-guide" not in role
 
 
 def test_the_editor_reports_an_unsearched_gap_instead_of_writing_it_in_the_page() -> None:

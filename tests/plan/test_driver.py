@@ -1056,23 +1056,13 @@ def test_the_planning_prompt_sizes_steps_with_numbers_and_the_notebook_tool() ->
 
 @pytest.mark.parametrize("name", ["coder.md", "analyst.md"])
 def test_helper_reports_go_in_the_answer_not_in_free_files(name: str) -> None:
-    """Un rapporto libero in ``audit/`` rompe il lint della wiki (passo 6 di
-    ``lint_wiki``); un file nel quaderno, se il compito lo chiede, e' una voce
-    di audit col suo frontmatter."""
+    """Il rapporto di un aiutante sta nella sua risposta: un file nel quaderno
+    solo se il compito lo chiede, e mai una cartella ``outputs/``."""
     text = " ".join((_AGENT_TEMPLATES / "types" / name).read_text(encoding="utf-8").split())
     assert "report goes in your final answer, not in a file" in text
-    assert "audit entry in `audit/` with the audit frontmatter" in text
+    assert "Write a file in a notebook only if the task asks for one" in text
     assert "Never create `outputs/` in a notebook" in text
-    assert "A report inside a notebook goes in its `audit/` folder" not in text
-    # La guida del formato per percorso, come nel notebook-editor: «la skill» da
-    # sola non dice quale file aprire.
-    from jenny.agent.agent_types import get_agent_type
-    from jenny.agent.subagent import SubagentManager
-
-    role = SubagentManager._render_role_section(
-        get_agent_type(name.removesuffix(".md")), install_path=Path("/inst")
-    )
-    assert "/inst/skills/llm-wiki/references/audit-guide.md" in role
+    assert "audit" not in text
 
 
 async def test_closing_replies_ask_for_a_short_end_of_turn(

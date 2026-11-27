@@ -183,15 +183,7 @@ _SKILLS_MANIFEST = [
     "cron/SKILL.md",
     # llm-wiki
     "llm-wiki/SKILL.md",
-    "llm-wiki/scripts/audit_review.py",
-    "llm-wiki/scripts/lint_wiki.py",
     "llm-wiki/scripts/reindex_wikis.py",
-    "llm-wiki/scripts/scaffold.py",
-    "llm-wiki/references/article-guide.md",
-    "llm-wiki/references/audit-guide.md",
-    "llm-wiki/references/log-guide.md",
-    "llm-wiki/references/schema-guide.md",
-    "llm-wiki/references/tooling-tips.md",
     # my
     "my/SKILL.md",
     "my/references/examples.md",

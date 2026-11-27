@@ -385,21 +385,6 @@ def _lint(root: Path) -> list[str]:
     return [line for line in buf.getvalue().split("\n") if line.startswith(("🔴", "🟡"))]
 
 
-async def test_the_trace_adds_no_lint_issue(notebook_chat: Path) -> None:
-    """La traccia di ``remove_pages`` non deve accendere il lint: in audit/ era un
-    🔴 (frontmatter di audit mancante), in raw/notes/ un 🔴 del passo 11."""
-    root = notebook_chat
-    for folder in ("audit", "log", "raw/journal"):
-        (root / folder).mkdir(parents=True, exist_ok=True)
-    out = await NotebookEditTool().execute(action="remove_pages", pages=["wiki/pino.md"],
-                                           reason="vuota")
-    assert "Removed 1 page(s)" in out
-    trace = next((root / "raw" / "removed").glob("*.md"))
-    with_trace = _lint(root)
-    # Lo stesso quaderno senza la traccia: ogni differenza sarebbe colpa sua.
-    trace.unlink()
-    assert with_trace == _lint(root)
-
 
 # ── Revisione del 24/10/2026 ─────────────────────────────────────────────────
 
