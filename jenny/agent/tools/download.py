@@ -115,6 +115,12 @@ async def _fetch_streaming(
             "Optional filename for the saved file (extension included). "
             "Defaults to the server-provided or URL-derived name."
         ),
+        app=StringSchema(
+            "Optional: the slug of one of the user's Jenny Apps. The file must be an image; "
+            "it is saved in that app's photos (data/media/) instead of downloads/, and the "
+            "app's screen shows it with jenny.media(name). An app's screen cannot load images "
+            "from the web by address: save them here and store the returned name."
+        ),
         required=["url"],
     )
 )
@@ -145,7 +151,20 @@ class DownloadFileTool(Tool):
         # Client iniettabile per i test (httpx.MockTransport).
         self._client = client
 
-    async def execute(self, url: str, filename: str | None = None, **kwargs: Any) -> str:
+    def _app_media_dir(self, app: str) -> Path | str:
+        """La cartella delle foto dell'app *app*, o il messaggio d'errore."""
+        from jenny.apps.manifest import SLUG_RE
+        from jenny.apps.slip_view import MEDIA_DIR
+
+        if SLUG_RE.match(app) is None:
+            return "Error: app must be the slug of an app (lowercase, dashes)"
+        app_root = self._workspace / "apps" / app
+        if not (app_root / "app.json").is_file():
+            return f"Error: no app called {app!r}"
+        return app_root / "data" / MEDIA_DIR
+
+    async def execute(self, url: str, filename: str | None = None, app: str | None = None,
+                      **kwargs: Any) -> str:
         # Prima della rete, non dopo: scaricare 20 MB per poi rifiutare la
         # scrittura sarebbe traffico buttato. La destinazione di questo tool e'
         # fissa (``<installazione>/downloads/``) e non passa da
@@ -154,6 +173,12 @@ class DownloadFileTool(Tool):
         if current_turn_is_readonly():
             return READONLY_TOOL_REFUSAL
         url = url.strip(" \t\r\n`\"'")
+        media_dir: Path | None = None
+        if app:
+            found = self._app_media_dir(str(app).strip())
+            if isinstance(found, str):
+                return found
+            media_dir = found
         if not url.lower().startswith(("http://", "https://")):
             return "Error: url must be http(s)"
 
@@ -186,6 +211,9 @@ class DownloadFileTool(Tool):
             if ext:
                 name += ext
 
+        if media_dir is not None:
+            return self._save_app_media(media_dir, str(app).strip(), name, data, url)
+
         # ``downloads/`` sta nella radice del turno: dal passo T4.4 «dove posso
         # scrivere» ha una sola risposta, e un tool con destinazione fissa non e'
         # un'eccezione. Dentro un aiutante: il «prima» per l'annulla
@@ -214,6 +242,34 @@ class DownloadFileTool(Tool):
             "Attach it with the `message` tool `media` parameter to send it in chat"
             + (", or embed it inline as `![description](" + rel + ")`."
                if mime.startswith("image/") else ".")
+        )
+
+
+    def _save_app_media(self, media_dir: Path, app: str, name: str, data: bytes, url: str) -> str:
+        """Una foto nelle immagini dell'app: solo immagini, con l'estensione giusta."""
+        from jenny.apps.slip_view import MAX_MEDIA_BYTES, MEDIA_MIMES
+
+        mime = detect_image_mime(data)
+        if mime not in set(MEDIA_MIMES.values()):
+            return "Error: not an image (jpg, png, webp or gif): an app's photos are images only"
+        if len(data) > MAX_MEDIA_BYTES:
+            return f"Error: image larger than {MAX_MEDIA_BYTES // (1024 * 1024)} MB"
+        ext = next(e for e, m in MEDIA_MIMES.items() if m == mime)
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(name).stem).strip("-.")[:80] or "photo"
+        if not media_dir.exists():
+            journal_touch(media_dir)
+        ensure_dir(media_dir)
+        target = _unique_path(media_dir, stem + ext)
+        journal_touch(target)
+        try:
+            atomic_write(target, data)
+        except OSError as e:
+            return f"Error: could not save image: {e}"
+        logger.info("download_file: saved {} into app {} ({} bytes) from {}", target.name, app, len(data), url)
+        return (
+            f"Saved {target.name} in the photos of app {app!r} ({len(data)} bytes, {mime}). "
+            f"Store the name {target.name!r} where the app keeps its photos; its screen shows it "
+            "with jenny.media(name)."
         )
 
 

@@ -62,6 +62,10 @@ APP_CORS_HEADERS = [
 # cambia come si scrive un'app. Resta aperta la navigazione della cornice
 # stessa verso un altro indirizzo, che la CSP di Chromium non sa fermare.
 # La vista esterna (``apps/proxy.py``) non passa di qui e non la riceve.
+# Il prefisso sotto ``/apps/<slug>/`` da cui lo schermo legge le foto dell'app
+# (``data/media/``). Il trattino basso lo separa dai file di ``app/``.
+APP_MEDIA_PREFIX = "_media"
+
 APP_SANDBOX_CSP = (
     "Content-Security-Policy",
     "sandbox allow-scripts; default-src 'self'; "
@@ -344,6 +348,29 @@ class AppsRoutes:
             return respond({"ok": False, "error": "internal error"}, 500)
         return respond(payload, status)
 
+    def _app_media(self, slug: str, name: str) -> Response:
+        from jenny.apps.slip_view import MAX_MEDIA_BYTES, MEDIA_DIR, MEDIA_MIMES
+        from jenny.security.workspace_policy import is_path_within
+
+        mime = MEDIA_MIMES.get(Path(name).suffix.lower())
+        if mime is None or _MEDIA_NAME_RE.match(name) is None:
+            return http_error(400, "invalid media name")
+        media = app_dir(self._get_workspace_root(), slug) / "data" / MEDIA_DIR
+        candidate = media / name
+        if candidate.is_symlink() or not is_path_within(candidate, media) or not candidate.is_file():
+            return http_error(404, "Not Found")
+        if candidate.stat().st_size > MAX_MEDIA_BYTES:
+            return http_error(413, "image too large")
+        try:
+            body = candidate.read_bytes()
+        except OSError:
+            return http_error(500, "Internal Server Error")
+        return http_response(
+            body, status=200, content_type=mime,
+            extra_headers=[("Cache-Control", "private, max-age=3600"),
+                           ("X-Content-Type-Options", "nosniff")],
+        )
+
     def _static(self, request: WsRequest, got: str) -> Response:
         parts = got[len("/apps/") :].split("/", 1)
         slug = unquote(parts[0])
@@ -358,6 +385,15 @@ class AppsRoutes:
             return http_error(400, "invalid app slug")
         if ".." in rel.split("/") or rel.startswith("/"):
             return http_error(403, "Forbidden")
+
+        # Le foto dell'app: ``/apps/<slug>/_media/<nome>`` serve
+        # ``data/media/<nome>``, la stessa cartella del blocco Foto della casa.
+        # Da quando lo schermo parla solo col gateway (``APP_SANDBOX_CSP``) una
+        # foto presa dal web non si mostra piu' per indirizzo: si salva qui
+        # (``download_file`` con ``app``) e si legge da qui. Solo immagini,
+        # solo file diretti, con lo stesso tetto della casa.
+        if rel.startswith(f"{APP_MEDIA_PREFIX}/"):
+            return self._app_media(slug, rel[len(APP_MEDIA_PREFIX) + 1:])
 
         # Only the app/ subfolder is web-reachable: manifest, AGENT.md and
         # data/ stay off the wire — data is only accessible through actions.
