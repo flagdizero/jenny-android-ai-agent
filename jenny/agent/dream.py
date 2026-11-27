@@ -447,6 +447,13 @@ class _Limits:
         self._user_is_back = user_is_back
         self.pages: set[str] = set()
         self.yielded = False
+        # I nomi e i numeri di ogni nota che c'è già: quelle senza pagina e
+        # quelle che aspettano in fondo a una pagina. Una nota del passaggio
+        # che non porta niente di nuovo è un doppione (prova sui dati del Titan,
+        # 27/11/2026: il fatto detto nel turno, già notato da Jenny, il
+        # passaggio lo rinotava, e il diario lo aveva due volte).
+        noted = [*material.loose, *(n for _, _, notes in material.waiting for n in notes)]
+        self._noted = [a for a in (anchors.extract(_bare(x)) for x in noted) if a]
 
     def _has_waiting_notes(self, name: str) -> bool:
         """Se la pagina *name* ha note in fondo **adesso**: anche una che il
@@ -472,6 +479,8 @@ class _Limits:
         if other and not (self._place.is_notebook and other == self._place.name):
             return ("This pass works only in the place it was started for. Nothing was "
                     "written: leave `notebook` empty.")
+        if name == "note":
+            return self._already_noted(str(params.get("text") or ""))
         if name != "page":
             return None
         name = " ".join(str(params.get("page") or "").split())
@@ -484,10 +493,59 @@ class _Limits:
                 and not self._has_waiting_notes(name)):
             return ("No note waits on that page, so it is not rewritten from here. "
                     "Nothing was written.")
+        if params.get("action") == "replace_section":
+            refusal = self._no_such_section(name, str(params.get("heading") or ""))
+            if refusal:
+                return refusal
         if page not in self.pages and len(self.pages) >= MAX_PAGES:
             return (f"{MAX_PAGES} pages were changed already: the rest waits for the next "
                     "time. End now.")
         self.pages.add(page)
+        return None
+
+
+    def _already_noted(self, text: str) -> str | None:
+        """Rifiuta una nota i cui nomi e numeri stanno già tutti in una nota.
+
+        Una riga senza nomi né numeri passa: il codice non sa giudicarla, e lo
+        dice il prompt. Una che passa entra fra le note, così il passaggio non
+        la ripete due volte.
+        """
+        found = anchors.extract(" ".join(text.split()))
+        if not found:
+            return None
+        if any(found <= old for old in self._noted):
+            return ("That is already noted: a note below has the same names and numbers. "
+                    "Nothing was written.")
+        self._noted.append(found)
+        return None
+
+    def _no_such_section(self, name: str, heading: str) -> str | None:
+        """Il passaggio riscrive una sezione che la pagina ha già, mai una nuova.
+
+        Sui dati del Titan (27/11/2026) un passaggio ha aggiunto una sezione
+        «In pratica» che ripeteva fatti già nella pagina: un riassunto in più,
+        che nessuna nota chiedeva. Una sezione nuova la fa Jenny quando
+        l'utente lo chiede.
+        """
+        from jenny.agent.tools.place_files import find_page
+        from jenny.utils.page_notes import split_notes
+        from jenny.utils.page_sections import SectionNotFoundError, find_section, headings
+
+        try:
+            path, _ = find_page(self._place.root, name)
+            if path is None:
+                return None
+            body, _ = split_notes(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            return None
+        try:
+            find_section(body, " ".join(heading.split()))
+        except SectionNotFoundError:
+            listed = ", ".join(f"«{h}»" for h in headings(body)) or "none"
+            return (f"«{heading}» is not a section of that page (its sections: {listed}). "
+                    "Put the notes into the section they belong to; this pass does not add "
+                    "sections. Nothing was written.")
         return None
 
 

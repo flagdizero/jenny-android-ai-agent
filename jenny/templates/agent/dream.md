@@ -6,12 +6,6 @@ reads this turn: do not greet, ask or explain.
 
 {{ said }}
 {% endif %}
-{% if kept %}
-
-## Already kept from it
-
-{{ kept }}
-{% endif %}
 {% if waiting %}
 
 ## Notes waiting at the bottom of a page
@@ -28,14 +22,15 @@ reads this turn: do not greet, ask or explain.
 ## Do this, in order
 
 {% if said %}1. **Keep what was said and nobody kept.** A lasting fact the user stated above that is not
-   under "Already kept": one `note` each, `attribution="said"`, with the `page` it belongs on when
+   already among the notes listed here: one `note` each, `attribution="said"`, with the `page` it belongs on when
    one fits; `about="user"` when it is about the person. What Jenny proposed is a fact only if
    the user accepted it, and then it is `inferred`. Not moods, courtesies or one-off requests.
 {% endif %}{% if waiting or loose %}{{ "2" if said else "1" }}. **Write the waiting notes into their pages.** Read the page (`read_file`), then rewrite the one
    section they belong to with `page action=replace_section` and pass their numbers in `settles`.
    Keep every name, number and date the section already has; where a note corrects one, the note
-   wins. A note on no page goes into the page it clearly belongs to; if none does, leave it —
-   it stays in the diary. At most {{ max_pages }} pages, and never a section no note touches.
+   wins. A note on no page goes into the section it clearly belongs to; if none does, leave it —
+   it stays in the diary. Only sections the page already has; at most {{ max_pages }} pages, and
+   never a section no note touches.
 {% endif %}{% if has_board %}{{ "3" if said and (waiting or loose) else "2" if said or waiting or loose else "1" }}. **Keep the board true.** When a page you changed sits on a card, look at the card
    (`board action=show`) and bring its drawer up to date with `board action=write_drawer`.
 {% endif %}

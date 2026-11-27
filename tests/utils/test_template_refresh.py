@@ -459,7 +459,7 @@ def test_the_dream_prompt_renders_with_what_the_code_gathered(rendered_from) -> 
         loose=loose, has_board=True, max_pages=5,
     )
 
-    for piece in ("the notebook **piante**", said, waiting, loose, "At most 5 pages"):
+    for piece in ("the notebook **piante**", said, waiting, loose, "at most 5 pages"):
         assert piece in text, piece
     # I nomi delle variabili sono congelati: chi li cambia qui li deve cambiare
     # anche in chi le inietta, e un mismatch renderebbe silenziosamente vuoto.

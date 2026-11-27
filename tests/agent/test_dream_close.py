@@ -476,3 +476,40 @@ def test_the_message_is_built_by_code() -> None:
 
     assert "[[Ficus]], [[Orchidea]]" in text and text.endswith("Serve una pagina.")
     assert dream.describe(dream.Outcome("done")) == dream.describe(dream.Outcome("nothing"))
+
+
+async def test_a_fact_the_turn_already_noted_is_not_noted_again(workspace: Path) -> None:
+    """Sui dati del Titan (27/11/2026) il fatto detto nel turno, già notato da
+    Jenny, il passaggio lo rinotava: il diario lo aveva due volte."""
+    journal = workspace / "wikis" / "piante" / "raw" / "journal"
+    journal.mkdir(parents=True)
+    (journal / "20261127.md").write_text(
+        "# 2026-11-27\n\n- 12:16 — [said] Il ficus sta nel vaso Zorbanit42 da 30 cm.\n",
+        encoding="utf-8")
+    loop, requests = _loop(workspace, _call(
+        "note", text="Il ficus è nel vaso Zorbanit42 da 30 cm.", attribution="said"))
+    _talk(loop, "project:piante", ("user", "Il ficus sta nel vaso Zorbanit42 da 30 cm."))
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    assert "already noted" in _tool_results(requests)[0]
+    lines = (journal / "20261127.md").read_text(encoding="utf-8")
+    assert lines.count("Zorbanit42") == 1
+    assert "already among the notes listed here" in _prompt(requests)
+
+
+async def test_the_pass_does_not_add_a_section(workspace: Path) -> None:
+    """Sui dati del Titan un passaggio ha aggiunto «In pratica», un riassunto di
+    fatti già nella pagina. Il passaggio riscrive solo sezioni che ci sono."""
+    page = _note_on_ficus(workspace, "- 2026-11-26 18:02 — [said] Rinvasato nel vaso da 30 cm")
+    before = page.read_text(encoding="utf-8")
+    loop, requests = _loop(workspace, _call(
+        "page", action="replace_section", page="Ficus benjamina", heading="In pratica",
+        text="Rinvasato nel vaso da 30 cm.", settles=[1]))
+    _talk(loop, "project:piante", ("user", SAID))
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    result = _tool_results(requests)[0]
+    assert "is not a section of that page" in result and "«Cure»" in result
+    assert page.read_text(encoding="utf-8") == before
