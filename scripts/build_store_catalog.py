@@ -45,12 +45,22 @@ def source_files(folder: Path) -> dict[str, bytes]:
 def build() -> dict[str, bytes]:
     """``{nome di file: byte}`` di tutto il catalogo, senza scrivere niente."""
     sys.path.insert(0, str(REPO))
-    from jenny.store.package import read_files, write_zip
+    from jenny.store.package import UnknownKindError, read_files, write_zip
 
     out: dict[str, bytes] = {}
     ids: list[str] = []
     for folder in sorted(p for p in SOURCES.iterdir() if p.is_dir()):
-        package = read_files(source_files(folder))
+        try:
+            package = read_files(source_files(folder))
+        except UnknownKindError:
+            # Un tipo che questo ramo non ha (un flusso, dove non ci sono i
+            # flussi): lo zip resta quello costruito dove c'è, uguale su tutti i
+            # rami, e l'indice lo elenca comunque.
+            existing = TARGET / f"{folder.name}.jenny"
+            if existing.is_file():
+                out[existing.name] = existing.read_bytes()
+                ids.append(folder.name)
+            continue
         if package.id != folder.name:
             raise SystemExit(f"{folder.name}: package.json says {package.id}")
         out[f"{package.id}.jenny"] = write_zip(package)

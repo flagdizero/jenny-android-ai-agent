@@ -31,6 +31,19 @@ from typing import Any
 
 KINDS = ("app", "skill", "flow")
 
+
+def known_kinds() -> tuple[str, ...]:
+    """I tipi che questa Jenny sa installare: il flusso solo dove ci sono i flussi.
+
+    La bottega vive su rami con e senza ``jenny/flow``; un catalogo con un
+    flusso, su una Jenny senza flussi, salta quella voce invece di rompersi.
+    """
+    import importlib.util
+
+    if importlib.util.find_spec("jenny.flow") is None:
+        return tuple(k for k in KINDS if k != "flow")
+    return KINDS
+
 MAX_PACKAGE_BYTES = 2 * 1024 * 1024
 MAX_COVER_BYTES = 200 * 1024
 MAX_FILES = 200
@@ -170,7 +183,7 @@ def parse_meta(raw: bytes) -> dict[str, Any]:
     kind = meta.get("kind")
     if not isinstance(kind, str):
         raise PackageError("bad_manifest", "kind missing")
-    if kind not in KINDS:
+    if kind not in known_kinds():
         raise UnknownKindError("unknown_kind", f"unknown kind {kind!r}")
     version = meta.get("version")
     if not isinstance(version, str) or not VERSION_RE.match(version):
