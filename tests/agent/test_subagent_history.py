@@ -246,9 +246,9 @@ class TestKeys:
     def test_dream_prune_glob_does_not_match_subagent_histories(
         self, tmp_path: Path
     ) -> None:
-        from jenny.agent.memory import MemoryStore
+        from jenny.agent.internal_run import prune_internal_sessions
 
         store, sessions = _store(tmp_path)
         store.save("L1", "o", _MESSAGES)
-        assert MemoryStore.prune_dream_sessions(sessions, keep=0) == []
+        assert prune_internal_sessions(sessions, "dream", keep=0) == []
         assert store.load("L1") == _MESSAGES

@@ -36,6 +36,7 @@ from typing import Any
 
 from loguru import logger
 
+from jenny.agent import turn_work
 from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.context import (
     current_request_context,
@@ -331,7 +332,7 @@ class NoteTool(Tool):
                 "here, or ask the user whether to open one."
             )
         facts = current_turn_facts()
-        named = facts.by_user and user_named(notebook, exchange=facts.exchange())
+        named = facts.by_user and facts.live and user_named(notebook, exchange=facts.exchange())
         return other, named or facts.plan_step, ""
 
     def _on_page(self, target: Place, name: str, note: str) -> tuple[str, str]:
@@ -379,7 +380,7 @@ class NoteTool(Tool):
                 store.append_history, fact,
                 session_key=session_key, kind=choice,
                 about=target.name or None, ref=ref or None, page=page or None,
-                turn=current_turn_id(), untrusted=bool(current_turn_taint()),
+                turn=turn_work.current_turn(), untrusted=bool(current_turn_taint()),
             )
         except Exception as exc:  # noqa: BLE001 — v. la docstring
             logger.warning("note: ledger row not written: {}", exc)
@@ -403,7 +404,8 @@ class NoteTool(Tool):
 
         # Una correzione detta dall'utente in questo turno vince anche su una
         # voce che aveva già corretto a mano: il lucchetto segue la voce nuova.
-        yields = current_turn_facts().by_user
+        facts = current_turn_facts()
+        yields = facts.by_user and facts.live
         locks = MemoryLocks(workspace)
         engine = MemoryEntryTool(
             workspace,
@@ -440,7 +442,7 @@ class NoteTool(Tool):
                 fact,
                 session_key=(request.session_key if request is not None else None)
                 or UNIFIED_SESSION_KEY,
-                kind=choice, ref=_USER_FILE, turn=current_turn_id(),
+                kind=choice, ref=_USER_FILE, turn=turn_work.current_turn(),
                 untrusted=bool(current_turn_taint()),
             )
 

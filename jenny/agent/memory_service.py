@@ -133,8 +133,6 @@ def list_memory(workspace: Path, *, today: date | None = None) -> dict[str, Any]
     voce com'era. ``unsorted`` e' quante frasi di ``USER.md`` non hanno ancora
     un tema (``agent/memory_themes.py``): chi chiama decide se farle ordinare.
     """
-    from jenny.agent.dream_cycle import cycle_in_flight
-
     workspace = Path(workspace)
     today = today or date.today()
     locks = MemoryLocks(workspace)
@@ -164,7 +162,6 @@ def list_memory(workspace: Path, *, today: date | None = None) -> dict[str, Any]
         files.append({"file": f.key, "entries": rows})
     return {
         "ok": True,
-        "dreaming": cycle_in_flight(),
         "files": files,
         "unsorted": unsorted,
         "recent": _recent(archived, today),

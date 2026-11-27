@@ -92,10 +92,30 @@ def test_build_retires_the_job_and_its_run_records_and_keeps_the_users(workspace
     ids = {job.id for job in container.cron.list_jobs(include_disabled=True)}
     assert "atlas" not in ids
     assert "a1b2c3" in ids, "il promemoria omonimo dell'utente e' stato portato via"
-    assert "dream" in ids and "gardener" in ids, "i lavoratori vivi devono esserci comunque"
+    assert "reminders" in ids and "update_check" in ids, (
+        "i lavoratori vivi devono esserci comunque")
     left = [r["run_id"] for r in
             container.cron._db.read("SELECT run_id FROM cron_runs ORDER BY run_id")]
     assert left == ["a1b2c3:1725000000000:cd34"]
+
+
+@pytest.mark.parametrize("job_id", ["dream", "gardener"])
+def test_the_timed_workers_of_a_previous_version_are_retired(workspace: Path, job_id: str) -> None:
+    """Dream e il giardiniere non sono piu' lavori a orario (27/11/2026): il job
+    che una build precedente ha lasciato nello store va via all'avvio, invece di
+    scattare nel vuoto a ogni scadenza."""
+    CronService(workspace).register_system_job(
+        CronJob(
+            id=job_id, name=job_id,
+            schedule=CronSchedule(kind="every", every_ms=2 * _HOUR_MS),
+            payload=CronPayload(kind="system_event"),
+        )
+    )
+
+    container = GatewayContainer(Config())
+    container.build()
+
+    assert job_id not in {job.id for job in container.cron.list_jobs(include_disabled=True)}
 
 
 def test_a_store_without_the_job_is_left_alone(workspace: Path) -> None:
@@ -103,7 +123,7 @@ def test_a_store_without_the_job_is_left_alone(workspace: Path) -> None:
     path = workspace
     CronService(path).register_system_job(
         CronJob(
-            id="dream", name="dream",
+            id="reminders", name="reminders",
             schedule=CronSchedule(kind="every", every_ms=2 * _HOUR_MS),
             payload=CronPayload(kind="system_event"),
         )
@@ -111,7 +131,7 @@ def test_a_store_without_the_job_is_left_alone(workspace: Path) -> None:
 
     service = CronService(path)
     assert service.retire_system_job("atlas") is False
-    assert {j.id for j in service.list_jobs()} == {"dream"}
+    assert {j.id for j in service.list_jobs()} == {"reminders"}
 
 
 def test_remove_job_still_refuses_a_system_job(workspace: Path) -> None:

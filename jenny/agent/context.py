@@ -27,7 +27,6 @@ from jenny.agent.frozen_view import frozen
 from jenny.agent.memory import (
     HISTORY_FLOOR_METADATA_KEY,
     MemoryStore,
-    is_gardener_session_key,
 )
 from jenny.agent.skills import SkillsLoader
 from jenny.config.paths import DEFAULT_WIKIS_DIR, get_output_path
@@ -61,22 +60,6 @@ from jenny.utils.wiki_paths import (
 
 # Il tetto della mappa nel blocco di progetto: v. ``utils.wiki_paths.WIKI_MAP_MAX_CHARS``.
 _PROJECT_MAP_MAX_CHARS = WIKI_MAP_MAX_CHARS
-
-# Tetto sul **contenuto delle pagine** iniettato nel blocco di progetto (T6.4, il
-# gradino 2 di P4): oltre la mappa entrano anche le note, cosi' il turno si
-# costruisce dalle pagine e non dalla cronologia.
-#
-# Tre volte la mappa, e non e' un numero tondo per caso: la mappa e' un indice e
-# si paga per stare corta, le pagine sono la sostanza. Seimila caratteri sono
-# ~1500 token su un turno di progetto che oggi costa ~15k, e sono la wiki intera
-# di un progetto giovane (venti pagine da trecento caratteri). Il giorno che il
-# tetto morde davvero, quello e' il segnale che serve la selezione — cioe' il
-# problema "con cinquecento pagine grep non basta", che si affronta quando arriva.
-#
-# Stessa coppia della mappa (T3.12): la copia e' ``PAGE_MAX_CHARS`` in
-# ``jenny/skills/llm-wiki/scripts/lint_wiki.py``, e il legame e'
-# ``test_the_page_ceiling_matches_the_budget_the_prompt_has``.
-_PROJECT_PAGES_MAX_CHARS = 6000
 
 # Tetto del blocco ``## Wikis`` (v. :meth:`ContextBuilder._get_wikis_context`).
 # Costante e non manopola: il blocco e' una riga per wiki, quindi cresce col
@@ -421,28 +404,6 @@ class ContextBuilder:
         # Dentro la cartella di un quaderno le convenzioni della radice
         # (``output/``, i documenti alla radice) non valgono.
         in_project = place is not None and place.is_notebook
-        # La passata del giardiniere e' il caso in cui quella domanda sulla
-        # cartella da' la risposta giusta a una domanda diversa. **D11.** Un turno
-        # interno non ha uno scope legato, quindi ``root`` e' la radice
-        # dell'installazione e ``in_project`` e' falso — ma la sua superficie di
-        # scrittura e' ``wikis/<nome>/wiki/`` e nient'altro
-        # (``GardenerStore.build_tools``), cioe' le convenzioni del workspace su di
-        # lei sono false esattamente come dentro una wiki.
-        #
-        # Cosa costava, misurato sul prompt vero (25/08): le arrivava
-        # ``## Which File a Fact Belongs In``, che dice «``memory/MEMORY.md`` —
-        # project context: what is going on, what was decided, what is still open».
-        # Detto all'unico attore il cui mestiere e' **produrre** quella roba, e la
-        # cui cassetta quel file lo rifiuta: un indirizzo giusto verso una porta
-        # chiusa, che in piu' nomina come casa dei fatti decisi di un progetto il
-        # file da cui il cancello di Fase 1 li ha appena tolti.
-        #
-        # Il difetto **registrato** come D11 era un altro blocco
-        # (``agent/scheduling.md``) ed era gia' chiuso: quel gate legge i tool del
-        # turno, e nella cassetta della passata ``cron`` non c'e'. Si vedeva solo
-        # dal fixture di un test che il prompt lo costruiva **senza** i tool —
-        # 6.348 caratteri che in produzione non ci sono mai stati.
-        is_gardener_pass = is_gardener_session_key(session_key)
         if place is not None:
             with suppress(Exception):  # workspace sincronizzato da una versione precedente
                 parts.append(render_template(
@@ -506,12 +467,9 @@ class ContextBuilder:
             # che si produce, e i quattro documenti alla radice. Dentro una wiki
             # sono due affermazioni false, e la prima e' quella che ha spedito il
             # file di prova in ``wikis/<nome>/output/``. La pianta giusta la dice
-            # ``agent/project.md``, quindi qui quelle due sezioni si spengono
+            # ``agent/place.md``, quindi qui quelle due sezioni si spengono
             # invece di essere riscritte: un solo proprietario per regola.
-            # v. ``is_gardener_pass``: l'unione, perche' la domanda di questo
-            # flag non e' «dove sono» ma «le convenzioni della radice valgono per
-            # me», e per la passata la risposta e' no in entrambi i sensi.
-            project=in_project or is_gardener_pass,
+            project=in_project,
         ))
 
         # Dove va un lavoro per dopo: un job del cron, `reminder` o `monitor`. Era
@@ -574,10 +532,7 @@ class ContextBuilder:
         # template intatto. Heading unico e ordine fisso tengono stabile il
         # prefisso del prompt per la cache del provider.
         memory_sections: list[str] = []
-        # Le due specie che non ricevono ``MEMORY.md`` intero, calcolate una volta
-        # perche' il cancello della rubrica qui sotto chiede le stesse due.
         is_project = session_kind(session_key or "") == "project"
-        is_gardener = is_gardener_pass
         memory = self.memory.get_memory_context()
         if memory and not self._is_template_content(self.memory.read_memory(), "memory/MEMORY.md"):
             # ``MEMORY.md`` **non** e' identita', misurato e non dedotto: contate
@@ -598,48 +553,17 @@ class ContextBuilder:
             # conversazione lo riapriva) e una che ha fatto inventare al turno un
             # collegamento che l'utente non aveva mai nominato.
             #
-            # **Per il giardiniere l'argomento e' piu' forte e non dipende da
-            # quella misura**: i suoi quattro tool di lettura hanno
-            # ``allowed_dir = wikis/<nome>`` (``GardenerStore.build_tools``),
-            # quindi la sua cassetta quel file lo **rifiuta** — il contesto gli
-            # spingeva dentro cio' che il suo confinamento gli vieta di aprire, e
-            # ``agent/gardener.md`` gli dice «work only from those». Togliendolo,
-            # prompt e cassetta dicono la stessa cosa.
-            #
-            # Il branching per specie di sessione nel percorso di prompt piu'
-            # condiviso che c'e' era la cautela da pesare: e' gia' pagata cinque
-            # righe sotto, dall'elenco delle wiki. Questo estende un ``if``, non ne apre uno.
-            if not (is_project or is_gardener):
+            if not is_project:
                 memory_sections.append(memory)
-            elif is_project:
-                # Non al giardiniere: v. la docstring del metodo.
+            else:
                 memory_sections.append(self.memory.get_memory_pointer_context())
-        # L'elenco delle wiki, reso dal disco a ogni build — e **solo nella chat
-        # personale**. Li' e' portante: un indice che nessuno sa esistere non
-        # viene mai aperto. Dentro un progetto risponde a una domanda gia'
-        # risposta — il progetto l'hai scelto tu prima che il turno cominciasse —
-        # ed elenca gli altri soggetti, cioe' la versione di lato della fuga che
-        # il confine dei progetti chiude (v. il confine del passo 1).
-        #
-        # Chiuso sulla **sessione** e non sulla cartella: la domanda e' "chi sta
-        # parlando", non "dove si lavora". ``MEMORY.md`` qui sopra segue la
-        # stessa regola — chi sei viaggia, dove altro lavori no — e cio' che
-        # viaggia comunque sono ``SOUL.md`` e ``USER.md``.
-        #
-        # **E vale anche per il giardiniere** (T7.8), che non e' una
-        # conversazione ma ha lo stesso mestiere ristretto: la sua cassetta legge
-        # dentro **un** progetto e scrive solo in ``wikis/<nome>/wiki/``
-        # (``GardenerStore.build_tools``), e ``agent/gardener.md`` gli dice «you
-        # are the gardener of one project». Un elenco di posti che i **suoi**
-        # tool non possono aprire, davanti a una passata la cui regola 3 e' «una
-        # pagina che nomina una cosa che ha una pagina sua la linka», e' un
-        # invito a sbagliare. Il template non nomina l'elenco in nessun punto,
-        # quindi togliergliela non lascia una promessa scoperta (T6.12).
-        if not is_gardener:
-            wikis_block = self._get_wikis_context(drawers=has("note"),
-                                                  move=has("suggest_notebook"))
-            if wikis_block:
-                memory_sections.append(wikis_block)
+        # Una riga per quaderno, resa dal disco a ogni build, in ogni posto: un
+        # indice che nessuno sa esistere non viene mai aperto, e da un quaderno
+        # si può nominarne un altro.
+        wikis_block = self._get_wikis_context(drawers=has("note"),
+                                              move=has("suggest_notebook"))
+        if wikis_block:
+            memory_sections.append(wikis_block)
         # Terza sottosezione, e la piu' economica: una riga che dice che il tier
         # freddo esiste. Senza, l'archivio della fase 2 sarebbe indistinguibile
         # da una cancellazione dal punto di vista di chi deve rispondere — ed e'
@@ -858,33 +782,6 @@ class ContextBuilder:
         Era il resto del lavoro dell'1.2, che aveva sdoppiato la radice dei file
         di bootstrap e non questa. Fuori da un progetto le due radici coincidono
         e il prompt resta byte-identico.
-
-        **E l'elenco dei tre non si rende affatto per il giardiniere.** Quel
-        passaggio non e' una conversazione con una radice diversa: i suoi quattro
-        tool di lettura hanno ``allowed_dir = wikis/<nome>``
-        (``GardenerStore.build_tools``), quindi quei percorsi la sua cassetta li
-        **rifiuta** — sono tre indirizzi giusti verso porte chiuse, nelle prime
-        dieci righe del prompt, davanti a un attore il cui template gli dice
-        «work only from those». Trovato il 25/08 scrivendo il test di un'altra
-        correzione, non da un difetto osservato: e' la stessa incoerenza fra
-        cassetta e prompt che il cancello di ``MEMORY.md`` ha chiuso, in un blocco
-        diverso, e precedeva quel lavoro.
-
-        **La riga ``Your workspace is at:`` resta**, ed e' la parte che va letta
-        prima di "semplificare" togliendo tutto il blocco: per la passata quella
-        radice e' *vera*, perche' e' la base su cui si risolvono i suoi percorsi
-        relativi — quelli che il suo prompt le insegna a scrivere come
-        ``wikis/<nome>/...``. Toglierla romperebbe la scrittura invece di stringere
-        una lettura.
-
-        **Chiuso sul giardiniere e su nessun altro**, perche' il ragionamento e'
-        per attore e non per specie: Dream monta ``allowed_dir=workspace``
-        (l'installazione) piu' ``skills/``, un
-        subagent ha la radice di lettura dell'installazione (T4.5), e una
-        conversazione di progetto legge ovunque per contratto di
-        ``agent/project.md``. Per tutti quelli i tre percorsi sono raggiungibili, e
-        per la chat personale sono anche l'unico posto in cui ``history.jsonl`` e'
-        nominato.
         """
         root = workspace or self.workspace
         workspace_path = str(_absolute_workspace(root))
@@ -904,7 +801,7 @@ class ContextBuilder:
             has=has,
             channel=channel or "",
             orchestrator=self.orchestrator if orchestrating is None else orchestrating,
-            installation_files=not is_gardener_session_key(session_key),
+            installation_files=True,
             bot_name=current_bot_name(),
         )
 

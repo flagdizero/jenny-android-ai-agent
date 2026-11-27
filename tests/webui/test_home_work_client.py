@@ -1,10 +1,10 @@
 """La bolla di lavoro, nella casa vera.
 
 Quando qualcuno lavora e tu aspetti in questa chat, in fondo al filo c'e' una
-bolla: il giardiniere, Dream, gli aiutanti, e per ultima Jenny che scrive. Il
-05/10/2026 una passata del giardiniere ha lavorato sei minuti dietro un
-«Gardening etf-finance...» immobile, e dalla casa sembrava ferma; prima ancora
-il chip degli agenti diceva che qualcuno lavorava, ma piccolo e sotto la chat.
+bolla: un lavoro lungo, gli aiutanti, e per ultima Jenny che scrive. Il
+05/10/2026 un lavoro lungo e' andato avanti sei minuti dietro una riga di
+annuncio immobile, e dalla casa sembrava fermo; prima ancora il chip degli
+agenti diceva che qualcuno lavorava, ma piccolo e sotto la chat.
 
 Si gira l'``index.html`` vero con ``home-app.js`` vero (``support.home_dom``):
 la bolla vive fra quattro fonti — il frame ``work_status``, lo snapshot dei
@@ -39,9 +39,9 @@ hooks.fetch = (u) => {
 const worker = (over = {}) => ({ task_id: 't1', label: 'plant cards', state: 'running',
                                  elapsed_s: 30, idle_s: 1, last_tool: 'read_file', ...over });
 const now = () => Date.now() / 1000;
-const job = (over = {}) => ({ event: 'work_status', chat_id: 'project:orto', id: 'gardener-1',
-  kind: 'gardener', state: 'running', manual: true, phases: ['pages', 'board'],
-  phase: 'pages', writes: 0, retry: null, started_at: now() - 120, updated_at: now(), ...over });
+const job = (over = {}) => ({ event: 'work_status', chat_id: 'project:orto', id: 'job-1',
+  kind: 'job', state: 'running', manual: true, phases: ['first', 'second'],
+  phase: 'first', writes: 0, retry: null, started_at: now() - 120, updated_at: now(), ...over });
 const live = () => document.querySelector('#home-thread > .home-live');
 const bubbles = () => [...live().querySelectorAll(':scope > .home-work:not(.home-typing)')];
 const settled = () => [...document.querySelectorAll('#home-thread > .home-msg-work')];
@@ -49,27 +49,28 @@ const text = (node) => node.textContent.replace(/\\s+/g, ' ').trim();
 """
 
 
-def test_a_gardener_pass_is_a_bubble_that_grows_in_place() -> None:
+def test_a_long_work_is_a_bubble_that_grows_in_place() -> None:
     run_home(_HEAD + """
 const app = await boot();
 await app.showConversation('project:orto');
 await tick(20);
 assert.equal(live().hidden, true, 'senza nessuno al lavoro il posto vivo non occupa spazio');
 
-frame(job());
+frame(job({ phase: null }));
 assert.equal(live().hidden, false);
 assert.equal(bubbles().length, 1);
+assert.match(text(bubbles()[0]), new RegExp(W.inProgress));
+assert.match(text(bubbles()[0]), new RegExp(W.phase.start));
+
+frame(job());
+assert.equal(bubbles().length, 1, 'un aggiornamento ha aperto una seconda bolla');
 const b = bubbles()[0];
-assert.match(text(b), new RegExp(W.title.gardener));
-assert.match(text(b), new RegExp(W.phase.pages));
+assert.equal(b.querySelector('.home-work-line').hidden, true,
+  'una fase senza un nome suo e\\u2019 finita a schermo');
 assert.equal(b.querySelectorAll('.home-work-seg').length, 2, 'un tratto per fase');
 assert.ok(b.querySelector('.home-work-seg.is-now'));
 
-frame(job({ writes: 3 }));
-assert.equal(bubbles().length, 1, 'un aggiornamento ha aperto una seconda bolla');
-assert.match(text(bubbles()[0]), /3 written/);
-
-frame(job({ phase: 'board', writes: 3 }));
+frame(job({ phase: 'second' }));
 const segs = [...bubbles()[0].querySelectorAll('.home-work-seg')];
 assert.ok(segs[0].classList.contains('is-past') && segs[1].classList.contains('is-now'));
 """)
@@ -91,40 +92,28 @@ assert.deepEqual(thread(), ['jenny: nel frattempo']);
 """)
 
 
-def test_a_finished_pass_becomes_the_report_and_offers_the_board() -> None:
-    run_home(_HEAD + """
-const app = await boot();
-await app.showConversation('project:orto');
-await tick(20);
-let opened = 0;
-app.openBoard = () => { opened += 1; };
-frame(job());
-frame(job({ state: 'done', ended_at: now(), outcome: { status: 'written', writes: 7, proposals: 1 } }));
-assert.equal(bubbles().length, 0, 'la bolla finita e\\u2019 rimasta nel posto vivo');
-assert.equal(settled().length, 1, 'la bolla finita non e\\u2019 scesa nel filo');
-const report = settled()[0];
-assert.ok(report.classList.contains('is-done'));
-assert.match(text(report), /7 pages updated/);
-const button = report.querySelector('.home-work-action');
-assert.equal(button.hidden, false);
-assert.equal(button.textContent, W.openBoard);
-button.click();
-assert.equal(opened, 1);
-""")
-
-
-def test_the_text_of_a_work_already_in_a_bubble_is_not_drawn_twice() -> None:
+@pytest.mark.parametrize("state", ["done", "failed"])
+def test_a_finished_work_leaves_the_report_to_the_thread(state: str) -> None:
+    """La bolla dice che si lavora; l'annuncio e l'esito sono i testi del
+    server, e non si perdono dietro di lei."""
     run_home(_HEAD + """
 const app = await boot();
 await app.showConversation('project:orto');
 await tick(20);
 frame(job());
-frame({ event: 'message', chat_id: 'project:orto', text: 'Gardening orto...', work_id: 'gardener-1' });
-frame({ event: 'message', chat_id: 'project:orto', text: 'altro', work_id: 'gardener-zzz' });
+frame({ event: 'message', chat_id: 'project:orto', text: 'Working on orto...', work_id: 'job-1' });
+frame(job({ state: '%s', ended_at: now(), outcome: { status: '%s' } }));
+frame({ event: 'message', chat_id: 'project:orto', text: 'Here is what I did.', work_id: 'job-1' });
 await tick(10);
-assert.deepEqual(thread(), ['jenny: altro'],
-  'il testo di un lavoro in bolla e\\u2019 stato disegnato, o uno sconosciuto e\\u2019 sparito');
-""")
+assert.equal(bubbles().length, 0, 'la bolla finita e\\u2019 rimasta nel posto vivo');
+assert.equal(settled().length, 0, 'la bolla finita e\\u2019 scesa nel filo senza un resoconto suo');
+const said = thread().join(' ');
+assert.match(said, /Working on orto/, 'l\\u2019annuncio di un lavoro in bolla e\\u2019 sparito');
+assert.match(said, /Here is what I did/, 'l\\u2019esito di un lavoro in bolla e\\u2019 sparito');
+
+frame(job());
+assert.equal(bubbles().length, 0, 'un frame in ritardo ha riaperto un lavoro finito');
+""" % (state, state))
 
 
 def test_a_retry_says_so_in_one_line() -> None:
@@ -138,36 +127,6 @@ frame(job({ retry: { attempt: 2, of: 3 } }));
 const slow = bubbles()[0].querySelector('.home-work-slow');
 assert.equal(slow.hidden, false);
 assert.match(slow.textContent, /2 of 3/);
-""")
-
-
-def test_a_failed_pass_offers_to_try_again() -> None:
-    run_home(_HEAD + """
-const app = await boot();
-await app.showConversation('project:orto');
-await tick(20);
-const sentTexts = [];
-app._sendText = (t) => { sentTexts.push(t); return true; };
-frame(job());
-frame(job({ state: 'failed', ended_at: now(), outcome: { status: 'failed', reason: 'model' } }));
-const report = settled()[0];
-assert.ok(report.classList.contains('is-failed'));
-assert.match(text(report), new RegExp(W.why.model.slice(0, 20)));
-report.querySelector('.home-work-action').click();
-assert.deepEqual(sentTexts, ['/gardener']);
-""")
-
-
-def test_an_automatic_pass_says_a_message_will_pause_it() -> None:
-    run_home(_HEAD + """
-const app = await boot();
-await app.showConversation('project:orto');
-await tick(20);
-frame(job({ manual: false }));
-const note = bubbles()[0].querySelector('.home-work-note');
-assert.equal(note.hidden, false);
-assert.equal(note.textContent, W.autoNote);
-assert.match(text(bubbles()[0]), new RegExp(W.title.gardenerAuto));
 """)
 
 

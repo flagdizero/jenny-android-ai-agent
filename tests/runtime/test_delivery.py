@@ -241,3 +241,29 @@ async def test_deliver_propagates_bus_errors(tmp_path: Path) -> None:
     # registrato anche se la consegna sul canale fallisce.
     session = sessions.get_or_create(UNIFIED_SESSION_KEY)
     assert len(session.messages) == 1
+
+
+async def test_say_in_chat_leaves_a_quiet_message_and_closes_its_turn(tmp_path: Path) -> None:
+    """Il messaggio con cui Dream dice cosa ha messo in ordine: resta nella chat
+    ad aspettare — niente notifica, niente copia su Telegram —, entra nella
+    sessione di quella chat e porta il turno il cui lavoro si può disfare."""
+    from jenny.bus.events import QUIET_DELIVERY_META, WEBUI_TURN_METADATA_KEY
+
+    bus = FakeBus()
+    sessions = SessionManager(tmp_path)
+    targets: list[Any] = []
+    deliverer = ChannelDeliverer(
+        bus=bus, session_manager=sessions,
+        extra_targets=lambda: targets.append("asked") or [("telegram", "42")])
+
+    await deliverer.say_in_chat("project:piante", "Ho messo in ordine qui.", turn_id="t-1")
+
+    said, end = bus.outbound
+    assert (said.channel, said.chat_id, said.content) == (
+        "websocket", "project:piante", "Ho messo in ordine qui.")
+    assert said.metadata[QUIET_DELIVERY_META] is True
+    assert said.metadata[WEBUI_TURN_METADATA_KEY] == "t-1"
+    assert end.metadata == {WEBUI_TURN_METADATA_KEY: "t-1", "_turn_end": True}
+    assert not targets
+    recorded = sessions.get_or_create("project:piante").messages
+    assert [m["content"] for m in recorded] == ["Ho messo in ordine qui."]

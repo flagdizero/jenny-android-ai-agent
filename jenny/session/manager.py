@@ -35,6 +35,12 @@ FILE_MAX_MESSAGES = 2000
 # accorcia o li azzera — :meth:`Session.clear`, :meth:`Session.retain_recent_legal_suffix`
 # — deve spostarlo insieme a loro, come fa con ``last_consolidated``.
 DIARY_HARVEST_METADATA_KEY = "_diary_harvested"
+
+# Fin dove Dream ha già messo in ordine questa conversazione: un indice nei
+# messaggi (``agent/dream.py``). Come l'indice qui sopra, scorre quando la
+# sessione si accorcia e sparisce quando si azzera. La compattazione per
+# inattività taglia solo sotto questo segno.
+CLOSED_UNTIL_METADATA_KEY = "_closed_until"
 _MESSAGE_TIME_PREFIX_RE = re.compile(r"^\[Message Time: [^\]]+\]\n?")
 _LOCAL_IMAGE_BREADCRUMB_RE = re.compile(r"^\[image: (?:/|~)[^\]]+\]\s*$")
 _TOOL_CALL_ECHO_RE = re.compile(r'^\s*message\([^)]*\)\s*$')
@@ -269,6 +275,7 @@ class Session:
         # tenuto, dopo ``/new`` i messaggi nuovi — meno dei vecchi — non
         # sarebbero mai stati raccolti.
         self.metadata.pop(DIARY_HARVEST_METADATA_KEY, None)
+        self.metadata.pop(CLOSED_UNTIL_METADATA_KEY, None)
 
     def retain_recent_legal_suffix(
         self,
@@ -355,12 +362,13 @@ class Session:
 
         # L'indice della raccolta del diario scorre allo stesso modo: resta il
         # numero dei messaggi *rimasti* che erano gia' stati raccolti.
-        harvested = self.metadata.get(DIARY_HARVEST_METADATA_KEY)
-        if isinstance(harvested, int) and not isinstance(harvested, bool):
-            self.metadata[DIARY_HARVEST_METADATA_KEY] = sum(
-                1 for i, m in enumerate(original)
-                if i < harvested and id(m) in retained_ids
-            )
+        for mark_key in (DIARY_HARVEST_METADATA_KEY, CLOSED_UNTIL_METADATA_KEY):
+            mark = self.metadata.get(mark_key)
+            if isinstance(mark, int) and not isinstance(mark, bool):
+                self.metadata[mark_key] = sum(
+                    1 for i, m in enumerate(original)
+                    if i < mark and id(m) in retained_ids
+                )
 
         self.messages = retained
         self.last_consolidated = new_lc

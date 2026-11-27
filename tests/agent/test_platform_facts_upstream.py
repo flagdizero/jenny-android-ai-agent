@@ -15,12 +15,10 @@ Questi test tengono i fatti dove arrivano, e tengono chiusa la strada per cui
 si riaccumulano:
 
 * i fatti sono nel template il cui pubblico li usa;
-* ``platform-notes`` — la destinazione che il review pass indica per una riga di
-  piattaforma senza gemello a monte — **non** è una skill bundlata. Le skill
-  bundlate si riestraggono a ogni boot senza ``skip_existing``: scriverci dentro
-  è perdita di dati garantita al riavvio successivo;
-* il routing di ``agent/dream.md`` non manda più i vincoli di runtime in
-  ``SOUL.md``, e ``Never delete`` non li protegge più.
+* ``platform-notes`` — dove sui telefoni sono finite le righe di piattaforma
+  senza gemello a monte — **non** è una skill bundlata. Le skill bundlate si
+  riestraggono a ogni boot senza ``skip_existing``: scriverci dentro è perdita
+  di dati garantita al riavvio successivo.
 """
 
 from __future__ import annotations
@@ -214,131 +212,26 @@ _PLATFORM_NOTES = "platform-notes"
 
 
 def test_platform_notes_is_not_a_bundled_skill() -> None:
-    """La destinazione del review pass deve sopravvivere al riavvio.
+    """Quel che sui telefoni sta in ``skills/platform-notes/`` deve sopravvivere
+    al riavvio.
 
     ``sync_workspace_templates`` chiama ``extract_package_dir("jenny.skills",
     …)`` **senza** ``skip_existing``: ogni file di una skill bundlata viene
     riscritto dal package a ogni boot. È voluto (le skill bundlate sono
-    contenuto di sistema) e non va cambiato — ma significa che tutto ciò che
-    Dream scrive dentro una di esse è distrutto al riavvio successivo. Perciò
-    ``skills/platform-notes/`` deve restare una directory NUOVA, mai bundlata.
+    contenuto di sistema) e non va cambiato — ma significa che tutto ciò che è
+    stato scritto dentro una di esse è distrutto al riavvio successivo. Perciò
+    ``skills/platform-notes/`` deve restare una directory dell'utente, mai
+    bundlata.
     """
     bundled = [entry for entry in _SKILLS_MANIFEST if entry.split("/")[0] == _PLATFORM_NOTES]
     assert not bundled, (
         f"'{_PLATFORM_NOTES}' è finita in _SKILLS_MANIFEST ({bundled}): da quel momento "
-        "viene riestratta a ogni boot e tutto ciò che il review pass ci ha spostato "
+        "viene riestratta a ogni boot e tutto ciò che sul telefono ci è stato scritto "
         "dentro sparisce al riavvio successivo."
     )
     on_disk = (_JENNY / "skills" / _PLATFORM_NOTES)
     assert not on_disk.exists(), (
-        f"jenny/skills/{_PLATFORM_NOTES}/ esiste nel package: la destinazione del "
-        "review pass non può essere contenuto di sistema."
+        f"jenny/skills/{_PLATFORM_NOTES}/ esiste nel package: una cartella che sui "
+        "telefoni è dell'utente non può essere contenuto di sistema."
     )
 
-
-def test_review_pass_names_platform_notes_as_a_new_directory() -> None:
-    review = _template("agent/dream_review.md")
-    assert f"skills/{_PLATFORM_NOTES}/SKILL.md" in review
-    # Non basta nominarla: il prompt deve dire *perché* non può essere una
-    # skill bundlata, altrimenti la regola «merge invece di creare» vince.
-    assert "re-extracted from the package on every boot" in review
-    assert "destroyed at the next restart" in review
-
-
-def test_dream_forbids_merging_into_a_bundled_skill() -> None:
-    """``dream.md`` e ``dream_review.md`` insieme erano una via di perdita dati.
-
-    Entrambi dicono «merge nella skill esistente invece di crearne una
-    ridondante». Applicato a ``platform-notes`` con una skill bundlata che
-    sembra sovrapporsi, quel consiglio scrive dentro un file che il boot
-    successivo riscrive.
-    """
-    dream = _template("agent/dream.md")
-    assert "Never merge into a skill the app ships with" in dream
-    assert "re-extracted from the package on every boot" in dream
-
-    review = _template("agent/dream_review.md")
-    assert "never into a skill the app ships with" in review
-
-
-# ---------------------------------------------------------------------------
-# 3. Il routing di Dream non manda più i vincoli di runtime in SOUL.md
-# ---------------------------------------------------------------------------
-
-
-def _soul_routing_row(dream: str) -> str:
-    for line in dream.splitlines():
-        if line.startswith("| SOUL.md |"):
-            return line
-    raise AssertionError("riga di routing di SOUL.md non trovata in agent/dream.md")
-
-
-def test_soul_routing_row_is_about_jenny_not_the_app() -> None:
-    row = _soul_routing_row(_template("agent/dream.md"))
-    assert "never how the **app** behaves" in row, (
-        "la riga di routing di SOUL.md non esclude più il comportamento dell'app: "
-        "è esattamente la regola per cui 3.144 caratteri di piattaforma erano "
-        "corretti da tenere lì."
-    )
-    assert "tool-use strategy" not in row, (
-        "«tool-use strategy» nella riga di SOUL.md è ciò che ci instradava "
-        "l'allowlist di python_exec e il confine dello workspace."
-    )
-
-
-def test_dream_routes_runtime_constraints_away_from_soul() -> None:
-    dream = _template("agent/dream.md")
-    assert "A runtime constraint is not a behavior rule" in dream
-    assert "does this describe Jenny, or the app?" in dream
-    assert f"skills/{_PLATFORM_NOTES}/SKILL.md" in dream
-
-
-def test_never_delete_no_longer_protects_platform_text() -> None:
-    dream = _template("agent/dream.md")
-    assert "- Behavioral rules in SOUL.md" not in dream, (
-        "«Never delete: Behavioral rules in SOUL.md» rende zero-caratteri-liberati "
-        "l'output *corretto* del review pass su un SOUL.md pieno di piattaforma."
-    )
-    assert "identity, voice, guardrails, and standing rules the user gave" in dream
-
-
-# ---------------------------------------------------------------------------
-# 4. Il review pass sa distinguere le due popolazioni
-# ---------------------------------------------------------------------------
-
-
-def test_review_pass_has_the_two_population_test() -> None:
-    review = _template("agent/dream_review.md")
-    # Il test che il modello può davvero eseguire...
-    assert "does this describe Jenny, or does it describe the app?" in review
-    # ...e la verifica controllabile contro il prompt stesso.
-    assert "is this fact already stated above, in this prompt?" in review
-    assert "Always delete" in review
-
-
-def test_review_pass_rejects_re_verified_as_a_reason_to_keep() -> None:
-    review = _template("agent/dream_review.md")
-    assert '"Re-verified against the running code" is not a reason to keep' in review
-    # La guardia: vale su cosa una riga dichiara di sé, non è licenza di
-    # scavalcare un'istruzione esplicita dell'utente.
-    assert "not licence to overrule an explicit instruction the user gave" in review
-
-
-def test_review_pass_carries_the_soul_drift_detector() -> None:
-    """Nessun ``soul_budget_chars``: un numero in prosa, e solo come sintomo."""
-    from jenny.config.schema import DreamConfig
-
-    assert DreamConfig().soul_budget_chars == 0, (
-        "soul_budget_chars deve restare 0: il residuo dopo lo split è identità, "
-        "l'unica popolazione che Never delete protegge senza eccezioni."
-    )
-    review = _template("agent/dream_review.md")
-    assert "~4,000 characters" in review
-    assert "platform text that has re-accreted" in review
-
-
-def test_t14_pristine_template_scope_paragraph_survives() -> None:
-    """Il paragrafo aggiunto da T1.4 a ``## Scope`` non deve essere calpestato."""
-    review = _template("agent/dream_review.md")
-    assert "**A file the user has never written in is out of scope.**" in review
-    assert "Leave it byte-for-byte as it is." in review

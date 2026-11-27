@@ -60,7 +60,7 @@ def _live(ws: Path) -> dict[str, str]:
 
 def test_the_list_has_both_files_as_sentences(ws) -> None:
     out = svc.list_memory(ws)
-    assert out["ok"] is True and out["dreaming"] is False
+    assert out["ok"] is True
     files = {f["file"]: f["entries"] for f in out["files"]}
     assert [e["text"] for e in files["user"]] == [
         "Name: Alex Doe", "Lives in Cremona with Oreste", "Short answers",

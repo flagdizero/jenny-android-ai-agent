@@ -86,6 +86,24 @@ def exchange_before(
     return tuple(text[-_BEFORE_MAX_CHARS:] for text in (asked, reply) if text)
 
 
+def _dream_said(session_key: str | None, metadata: Mapping[str, Any] | None) -> list[str] | None:
+    """Le parole dell'utente che il passaggio di Dream sta mettendo in ordine.
+
+    Dream gira dopo, ma lavora su quel che l'utente ha detto nella conversazione
+    appena chiusa: una riga che tiene da lì è «detta da te» come una scritta nel
+    turno. Vale solo per una sessione di Dream, che nessun canale può aprire, e
+    solo con le parole che il codice ha letto dalla sessione (``agent/dream.py``).
+    """
+    from jenny.session.keys import DREAM_SESSION_PREFIX
+
+    if not (isinstance(session_key, str) and session_key.startswith(DREAM_SESSION_PREFIX)):
+        return None
+    raw = (metadata or {}).get("_dream_said")
+    if not isinstance(raw, list):
+        return None
+    return [text for text in raw if isinstance(text, str) and text.strip()]
+
+
 def turn_facts_for(
     *,
     user_text: str | None,
@@ -96,6 +114,9 @@ def turn_facts_for(
     ephemeral: bool = False,
     peer_act: Any = None,
 ) -> TurnFacts:
+    said = _dream_said(session_key, metadata) if ephemeral else None
+    if said is not None:
+        return TurnFacts(origin=USER_ORIGIN, user_texts=said, live=False)
     if not opened_by_user(
         user_text=user_text, channel=channel, session_key=session_key,
         metadata=metadata, ephemeral=ephemeral, peer_act=peer_act,

@@ -192,14 +192,12 @@ def test_every_job_of_the_notebook_with_a_dead_why_is_a_defect(broken: Path, tmp
 
 
 def test_the_shared_constants_stay_equal(lint_wiki) -> None:
-    from jenny.agent.gardener import MAP_TARGET_CHARS, page_ceiling
-
     assert ops.PAGE_STATES == lint_wiki.PAGE_STATES
     from jenny.utils.wiki_paths import RESEARCH_SUBDIRS
 
     assert RESEARCH_SUBDIRS == lint_wiki.RESEARCH_SUBDIRS
-    assert page_ceiling() == lint_wiki.PAGE_MAX_CHARS
-    assert MAP_TARGET_CHARS == lint_wiki.MAP_MAX_CHARS
+    assert ops.PAGE_CEILING_CHARS == lint_wiki.PAGE_MAX_CHARS
+    assert ops.MAP_TARGET_CHARS == lint_wiki.MAP_MAX_CHARS
     assert ops._WIKILINK_RE.pattern == lint_wiki.WIKILINK_RE.pattern
     for text in ("---\nstate: open\n---\n", "\ufeff\n---\nstate: open\n---", "# no\n"):
         assert bool(ops.FRONTMATTER_RE.match(text)) == bool(lint_wiki.FRONTMATTER_RE.match(text))

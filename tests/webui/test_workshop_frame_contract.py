@@ -323,9 +323,9 @@ def test_a_group_lives_in_one_drawer_only() -> None:
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_new_overlines_are_translated(language: str) -> None:
-    """I cinque gruppi che il ritaglio ha creato hanno un nome vero."""
+    """I gruppi che il ritaglio ha creato hanno un nome vero."""
     groups = _i18n(language)["workshop"]["groups"]
-    for key in ("whoThinks", "parameters", "howMuchItRemembers", "dream", "gardener"):
+    for key in ("whoThinks", "parameters"):
         assert groups.get(key, "").strip(), f"{language}: workshop.groups.{key} manca"
 
 

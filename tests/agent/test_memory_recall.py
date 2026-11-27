@@ -261,14 +261,6 @@ class TestWhereItIsMounted:
         assert "memory_recall" in _HARDCODED_TOOL_MODULES
         assert "orchestrator" in MemoryRecallTool._scopes
 
-    def test_dream_does_not_get_it(self, tmp_path):
-        """Il prompt di Dream si è già dimostrato sensibile a ciò che gli si aggiunge.
-
-        Non è un divieto di principio: è che non c'è ancora una misura che dica
-        che gli serve, e la superficie in più lì è costata run interi.
-        """
-        tools = _store(tmp_path).build_dream_tools()
-        assert "recall" not in tools.tool_names
 
     def test_it_is_read_only(self, tmp_path):
         assert MemoryRecallTool(tmp_path).read_only is True

@@ -120,6 +120,11 @@ class TurnFacts:
     # Il turno è lavoro di un passo di un piano che l'utente ha approvato: non
     # sono parole sue, ma il piano dice già dove si lavora.
     plan_step: bool = False
+    # Falso quando le parole dell'utente sono di una conversazione già chiusa
+    # (un passaggio di Dream): bastano a dire «l'ha detto lui», non a fare quel
+    # che solo l'utente presente decide — cambiare una voce che ha corretto a
+    # mano, scrivere in un altro quaderno.
+    live: bool = True
 
     @property
     def by_user(self) -> bool:

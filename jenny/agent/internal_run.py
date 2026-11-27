@@ -28,7 +28,8 @@ from loguru import logger
 
 
 async def run_internal_turn(
-    agent: Any, prompt: str, *, session_key: str, tools: Any, reporter: Any = None
+    agent: Any, prompt: str, *, session_key: str, tools: Any, reporter: Any = None,
+    metadata: dict[str, Any] | None = None,
 ) -> Any:
     """Il turno effimero di una passata interna (Dream, la sua revisione, il
     giardiniere, la bacheca): con la cassetta della passata, e il progresso alla
@@ -42,6 +43,7 @@ async def run_internal_turn(
         tools=tools,
         on_progress=reporter.on_progress if reporter is not None else silent_progress,
         on_retry_wait=reporter.on_retry_wait if reporter is not None else None,
+        **({"metadata": metadata} if metadata else {}),
     )
 
 

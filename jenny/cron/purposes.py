@@ -25,11 +25,6 @@ from __future__ import annotations
 # che ``retire_system_job`` toglie — il nome un utente può riusarlo per un suo
 # promemoria, l'id no.
 SYSTEM_JOB_PURPOSES: dict[str, str] = {
-    "dream": "Dream memory consolidation for long-term memory.",
-    "gardener": (
-        "Gardener: turns what you told Jenny into pages under the project wikis, "
-        "and promotes what it learns."
-    ),
     "reminders": (
         "Notebook clock: refreshes the mini apps' data on the boards, and notes when a "
         "mini app in a drawer changes state."

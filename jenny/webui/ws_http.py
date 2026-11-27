@@ -232,7 +232,6 @@ class GatewayHTTPHandler:
         log: Any = logger,
         on_settings_changed: Callable[[], None] | None = None,
         on_telegram_changed: Callable[[], None] | None = None,
-        on_jobs_changed: Callable[[str], None] | None = None,
     ) -> None:
         self.config = config
         self.session_manager = session_manager
@@ -274,7 +273,6 @@ class GatewayHTTPHandler:
             error_response=_http_error,
             on_settings_changed=on_settings_changed,
             on_telegram_changed=on_telegram_changed,
-            on_jobs_changed=on_jobs_changed,
         )
 
         from jenny.webui.skills_routes import SkillsRoutes

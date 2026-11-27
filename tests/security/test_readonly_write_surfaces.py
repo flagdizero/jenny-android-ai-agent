@@ -63,7 +63,6 @@ import re
 import tokenize
 from collections.abc import Awaitable, Callable
 from contextlib import contextmanager
-from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -75,7 +74,6 @@ from jenny.agent.tools.app_update import InstallUpdateTool
 from jenny.agent.tools.context import RequestContext
 from jenny.agent.tools.cron import CronTool
 from jenny.agent.tools.download import DownloadFileTool
-from jenny.agent.tools.journal import JournalAppendTool
 from jenny.agent.tools.python_exec import PythonNamespace
 from jenny.apps.manifest import STORAGE_OPS, AppAction
 from jenny.apps.storage import _MUTATING_OPS, execute_storage_action
@@ -160,9 +158,6 @@ _ASKS_FOR_ITSELF = {
     ),
     "agent/tools/cron.py": "scrive i job in state.sqlite, che non è un file dell'utente",
     "agent/tools/app_update.py": "installa un APK: non è una scrittura, è una sostituzione",
-    "agent/tools/journal.py": (
-        "appende al diario del progetto: non passa dai tool file, ha il suo gate"
-    ),
     "agent/tools/page.py": (
         "una sezione, una pagina nuova o una divisione, su una pagina indicata per nome: "
         "non un percorso; ha il suo gate"
@@ -502,16 +497,6 @@ async def _probe_app_update(root: Path, readonly: bool) -> str:
     return str(json.loads(out).get("detail", out))
 
 
-async def _probe_journal(root: Path, readonly: bool) -> str:
-    project = root / "wikis" / "viaggio"
-    (project / "wiki").mkdir(parents=True)
-    page = project / "raw" / "journal" / "20260822.md"
-    with _turn(project, readonly):
-        out = await JournalAppendTool(today=lambda: date(2026, 8, 22)).execute(text="un fatto")
-    if readonly:
-        assert not page.exists(), "in sola lettura la pagina di diario non deve nascere"
-    return out
-
 
 async def _probe_note(root: Path, readonly: bool) -> str:
     from jenny.agent.tools.note import NoteTool
@@ -642,7 +627,6 @@ _PROBES: dict[str, Probe] = {
     "apps/executor.py": _probe_app_http,
     "agent/tools/cron.py": _probe_cron,
     "agent/tools/app_update.py": _probe_app_update,
-    "agent/tools/journal.py": _probe_journal,
     "agent/tools/note.py": _probe_note,
     "agent/tools/page.py": _probe_page,
     "agent/tools/app_tool.py": _probe_app_tool,

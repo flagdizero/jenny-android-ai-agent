@@ -2,9 +2,9 @@
 
 Il 24/09/2026 i controlli di contenimento scritti a mano sono passati per
 ``is_path_within``; una mutazione che la faceva rispondere sempre sì lasciava
-verdi tre dei punti convertiti. Qui c'è un caso per ciascuno: un file statico
+verdi alcuni dei punti convertiti. Qui c'è un caso per ciascuno: un file statico
 della WebUI raggiunto con un symlink, un audit wiki su un bersaglio fuori dalle
-pagine, una ``source:`` di provenienza che risale oltre il progetto.
+pagine.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from pathlib import Path
 import pytest
 from support.gateway_http import make_handler
 
-from jenny.agent import wiki_provenance
 from jenny.webui.wiki import create_audit
 from jenny.webui.ws_http import GatewayHTTPHandler
 
@@ -57,23 +56,3 @@ def test_an_audit_on_a_target_outside_the_pages_is_refused(tmp_path: Path) -> No
         create_audit(wiki_root, "../raw/appunti.md", "privato", 0, 3, "nota", "u")
     assert not (wiki_root / "audit").exists()
 
-
-def test_a_provenance_source_climbing_out_of_the_project_is_unresolved(tmp_path: Path) -> None:
-    root = tmp_path / "progetto"
-    (root / "raw" / "journal").mkdir(parents=True)
-    outside = tmp_path / "fuori.md"
-    outside.write_text("- 13:55 — [said] una cosa detta\n", encoding="utf-8")
-
-    verdict = wiki_provenance._journal_line_provenance(root, "../fuori.md#13:55")
-
-    assert verdict == wiki_provenance._UNRESOLVED
-
-
-def test_a_provenance_source_inside_the_project_is_read(tmp_path: Path) -> None:
-    root = tmp_path / "progetto"
-    (root / "raw" / "journal").mkdir(parents=True)
-    (root / "raw" / "journal" / "2026-09-24.md").write_text(
-        "- 13:55 — [said] una cosa detta\n", encoding="utf-8"
-    )
-    verdict = wiki_provenance._journal_line_provenance(root, "raw/journal/2026-09-24.md#13:55")
-    assert verdict != wiki_provenance._UNRESOLVED

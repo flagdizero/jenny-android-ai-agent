@@ -24,6 +24,7 @@ from jenny.bus.events import (
     OUTBOUND_META_WORK_ID,
     OUTBOUND_META_WORK_START,
     OUTBOUND_META_WORK_STATUS,
+    QUIET_DELIVERY_META,
     WEBUI_DEFAULT_CHAT_ID,
     WEBUI_TURN_METADATA_KEY,
     OutboundMessage,
@@ -476,7 +477,8 @@ class OutboundSenderMixin:
                 phase=phase,
                 transcript_overrides={"text": text},
             )
-            if phase == "answer" and not payload.get("origin"):
+            if (phase == "answer" and not payload.get("origin")
+                    and not msg.metadata.get(QUIET_DELIVERY_META)):
                 # Alert di sistema Android (fire-and-forget, no-op fuori da
                 # Android): deve partire anche a zero subscriber — è proprio il
                 # caso "WebView chiusa" in cui la notifica serve di più. Dentro

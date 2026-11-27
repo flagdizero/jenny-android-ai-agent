@@ -1,7 +1,6 @@
-"""Il cursore del giardiniere: cosa ha letto, e cosa non deve saltare.
+"""Il cursore del diario: cosa è stato letto, e cosa non si deve saltare.
 
-Passo **T4.1** del piano del taccuino. Qui non c'è nessun modello: c'è
-la domanda «di questo diario, cosa non ho ancora letto?» e la risposta su disco.
+Qui non c'è nessun modello: c'è la domanda «di questo diario, cosa non ho ancora letto?» e la risposta su disco.
 
 Due test valgono più degli altri, e per la stessa ragione: **una riga di diario
 che finisce sotto il cursore senza essere stata promossa è persa per sempre.** Il
@@ -13,7 +12,7 @@ trovato scrivendo il modulo) e ``test_a_pruned_state_keeps_the_days_that_exist``
 Il terzo, arrivato dopo, è dello stesso ceppo:
 ``test_a_line_deleted_above_the_cursor_makes_the_day_be_reread``. Il conteggio di
 righe da solo non vede un diario riscritto *sopra* il cursore, e l'append-only
-è vero solo dal lato del giardiniere — un turno può scrivere ``raw/journal/*.md``
+è vero solo dal lato di chi legge — un turno può scrivere ``raw/journal/*.md``
 con ``write_file``. Da cui il testimone.
 """
 
@@ -27,12 +26,12 @@ from pathlib import Path
 
 from loguru import logger
 
-from jenny.agent.gardener_state import (
-    GardenerState,
-    gardener_state_file,
+from jenny.agent.journal_cursor import (
+    JournalCursor,
+    journal_cursor_file,
+    read_cursor,
     read_journal_delta,
-    read_state,
-    write_state,
+    write_cursor,
 )
 
 
@@ -74,7 +73,7 @@ def _journal(project: Path, day: str, *entries: str, heading: bool = True) -> Pa
 
 def test_a_fresh_project_has_nothing_to_read(tmp_path) -> None:
     project = _project(tmp_path)
-    assert read_journal_delta(project, GardenerState()).is_empty
+    assert read_journal_delta(project, JournalCursor()).is_empty
 
 
 def test_no_journal_folder_is_not_an_error(tmp_path) -> None:
@@ -82,14 +81,14 @@ def test_no_journal_folder_is_not_an_error(tmp_path) -> None:
     eccezione. È il caso normale al primo giro dopo un aggiornamento."""
     plain = tmp_path / "wikis" / "vecchia"
     (plain / "wiki").mkdir(parents=True)
-    assert read_journal_delta(plain, GardenerState()).is_empty
+    assert read_journal_delta(plain, JournalCursor()).is_empty
 
 
 def test_it_reads_the_entries_and_skips_heading_and_blanks(tmp_path) -> None:
     project = _project(tmp_path)
     _journal(project, "20260822", "il furgone ha le gomme da cambiare", "si parte il 14")
 
-    delta = read_journal_delta(project, GardenerState())
+    delta = read_journal_delta(project, JournalCursor())
 
     assert delta.line_count == 2
     assert [f.path for f in delta.files] == ["raw/journal/20260822.md"]
@@ -108,7 +107,7 @@ def test_the_days_arrive_in_order(tmp_path) -> None:
     _journal(project, "20260822", "agosto")
     _journal(project, "20261015", "ottobre")
 
-    delta = read_journal_delta(project, GardenerState())
+    delta = read_journal_delta(project, JournalCursor())
 
     assert [f.path for f in delta.files] == [
         "raw/journal/20260822.md",
@@ -120,7 +119,7 @@ def test_the_days_arrive_in_order(tmp_path) -> None:
 def test_a_hidden_file_is_not_a_journal_page(tmp_path) -> None:
     project = _project(tmp_path)
     (project / "raw" / "journal" / ".scratch.md").write_text("- 09:00 — x\n", encoding="utf-8")
-    assert read_journal_delta(project, GardenerState()).is_empty
+    assert read_journal_delta(project, JournalCursor()).is_empty
 
 
 def test_an_unreadable_page_is_skipped_and_the_rest_is_read(tmp_path) -> None:
@@ -132,7 +131,7 @@ def test_an_unreadable_page_is_skipped_and_the_rest_is_read(tmp_path) -> None:
     bad.write_bytes(b"\xff\xfe non utf-8")
     _journal(project, "20260823", "questo si legge")
 
-    delta = read_journal_delta(project, GardenerState())
+    delta = read_journal_delta(project, JournalCursor())
 
     assert [f.path for f in delta.files] == ["raw/journal/20260823.md"]
 
@@ -145,7 +144,7 @@ def test_consuming_a_delta_leaves_nothing_behind(tmp_path) -> None:
     project = _project(tmp_path)
     _journal(project, "20260822", "primo", "secondo")
 
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
 
     assert read_journal_delta(project, state).is_empty
 
@@ -153,7 +152,7 @@ def test_consuming_a_delta_leaves_nothing_behind(tmp_path) -> None:
 def test_only_the_new_lines_come_back(tmp_path) -> None:
     project = _project(tmp_path)
     page = _journal(project, "20260822", "primo")
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
 
     with page.open("a", encoding="utf-8") as fh:
         fh.write("- 10:00 — secondo\n")
@@ -169,7 +168,7 @@ def test_the_cursor_of_another_day_is_not_forgotten(tmp_path) -> None:
     diario dei giorni prima."""
     project = _project(tmp_path)
     _journal(project, "20260822", "ieri")
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
 
     _journal(project, "20260823", "oggi")
     state = state.advanced(read_journal_delta(project, state))
@@ -188,11 +187,11 @@ def test_a_lost_cursor_rereads_instead_of_skipping(tmp_path) -> None:
     silenzio."""
     project = _project(tmp_path)
     _journal(project, "20260822", "primo", "secondo")
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
-    write_state(project, state)
-    gardener_state_file(project).unlink()
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
+    write_cursor(project, state)
+    journal_cursor_file(project).unlink()
 
-    assert read_journal_delta(project, read_state(project)).line_count == 2
+    assert read_journal_delta(project, read_cursor(project)).line_count == 2
 
 
 def test_a_shrunken_journal_is_not_reread(tmp_path) -> None:
@@ -207,7 +206,7 @@ def test_a_shrunken_journal_is_not_reread(tmp_path) -> None:
     un diario."""
     project = _project(tmp_path)
     _journal(project, "20260822", "primo", "secondo", "terzo")
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
     _journal(project, "20260822", "riscritto")
 
     assert read_journal_delta(project, state).is_empty
@@ -217,7 +216,7 @@ def test_a_shrunken_journal_is_still_reported(tmp_path) -> None:
     """Non si rilegge, ma non si tace: è l'unico segnale che quel giorno esiste."""
     project = _project(tmp_path)
     _journal(project, "20260822", "primo", "secondo", "terzo")
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
     _journal(project, "20260822", "riscritto")
 
     with _warnings() as said:
@@ -246,8 +245,8 @@ def test_a_line_deleted_above_the_cursor_makes_the_day_be_reread(tmp_path) -> No
     """
     project = _project(tmp_path)
     _journal(project, "20260822", "primo", "secondo", "terzo")
-    state = GardenerState().advanced(
-        read_journal_delta(project, GardenerState(), max_lines=2)
+    state = JournalCursor().advanced(
+        read_journal_delta(project, JournalCursor(), max_lines=2)
     )
     assert state.cursor == {"raw/journal/20260822.md": 4}
     # "primo" via, "quarto" in coda: il file resta più lungo del cursore.
@@ -276,7 +275,7 @@ def test_a_plain_append_is_not_mistaken_for_a_rewrite(tmp_path) -> None:
     il diario a ogni passata, cioè ripromuovere tutto per sempre."""
     project = _project(tmp_path)
     page = _journal(project, "20260822", "primo")
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
 
     with page.open("a", encoding="utf-8") as fh:
         fh.write("- 10:00 — secondo\n")
@@ -295,7 +294,7 @@ def test_a_cursor_without_a_witness_rereads_from_scratch(tmp_path) -> None:
     _journal(project, "20260822", "primo", "secondo", "terzo")
 
     with _warnings() as said:
-        delta = read_journal_delta(project, GardenerState(cursor={
+        delta = read_journal_delta(project, JournalCursor(cursor={
             "raw/journal/20260822.md": 4,
         }))
 
@@ -309,7 +308,7 @@ def test_a_state_file_from_before_the_witness_degrades_to_empty(tmp_path) -> Non
     eccezione — che è lo stesso costo che il testimone assente avrebbe comunque
     imposto."""
     project = _project(tmp_path)
-    path = gardener_state_file(project)
+    path = journal_cursor_file(project)
     path.parent.mkdir(parents=True)
     path.write_text(
         json.dumps({
@@ -320,7 +319,7 @@ def test_a_state_file_from_before_the_witness_degrades_to_empty(tmp_path) -> Non
         encoding="utf-8",
     )
 
-    assert read_state(project) == GardenerState()
+    assert read_cursor(project) == JournalCursor()
 
 
 def test_only_the_rewritten_day_is_reread(tmp_path) -> None:
@@ -329,7 +328,7 @@ def test_only_the_rewritten_day_is_reread(tmp_path) -> None:
     project = _project(tmp_path)
     _journal(project, "20260822", "intatto uno", "intatto due")
     _journal(project, "20260823", "primo", "secondo", "terzo")
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
     # Il 23 riscritto sopra il cursore (via "primo", in coda due voci nuove, così
     # il file resta più lungo del cursore); il 22 solo allungato.
     _journal(project, "20260823", "secondo", "terzo", "quarto", "quinto")
@@ -355,14 +354,14 @@ def test_the_witness_survives_the_state_file(tmp_path) -> None:
     invece della rilettura una volta."""
     project = _project(tmp_path)
     page = _journal(project, "20260822", "primo", "secondo")
-    write_state(project, GardenerState().advanced(
-        read_journal_delta(project, GardenerState())
+    write_cursor(project, JournalCursor().advanced(
+        read_journal_delta(project, JournalCursor())
     ))
     with page.open("a", encoding="utf-8") as fh:
         fh.write("- 10:00 — terzo\n")
 
     with _warnings() as said:
-        delta = read_journal_delta(project, read_state(project))
+        delta = read_journal_delta(project, read_cursor(project))
 
     assert delta.files[0].lines == ("- 10:00 — terzo",)
     assert said == []
@@ -386,7 +385,7 @@ def test_a_last_line_completed_later_is_not_lost(tmp_path) -> None:
     project = _project(tmp_path)
     page = project / "raw" / "journal" / "20260822.md"
     page.write_text("# 2026-08-22\n\n- 09:00 — il furgone", encoding="utf-8")
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
     assert state.cursor == {"raw/journal/20260822.md": 3}
 
     with page.open("a", encoding="utf-8") as fh:
@@ -404,7 +403,7 @@ def test_a_finished_day_that_did_not_change_is_not_reread(tmp_path) -> None:
     prefisso torna, non c'è niente da fare e non si dice niente."""
     project = _project(tmp_path)
     _journal(project, "20260822", "primo", "secondo")
-    state = GardenerState().advanced(read_journal_delta(project, GardenerState()))
+    state = JournalCursor().advanced(read_journal_delta(project, JournalCursor()))
 
     with _warnings() as said:
         delta = read_journal_delta(project, state)
@@ -427,7 +426,7 @@ def test_a_finished_day_with_no_witness_is_left_alone(tmp_path) -> None:
 
     with _warnings() as said:
         delta = read_journal_delta(
-            project, GardenerState(cursor={"raw/journal/20260822.md": 4})
+            project, JournalCursor(cursor={"raw/journal/20260822.md": 4})
         )
 
     assert delta.is_empty
@@ -447,7 +446,7 @@ def test_a_journal_line_is_what_wc_l_counts(tmp_path) -> None:
     conta una riga in più (l'elemento vuoto dopo l'ultimo ``\\n``), cioè rompe la
     stessa proprietà in tutti i casi invece che in uno raro.
     """
-    from jenny.agent.gardener_state import journal_lines
+    from jenny.agent.journal_cursor import journal_lines
 
     assert journal_lines("uno\ndue\ntre\n") == ["uno", "due", "tre"]
     assert journal_lines("uno\ndue\ntre") == ["uno", "due", "tre"]
@@ -470,7 +469,7 @@ def test_an_exotic_separator_does_not_invent_an_entry(tmp_path) -> None:
     page = project / "raw" / "journal" / "20260822.md"
     page.write_text("# 2026-08-22\n\n- 09:00 — Nakasendo\u2028il vecchio\n", encoding="utf-8")
 
-    delta = read_journal_delta(project, GardenerState())
+    delta = read_journal_delta(project, JournalCursor())
 
     assert delta.line_count == 1
     assert delta.files[0].cursor_after == page.read_text(encoding="utf-8").count("\n")
@@ -486,7 +485,7 @@ def test_the_cap_takes_what_it_can_and_says_what_it_left(tmp_path) -> None:
     project = _project(tmp_path)
     _journal(project, "20260822", *[f"fatto {i}" for i in range(10)])
 
-    delta = read_journal_delta(project, GardenerState(), max_lines=4)
+    delta = read_journal_delta(project, JournalCursor(), max_lines=4)
 
     assert delta.line_count == 4
     assert delta.left_behind == 6
@@ -496,8 +495,8 @@ def test_the_rest_arrives_on_the_next_pass(tmp_path) -> None:
     project = _project(tmp_path)
     _journal(project, "20260822", *[f"fatto {i}" for i in range(10)])
 
-    first = read_journal_delta(project, GardenerState(), max_lines=4)
-    state = GardenerState().advanced(first)
+    first = read_journal_delta(project, JournalCursor(), max_lines=4)
+    state = JournalCursor().advanced(first)
     second = read_journal_delta(project, state, max_lines=4)
 
     assert second.files[0].lines[0] == "- 09:00 — fatto 4"
@@ -526,10 +525,10 @@ def test_the_cap_does_not_swallow_the_first_unread_line(tmp_path) -> None:
         encoding="utf-8",
     )
 
-    first = read_journal_delta(project, GardenerState(), max_lines=1)
+    first = read_journal_delta(project, JournalCursor(), max_lines=1)
     assert first.files[0].lines == ("- 09:00 — primo",)
 
-    state = GardenerState().advanced(first)
+    state = JournalCursor().advanced(first)
     second = read_journal_delta(project, state, max_lines=10)
 
     assert [line for f in second.files for line in f.lines] == [
@@ -542,10 +541,10 @@ def test_a_zero_cap_reads_nothing_and_loses_nothing(tmp_path) -> None:
     project = _project(tmp_path)
     _journal(project, "20260822", "primo")
 
-    delta = read_journal_delta(project, GardenerState(), max_lines=0)
+    delta = read_journal_delta(project, JournalCursor(), max_lines=0)
 
     assert delta.is_empty and delta.left_behind == 1
-    assert read_journal_delta(project, GardenerState()).line_count == 1
+    assert read_journal_delta(project, JournalCursor()).line_count == 1
 
 
 # ── Lo stato su disco ────────────────────────────────────────────────────────
@@ -554,12 +553,12 @@ def test_a_zero_cap_reads_nothing_and_loses_nothing(tmp_path) -> None:
 def test_the_state_round_trips(tmp_path) -> None:
     project = _project(tmp_path)
     _journal(project, "20260822", "primo")
-    state = GardenerState().advanced(
-        read_journal_delta(project, GardenerState()), at=datetime(2026, 8, 22, 21, 30)
+    state = JournalCursor().advanced(
+        read_journal_delta(project, JournalCursor()), at=datetime(2026, 8, 22, 21, 30)
     )
 
-    write_state(project, state)
-    back = read_state(project)
+    write_cursor(project, state)
+    back = read_cursor(project)
 
     assert back.cursor == state.cursor
     assert back.last_run_at == "2026-08-22T21:30:00"
@@ -570,39 +569,39 @@ def test_the_state_lives_in_the_hidden_folder(tmp_path) -> None:
     fuori dal prompt — senza che nessuno di quei tre debba imparare niente. Il
     quaderno è materiale umano, il cursore è macchinario."""
     project = _project(tmp_path)
-    write_state(project, GardenerState())
+    write_cursor(project, JournalCursor())
 
-    assert gardener_state_file(project) == project / ".jenny" / "gardener.json"
-    assert gardener_state_file(project).is_file()
+    assert journal_cursor_file(project) == project / ".jenny" / "gardener.json"
+    assert journal_cursor_file(project).is_file()
     assert not list((project / "wiki").rglob("*"))
 
 
 def test_a_corrupt_state_reads_as_empty(tmp_path) -> None:
     project = _project(tmp_path)
-    path = gardener_state_file(project)
+    path = journal_cursor_file(project)
     path.parent.mkdir(parents=True)
     path.write_text('{"version": 1, "cursor": {"a', encoding="utf-8")
 
-    assert read_state(project) == GardenerState()
+    assert read_cursor(project) == JournalCursor()
 
 
 def test_a_state_from_another_version_is_not_guessed(tmp_path) -> None:
     project = _project(tmp_path)
-    path = gardener_state_file(project)
+    path = journal_cursor_file(project)
     path.parent.mkdir(parents=True)
     path.write_text(
         json.dumps({"version": 99, "cursor": {"raw/journal/20260822.md": 4}}),
         encoding="utf-8",
     )
 
-    assert read_state(project).cursor == {}
+    assert read_cursor(project).cursor == {}
 
 
 def test_a_nonsense_cursor_entry_is_dropped_not_trusted(tmp_path) -> None:
     """Un valore che non è un numero di righe non è un cursore. Scartarlo
     significa rileggere quel giorno; fidarsene significherebbe saltarlo."""
     project = _project(tmp_path)
-    path = gardener_state_file(project)
+    path = journal_cursor_file(project)
     path.parent.mkdir(parents=True)
     path.write_text(
         json.dumps({
@@ -617,7 +616,7 @@ def test_a_nonsense_cursor_entry_is_dropped_not_trusted(tmp_path) -> None:
         encoding="utf-8",
     )
 
-    assert read_state(project).cursor == {"raw/journal/20260825.md": 4}
+    assert read_cursor(project).cursor == {"raw/journal/20260825.md": 4}
 
 
 def test_a_pruned_state_keeps_the_days_that_exist(tmp_path) -> None:
@@ -630,188 +629,62 @@ def test_a_pruned_state_keeps_the_days_that_exist(tmp_path) -> None:
     """
     project = _project(tmp_path)
     _journal(project, "20260822", "esiste")
-    state = GardenerState(cursor={
+    state = JournalCursor(cursor={
         "raw/journal/20260822.md": 3,
         "raw/journal/20240101.md": 7,
     })
 
-    write_state(project, state)
+    write_cursor(project, state)
 
-    assert read_state(project).cursor == {"raw/journal/20260822.md": 3}
+    assert read_cursor(project).cursor == {"raw/journal/20260822.md": 3}
 
 
 # ── I due orologi: registrato e tentato ──────────────────────────────────────
 
 
-def test_an_attempt_stamps_the_clock_without_moving_the_cursor(tmp_path) -> None:
-    """Il gemello di ``advanced``, ed è tutto il punto della correzione.
-
-    ``partial_write`` e ``commit_failed`` tengono il cursore fermo di proposito —
-    ci sono righe non promosse che devono tornare — e la passata va segnata
-    comunque, altrimenti «tenere il cursore» diventa «rifare la passata ogni
-    mezz'ora per sempre».
-    """
-    state = GardenerState(
-        cursor={"raw/journal/20260822.md": 4},
-        last_run_at="2026-08-20T09:00:00",
-        witness={"raw/journal/20260822.md": "0123456789abcdef"},
-    )
-
-    after = state.attempted(at=datetime(2026, 8, 23, 21, 0, 0))
-
-    assert after.cursor == state.cursor and after.witness == state.witness
-    assert after.last_run_at == "2026-08-20T09:00:00"
-    assert after.last_attempt_at == "2026-08-23T21:00:00"
-    assert after.failures == 1
+# ── Un file scritto dal giardiniere si legge com'è ───────────────────
 
 
-def test_a_registered_pass_stamps_both_clocks_and_clears_the_streak(tmp_path) -> None:
-    """Una passata riuscita è anche una passata tentata, e chiude la serie.
-
-    Senza l'azzeramento il contatore salirebbe per sempre e l'allarme partirebbe
-    su un progetto sano; senza il secondo timbro la registrazione di un successo
-    resterebbe un tentativo vecchio."""
+def test_a_state_file_written_by_the_gardener_keeps_its_cursor(tmp_path) -> None:
+    """Il giorno del passaggio i telefoni hanno il file del giardiniere, coi
+    campi che teneva in più (tentativi, insuccessi, la misura della mappa): il
+    cursore e i testimoni valgono ancora, il resto si ignora. Buttare il file
+    vorrebbe dire rileggere mesi di diario in ogni quaderno."""
     project = _project(tmp_path)
-    _journal(project, "20260822", "una voce")
-    state = GardenerState(failures=5, last_attempt_at="2026-08-20T09:00:00")
-    delta = read_journal_delta(project, state)
+    _journal(project, "20260822", "[said] primo", "[said] secondo")
+    delta = read_journal_delta(project, JournalCursor())
+    path = journal_cursor_file(project)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "version": 2,
+        "cursor": delta.cursor(),
+        "witness": delta.witnesses(),
+        "last_run_at": "2026-08-22T10:00:00",
+        "last_attempt_at": "2026-08-23T21:00:00",
+        "failures": 2,
+        "map_left_at": 4321,
+    }), encoding="utf-8")
 
-    after = state.advanced(delta, at=datetime(2026, 8, 23, 21, 0, 0))
+    state = read_cursor(project)
 
-    assert after.failures == 0
-    assert after.last_run_at == after.last_attempt_at == "2026-08-23T21:00:00"
-
-
-def test_the_two_clocks_survive_a_write(tmp_path) -> None:
-    """``write_state`` ricostruisce lo stato per potarlo: i campi nuovi devono
-    attraversare quella ricostruzione, o il timbro non arriva su disco."""
-    project = _project(tmp_path)
-    _journal(project, "20260822", "una voce")
-
-    write_state(project, GardenerState(
-        cursor={"raw/journal/20260822.md": 1},
-        last_attempt_at="2026-08-23T21:00:00",
-        failures=2,
-    ))
-
-    reread = read_state(project)
-    assert reread.last_attempt_at == "2026-08-23T21:00:00" and reread.failures == 2
+    assert state.cursor == delta.cursor() and state.last_run_at == "2026-08-22T10:00:00"
+    assert read_journal_delta(project, state).is_empty
 
 
-def test_a_state_written_before_the_two_clocks_is_read_not_thrown_away(tmp_path) -> None:
-    """**Il test che paga il non aver bumpato ``_STATE_VERSION``.**
+def test_news_is_seen_from_the_dates_without_opening_the_days(tmp_path) -> None:
+    """``journal_has_news`` guarda le date dei file: lo chiama il giro delle
+    conversazioni chiuse, più volte l'ora per ogni quaderno."""
+    import os
 
-    Uno stato che il gate di versione rifiuta vale «stato vuoto», cioè rilettura
-    del diario da capo: su un telefono con dei progetti sono duecento righe
-    ripromosse e una passata LLM per niente. I due campi nuovi hanno un default
-    sicuro — nessun tentativo, zero insuccessi — che è esattamente il
-    comportamento di prima, quindi il file di ieri deve continuare a valere.
-    """
-    project = _project(tmp_path)
-    _journal(project, "20260822", "una voce")
-    path = gardener_state_file(project)
-    path.parent.mkdir(parents=True)
-    path.write_text(
-        json.dumps({
-            "version": 2,
-            "cursor": {"raw/journal/20260822.md": 1},
-            "last_run_at": "2026-08-22T10:00:00",
-            "witness": {"raw/journal/20260822.md": "0123456789abcdef"},
-        }),
-        encoding="utf-8",
-    )
-
-    state = read_state(project)
-
-    assert state.cursor == {"raw/journal/20260822.md": 1}
-    assert state.last_attempt_at is None and state.failures == 0
-
-
-def test_a_nonsense_failure_count_is_dropped_not_trusted(tmp_path) -> None:
-    """Un contatore che non è un numero non è un contatore: azzerarlo ritarda un
-    allarme, fidarsene lo farebbe partire su un progetto sano."""
-    project = _project(tmp_path)
-    path = gardener_state_file(project)
-    path.parent.mkdir(parents=True)
-    path.write_text(
-        json.dumps({"version": 2, "cursor": {}, "failures": "tre"}), encoding="utf-8"
-    )
-
-    assert read_state(project).failures == 0
-
-
-def test_recording_an_attempt_counts_the_series_on_disk(tmp_path) -> None:
-    """Il contatore vive nel file, non in memoria: fra due tick non c'è nessun
-    processo che si ricordi niente."""
-    from jenny.agent.gardener_state import record_attempt
+    from jenny.agent.journal_cursor import journal_has_news
 
     project = _project(tmp_path)
-    _journal(project, "20260822", "una voce")
-
-    assert record_attempt(project) == 1
-    assert record_attempt(project) == 2
-    assert read_state(project).failures == 2
-
-
-# ── La misura della mappa che l'ultima passata ha lasciato ───────────────────
-
-
-def test_the_map_measure_survives_the_state_file(tmp_path) -> None:
-    """Il freno del secondo innesco vive su disco, come i due orologi: fra due
-    tick non c'è nessun processo che si ricordi niente, e un freno che si perde
-    al riavvio è il livelock rimandato."""
-    project = _project(tmp_path)
-    write_state(project, GardenerState(map_left_at=4321))
-
-    assert read_state(project).map_left_at == 4321
-
-
-def test_a_state_written_before_the_map_measure_reads_as_armed(tmp_path) -> None:
-    """È lo stato di tutti i progetti già sul telefono, e il default deve essere
-    **innesco armato**: il costo di sbagliare da questo lato è una passata di
-    troppo, dall'altro è la mappa tagliata per sempre. E nessun bump di
-    ``_STATE_VERSION``, che costerebbe a ogni progetto una rilettura del diario da
-    capo."""
-    project = _project(tmp_path)
-    path = gardener_state_file(project)
-    path.parent.mkdir(parents=True)
-    path.write_text(
-        json.dumps({"version": 2, "cursor": {}, "last_run_at": "2026-08-20T10:00:00"}),
-        encoding="utf-8",
-    )
-
-    state = read_state(project)
-
-    assert state.map_left_at is None
-    assert state.last_run_at == "2026-08-20T10:00:00"
-
-
-def test_a_nonsense_map_measure_reads_as_armed(tmp_path) -> None:
-    """Stessa asimmetria: un valore che non è un numero vale «nessuno l'ha ancora
-    vista», non «lasciala stare»."""
-    project = _project(tmp_path)
-    path = gardener_state_file(project)
-    path.parent.mkdir(parents=True)
-    path.write_text(
-        json.dumps({"version": 2, "cursor": {}, "map_left_at": "grossa"}), encoding="utf-8"
-    )
-
-    assert read_state(project).map_left_at is None
-
-
-def test_a_pass_that_did_not_look_at_the_map_keeps_the_measure(tmp_path) -> None:
-    """Il default di ``map_chars`` conserva, non azzera: un innesco che si riarma
-    da sé a ogni passata di diario è esattamente il livelock che quel campo esiste
-    per chiudere."""
-    project = _project(tmp_path)
-    _journal(project, "20260822", "una voce")
-    write_state(project, GardenerState(map_left_at=9000))
-
-    from jenny.agent.gardener_state import record_attempt
-
-    record_attempt(project)
-    assert read_state(project).map_left_at == 9000
-
-    delta = read_journal_delta(project, read_state(project))
-    write_state(project, read_state(project).advanced(delta))
-    assert read_state(project).map_left_at == 9000
+    assert journal_has_news(project) is False
+    day = _journal(project, "20260822", "[said] primo")
+    assert journal_has_news(project) is True
+    write_cursor(project, read_cursor(project).advanced(
+        read_journal_delta(project, read_cursor(project)), at=datetime(2026, 8, 22, 10, 0, 0)))
+    os.utime(day, (0, datetime(2026, 8, 22, 9, 30, 0).timestamp()))
+    assert journal_has_news(project) is False
+    os.utime(day, (0, datetime(2026, 8, 22, 11, 0, 0).timestamp()))
+    assert journal_has_news(project) is True

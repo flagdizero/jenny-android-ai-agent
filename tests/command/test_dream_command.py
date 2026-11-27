@@ -1,270 +1,107 @@
-"""Lo slash command ``/dream``, che è un verbo e nient'altro.
+"""``/dream``: il passaggio della chiusura, chiesto a mano, nel posto in cui si è.
 
-Portava anche le manopole (``/dream budget``: i tre tetti della memoria lunga e
-la cadenza del review pass). Dal 31/08/2026 quelle stanno in **Impostazioni →
-Memoria** — una manopola è una preferenza che sopravvive al turno, e sta dove
-stanno le altre; un comando fa qualcosa adesso. Le prove di quelle manopole sono
-in ``tests/webui/test_worker_settings.py``, portate insieme al codice.
-
-Qui resta la parte che conta di più, e che è sopravvissuta a entrambi i giri:
-**`/dream` nudo consolida davvero.** Più il ramo di migrazione, che esiste
-perché il prefisso resta registrato nel router: senza, `/dream budget` battuto a
-memoria non sarebbe più un comando e finirebbe al modello come messaggio.
+Fino al 27/11/2026 era il comando della sola chat personale, e faceva partire
+un ciclo sulla memoria. Ora mette in ordine il posto della conversazione —
+anche un quaderno — e risponde subito, lavorando in sottofondo.
 """
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
-from support.aio import other_tasks, settle_tasks
 
-from jenny.agent.memory import MemoryStore
+from jenny.agent import dream
 from jenny.bus.events import InboundMessage
-from jenny.command.builtin import register_builtin_commands
-from jenny.command.router import CommandContext, CommandRouter
-from jenny.config.loader import save_config
-from jenny.config.schema import Config
-from jenny.utils.helpers import sync_workspace_templates
+from jenny.command.builtin import cmd_dream, cmd_gardener
+from jenny.command.router import CommandContext
+from jenny.runtime.user_text import say
 
-# MEMORY.md deve essere abbastanza grande da poter finire *sopra* un budget
-# plausibile: è lo stato reale sul device ed è il caso che la conferma deve
-# segnalare.
-_MEMORY_TEXT = "# Memory\n" + "".join(f"- fact number {i}\n" for i in range(40))
-_USER_TEXT = "# User\n- Name: Marco\n"
-_SOUL_TEXT = "# Soul\n- Helpful, concise.\n"
+pytestmark = pytest.mark.usefixtures("_configure_jenny_workspace")
 
 
-@pytest.fixture()
-def router() -> CommandRouter:
-    r = CommandRouter()
-    register_builtin_commands(r)
-    return r
+class _Loop:
+    def __init__(self, workspace: Path) -> None:
+        self.workspace = workspace
+        self.workspace_scopes = SimpleNamespace(projects_subdir="wikis")
+        self.background: list[Any] = []
+        self.said: list[tuple[str, str, str | None]] = []
+        self.bus = SimpleNamespace(publish_outbound=self._publish)
+        self.published: list[Any] = []
+
+    def _schedule_background(self, coro: Any) -> None:
+        self.background.append(coro)
+
+    async def say_in_chat(self, chat_id: str, text: str, *, turn_id: str | None = None) -> None:
+        self.said.append((chat_id, text, turn_id))
+
+    async def _publish(self, msg: Any) -> None:
+        self.published.append(msg)
 
 
-@pytest.fixture()
-def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Workspace vero con i template estratti e un `config.json` di default.
-
-    ``render_template`` legge da ``get_workspace_path()``, non dal package: il
-    ramo senza argomento non riuscirebbe nemmeno a costruire il prompt di Dream
-    senza i template su disco. L'ambiente Jinja è memoizzato per processo, quindi
-    la cache va invalidata o la prima chiamata della suite fissa la root per
-    tutte le altre.
-    """
-    from jenny.runtime.context import get_runtime_context
-    from jenny.utils import prompt_templates
-
-    ws = tmp_path / "workspace"
-    ws.mkdir(parents=True)
-    sync_workspace_templates(ws, silent=True)
-
-    ctx = get_runtime_context()
-    monkeypatch.setattr(ctx, "workspace_dir", ws)
-    monkeypatch.setattr(ctx, "config_path", ws / "config.json")
-    prompt_templates._environment.cache_clear()
-    save_config(Config(), ws / "config.json")
-    yield ws
-    prompt_templates._environment.cache_clear()
+def _ctx(loop: _Loop, *, channel: str = "websocket", chat: str = "project:piante",
+         key: str = "project:piante") -> CommandContext:
+    msg = InboundMessage(channel=channel, sender_id="u", chat_id=chat, content="/dream")
+    return CommandContext(msg=msg, session=None, key=key, raw="/dream", loop=loop)
 
 
-@pytest.fixture()
-def memory(workspace: Path) -> MemoryStore:
-    store = MemoryStore(workspace)
-    store.memory_file.write_text(_MEMORY_TEXT, encoding="utf-8")
-    store.user_file.write_text(_USER_TEXT, encoding="utf-8")
-    store.soul_file.write_text(_SOUL_TEXT, encoding="utf-8")
-    return store
+@pytest.fixture
+def loop(tmp_path: Path) -> _Loop:
+    (tmp_path / "wikis" / "piante" / "wiki").mkdir(parents=True)
+    return _Loop(tmp_path)
 
 
-@pytest.fixture()
-def published() -> list:
-    return []
+async def test_it_tidies_the_place_of_this_chat_and_answers_at_once(
+    loop: _Loop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[str, bool]] = []
+
+    async def run_dream(_agent: Any, place: Any, *, manual: bool = False, **_kw: Any) -> Any:
+        seen.append((place.id, manual))
+        return dream.Outcome("done", pages=("Ficus",), turn="t-9")
+
+    monkeypatch.setattr(dream, "run_dream", run_dream)
+
+    reply = await cmd_dream(_ctx(loop))
+
+    assert reply.content == say("cmd.dream.started") and not seen
+    await loop.background.pop()
+    # Chiesto a mano, sul quaderno di questa chat; e l'esito porta il turno che
+    # si può disfare.
+    assert seen == [("nb:piante", True)]
+    assert loop.said == [("project:piante", dream.describe(dream.Outcome(
+        "done", pages=("Ficus",), turn="t-9")), "t-9")]
 
 
-@pytest.fixture()
-def loop(workspace: Path, memory: MemoryStore, published: list) -> SimpleNamespace:
-    """Il minimo di ``AgentLoop`` che ``cmd_dream`` tocca, su entrambi i rami."""
-    calls: list[str] = []
+async def test_from_another_channel_the_outcome_goes_back_there(
+    loop: _Loop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def run_dream(*_a: Any, **_kw: Any) -> Any:
+        return dream.Outcome("nothing")
 
-    async def _publish(message):
-        published.append(message)
+    monkeypatch.setattr(dream, "run_dream", run_dream)
 
-    async def _process_direct(prompt, **_kwargs):
-        calls.append(prompt)
-        # ``_stop_reason: completed`` è ciò che ``internal_run_completed``
-        # guarda; senza, il ramo senza argomento riporterebbe un turno mozzato.
-        return SimpleNamespace(content="done", metadata={"_stop_reason": "completed"})
+    await cmd_dream(_ctx(loop, channel="telegram", chat="42", key="unified:default"))
+    await loop.background.pop()
 
-    return SimpleNamespace(
-        # Come ``AgentLoop._schedule_background``: ``cmd_dream`` passa da qui.
-        _schedule_background=asyncio.create_task,
-        bus=SimpleNamespace(publish_outbound=_publish),
-        context=SimpleNamespace(memory=memory, timezone=None),
-        sessions=SimpleNamespace(sessions_dir=workspace / "sessions"),
-        process_direct=_process_direct,
-        evict_pruned_sessions=lambda _keys: None,
-        prompts=calls,
-    )
+    assert not loop.said
+    assert [(m.channel, m.chat_id, m.content) for m in loop.published] == [
+        ("telegram", "42", say("dream.nothing"))]
 
 
-def _ctx(loop: SimpleNamespace, raw: str) -> CommandContext:
-    msg = InboundMessage(
-        channel="websocket", sender_id="u", chat_id="default", content=raw
-    )
-    return CommandContext(msg=msg, session=None, key="k", raw=raw, loop=loop)
+async def test_a_second_one_does_not_start_while_the_first_runs(
+    loop: _Loop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(dream, "_IN_FLIGHT", {"nb:piante"})
+
+    reply = await cmd_dream(_ctx(loop))
+
+    assert reply.content == say("cmd.dream.already_running") and not loop.background
 
 
-async def _drain(timeout: float = 30.0) -> None:
-    """Aspetta il task fire-and-forget del ramo senza argomento. Davvero.
+async def test_gardener_says_it_is_gone_instead_of_reaching_the_model(loop: _Loop) -> None:
+    reply = await cmd_gardener(_ctx(loop))
 
-    Era ``for _ in range(50): await asyncio.sleep(0)``, e ha fatto rosso la CI
-    (3.12, 28/08/2026) su un commit che non toccava niente di tutto questo: il
-    prompt di Dream era arrivato al provider e "Dream completed" non era ancora
-    stato pubblicato. Un ``sleep(0)`` cede il controllo, **non** lascia passare
-    tempo: il ciclo di Dream attraversa ``asyncio.to_thread``, e su una macchina
-    carica il thread non ha finito dopo cinquanta giri di event loop. Passava per
-    fortuna, e la fortuna sulla CI finisce.
-
-    Qui si aspetta l'oggetto giusto — i task vivi che non sono questo test —
-    finché non sono finiti. ``cmd_dream`` fa `asyncio.create_task` senza tenere
-    il manico e senza appoggiarlo al loop, quindi ``all_tasks()`` è l'unico modo
-    che il test ha di nominarli; e si rilegge a ogni giro perché un task ne può
-    aprire un altro. Il tetto esiste solo per non appendere la suite: se scatta è
-    un difetto, e lo dice invece di lasciare fallire un ``assert ([])`` tre righe
-    più in là.
-    """
-    await settle_tasks(other_tasks, timeout=timeout)
-
-
-def _config_path(workspace: Path) -> Path:
-    return workspace / "config.json"
-
-
-class TestRegistration:
-    def test_the_prefix_stays_dispatchable_on_purpose(self, router):
-        """Il prefisso resta registrato **per intercettare** le forme vecchie.
-
-        Togliendolo, `/dream budget` non sarebbe più un comando e il router lo
-        lascerebbe passare: finirebbe al modello come messaggio, che è il modo
-        peggiore di dire "non esiste più".
-        """
-        assert router.is_dispatchable_command("/dream")
-        assert router.is_dispatchable_command("/dream budget")
-        assert router.is_dispatchable_command("/dream budget memory 6000")
-
-    def test_the_palette_no_longer_offers_an_argument(self):
-        from jenny.command.specs import BUILTIN_COMMAND_SPECS
-
-        spec = {s.command: s for s in BUILTIN_COMMAND_SPECS}["/dream"]
-
-        assert spec.arg_hint == ""
-        assert "budget" not in spec.description.lower() or "Settings" in spec.description
-
-
-class TestPlainDreamIsUntouched:
-    """Regressione — il test più importante del file.
-
-    Aggiungere un argomento a `/dream` significa infilare un ramo davanti a un
-    percorso che esisteva già e che funziona. Se `/dream` nudo smettesse di
-    consolidare, o cominciasse a rispondere con dei budget, la feature avrebbe
-    rotto la sola cosa che il comando faceva prima.
-    """
-
-    @pytest.mark.asyncio
-    async def test_bare_dream_still_runs_the_consolidation(
-        self, router, loop, memory, published
-    ):
-        memory.append_history("user: ricordati che il gateway gira su Android")
-
-        ack = await router.dispatch(_ctx(loop, "/dream"))
-        await _drain()
-
-        assert ack.content == "Dreaming..."
-        # Il consolidamento è partito davvero: il prompt di Dream è arrivato al
-        # provider, non solo un messaggio di stato in chat.
-        assert loop.prompts and "Conversation History" in loop.prompts[0]
-        assert published and "Dream completed" in published[0].content
-
-    @pytest.mark.asyncio
-    async def test_bare_dream_prints_no_budget(self, router, loop, memory, published):
-        memory.append_history("user: qualcosa da consolidare")
-
-        ack = await router.dispatch(_ctx(loop, "/dream"))
-        await _drain()
-
-        everything = ack.content + "".join(m.content for m in published)
-        assert "budget" not in everything.lower()
-
-    @pytest.mark.asyncio
-    async def test_bare_dream_does_not_write_config(self, router, loop, memory, workspace):
-        memory.append_history("user: qualcosa da consolidare")
-        before = _config_path(workspace).stat().st_mtime_ns
-
-        await router.dispatch(_ctx(loop, "/dream"))
-        await _drain()
-
-        assert _config_path(workspace).stat().st_mtime_ns == before
-
-
-class TestNothingNewToDream:
-    """`/dream` senza storia nuova: un messaggio, e il ciclo si chiude lo stesso.
-
-    Il ramo esce dal ``try`` prima che il turno parta, e il ``finally`` che
-    chiude il ciclo legge lo stato file del turno. Finché quel nome nasceva solo
-    più in basso, il ``finally`` sollevava ``UnboundLocalError``: il ciclo non si
-    chiudeva (``runs_since_review`` fermo, quindi un review pass che non arriva
-    mai per chi ha poca storia) e all'utente arrivava, dopo «niente da fare»,
-    anche un «Dream failed» che parlava di una variabile.
-    """
-
-    @pytest.mark.asyncio
-    async def test_one_message_and_the_cycle_still_closes(
-        self, router, loop, memory, published
-    ):
-        runs_before, _ = memory.get_review_state()
-
-        ack = await router.dispatch(_ctx(loop, "/dream"))
-        await _drain()
-
-        assert ack.content == "Dreaming..."
-        assert loop.prompts == [], "senza storia il turno non deve partire"
-        assert len(published) == 1, [m.content for m in published]
-        assert "no conversation history" in published[0].content
-        assert "failed" not in published[0].content.lower()
-        runs_after, _ = memory.get_review_state()
-        assert runs_after == runs_before + 1
-
-
-class TestTheFormsThatMoved:
-    """Chi digita `/dream budget` deve trovare la strada, non il silenzio."""
-
-    @pytest.mark.asyncio
-    async def test_an_argument_says_where_the_knobs_went(self, router, loop, workspace):
-        reply = await router.dispatch(_ctx(loop, "/dream budget"))
-
-        assert "Settings" in reply.content and "Memory" in reply.content
-        # E dice cosa fa ancora il comando nudo: un rifiuto che non lo dice manda
-        # a cercare un altro comando che non c'è.
-        assert "/dream" in reply.content
-
-    @pytest.mark.asyncio
-    async def test_it_starts_no_consolidation_and_writes_nothing(
-        self, router, loop, workspace
-    ):
-        before = _config_path(workspace).stat().st_mtime_ns
-
-        await router.dispatch(_ctx(loop, "/dream budget memory 6000"))
-        await _drain()
-
-        assert loop.prompts == []
-        assert _config_path(workspace).stat().st_mtime_ns == before
-
-    @pytest.mark.asyncio
-    async def test_the_old_form_never_reaches_the_model(self, router, loop, workspace):
-        """Il punto del ramo: non è cortesia, è che l'alternativa è peggio."""
-        reply = await router.dispatch(_ctx(loop, "/dream budget review 1"))
-
-        assert reply is not None
+    assert reply.content == say("cmd.gardener.gone")

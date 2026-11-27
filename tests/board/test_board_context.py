@@ -206,26 +206,6 @@ def _research_archive(tmp_path: Path) -> tuple[Path, Path]:
     return ws, root
 
 
-def test_a_research_archive_says_why_it_has_no_board(tmp_path) -> None:
-    from jenny.agent.board_pass import BoardPass
-    from jenny.board.context_block import board_absence
-
-    ws, root = _research_archive(tmp_path)
-    assert board_absence(root) == "research"
-    # La stessa risposta della passata: nessuna bacheca da proporre.
-    assert BoardPass(root, ws).reason() is None
-
-
-def test_the_first_journal_line_turns_an_archive_into_a_notebook(tmp_path) -> None:
-    from jenny.agent.board_pass import BoardPass
-    from jenny.board.context_block import board_absence
-
-    ws, root = _research_archive(tmp_path)
-    (root / "raw" / "journal").mkdir(parents=True)
-    (root / "raw" / "journal" / "20261005.md").write_text("# 2026-10-05\n\n- 17:14 — una riga\n")
-    assert board_absence(root) == "next_pass"
-    assert BoardPass(root, ws).reason() == "migrate"
-
 
 def test_the_absence_follows_the_first_board_through_its_answers(tmp_path) -> None:
     from jenny.board.context_block import board_absence

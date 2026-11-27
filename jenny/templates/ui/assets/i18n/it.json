@@ -61,10 +61,7 @@
       "title": "Stampa la cronologia salvata"
     },
     "dream": {
-      "title": "Consolida la memoria adesso"
-    },
-    "gardener": {
-      "title": "Trasforma il diario in pagine"
+      "title": "Metti in ordine qui adesso"
     },
     "skill": {
       "title": "Elenca le skill attive"
@@ -160,42 +157,7 @@
     "saved": "Salvato!",
     "webSearch": "Ricerca web",
     "memory": {
-      "unavailable": "Non riesco a leggere le impostazioni della memoria. Riapri la schermata; se resta così, controlla config.json.",
-      "dreamEnabled": "Consolidamento periodico",
-      "dreamInterval": "Ogni quante ore",
-      "reviewCadence": "Passata di review ogni N run",
-      "reviewHint": "La passata di review non aggiunge: rimpicciolisce. Sotto {floor} run due passate si incontrano, e la seconda pota quel che la prima ha già tolto — serve una conferma esplicita.",
-      "reviewConfirm": "Una cadenza di {runs} run è sotto il pavimento di {floor}. Misurato sul telefono: due passate consecutive hanno portato USER.md da 3.524 a 1.626 caratteri, il 31% sulla sola seconda, e una passata forzata ha rimosso cinque voci vere — due domande aperte, un piano, un dettaglio biografico e un'osservazione. Ogni voce che esce viene archiviata sotto memory/archive/, quindi non si perde niente: quel che costa sono token, a ogni run, senza nessuno che guardi. Vuoi impostarla comunque?",
-      "sinceReview": "{runs} run dall'ultima passata di review.",
-      "sinceReviewOne": "1 run dall'ultima passata di review.",
-      "stuckRuns": "{runs} run di fila con scritture tentate e non atterrate.",
-      "stuckRunsOne": "1 run con scritture tentate e non atterrate.",
-      "nothingNewRuns": "{runs} run di fila senza niente da consolidare.",
-      "nothingNewRunsOne": "1 run senza niente da consolidare.",
-      "budgetsHint": "Quanto può crescere ognuno dei tre file che entrano in ogni prompt. Zero vuol dire misura e non rifiutare mai. Un file al tetto non è un guasto, ma è il primo posto da guardare se Dream dice di non aver consolidato niente.",
-      "ofBudget": "{chars} caratteri su {budget}",
-      "measuredOnly": "{chars} caratteri, nessun tetto applicato",
-      "notYetWritten": "non ancora scritto",
-      "unmeasured": "non misurabile adesso",
-      "changeBudgets": "Cambia i tetti",
-      "headroom": "Restano {left} caratteri prima del tetto.",
-      "headroomOver": "Oltre il tetto di {over} caratteri: le scritture di Dream vengono rifiutate."
-    },
-    "workers": {
-      "unavailable": "Non riesco a leggere le impostazioni dei lavoratori periodici. Riapri la schermata; se resta così, controlla config.json.",
-      "gardener": "Giardiniere",
-      "gardenerEnabled": "Passata periodica",
-      "gardenerOffHint": "Spegnerla non è disinstallare: /gardener dentro un quaderno continua a fare una passata a mano.",
-      "gardenerInterval": "Ogni quanti minuti guarda",
-      "gardenerIdle": "Silenzio richiesto nel quaderno (min)",
-      "gardenerDistance": "Distanza fra due passate sullo stesso quaderno (h)",
-      "gardenerNumbersHint": "Un giro che non trova righe nuove non spende token, quindi guardare spesso è economico: a decidere è il silenzio. Il giardiniere lavora a mente fredda — entrare mentre parli vorrebbe dire promuovere metà di un discorso e riscrivere la mappa mentre la leggi. La distanza è la lezione del degrado di Dream scritta come numero: un secondo giro ravvicinato sulla stessa materia rimpasta invece di aggiungere.",
-      "compact": "Cronologia dei quaderni",
-      "compactEnabled": "Archivia la chat di un quaderno fermo",
-      "compactHint": "Da spenta, un quaderno può stare fermo tre settimane e riprendere dove era. Accesa, la sua conversazione si compatta come quella personale: Jenny ha in contesto quel che è stato scritto nelle pagine, non quel che è stato detto. Il registro che leggi tu non viene toccato.",
-      "compactRestart": "Questa vale dal prossimo avvio del gateway.",
-      "savedRestart": "Salvato. Vale dal prossimo avvio.",
-      "notAWholeNumber": "Ci vuole un numero intero."
+      "changeBudgets": "Cambia i tetti"
     },
     "system": "Sistema",
     "configRecoveredBackup": "Le impostazioni sono state recuperate dall'ultimo backup valido: all'avvio config.json non era leggibile.",
@@ -923,7 +885,7 @@
     "retentionYear": "1 anno",
     "retentionForever": "Per sempre",
     "retentionDays": "{days} giorni",
-    "snapshotDesc": "Jenny fotografa il workspace da sola — quando smetti di scrivere, prima di ogni passata di Dream, allo spegnimento. Serve a rimettere a posto una cosa cancellata per sbaglio. Vive su questo telefono: il backup che porti via si fa in Impostazioni › Backup.",
+    "snapshotDesc": "Jenny fotografa il workspace da sola — quando smetti di scrivere, una volta al giorno, allo spegnimento. Serve a rimettere a posto una cosa cancellata per sbaglio. Vive su questo telefono: il backup che porti via si fa in Impostazioni › Backup.",
     "snapshotSummary": "{count} istantanee · la più vecchia {when}",
     "snapshotSummaryEmpty": "nessuna istantanea"
   },
@@ -1399,19 +1361,12 @@
     },
     "work": {
       "title": {
-        "gardener": "Sistemo il quaderno",
-        "gardenerAuto": "Sistemo il quaderno da sola",
-        "dream": "Riordino i ricordi",
         "helperOne": "Ho mandato una mini-me: {label}",
         "helperUnnamed": "Una mini-me è al lavoro",
         "helpersMany": "{count} mini-me al lavoro"
       },
       "phase": {
-        "start": "Comincio",
-        "pages": "Scrivo le pagine",
-        "board": "Preparo la bacheca",
-        "review": "Rileggo i ricordi",
-        "memory": "Aggiorno la memoria"
+        "start": "Comincio"
       },
       "doing": {
         "think": "Ragiona",
@@ -1423,13 +1378,8 @@
         "delegate": "Chiama una mini-me",
         "busy": "Lavora"
       },
-      "writesOne": "1 scritta",
-      "writesMany": "{count} scritte",
       "slow": "Ci metto più del solito",
       "retry": "Il modello non risponde, riprovo ({attempt} di {of})",
-      "autoNote": "Se mi scrivi adesso mi fermo, e riprendo più tardi.",
-      "done": "Fatto",
-      "failed": "Non ci sono riuscita",
       "helperFailed": "La mini-me si è inceppata: {label}",
       "helperFailedUnnamed": "La mini-me si è inceppata",
       "helperInterrupted": "La mini-me è stata interrotta: {label}",
@@ -1483,29 +1433,13 @@
         "keptOther": "{count} lasciati come sono: {files}",
         "keptOtherOne": "1 lasciato com'è: {files}"
       },
-      "result": {
-        "pagesOne": "1 pagina aggiornata.",
-        "pagesMany": "{count} pagine aggiornate.",
-        "boardProposed": "Ti ho preparato la bacheca: è nella busta.",
-        "research": "Questo quaderno è un archivio di studio: la bacheca arriva quando c'è un diario.",
-        "nothing": "Niente di nuovo da sistemare.",
-        "alreadyRunning": "Ci sto già lavorando: una passata alla volta.",
-        "dreamAdvanced": "Ho riordinato i ricordi.",
-        "dreamNothing": "Niente di nuovo da ricordare.",
-        "dreamHeld": "Non ho trovato niente da aggiungere."
-      },
       "why": {
         "helperStoppedKept": "Quello che ha fatto è rimasto: {count} file cambiati.",
-        "model": "Il modello non ha risposto. Quello che avevo già scritto resta.",
-        "notAProject": "Qui non c'è un quaderno da sistemare.",
-        "error": "Qualcosa è andato storto.",
         "helperBudget": "Le è finito il fiato prima di arrivare in fondo.",
         "helperError": "È inciampata in un errore.",
         "helperRestart": "L'ha fermata il riavvio dell'app: quel che ha fatto è salvato, e può ripartire da lì.",
         "helperProvider": "Il modello ha smesso di rispondere per un po'; quello che aveva fatto è salvo."
       },
-      "openBoard": "Apri la bacheca",
-      "retryAction": "Riprova",
       "inProgress": "In corso",
       "step": "Passo {at} di {of}",
       "time": {
@@ -1872,7 +1806,6 @@
       "nothingYet": "ancora niente",
       "loading": "Sto leggendo…",
       "unavailable": "Non riesco a leggere la memoria adesso.",
-      "dreaming": "{name} sta riordinando la memoria: la pagina si aggiorna da sola.",
       "aboutYou": "Di te",
       "herNotes": "I suoi appunti",
       "emptyUser": "{name} non ha ancora scritto niente su di te. Raccontale qualcosa in chat: lo scrive qui da sola.",
@@ -2118,14 +2051,8 @@
     "groups": {
       "whoThinks": "Chi pensa",
       "parameters": "Parametri",
-      "howMuchItRemembers": "Quanto ricorda",
-      "dream": "Dream — chi riempie quei tre file",
-      "gardener": "Giardiniere — chi riempie i quaderni",
       "file": "I file veri",
       "skill": "Skill"
-    },
-    "link": {
-      "dreamInMemory": "Chi riempie la memoria — Dream e il giardiniere — sta accanto a quel che riempie, in Memoria."
     },
     "file": {
       "desc": "La sua cartella di lavoro, per intero: le cartelle si aprono qui. I file di servizio non si elencano."

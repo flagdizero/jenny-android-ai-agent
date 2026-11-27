@@ -500,11 +500,94 @@ def test_a_call_with_the_old_name_reaches_note(tool: NoteTool) -> None:
 
 
 def test_a_real_tool_with_that_name_wins_over_the_alias(tool: NoteTool) -> None:
-    from jenny.agent.tools.journal import JournalAppendTool
+    class _Old(NoteTool):
+        aliases = ()
+
+        @property
+        def name(self) -> str:
+            return "journal_append"
 
     registry = ToolRegistry()
     registry.register(tool)
-    old = JournalAppendTool()
+    old = _Old()
     registry.register(old)
 
     assert registry.prepare_call("journal_append", {"text": "x"})[0] is old
+
+
+async def test_the_ledger_row_carries_the_turn_that_can_be_taken_back(
+    tool: NoteTool, turn: _Turn, workspace: Path, ledger: _Ledger
+) -> None:
+    """«Torna a prima» ritira le righe per l'id del registro del turno
+    (``agent.turn_work``), che è quello che la casa manda a ``turn.undo``. Fino
+    al 27/11/2026 la riga portava l'id dei log (``<sessione>:<nanosecondi>``):
+    le due metà erano provate ognuna col suo finto, e il ritiro non trovava mai
+    niente."""
+    from jenny.agent import turn_work
+
+    ref = turn_work.ref_for(workspace, "turno-123")
+    with turn("piante", said="ho rinvasato il ficus"), turn_work.bound(ref):
+        await tool.execute(text="Ficus rinvasato", attribution="said")
+
+    assert ledger.rows[-1]["turn"] == "turno-123"
+
+
+def _lock_torino(workspace: Path) -> None:
+    from jenny.agent.memory_locks import MemoryLocks
+    from jenny.agent.tools.memory_entries import parse_entries
+
+    text = (workspace / "USER.md").read_text("utf-8")
+    entry = next(e for e in parse_entries(text) if "Torino" in e.text)
+    MemoryLocks(workspace).lock("USER.md", entry)
+
+
+async def test_an_entry_the_user_corrected_by_hand_yields_only_to_the_user_speaking(
+    tool: NoteTool, workspace: Path
+) -> None:
+    """Una voce col lucchetto (``agent/memory_locks.py``) l'ha corretta
+    l'utente a mano: la cambia solo lui, dicendolo in questo turno. Un passaggio
+    di Dream lavora sulle sue parole di una conversazione chiusa (``live``
+    falso): gli bastano per dire «l'ha detto lui», non per scavalcare il lucchetto."""
+    _lock_torino(workspace)
+    resolver = WorkspaceScopeResolver(
+        default_workspace=workspace, default_restrict_to_workspace=True)
+
+    async def correct(facts: TurnFacts) -> str:
+        token = bind_turn_facts(facts)
+        try:
+            with enter_workspace_scope(resolver.main()):
+                return await tool.execute(
+                    text="Vive a Milano", about="user", replaces="Torino", attribution="said")
+        finally:
+            reset_turn_facts(token)
+
+    said = ["mi sono trasferito a Milano"]
+    out = await correct(TurnFacts(origin="user", user_texts=said, live=False))
+    assert "locked" in out
+    assert "Torino" in (workspace / "USER.md").read_text("utf-8")
+
+    out = await correct(TurnFacts(origin="user", user_texts=said))
+    assert out == "Corrected in what you know about the user: Vive a Milano"
+
+
+async def test_words_from_a_closed_conversation_do_not_open_another_notebook(
+    tool: NoteTool, workspace: Path
+) -> None:
+    """«Nel quaderno piante segna…» detto ieri non autorizza Dream a scrivere
+    oggi sulle pagine di ``piante`` da un altro posto: la riga va nel suo
+    diario, dove quel quaderno la trova."""
+    resolver = WorkspaceScopeResolver(
+        default_workspace=workspace, default_restrict_to_workspace=True)
+    token = bind_turn_facts(TurnFacts(
+        origin="user", user_texts=["nel quaderno piante segna che ho rinvasato"], live=False))
+    try:
+        with enter_workspace_scope(resolver.main()):
+            out = await tool.execute(
+                text="Rinvasato", notebook="piante", page="Ficus benjamina", attribution="said")
+    finally:
+        reset_turn_facts(token)
+
+    assert "It was not put on a page of 'piante'" in out
+    page = workspace / "wikis" / "piante" / "wiki" / "ficus.md"
+    assert "jenny:notes" not in page.read_text(encoding="utf-8")
+    assert "[said] Rinvasato" in _journal(workspace, "piante")

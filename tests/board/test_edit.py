@@ -145,20 +145,6 @@ def test_redraw_follows_the_stored_fingerprint(notebook: Path) -> None:
     assert edit.remove_pages(notebook, ["ginkgo.md"])[1] == ["nuove"]
 
 
-def test_a_page_taken_off_is_not_put_back_by_the_gardener(notebook: Path) -> None:
-    """Una pagina vera tolta da ogni scheda è un orfano; il giardiniere assegna gli
-    orfani *nuovi* alla scheda a cui appartengono chiaramente — quella da cui
-    l'utente l'ha appena tolta. Per lui deve essere un orfano già visto."""
-    from jenny.agent.board_pass import BoardPass
-
-    _seed(notebook)
-    (notebook / "wiki" / "dormienza.md").unlink()
-    edit.remove_pages(notebook, ["ginkgo.md", "dormienza.md"], "nuove")
-    board = read_board(notebook)
-    assert board["orphansSeen"] == ["ginkgo.md"], "un riferimento morto non è un orfano"
-    assert "ginkgo.md" in BoardPass(notebook, notebook.parents[1]).orphans()
-    assert "ginkgo.md" not in BoardPass(notebook, notebook.parents[1]).new_orphans()
-
 
 def test_removing_a_real_page_redraws_or_empties_the_drawer(notebook: Path) -> None:
     _seed(notebook)

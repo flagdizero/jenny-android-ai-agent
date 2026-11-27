@@ -71,7 +71,7 @@ def place_for(
         return None, "A helper changes things only in the place it works in. Nothing was written."
     facts = current_turn_facts()
     # Il passo di un piano lavora dove il piano approvato lo manda.
-    named = facts.by_user and user_named(name, exchange=facts.exchange())
+    named = facts.by_user and facts.live and user_named(name, exchange=facts.exchange())
     if not (named or facts.plan_step):
         return None, (
             f"The user did not name the notebook '{name}' in this exchange, so it is not "

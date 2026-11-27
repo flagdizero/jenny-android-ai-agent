@@ -22,7 +22,6 @@ import pytest
 from websockets.http11 import Headers
 from websockets.http11 import Request as WsRequest
 
-from jenny.agent import wiki_provenance
 from jenny.webui import media_api
 from jenny.webui.apps_routes import AppsRoutes
 from jenny.webui.wiki import create_audit
@@ -45,25 +44,6 @@ def _project(tmp_path: Path) -> tuple[Path, Path]:
     pages = root / "wiki"
     pages.mkdir(parents=True)
     return root, pages
-
-
-def test_a_journal_source_through_a_loop_is_unresolved(tmp_path: Path) -> None:
-    root, _ = _project(tmp_path)
-    outcome = wiki_provenance._journal_line_provenance(root, "raw/ciclo.md#13:55")
-    assert outcome == wiki_provenance._UNRESOLVED
-
-
-def test_a_document_source_through_a_loop_is_not_a_document(tmp_path: Path) -> None:
-    root, _ = _project(tmp_path)
-    assert wiki_provenance._names_a_document(root, "raw/ciclo.md") is False
-
-
-def test_the_provenance_guards_let_a_loop_through_to_the_write(tmp_path: Path) -> None:
-    """I ganci non decidono niente su un percorso che non si risolve: la
-    scrittura prosegue e il filesystem dira' il suo."""
-    root, pages = _project(tmp_path)
-    assert wiki_provenance._provenance_guard(root, pages)(pages / "ciclo.md", "x") is None
-    assert wiki_provenance.wiki_page_provenance_guard()(pages / "ciclo.md", "x") is None
 
 
 def test_an_audit_on_a_loop_is_not_found(tmp_path: Path) -> None:

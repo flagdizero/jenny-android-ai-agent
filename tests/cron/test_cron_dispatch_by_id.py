@@ -1,11 +1,10 @@
 """Il dispatcher sceglie il gestore dal job di sistema, non dal nome.
 
 Il nome di un job dell'utente lo sceglie l'utente (o il modello, dal tool
-``cron``): un promemoria chiamato «dream» faceva partire un ciclo
-di Dream al posto del promemoria. I job di sistema sono
-``system_event`` con l'id del lavoratore (``GatewayContainer.build``,
-``refresh_system_job``); un job dell'utente non e' mai ``system_event`` e il suo
-id e' un uuid troncato.
+``cron``): un promemoria chiamato come un lavoratore faceva partire quel
+lavoratore al posto del promemoria. I job di sistema sono ``system_event`` con
+l'id del lavoratore (``GatewayContainer.build``); un job dell'utente non e' mai
+``system_event`` e il suo id e' un uuid troncato.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ from jenny.cron.types import CronJob, CronPayload
 from jenny.runtime import cron_dispatch
 from jenny.runtime.cron_dispatch import CronDispatcher
 
-_WORKERS = ("dream", "gardener", "reminders", "update_check")
+_WORKERS = ("reminders", "update_check")
 
 
 @pytest.fixture
@@ -37,8 +36,6 @@ def routed(monkeypatch: pytest.MonkeyPatch) -> tuple[CronDispatcher, list[str]]:
             return None
         return _handler
 
-    monkeypatch.setattr(dispatcher, "_run_dream", spy("dream"))
-    monkeypatch.setattr(dispatcher, "_run_gardener", spy("gardener"))
     monkeypatch.setattr(dispatcher, "_run_reminders", spy("reminders"))
     monkeypatch.setattr(dispatcher, "_run_update_check", spy("update_check"))
     monkeypatch.setattr(cron_dispatch, "run_bound_cron_job", spy("bound"))

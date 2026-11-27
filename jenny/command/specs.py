@@ -37,11 +37,11 @@ class BuiltinCommandSpec:
     :data:`SCOPES`. Il criterio e' il **soggetto**:
 
     - ``project`` — agisce su *questo* progetto, che prende dalla chiave di
-      sessione (``/gardener``, ``/tidy``, ``/init``);
+      sessione (``/tidy``, ``/init``);
     - ``personal`` — agisce sulla memoria personale o sull'installazione
-      (``/dream``, ``/model``, ``/skill``);
+      (``/model``, ``/skill``);
     - ``any`` — agisce su *questa conversazione*, qualunque sia (``/new``,
-      ``/stop``, ``/status``, ``/history``, ``/help``).
+      ``/stop``, ``/status``, ``/history``, ``/help``, ``/dream``).
 
     Non e' solo cosmetica della tendina: :mod:`jenny.command.scope` lo applica
     **nel dispatch**, perche' non esiste autocomplete sullo ``/`` e un filtro che
@@ -128,32 +128,12 @@ BUILTIN_COMMAND_SPECS: tuple[BuiltinCommandSpec, ...] = (
     ),
     BuiltinCommandSpec(
         "/dream",
-        "Run Dream",
+        "Put this place in order",
         (
-            "Manually trigger memory consolidation now. The budgets and the review cadence "
-            "live in Settings → Workshop → Memory."
+            "Put this place in order now: keep what was said, write waiting notes into their "
+            "pages. Jenny does it by herself when a conversation goes quiet."
         ),
         "sparkles",
-        scope="personal",
-        scope_note=(
-            "It consolidates the personal memory. A notebook conversation feeds it only with "
-            "what it says about you, and only into USER.md: the rest stays in that "
-            "notebook's pages."
-        ),
-    ),
-    BuiltinCommandSpec(
-        "/gardener",
-        "Run the gardener",
-        (
-            "Inside a notebook: turn its new journal lines into pages and update its map — or, "
-            "with nothing new to promote, bring an oversized map back under its ceiling. The "
-            "periodic pass is set in Settings → Workshop → Memory."
-        ),
-        "seeding",
-        scope="project",
-        scope_note=(
-            "The periodic pass is set in Settings → Workshop → Memory."
-        ),
     ),
     BuiltinCommandSpec(
         "/skill",
@@ -165,10 +145,9 @@ BUILTIN_COMMAND_SPECS: tuple[BuiltinCommandSpec, ...] = (
         "/tidy",
         "Tidy this project's wiki",
         (
-            "Inside a notebook: restructure its wiki now — split what has outgrown the per-turn "
-            "budget, move prose out of an oversized map, realign the page list. Runs in this "
-            "conversation, with its pages and your answers in hand; the gardener's periodic pass "
-            "cannot do that."
+            "Inside a notebook: restructure its wiki now — split pages that have grown too "
+            "long, move prose out of an oversized map, realign the page list. Runs in this "
+            "conversation, with your answers in hand."
         ),
         "wand",
         scope="project",

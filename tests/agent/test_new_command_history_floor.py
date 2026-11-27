@@ -178,7 +178,8 @@ def _new_ctx(tmp_path, session: Session):
     `consolidator.archive` e' un `MagicMock` e non un `AsyncMock` perche' il
     comando **non** lo attende: lo passa a `_schedule_background`, che qui
     raccoglie la coroutine invece di girarla. Quel che il test guarda e' con che
-    argomenti e' stata costruita.
+    argomenti e' stata costruita. `dream_material` risponde «niente da
+    leggere»: la chiusura che `/new` fa della conversazione ha il suo test.
     """
     msg = InboundMessage(channel="websocket", sender_id="u1", chat_id="chat1", content="/new")
     scheduled: list = []
@@ -190,6 +191,7 @@ def _new_ctx(tmp_path, session: Session):
         forget_file_reads=MagicMock(),
         context=SimpleNamespace(memory=MemoryStore(tmp_path / "workspace")),
         consolidator=MagicMock(archive=MagicMock(return_value=None)),
+        dream_material=MagicMock(return_value=None),
         _schedule_background=scheduled.append,
     )
     ctx = CommandContext(msg=msg, session=session, key=PERSONAL, raw="/new", loop=loop)
@@ -219,6 +221,28 @@ class TestCmdNew:
 
         assert loop.consolidator.archive.call_args.kwargs["prompt_visible"] is False
         assert len(scheduled) == 1
+
+    async def test_what_dream_would_read_is_gathered_before_the_clear(self, tmp_path):
+        """`/new` butta la conversazione: quel che Dream ci leggerebbe si
+        raccoglie **prima** di azzerarla, e il passaggio parte dopo, in
+        sottofondo, su quel materiale."""
+        session = Session(key=PERSONAL)
+        session.messages = [{"role": "user", "content": "leggi le mie note"}]
+        ctx, loop, scheduled = _new_ctx(tmp_path, session)
+        gathered: list[tuple[str, int]] = []
+
+        def material(key: str) -> str:
+            gathered.append((key, len(session.messages)))
+            return "materiale"
+
+        loop.dream_material = material
+        loop.close_with = lambda closing: ("close", closing)
+
+        await cmd_new(ctx)
+
+        assert gathered == [(PERSONAL, 1)]
+        assert session.messages == []
+        assert ("close", "materiale") in scheduled
 
     async def test_does_not_move_the_dream_cursor(self, tmp_path):
         """L'unica cosa che rende questo un reset del contesto e non un oblio."""

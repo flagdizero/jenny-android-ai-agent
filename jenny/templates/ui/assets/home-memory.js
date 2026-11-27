@@ -43,9 +43,8 @@ import { closeActionSheet, openActionSheet, sheetHead } from './shared/sheet.js'
 import { showToast, showUndo } from './shared/utils.js';
 
 const t = (key, params) => i18n.t(`home.memory.${key}`, params);
-/* Mentre Dream lavora la stanza si rilegge da sola, con calma. */
-const DREAM_POLL_MS = 15_000;
-/* Mentre le frasi prendono un tema, piu' spesso: sono pochi secondi. */
+/* Mentre le frasi prendono un tema la stanza si rilegge da sola: sono pochi
+   secondi. */
 const SORT_POLL_MS = 2_500;
 
 /** La riga di riferimento per non perdere il punto: la prima che si vede in
@@ -154,7 +153,7 @@ export class HomeMemory {
     }
     this.render();
     this.onChange?.(this.data);
-    const wait = this.data?.sorting ? SORT_POLL_MS : this.data?.dreaming ? DREAM_POLL_MS : 0;
+    const wait = this.data?.sorting ? SORT_POLL_MS : 0;
     if (wait && this._open) this._timer = window.setTimeout(() => this.refresh(), wait);
   }
 
@@ -167,9 +166,6 @@ export class HomeMemory {
     const place = placeOf(this.body);
     const top = this.body.scrollTop;
     const parts = [];
-    if (this.data.dreaming) {
-      parts.push(el('div', 'home-memory-dreaming', t('dreaming', { name: botName.get() })));
-    }
     const files = this.data.files || [];
     const mine = files.find((f) => f.file === 'user');
     const notes = files.find((f) => f.file === 'memory');

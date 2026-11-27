@@ -40,6 +40,7 @@ from jenny.utils.helpers import clip
 from jenny.utils.wiki_paths import (
     FRONTMATTER_RE,
     WIKI_INDEX_FILENAME,
+    WIKI_MAP_MAX_CHARS,
     fold,
     is_research_layout,
     iter_wiki_pages,
@@ -287,11 +288,16 @@ class CheckReport:
         return out
 
 
+# Oltre questa misura una pagina è lunga da leggere e da cambiare una sezione
+# alla volta: il controllo lo dice, e chi la tiene la divide lungo le cose di
+# cui parla. La mappa oltre il suo tetto arriva tagliata a chi la legge.
+PAGE_CEILING_CHARS = 6000
+MAP_TARGET_CHARS = WIKI_MAP_MAX_CHARS
+
+
 def check_notebook(root: Path, *, expect: Mapping[str, Any] | None = None,
                    min_chars: int = 0) -> CheckReport:
     """I difetti di un quaderno, senza scrivere niente. Deterministico."""
-    from jenny.agent.gardener import MAP_TARGET_CHARS, page_ceiling
-
     wiki_dir = root / "wiki"
     report = CheckReport()
     found = report.defects
@@ -302,7 +308,7 @@ def check_notebook(root: Path, *, expect: Mapping[str, Any] | None = None,
     links = _Links(root)
     raw_dir = root / "raw"
     raw_stems = {f.stem for f in raw_dir.rglob("*") if f.is_file()} if raw_dir.is_dir() else set()
-    ceiling = page_ceiling()
+    ceiling = PAGE_CEILING_CHARS
 
     for path in md_files:
         rel_wiki = path.relative_to(wiki_dir).as_posix()

@@ -61,10 +61,7 @@
       "title": "Print the saved history"
     },
     "dream": {
-      "title": "Consolidate memory now"
-    },
-    "gardener": {
-      "title": "Turn the journal into pages"
+      "title": "Put this place in order now"
     },
     "skill": {
       "title": "List the enabled skills"
@@ -160,42 +157,7 @@
     "saved": "Saved!",
     "webSearch": "Web Search",
     "memory": {
-      "unavailable": "The memory settings could not be read. Reopen this screen; if it stays like this, check config.json.",
-      "dreamEnabled": "Periodic consolidation",
-      "dreamInterval": "Every how many hours",
-      "reviewCadence": "Review pass every N runs",
-      "reviewHint": "A review pass does not add: it makes things smaller. Below {floor} runs two passes meet, and the second prunes what the first already removed — that needs an explicit confirmation.",
-      "reviewConfirm": "A cadence of {runs} runs is below the floor of {floor}. Measured on the phone: two consecutive passes took USER.md from 3,524 characters to 1,626 — 31% of it on the second pass alone — and a forced pass removed five real entries: two open questions, a plan, a biographical detail and one insight. Every entry that leaves is archived under memory/archive/ first, so nothing is lost: what it still costs is tokens, on every run, unattended. Set it anyway?",
-      "sinceReview": "{runs} runs since the last review pass.",
-      "sinceReviewOne": "1 run since the last review pass.",
-      "stuckRuns": "{runs} runs in a row with writes attempted and none landing.",
-      "stuckRunsOne": "1 run with writes attempted and none landing.",
-      "nothingNewRuns": "{runs} runs in a row with nothing to consolidate.",
-      "nothingNewRunsOne": "1 run with nothing to consolidate.",
-      "budgetsHint": "How large each of the three files that go into every prompt may grow. Zero means measure and never refuse. A file at its budget is not a fault, but it is the first thing to check when Dream reports it consolidated nothing.",
-      "ofBudget": "{chars} characters of {budget}",
-      "measuredOnly": "{chars} characters, no budget enforced",
-      "notYetWritten": "not written yet",
-      "unmeasured": "cannot be measured right now",
-      "changeBudgets": "Change the budgets",
-      "headroom": "{left} characters left before the budget.",
-      "headroomOver": "{over} characters over budget: Dream writes are refused."
-    },
-    "workers": {
-      "unavailable": "The periodic worker settings could not be read. Reopen this screen; if it stays like this, check config.json.",
-      "gardener": "Gardener",
-      "gardenerEnabled": "Periodic pass",
-      "gardenerOffHint": "Turning it off is not uninstalling it: /gardener inside a notebook still runs a pass by hand.",
-      "gardenerInterval": "How often it looks (min)",
-      "gardenerIdle": "Silence required in the notebook (min)",
-      "gardenerDistance": "Gap between two passes on one notebook (h)",
-      "gardenerNumbersHint": "A tick that finds no new journal lines spends no tokens, so looking often is cheap: what decides is the silence. The gardener works on cold material — going in while you are talking would promote half of a conversation and rewrite the map while you read it. The gap is the measured degradation of Dream written as a number: a second close pass on one subject reworks what the first wrote instead of adding to it.",
-      "compact": "Notebook history",
-      "compactEnabled": "Archive an idle notebook's chat",
-      "compactHint": "Off, a notebook can sit for three weeks and pick up where it was. On, its conversation is compacted like the personal one: Jenny then has in context what was written in the pages, not what was said. The transcript you read is untouched.",
-      "compactRestart": "This one takes effect from the next gateway start.",
-      "savedRestart": "Saved. Takes effect from the next start.",
-      "notAWholeNumber": "That needs a whole number."
+      "changeBudgets": "Change the budgets"
     },
     "system": "System",
     "configRecoveredBackup": "Settings were restored from the last good backup: config.json could not be read at startup.",
@@ -923,7 +885,7 @@
     "retentionYear": "1 year",
     "retentionForever": "Forever",
     "retentionDays": "{days} days",
-    "snapshotDesc": "Jenny snapshots the workspace by herself — when you stop typing, before each Dream pass, at shutdown. It's there to put back something deleted by mistake. It lives on this phone: the backup you carry away is made in Settings › Backup.",
+    "snapshotDesc": "Jenny snapshots the workspace by herself — when you stop typing, once a day, at shutdown. It's there to put back something deleted by mistake. It lives on this phone: the backup you carry away is made in Settings › Backup.",
     "snapshotSummary": "{count} snapshots · oldest {when}",
     "snapshotSummaryEmpty": "no snapshots yet"
   },
@@ -1399,19 +1361,12 @@
     },
     "work": {
       "title": {
-        "gardener": "Tidying the notebook",
-        "gardenerAuto": "Tidying the notebook on my own",
-        "dream": "Sorting my memories",
         "helperOne": "I sent a mini-me: {label}",
         "helperUnnamed": "A mini-me is on it",
         "helpersMany": "{count} mini-mes at work"
       },
       "phase": {
-        "start": "Getting started",
-        "pages": "Writing the pages",
-        "board": "Setting up the board",
-        "review": "Rereading my memories",
-        "memory": "Updating my memory"
+        "start": "Getting started"
       },
       "doing": {
         "think": "Thinking",
@@ -1423,13 +1378,8 @@
         "delegate": "Calling a mini-me",
         "busy": "Working"
       },
-      "writesOne": "1 written",
-      "writesMany": "{count} written",
       "slow": "Taking longer than usual",
       "retry": "The model isn't answering, retrying ({attempt} of {of})",
-      "autoNote": "If you write to me now I'll stop, and pick it up later.",
-      "done": "Done",
-      "failed": "I couldn't finish",
       "helperFailed": "My mini-me got stuck: {label}",
       "helperFailedUnnamed": "My mini-me got stuck",
       "helperInterrupted": "My mini-me was interrupted: {label}",
@@ -1483,29 +1433,13 @@
         "keptOther": "{count} left as they are: {files}",
         "keptOtherOne": "1 left as it is: {files}"
       },
-      "result": {
-        "pagesOne": "1 page updated.",
-        "pagesMany": "{count} pages updated.",
-        "boardProposed": "I've set up a board for you: it's in the envelope.",
-        "research": "This notebook is a study archive: the board comes once it has a journal.",
-        "nothing": "Nothing new to tidy.",
-        "alreadyRunning": "I'm already on it: one pass at a time.",
-        "dreamAdvanced": "I've sorted my memories.",
-        "dreamNothing": "Nothing new to remember.",
-        "dreamHeld": "I found nothing to add."
-      },
       "why": {
         "helperStoppedKept": "What she did is still there: {count} files changed.",
-        "model": "The model didn't answer. What I had already written stays.",
-        "notAProject": "There's no notebook to tidy here.",
-        "error": "Something went wrong.",
         "helperBudget": "She ran out of breath before the end.",
         "helperError": "She tripped on an error.",
         "helperRestart": "The app restarted under her: what she did is saved, and she can pick up from there.",
         "helperProvider": "The model stopped answering for a while; what she had done is saved."
       },
-      "openBoard": "Open the board",
-      "retryAction": "Try again",
       "inProgress": "In progress",
       "step": "Step {at} of {of}",
       "time": {
@@ -1872,7 +1806,6 @@
       "nothingYet": "nothing yet",
       "loading": "Reading…",
       "unavailable": "I can't read the memory right now.",
-      "dreaming": "{name} is tidying her memory: the page updates by itself.",
       "aboutYou": "About you",
       "herNotes": "Her notes",
       "emptyUser": "{name} hasn't written anything about you yet. Tell her something in the chat: she writes it here herself.",
@@ -2118,14 +2051,8 @@
     "groups": {
       "whoThinks": "Who thinks",
       "parameters": "Parameters",
-      "howMuchItRemembers": "How much she remembers",
-      "dream": "Dream — who fills those three files",
-      "gardener": "Gardener — who fills the notebooks",
       "file": "The real files",
       "skill": "Skills"
-    },
-    "link": {
-      "dreamInMemory": "Who fills the memory — Dream and the gardener — lives next to what it fills, in Memory."
     },
     "file": {
       "desc": "Her working folder, all of it: folders open right here. Service files are never listed."

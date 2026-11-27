@@ -17,6 +17,7 @@ from loguru import logger
 from jenny.bus.events import (
     COORDINATION_FLAGS,
     INTERNAL_CHANNEL,
+    QUIET_DELIVERY_META,
     WEBSOCKET_CHANNEL,
     WEBUI_DEFAULT_CHAT_ID,
     WEBUI_TURN_METADATA_KEY,
@@ -263,6 +264,29 @@ class ChannelDeliverer:
         if primary == WEBSOCKET_CHANNEL:
             await self._close_webui_turn(primary_chat, metadata)
         await self._publish_mirrors(msg, targets, session_key=session_key)
+
+    async def say_in_chat(self, chat_id: str, content: str, *, turn_id: str | None = None) -> None:
+        """Un messaggio costruito dal codice nella chat *chat_id* della casa, e basta.
+
+        Resta lì ad aspettare: niente notifica (``QUIET_DELIVERY_META``) e
+        niente copia sui canali accoppiati. Entra nella sessione di quella chat,
+        così al turno dopo Jenny sa cosa ha detto. *turn_id* è il turno il cui
+        lavoro il messaggio racconta: la casa ci aggancia «Ho fatto · Torna a
+        prima». Chiude il turno da sé, come ogni avviso che nasce fuori da uno.
+        """
+        if not content.strip():
+            return
+        turn = turn_id or f"proactive:{uuid.uuid4().hex}"
+        metadata: dict[str, Any] = {WEBUI_TURN_METADATA_KEY: turn, QUIET_DELIVERY_META: True}
+        await self.deliver(
+            OutboundMessage(channel=WEBSOCKET_CHANNEL, chat_id=chat_id, content=content,
+                            metadata=metadata),
+            record=True,
+        )
+        await self._bus.publish_outbound(OutboundMessage(
+            channel=WEBSOCKET_CHANNEL, chat_id=chat_id, content="",
+            metadata={WEBUI_TURN_METADATA_KEY: turn, "_turn_end": True},
+        ))
 
     async def mirror(self, msg: OutboundMessage, *, session_key: str | None = None) -> None:
         """Le sole copie ``_mirror`` di *msg* verso gli ``extra_targets``.

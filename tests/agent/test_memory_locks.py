@@ -2,8 +2,8 @@
 
 Il modello è ``test_soul_rules.py``: la verità sta fuori da dove Dream scrive
 (qui una riga di ``state.sqlite``), e dopo ogni passata si riproietta. I banchi
-qui sotto simulano le tre strade da cui Dream tocca una voce — lo strumento per
-voci, una riscrittura a file intero, il review pass — e le due da cui la tocca
+qui sotto simulano le due strade da cui Dream tocca una voce — lo strumento per
+voci, una riscrittura a file intero — e le due da cui la tocca
 qualcun altro (chat, editor, stanza), che invece si rispettano sempre.
 
 Nomi inventati: il repository è pubblico.
@@ -15,15 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from jenny.agent import memory_locks
-from jenny.agent.memory import MemoryStore
 from jenny.agent.memory_archive import (
     ArchivedEntry,
     archive_entry,
     find_archived,
     read_archived,
 )
-from jenny.agent.memory_budget import budget_report
 from jenny.agent.memory_locks import (
     NO_SUCCESSOR,
     MemoryLocks,
@@ -300,18 +297,6 @@ class TestReassert:
         assert reassert(ws) == 0
         assert _user(ws) == USER
 
-    def test_the_review_pass_tools_are_covered_end_to_end(self, ws):
-        """Il review pass riscrive con ``write_file``: la rete annota, reassert rimette."""
-        import asyncio
-
-        tools = MemoryStore(ws).build_dream_tools()
-        rewritten = USER.replace(LOCKED, "- Lives with Oreste")
-        asyncio.run(tools.get("write_file").execute(path="USER.md", content=rewritten))
-        assert LOCKED_ID not in _ids(ws)
-        reassert(ws)
-        assert _user(ws) == USER
-
-
 # ── reconcile ──────────────────────────────────────────────────────────────
 
 
@@ -392,36 +377,10 @@ class TestReconcile:
         assert reconcile(ws) == 0
 
 
-# ── Il budget e il ciclo ───────────────────────────────────────────────────
+# ── Il budget ──────────────────────────────────────────────────────────────
 
 
 class TestTheBudgetSkipsLockedEntries:
-    def test_locked_entries_are_not_counted(self, ws):
-        store = MemoryStore(ws)
-        plain = budget_report(store, memory_chars=0, user_chars=1000, soul_chars=0)
-        exempt = budget_report(
-            store, memory_chars=0, user_chars=1000, soul_chars=0,
-            locked=budget_exemptions(ws),
-        )
-        user_plain = next(i for i in plain if i.label == "USER.md")
-        user_exempt = next(i for i in exempt if i.label == "USER.md")
-        assert user_plain.chars - user_exempt.chars == len(LOCKED) + 1
-        assert user_exempt.measure_now() == user_exempt.chars
-
-    def test_a_long_locked_entry_does_not_make_dream_refuse(self, tmp_path):
-        from jenny.agent.memory_budget import make_write_size_guard
-
-        long_fact = "- " + "Una correzione lunga dell'utente. " * 10
-        text = f"# User\n\n## Basics\n\n{long_fact}\n"
-        (tmp_path / "USER.md").write_text(text, encoding="utf-8")
-        MemoryLocks(tmp_path).lock(SOURCE, parse_entries(text)[0])
-        report = budget_report(
-            MemoryStore(tmp_path), memory_chars=0, user_chars=100, soul_chars=0,
-            locked=budget_exemptions(tmp_path),
-        )
-        guard = make_write_size_guard(report)
-        assert guard(tmp_path / "USER.md", text + "- Plays chess\n") is None
-
     def test_an_unreadable_database_exempts_nothing(self, ws, monkeypatch):
         import sqlite3
 
@@ -431,86 +390,3 @@ class TestTheBudgetSkipsLockedEntries:
         monkeypatch.setattr(MemoryLocks, "rows", boom)
         assert budget_exemptions(ws) == {}
 
-
-class TestTheCycle:
-    def test_a_lock_refusal_does_not_hold_the_batch(self):
-        from jenny.agent.dream_cycle import batch_was_not_consolidated
-
-        assert batch_was_not_consolidated(
-            before=[], history_text="- [durable] Lives in Lodi", stuck=0,
-            attempted=1, locked=1,
-        ) is False
-
-    def test_cycle_in_flight_follows_the_claim(self):
-        from jenny.agent.dream_cycle import (
-            claim_dream_cycle,
-            cycle_in_flight,
-            release_dream_cycle,
-        )
-
-        async def run():
-            assert not cycle_in_flight()
-            assert claim_dream_cycle()
-            try:
-                assert cycle_in_flight()
-            finally:
-                release_dream_cycle()
-            assert not cycle_in_flight()
-
-        import asyncio
-
-        asyncio.run(run())
-
-    def test_finish_puts_the_locked_entry_back(self, ws):
-        from jenny.agent.dream_cycle import finish_dream_cycle
-
-        store = MemoryStore(ws)
-        make_entry_archiver(ws, locks=MemoryLocks(ws))(
-            ws / "USER.md", USER.replace(LOCKED + "\n", ""),
-        )
-        (ws / "USER.md").write_text(USER.replace(LOCKED + "\n", ""), encoding="utf-8")
-        finish_dream_cycle(store, advanced=True, runs_since_review=0, stuck=0)
-        assert LOCKED_ID in _ids(ws)
-
-    async def test_begin_reconciles_first_and_reasserts_after_the_review(
-        self, ws, monkeypatch,
-    ):
-        from types import SimpleNamespace
-
-        from jenny.agent import dream_cycle, dream_review
-
-        calls: list[str] = []
-        monkeypatch.setattr(memory_locks, "reconcile", lambda _w: calls.append("reconcile"))
-        monkeypatch.setattr(memory_locks, "reassert", lambda _w: calls.append("reassert"))
-
-        async def review(*_a, **_k):
-            calls.append("review")
-            return SimpleNamespace(status="completed", freed=0)
-
-        monkeypatch.setattr(dream_review, "run_dream_review", review)
-        store = MemoryStore(ws)
-        store.set_review_state(runs_since_review=99, stuck_runs=0)
-        cfg = SimpleNamespace(
-            memory_budget_chars=0, user_budget_chars=0, soul_budget_chars=0,
-            review_every_runs=1,
-        )
-        await dream_cycle.begin_dream_cycle(SimpleNamespace(), store=store, cfg=cfg)
-        assert calls == ["reconcile", "review", "reassert"]
-
-
-class TestTheDreamToolsCarryTheLocks:
-    async def test_by_default_the_lock_holds(self, ws):
-        tools = MemoryStore(ws).build_dream_tools()
-        out = await tools.get("memory").execute(
-            action="replace", file="user", target=LOCKED_ID, text="Lives with Oreste",
-        )
-        assert "locked" in out
-        assert tools.memory_entries.entries_locked == 1
-
-    async def test_a_correction_batch_yields(self, ws):
-        tools = MemoryStore(ws).build_dream_tools(user_correction=True)
-        await tools.get("memory").execute(
-            action="replace", file="user", target=LOCKED_ID,
-            text="Lives in Lodi with Oreste",
-        )
-        assert MemoryLocks(ws).locked_ids(SOURCE) == {entry_id("- Lives in Lodi with Oreste")}

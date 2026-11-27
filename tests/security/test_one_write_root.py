@@ -46,7 +46,6 @@ import pytest
 from jenny.agent.tools import download as download_mod
 from jenny.agent.tools.download import DownloadFileTool
 from jenny.agent.tools.filesystem import WriteFileTool
-from jenny.agent.tools.journal import JournalAppendTool
 from jenny.agent.tools.python_exec import PythonExecTool
 from jenny.agent.tools.python_exec_builtins import _register_builtin_functions
 from jenny.config.tool_schemas import PythonExecConfig
@@ -226,17 +225,6 @@ async def _root_download(env: Env) -> Path:
     assert len(created) == 1, f"un solo `downloads/` atteso, trovati {created}"
     return created[0].parent
 
-
-async def _root_journal(env: Env) -> Path:
-    """Destinazione fissa: la radice è quella sotto cui compare ``raw/journal/``."""
-    tool = JournalAppendTool(today=lambda: _DAY)
-    out = await tool.execute(text="una riga")
-    assert "Appended to" in out, out
-
-    created = list(env.tmp.rglob("raw/journal/*.md"))
-    assert len(created) == 1, f"una sola pagina di diario attesa, trovate {created}"
-    # ``<root>/raw/journal/<AAAAMMGG>.md`` → tre livelli sopra il file.
-    return created[0].parents[2]
 
 
 async def _root_note(env: Env) -> Path:
@@ -426,7 +414,6 @@ _SURFACES: dict[str, tuple[str, Callable[[Env], Awaitable[Path]]]] = {
     "python_exec open() grezza": ("python_exec.py", _root_python_exec_open),
     "python_exec superficie os": ("python_exec.py", _root_python_exec_os),
     "download_file": ("download.py", _root_download),
-    "journal_append": ("journal.py", _root_journal),
     "note": ("note.py", _root_note),
     "page (create)": ("page.py", _root_page),
     "ssh_transfer (down)": ("ssh.py", _root_ssh_transfer),
@@ -519,6 +506,12 @@ _WRITE_ROOT_HELPERS = frozenset({
 # cancelli dei suoi strumenti).
 _ASKS_FOR_OTHERS = frozenset({"place_files.py", "spawn.py"})
 
+# Chi chiede dove si è senza scrivere niente: ``suggest_notebook`` (in
+# ``journal.py``) lo chiede per non proporre il quaderno in cui si è già. Le
+# due funzioni che allungano il diario, nello stesso modulo, la radice la
+# ricevono da chi le chiama (``note``, che ha la sua sonda).
+_ASKS_WITHOUT_WRITING = frozenset({"journal.py"})
+
 
 def test_every_module_that_asks_for_the_write_root_has_a_probe() -> None:
     """Un tool nuovo che chiama ``write_root()`` viene preso da questo test.
@@ -528,7 +521,7 @@ def test_every_module_that_asks_for_the_write_root_has_a_probe() -> None:
     """
     asking = {
         p.name for p in sorted(_TOOLS_DIR.glob("*.py")) if "write_root" in _attribute_reads(p)
-    } - _ASKS_FOR_OTHERS
+    } - _ASKS_FOR_OTHERS - _ASKS_WITHOUT_WRITING
     assert asking == _PROBED_MODULES, (
         "questi moduli chiedono la radice scrivibile e non hanno una sonda in "
         f"_SURFACES: {sorted(asking - _PROBED_MODULES)}; questi hanno una sonda ma non "

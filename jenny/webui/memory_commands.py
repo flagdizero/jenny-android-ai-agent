@@ -6,8 +6,8 @@ porta: i parametri, i codici d'errore, e il thread — leggere l'archivio intero
 e riscrivere un file sono millisecondi di disco che il loop non deve aspettare.
 
 - ``memory.list`` → le due sezioni (le frasi, col tema quelle di «Di te»),
-  «Tolte da te», ``dreaming`` se Dream sta lavorando adesso e ``sorting`` se
-  le frasi senza tema si stanno ordinando (parte da qui, in sottofondo);
+  «Tolte da te» e ``sorting`` se le frasi senza tema si stanno ordinando
+  (parte da qui, in sottofondo);
 - ``memory.correct {file, id, text, reason}`` con ``reason`` ``changed`` o
   ``wrong`` (la stanza manda sempre ``wrong``: la frase di prima non torna);
 - ``memory.remove {file, id}``;

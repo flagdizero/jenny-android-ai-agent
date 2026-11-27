@@ -127,29 +127,6 @@ class GatewayContainer:
         except Exception:
             logger.exception("Failed to follow the timezone change")
 
-    def _on_jobs_changed(self, worker: str) -> None:
-        """Ri-arma il job periodico di un lavoratore dopo un cambio in Impostazioni.
-
-        Gancio distinto da :meth:`_on_settings_changed`, che ricostruisce
-        provider e modello: qui non si tocca il provider, si fa vedere al cron una
-        pianificazione nuova. E serve soprattutto per il caso in cui il job **non
-        è registrato** — un gateway partito col lavoratore spento — dove il solo
-        ``enabled=True`` nel file non lo farebbe partire fino al riavvio.
-        """
-        if self.cron is None:
-            return
-        from jenny.runtime.cron_dispatch import refresh_system_job
-
-        try:
-            schedule = refresh_system_job(self.cron, worker)
-        except Exception as e:  # noqa: BLE001 — il valore è già scritto: questo è il contorno
-            logger.warning("Could not re-arm the {} cron job: {}", worker, e)
-            return
-        if schedule:
-            logger.info("{}: re-armed for {}", worker.capitalize(), schedule)
-        else:
-            logger.info("{}: disabled", worker.capitalize())
-
     def _zones_state_changed(self, state: str) -> None:
         """La sentinella delle zone è diventata cieca (o ci vede di nuovo).
 
@@ -328,24 +305,6 @@ class GatewayContainer:
             if job.payload.kind == "system_event" and job.id not in known:
                 if self.cron.retire_system_job(job.id):
                     logger.info("Cron: retired system job '{}' (nothing runs it here)", job.id)
-
-    async def _snapshot_before_dream(self) -> bool:
-        """Checkpoint del workspace prima che Dream riscriva la memoria.
-
-        Ritorna ``True`` solo se il checkpoint è stato **davvero** scattato, e
-        il booleano non è una comodità: il prompt del review pass ha due rami
-        (``agent/dream_review.md``) e quello "le tue modifiche sono reversibili"
-        esiste per far potare di più. Con gli snapshot spenti questo metodo non
-        fa nulla, e passare comunque ``snapshotted=True`` attaccherebbe una
-        rassicurazione falsa proprio alla frase il cui unico scopo è far
-        cancellare. Nel dubbio si mente al ribasso, mai al rialzo.
-
-        Le eccezioni **si propagano**: il fail-open sta nel chiamante
-        (``jenny.agent.dream_cycle.take_dream_snapshot``), che le trasforma in
-        ``False`` e lascia proseguire il consolidamento. Qui inghiottirle
-        vorrebbe dire decidere due cose in un posto solo.
-        """
-        return await self._take_snapshot("pre_dream")
 
     async def _take_snapshot(self, trigger: str) -> bool:
         """Checkpoint del workspace con l'etichetta *trigger*.
@@ -730,7 +689,6 @@ class GatewayContainer:
             webui_runtime_model_name=self._webui_runtime_model_name,
             onboarding_event=self.onboarding_event,
             on_settings_changed=self._on_settings_changed,
-            on_jobs_changed=self._on_jobs_changed,
             # Late-binding come ``get_agent`` per il cron: l'agente può essere
             # creato dopo il gateway (onboarding) e riassegnato da set_agent.
             get_subagent_manager=lambda: getattr(self._agent, "subagents", None),
@@ -775,7 +733,6 @@ class GatewayContainer:
             get_agent=lambda: self._agent,
             config=config,
             cron=self.cron,
-            snapshot_before_dream=self._snapshot_before_dream,
             extension_jobs=self._extension_job_runners(),
             wake_peers=self._wake_peers,
         ).dispatch
@@ -786,17 +743,6 @@ class GatewayContainer:
         # scatterebbe nel vuoto a ogni scadenza, per sempre. Si ritirano prima di
         # registrare i vivi.
         self._retire_orphan_system_jobs()
-
-        # Dream e il giardiniere (idempotente al riavvio): la stessa registrazione
-        # che li ri-arma da Impostazioni, ``refresh_system_job``. Nessuno snapshot
-        # prima del giardiniere: **aggiunge e promuove**, non riscrive, e non tocca
-        # né il diario (il suo input) né AGENTS.md — a differenza di Dream, che
-        # riscrive memoria irrecuperabile.
-        from jenny.runtime.cron_dispatch import SYSTEM_WORKERS, refresh_system_job
-
-        for worker in SYSTEM_WORKERS:
-            armed = refresh_system_job(self.cron, worker, config=config)
-            logger.info("{}: {}", worker.capitalize(), armed or "disabled")
 
         # L'orologio dei quaderni (``jenny/board/clock.py``): i lettori delle app,
         # gli eventi delle sezioni mini app e le schede tolte, un giro ogni quarto
@@ -921,16 +867,7 @@ class GatewayContainer:
         if isinstance(message_tool, MessageTool):
             message_tool.set_send_callback(self._deliver_to_channel)
         agent.mirror_delivery = self._deliverer.mirror
-        # Lo stesso callback passato al ``CronDispatcher``, non un secondo: i due
-        # percorsi di Dream — il job periodico e lo slash command ``/dream`` —
-        # devono checkpointare la stessa cosa. Il cablaggio sta qui e non accanto
-        # al dispatcher perché l'agente può nascere dopo il gateway (onboarding
-        # con provider mancante), e questo è il punto che entrambe le nascite
-        # attraversano.
-        agent.snapshot_before_dream = self._snapshot_before_dream
-        # Il checkpoint generico, per chi non ha il contratto di Dream: il
-        # giardiniere lo chiama con il proprio trigger prima di scrivere pagine.
-        agent.take_snapshot = self._take_snapshot
+        agent.say_in_chat = self._deliverer.say_in_chat
         self._wire_plan_driver(agent, config)
         # Dopo l'onboarding il canale c'è già: le domande fra Jenny si legano
         # subito. Al boot normale le lega ``_wire_peer_questions``, più avanti.

@@ -1,6 +1,6 @@
 """Discovery delle wiki (``jenny/utils/wiki_paths.py``).
 
-Quel che il picker, il blocco ``## Wikis`` del prompt e il giardiniere leggono
+Quel che il picker e il blocco ``## Wikis`` del prompt leggono
 per sapere quali wiki esistono e come si presentano. I due confini che questi
 test fissano: cosa e' una wiki, e cosa e' una pagina.
 """
@@ -143,10 +143,8 @@ class TestListPagesWithoutTitle:
     """``iter_wiki_pages(titles=False)``: gli stessi percorsi, nessuna lettura. T3.11.
 
     Il titolo costa un ``read_text()`` **per pagina**, e chi lo usa è una
-    minoranza: lo mettono nell'elenco l'inventario del giardiniere
-    (``GardenerStore.build_inventory``); ``ContextBuilder._read_project_pages`` lo
-    buttava via — dentro ``build_system_prompt``, cioè sul loop dell'evento a
-    ogni turno.
+    minoranza; ``ContextBuilder._read_project_pages`` lo buttava via — dentro
+    ``build_system_prompt``, cioè sul loop dell'evento a ogni turno.
     """
 
     def _wiki(self, tmp_path):
@@ -372,14 +370,13 @@ class TestTheIndexFilenameHasOneDefinition:
 
     @staticmethod
     def _move_the_name(monkeypatch, new_name: str) -> None:
-        from jenny.agent import gardener as gardener_mod
         from jenny.utils import wiki_paths as wiki_paths_mod
         from jenny.webui import project_scaffold as scaffold_mod
         from jenny.webui import wiki_routes as routes_mod
 
         # L'iniettore (``context.py``) la legge da ``wiki_paths.read_wiki_map``:
         # non ha più un nome suo da spostare.
-        for mod in (wiki_paths_mod, gardener_mod, scaffold_mod, routes_mod):
+        for mod in (wiki_paths_mod, scaffold_mod, routes_mod):
             monkeypatch.setattr(mod, "WIKI_INDEX_FILENAME", new_name)
 
     @staticmethod
@@ -392,18 +389,6 @@ class TestTheIndexFilenameHasOneDefinition:
         (root / "wiki" / "semine.md").write_text("# Semine\n", encoding="utf-8")
         return root
 
-
-    def test_the_gardener_writes_the_map_the_constant_names(self, tmp_path, monkeypatch):
-        from jenny.agent.gardener import GardenerStore
-
-        root = self._project(tmp_path)
-        store = GardenerStore(root, tmp_path)
-
-        assert store.map_path.name == "index.md"
-
-        self._move_the_name(monkeypatch, "mappa.md")
-
-        assert GardenerStore(root, tmp_path).map_path.name == "mappa.md"
 
     def test_the_page_list_excludes_the_map_the_constant_names(self, tmp_path, monkeypatch):
         root = self._project(tmp_path)
@@ -471,20 +456,10 @@ class TestTheIndexFilenameHasOneDefinition:
         repo = Path(__file__).resolve().parents[2]
         joins = re.compile(r'/\s*"index\.md"')
         literals = re.compile(r'"(?:[^"\n]*/)?index\.md"')
-        for rel in ("jenny/agent/context.py", "jenny/agent/gardener.py"):
+        for rel in ("jenny/agent/context.py", "jenny/agent/dream.py"):
             source = (repo / rel).read_text(encoding="utf-8")
             assert not joins.search(source), f"{rel} costruisce il percorso della mappa a mano"
         for rel in ("jenny/webui/project_scaffold.py", "jenny/webui/wiki_routes.py"):
             source = (repo / rel).read_text(encoding="utf-8")
             found = literals.findall(source)
             assert not found, f"{rel} nomina la mappa a mano: {found}"
-
-
-class TestOneMapReaderForPromptAndGardener:
-    """Il prompt e il giardiniere misurano la mappa con lo stesso lettore.
-
-    Il giardiniere leggeva ``index.md`` in UTF-8 stretto: su un file in latin-1
-    misurava 0 e non lo potava mai, mentre il blocco di progetto lo mostrava
-    (sostituendo i byte guasti) e lo troncava al tetto.
-    """
-

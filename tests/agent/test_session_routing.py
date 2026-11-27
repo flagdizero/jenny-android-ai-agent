@@ -175,6 +175,9 @@ class TestCmdNewUnifiedSession:
             # Svuotare la conversazione svuota anche il dedup delle letture: il
             # contenuto dei file stava nei messaggi che non ci sono piu'.
             forget_file_reads=forgotten.append,
+            # `/new` chiede cosa Dream leggerebbe nella conversazione che butta:
+            # qui niente, e nessun passaggio parte.
+            dream_material=lambda _key: None,
         )
         loop._schedule_background = lambda coro: asyncio.ensure_future(coro)
 
@@ -221,6 +224,9 @@ class TestCmdNewUnifiedSession:
             # Svuotare la conversazione svuota anche il dedup delle letture: il
             # contenuto dei file stava nei messaggi che non ci sono piu'.
             forget_file_reads=forgotten.append,
+            # `/new` chiede cosa Dream leggerebbe nella conversazione che butta:
+            # qui niente, e nessun passaggio parte.
+            dream_material=lambda _key: None,
         )
         loop._schedule_background = lambda coro: asyncio.ensure_future(coro)
 

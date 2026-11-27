@@ -152,18 +152,6 @@ class TestAbsence:
         assert WIKIS in prompt
         assert "**segreta** — l'altro soggetto" in prompt
 
-    def test_a_gardener_pass_does_not_see_the_wikis(self, tmp_path):
-        workspace = _workspace(tmp_path)
-        project = _wiki(workspace, "erbario", summary="piante")
-        _wiki(workspace, "segreta", summary="l'altro soggetto")
-
-        prompt = ContextBuilder(workspace).build_system_prompt(
-            workspace=project, session_key="gardener:erbario-20260903-120000"
-        )
-
-        assert WIKIS not in prompt
-        assert "segreta" not in prompt
-
 
 class TestShape:
     def test_two_builds_are_identical(self, tmp_path):

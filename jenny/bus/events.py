@@ -62,6 +62,12 @@ WEBSOCKET_CHANNEL = "websocket"
 WEBUI_TURN_METADATA_KEY = "webui_turn_id"
 WEBUI_MESSAGE_SOURCE_METADATA_KEY = "_webui_message_source"
 
+# Un messaggio che Jenny lascia nella chat senza chiamare nessuno: niente
+# notifica Android e niente copia su Telegram. Lo si legge quando si apre
+# quella chat (``ChannelDeliverer.say_in_chat``): è così che un passaggio di
+# Dream dice cosa ha messo in ordine.
+QUIET_DELIVERY_META = "_quiet_delivery"
+
 # Chat id della vista canonica WebUI: la conversazione unificata è renderizzata
 # in questo thread qualunque sia il canale d'origine del turno.
 WEBUI_DEFAULT_CHAT_ID = "default"

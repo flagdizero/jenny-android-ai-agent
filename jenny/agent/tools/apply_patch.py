@@ -257,20 +257,10 @@ class ApplyPatchTool(_FsTool):
             # parta la prima scrittura. Il rollback qui sotto esiste perché una
             # patch applicata a metà è peggio di una rifiutata, e un rifiuto a
             # metà ciclo la produrrebbe senza nemmeno un'eccezione a innescarlo.
-            notes: list[str] = []
             for target, pending_text in writes.items():
                 refusal = self._check_write_size(target, pending_text)
                 if refusal is not None:
                     return refusal
-                # Nello stesso ciclo del gancio, cioe' **prima della prima
-                # scrittura**: l'avviso confronta col "prima" letto da disco, e
-                # una patch che tocca due volte lo stesso file lo tocca una volta
-                # sola qui (``writes`` e' per percorso). Se un file piu' avanti
-                # viene rifiutato non si scrive niente e l'avviso non parte, che
-                # e' giusto: non e' successo niente da annunciare. T9.12.
-                note = self._wiki_page_ceiling_note(target, pending_text)
-                if note is not None:
-                    notes.append(note)
 
             backups: dict[Path, bytes | None] = {}
             for path in writes:
@@ -321,7 +311,7 @@ class ApplyPatchTool(_FsTool):
                     applied = "\n".join(staged_reply(ref) for ref in staged)
             # Il riepilogo di questo tool e' un **delta di righe**, mai una
             # dimensione: da solo non dice a cosa la patch ha portato il file.
-            return applied if not notes else applied + "\n" + "\n".join(notes)
+            return applied
         except PermissionError as exc:
             return f"Error: {exc}"
         except _PatchError as exc:

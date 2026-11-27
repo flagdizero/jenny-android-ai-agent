@@ -379,6 +379,10 @@ def test_the_ceiling_matches_the_one_the_prompt_uses(lint_wiki):
 
     assert f"WIKI_MAP_MAX_CHARS = {lint_wiki.MAP_MAX_CHARS}" in source
 
+    from jenny.board.notebook_ops import MAP_TARGET_CHARS
+
+    assert MAP_TARGET_CHARS == lint_wiki.MAP_MAX_CHARS
+
 
 # ── E le pagine pure, con una differenza ─────────────────────────────────────
 #
@@ -474,15 +478,14 @@ def test_an_over_long_map_is_reported_as_a_map_not_as_a_page(lint_wiki, tmp_path
     assert "too long to be injected" not in out
 
 
-def test_the_page_ceiling_matches_the_budget_the_prompt_has(lint_wiki):
+def test_the_page_ceiling_matches_the_one_the_notebook_check_uses(lint_wiki):
     """Come per la mappa: due numeri che devono restare uguali vivono in due
     file, e il confronto sta qui perché un lint che avvisa alla soglia sbagliata
-    è un lint che manda a spezzare pagine che entravano."""
-    source = (
-        Path(__file__).resolve().parents[3] / "jenny" / "agent" / "context.py"
-    ).read_text(encoding="utf-8")
+    è un lint che manda a spezzare pagine che il controllo del quaderno
+    (``notebook check``) lascia stare."""
+    from jenny.board.notebook_ops import PAGE_CEILING_CHARS
 
-    assert f"_PROJECT_PAGES_MAX_CHARS = {lint_wiki.PAGE_MAX_CHARS}" in source
+    assert lint_wiki.PAGE_MAX_CHARS == PAGE_CEILING_CHARS
 
 
 # ── Il diario ────────────────────────────────────────────────────────────────
@@ -1245,10 +1248,10 @@ def test_the_builtin_the_model_calls_no_longer_says_no_output(lint_wiki, tmp_pat
 
 # ── T6.7: `source:`, cioè se una pagina è verificabile ───────────────────────
 #
-# ``templates/agent/gardener.md`` prescrive ``source:`` accanto a ``state:`` e
-# dice perché: è «il sentiero da una pagina alla frase che l'ha causata, ed è
-# quel che rende una pagina sbagliata correggibile invece che solo sbagliata».
-# Il lint chiedeva lo stato e del sentiero non guardava niente.
+# Una pagina porta ``source:`` accanto a ``state:``, e il perché è questo: è «il
+# sentiero da una pagina alla frase che l'ha causata, ed è quel che rende una
+# pagina sbagliata correggibile invece che solo sbagliata». Il lint chiedeva lo
+# stato e del sentiero non guardava niente.
 
 
 def test_a_page_with_no_source_is_unverifiable_not_wrong(lint_wiki, tmp_path, capsys):
@@ -2074,8 +2077,7 @@ def test_the_ceiling_is_derived_from_the_map_ceiling(lint_wiki):
 # Il difetto (D1): il 24/08 una pagina è nata `state: decided` su un fatto che
 # l'utente non aveva detto — era l'opzione B di una domanda che l'assistente
 # aveva fatto lui — ed è finita sotto «Decided» nella mappa, che entra in ogni
-# turno. La guardia in `gardener._provenance_guard` chiude il lato scrittura;
-# questo passo è l'unico che raggiunge quel che è **già** sul disco.
+# turno. Questo passo è quello che raggiunge quel che è **già** sul disco.
 
 
 def _attributed_notebook(root: Path, *, state: str, anchor: str, marked: str) -> Path:
@@ -2179,48 +2181,15 @@ def test_the_anchor_is_not_part_of_the_path(lint_wiki, tmp_path, capsys):
 # ── passo 12: il vocabolario delle operazioni del `log/` ─────────────────────
 #
 # **D14.** Il passo sul `log/` ha un elenco chiuso di operazioni e boccia quel che
-# non ci sta. Ma due scrittori legittimi non c'erano: il giardiniere, che la sua
-# riga la scrive **da codice**, e `reindex`, che la tabella della guida autorizza.
-# Su ogni progetto con una passata alle spalle il risultato era un 🟡 permanente
-# che non segnalava niente di vero — e il danno di un controllo così non è il
-# falso allarme, è che insegna a scorrere l'elenco senza leggerlo.
+# non ci sta. Ma uno scrittore legittimo non c'era: `reindex`, che la tabella
+# della guida autorizza. Il risultato era un 🟡 permanente che non segnalava
+# niente di vero — e il danno di un controllo così non è il falso allarme, è che
+# insegna a scorrere l'elenco senza leggerlo.
 #
-# I due test qui sotto non riscrivono l'elenco: lo confrontano con le **due
-# fonti** che lo devono contenere, cioè il codice che scrive e il documento che
-# autorizza. Un elenco riscritto a mano nel test resterebbe verde il giorno che
-# uno dei due cambia, che è precisamente come questo difetto è arrivato fino a
-# qui.
-
-
-def test_the_op_the_gardener_actually_writes_is_a_known_op(lint_wiki, tmp_path):
-    """L'operazione la prende da ``log_pass``, non da un letterale.
-
-    Guardare la riga vera è il punto: il difetto non era «manca la parola
-    *gardener*», era che nessuno aveva confrontato l'unico scrittore che non passa
-    da un prompt con il controllo che lo giudica. Un test con la stringa scritta a
-    mano proverebbe l'accordo fra sé stesso e l'elenco, non fra l'elenco e il
-    codice.
-    """
-    from jenny.agent.gardener import GardenerStore
-    from jenny.agent.gardener_state import JournalDelta
-
-    project = tmp_path / "wikis" / "casa"
-    (project / "wiki").mkdir(parents=True)
-    (project / "wiki" / "index.md").write_text("# Casa\n", encoding="utf-8")
-    store = GardenerStore.for_project(tmp_path, "casa")
-    assert store is not None
-
-    store.log_pass(JournalDelta(), elapsed=1.0, writes=1, timezone="Europe/Rome")
-
-    logs = sorted((project / "log").glob("*.md"))
-    assert logs, "senza riga scritta questo test non prova niente"
-    ops = [
-        match.group(1)
-        for line in logs[0].read_text(encoding="utf-8").splitlines()
-        if (match := lint_wiki.LOG_ENTRY_RE.match(line))
-    ]
-    assert ops, "la riga della passata deve avere la forma che il passo 12 riconosce"
-    assert set(ops) <= lint_wiki.VALID_LOG_OPS
+# Il test qui sotto non riscrive l'elenco: lo confronta con la **fonte** che lo
+# deve contenere, cioè il documento che autorizza. Un elenco riscritto a mano
+# nel test resterebbe verde il giorno che quello cambia, che è precisamente come
+# questo difetto è arrivato fino a qui.
 
 
 def test_every_op_the_guide_authorises_is_a_known_op(lint_wiki):
@@ -2229,8 +2198,7 @@ def test_every_op_the_guide_authorises_is_a_known_op(lint_wiki):
     ``references/log-guide.md`` è il documento da cui il modello copia la forma
     della riga prima di scriverla: un'operazione elencata **là** e assente **qui**
     è un 🟡 su una riga scritta seguendo le istruzioni. Era il caso di
-    ``reindex``, che col giardiniere non c'entra niente — trovato di lato, stessa
-    classe.
+    ``reindex``.
     """
     guide = _SCRIPTS_DIR.parent / "references" / "log-guide.md"
     table = guide.read_text(encoding="utf-8").split("## Ops allowed in the log", 1)[1]
@@ -2244,8 +2212,8 @@ def test_an_op_nobody_authorised_is_still_flagged(lint_wiki, tmp_path, capsys):
     """La metà negativa, e mancava: allargare un elenco non deve poter svuotarlo.
 
     Trovata da una mutazione — neutralizzato il confronto del passo 12
-    (``not in VALID_LOG_OPS`` → mai vero) i due test qui sopra restavano **verdi**,
-    perché asseriscono entrambi che certe operazioni *passano*. Cioè misuravano il
+    (``not in VALID_LOG_OPS`` → mai vero) il test qui sopra restava **verde**,
+    perché asserisce che certe operazioni *passano*. Cioè misurava il
     vocabolario e non il controllo: la stessa forma di difetto che la correzione
     D14 ripara, un piano più in su.
     """
@@ -2259,22 +2227,13 @@ def test_an_op_nobody_authorised_is_still_flagged(lint_wiki, tmp_path, capsys):
     assert "unknown op 'frobnicate'" in out
 
 
-# ── passo 19: la stessa domanda, due implementazioni ─────────────────────────
+# ── passo 19: quale riga del minuto ──────────────────────────────────────────
 #
 # **D13.** L'ancoraggio di `source:` è al minuto, e un minuto può tenere più righe.
-# Prima del 25/08 le due implementazioni della stessa domanda — «di chi è la riga
-# che questa pagina cita?» — sbagliavano entrambe e **in modi opposti**: la guardia
-# di `gardener.py` leggeva la prima riga del minuto, questo lint teneva un
-# dizionario `minuto → marcatore` e quindi leggeva l'ultima. Due copie dello stesso
-# difetto che non erano nemmeno d'accordo su quale riga guardare, cioè una pagina
-# potevano giudicarla in modo diverso.
-#
-# Questo script non importa `jenny` (gira anche fuori dall'app), quindi il codice
-# resta duplicato per forza. Quel che non deve restare duplicato è il *giudizio*: il
-# test qui sotto fa girare gli stessi casi nelle due implementazioni e chiede che
-# arrivino alla stessa conclusione. È la stessa forma di
-# `test_the_ceiling_matches_the_one_the_prompt_uses`, applicata a un
-# comportamento invece che a un numero.
+# Prima del 25/08 questo lint teneva un dizionario `minuto → marcatore` e quindi
+# leggeva l'ultima riga del minuto, qualunque fosse quella citata: una pagina
+# ancorata a una riga detta passava o cadeva secondo la riga che le stava dopo.
+# I casi qui sotto sono la tabella di «di chi è la riga che questa pagina cita?».
 
 
 _MIXED_JOURNAL = (
@@ -2302,31 +2261,17 @@ _MIXED_JOURNAL = (
         ("", False, "nessun ancoraggio"),
     ],
 )
-def test_the_lint_and_the_gardener_read_the_same_line(lint_wiki, tmp_path, anchor, said, case):
-    """Stessa domanda, stessa risposta — misurata, non asserita due volte a mano.
-
-    ``said`` è l'unico esito che *passa*: sotto ci sono quattro modi di non sapere
-    e la severità li distingue nel messaggio, non nel verdetto. Il test confronta
-    quindi la sola cosa su cui le due implementazioni non possono divergere.
-    """
-    # Il gemello vive in ``wiki_provenance`` dal 26/08 (estratto da ``gardener``
-    # perché ora lo monta anche ``_FsTool``): il giardiniere resta un suo
-    # consumatore, non più la sua casa.
-    from jenny.agent.wiki_provenance import _journal_line_provenance
-
+def test_the_anchor_reads_the_line_it_names(lint_wiki, tmp_path, anchor, said, case):
+    """``said`` è l'unico esito che *passa*: sotto ci sono quattro modi di non
+    sapere e la severità li distingue nel messaggio, non nel verdetto."""
     (tmp_path / "raw" / "journal").mkdir(parents=True)
     (tmp_path / "raw" / "journal" / "20260824.md").write_text(_MIXED_JOURNAL, encoding="utf-8")
-    source = f"raw/journal/20260824.md{anchor}"
 
-    gardener = _journal_line_provenance(tmp_path.resolve(), source) == "said"
-    _, _, only_anchor = source.partition("#")
     marker = lint_wiki._journal_line_marker(
-        tmp_path, "raw/journal/20260824.md", only_anchor, {}
+        tmp_path, "raw/journal/20260824.md", anchor.removeprefix("#"), {}
     )
-    lint = marker in lint_wiki._SAID_MARKERS
 
-    assert gardener is said, f"gardener.py: {case}"
-    assert lint is said, f"lint_wiki.py: {case}"
+    assert (marker in lint_wiki._SAID_MARKERS) is said, case
 
 
 def test_a_mixed_minute_is_yellow_and_says_what_to_add(lint_wiki, tmp_path, capsys):

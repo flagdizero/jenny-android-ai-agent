@@ -20,7 +20,7 @@ How Jenny's own tools, limits and platform behave (what a tool shows, a rate lim
 
 Priority: user corrections and preferences > solutions > decisions > events > environment facts. The most valuable memory prevents the user from having to repeat themselves.
 
-Never mark something [skip] on a guess about what long-term memory already holds. If this prompt shows you that memory, use what it shows; if it does not, extract the fact and let Dream deduplicate.
+Never mark something [skip] on a guess about what long-term memory already holds. If this prompt shows you that memory, use what it shows; if it does not, extract the fact: a fact kept twice costs less than a fact lost.
 
 Output concise bullet points only. No preamble, no commentary.
 If nothing noteworthy happened, output: (nothing)

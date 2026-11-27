@@ -211,13 +211,31 @@ async def turn_work(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
     return await asyncio.to_thread(read)
 
 
+def _conversation_of(ctx: CommandContext, session: str) -> str:
+    """La conversazione a cui dire di un annulla: quella del posto.
+
+    Un passaggio di Dream gira in una sessione sua (``dream:<posto>:<timbro>``),
+    che nessuno rilegge: la nota deve arrivare a Jenny nella chat di quel posto.
+    """
+    from jenny.session.keys import DREAM_SESSION_PREFIX
+    from jenny.session.places import place_of_session
+
+    if not session.startswith(DREAM_SESSION_PREFIX):
+        return session
+    try:
+        place = place_of_session(_root(ctx), session)
+    except Exception:  # noqa: BLE001
+        place = None
+    return place.session_key if place is not None else session
+
+
 def _note(ctx: CommandContext, session: str, text: str) -> None:
     getter = getattr(ctx, "get_plan_driver", None)
     try:
         driver = getter() if getter else None
         host = getattr(driver, "host", None)
         if host is not None and session:
-            host.append_note(session, text)
+            host.append_note(_conversation_of(ctx, session), text)
     except Exception:  # noqa: BLE001 — la nota non deve far fallire il gesto
         logger.opt(exception=True).warning("Turn note for {} not written", session)
 

@@ -145,7 +145,7 @@ class TestConsolidatorPromptContract:
         # tirare a indovinare" — vera in entrambi gli stati, che è ciò che un
         # template statico deve essere visto che il blocco è dinamico.
         assert "Never mark something [skip] on a guess" in prompt
-        assert "let Dream deduplicate" in prompt
+        assert "a fact kept twice costs less than a fact lost" in prompt
 
 
 class TestConsolidatorArchiveErrorHandling:

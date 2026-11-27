@@ -42,12 +42,10 @@ _MESSAGE_PREVIEW_CHARS = 160
 
 # Dove vive l'interruttore di ciascun lavoratore periodico. **I percorsi non sono
 # simmetrici**, e sono copiati da dove i cancelli veri li leggono
-# (``cron_dispatch._run_dream`` &co.): inventarne uno regolare — per esempio
+# (``runtime/cron_dispatch.py``): inventarne uno regolare — per esempio
 # ``updates.enabled`` letto come ``agents.defaults.update_check.enabled`` — darebbe
 # un ``getattr`` a vuoto, cioe' un worker dichiarato spento per sbaglio.
 _WORKER_ENABLED_PATHS: dict[str, tuple[str, ...]] = {
-    "dream": ("agents", "defaults", "dream", "enabled"),
-    "gardener": ("agents", "defaults", "gardener", "enabled"),
     "update_check": ("updates", "enabled"),
 }
 

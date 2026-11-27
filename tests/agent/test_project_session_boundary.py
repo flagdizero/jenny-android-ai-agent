@@ -304,26 +304,6 @@ class TestTheReadIsAnAbsence:
         assert "voce mia" in contents
         assert "roba del progetto" not in contents
 
-    def test_not_even_a_gardener_pass_sees_a_project(self, store):
-        """Il quarto ramo, ed e' quello a cui una voce di progetto somiglia di piu'.
-
-        Una passata gira **su** un progetto, quindi e' l'unico lettore per cui
-        "voce di quel progetto" potrebbe sembrare materiale suo. Non lo e': la sua
-        materia sono il diario del progetto, la mappa e l'inventario delle pagine,
-        e questa coda e' contabilita di un altro deposito. Il ramo ``own_only`` la
-        tiene fuori senza che nessuno debba ricordarsene.
-        """
-        store.append_history("conversazione personale", session_key=PERSONAL)
-        store.append_history("roba del progetto", session_key=PROJECT)
-        gardener = "gardener:palestra-20260908"
-        store.append_history("la mia passata", session_key=gardener)
-
-        contents = [
-            e["content"]
-            for e in store.read_recent_history_for_prompt(0, session_key=gardener)
-        ]
-        assert contents == ["la mia passata"]
-
     def test_the_ternary_rule_of_an_internal_session_remains(self, store):
         """Le proprie voci *piu* la conversazione personale, e non quelle di un altro job."""
         store.append_history("conversazione personale", session_key=PERSONAL)
@@ -349,49 +329,29 @@ class TestTheReadIsAnAbsence:
 
 
 class TestDreamDoesNotSeeAProject:
-    def test_a_batch_does_not_mix_the_two_kinds(self, store):
-        """Un batch, un tipo solo — e il primo arrivato decide quale.
+    def test_a_project_entry_is_not_material_for_the_main_chat(self, store, tmp_path):
+        """Il registro e' uno, i posti no.
 
-        Non e' ordine estetico: i due tipi hanno prompt diversi, cassette diverse
-        e destinazioni diverse. Un batch misto costringerebbe a scegliere quale
-        delle due regole applicare a materiale dell'altra, e la scelta sbagliata
-        e' quella che porta inventario di progetto in ``memory/MEMORY.md``.
+        Quel che una sessione di progetto scrive nella coda non e' materia del
+        passaggio di Dream sulla chat principale: la casa di quel fatto sono le
+        pagine del suo quaderno, e un passaggio che lo raccogliesse qui porterebbe
+        inventario di progetto nella memoria personale.
         """
+        from types import SimpleNamespace
+
+        from jenny.agent import dream
+        from jenny.session.manager import SessionManager
+        from jenny.session.places import main_place
+
         store.append_history("- [durable] fatto personale", session_key=PERSONAL)
         store.append_history("- [durable] fatto detto in un progetto", session_key=PROJECT)
+        agent = SimpleNamespace(
+            sessions=SessionManager(tmp_path), context=SimpleNamespace(memory=store))
 
-        first = store.build_dream_prompt()
-        assert first is not None
-        assert first.scope == "personal"
-        batch = MemoryStore.dream_prompt_history(first.prompt)
-        assert "fatto personale" in batch
-        assert "detto in un progetto" not in batch
+        material = dream.gather(agent, main_place(tmp_path))
 
-        # E il secondo giro prende l'altro tipo: nessuna voce resta indietro,
-        # costa un run in piu' e non una perdita.
-        store.set_last_dream_cursor(first.cursor)
-        second = store.build_dream_prompt()
-        assert second is not None
-        assert second.scope == "project"
-        assert "detto in un progetto" in MemoryStore.dream_prompt_history(second.prompt)
-
-    def test_a_tail_of_only_project_entries_starts_a_project_run(self, store):
-        """Il rovescio del vecchio ``...non_fa_partire_dream``.
-
-        Prima una coda di sole voci di progetto lasciava Dream senza input; ora
-        parte, con il **suo** template e il **suo** scope. Lo scope non e'
-        un'etichetta: e' quel che ``build_dream_tools`` legge per ridurre la
-        cassetta, quindi un batch che lo dichiarasse "personal" per sbaglio
-        aprirebbe ``memory/MEMORY.md`` a materiale di progetto.
-        """
-        store.append_history("solo roba di progetto", session_key=PROJECT)
-
-        result = store.build_dream_prompt()
-
-        assert result is not None
-        assert result.scope == "project"
-        assert "only what is true of the **person**" in result.prompt
-        assert "solo roba di progetto" in MemoryStore.dream_prompt_history(result.prompt)
+        assert any("fatto personale" in line for line in material.loose)
+        assert not any("detto in un progetto" in line for line in material.loose)
 
 
 # ── il prompt di un turno ────────────────────────────────────────────────────
@@ -508,153 +468,3 @@ class TestProjectCompactionWorks:
         )
 
         assert "riassunto della conversazione" in store.history_file.read_text("utf-8")
-
-
-# ── la cassetta di un run di progetto ────────────────────────────────────────
-
-
-class TestTheToolboxOfAProjectRun:
-    """**L'altra meta' del confine, e quella che non si puo' pregare.**
-
-    Aperta la scrittura nella coda, la regola «da un progetto puo' uscire
-    identita', mai inventario» ha bisogno di stare da qualche parte. Il prompt di
-    ``agent/dream_project.md`` la dice, ma un paragrafo non e' una garanzia: e'
-    una richiesta a un modello. Queste asserzioni sono la garanzia.
-    """
-
-    def test_writes_only_to_user_md(self, store):
-        tools = store.build_dream_tools(scope="project")
-
-        memory_tool = tools.get("memory")
-        assert memory_tool is not None
-        assert memory_tool.parameters["properties"]["file"]["enum"] == ["user"]
-
-    def test_has_no_whole_file_writer(self, store):
-        """I tre tool che riscrivono un file per intero non ci sono.
-
-        Ridurre soltanto la loro allowlist a ``USER.md`` lascerebbe comunque tre
-        strade per riscriverla tutta, quando la strada giusta e' una voce alla
-        volta. ``read_file`` resta: leggere non e' scrivere.
-        """
-        names = set(store.build_dream_tools(scope="project").tool_names)
-
-        assert names == {"memory", "read_file"}
-        # E il ramo personale non cambia di una riga: e' la meta' che questo
-        # piano non doveva toccare.
-        assert set(store.build_dream_tools().tool_names) == {
-            "memory", "read_file", "edit_file", "apply_patch", "write_file",
-        }
-
-    async def test_a_write_to_memory_md_is_rejected(self, store):
-        """Rifiutata, non ignorata — e con un messaggio che non suggerisce vie.
-
-        Un rifiuto che dicesse "prova con un altro tool" e' un vicolo con
-        l'uscita disegnata sopra: il modello la prende, spende il turno e il
-        cursore resta fermo. Questo dice che il fatto non ha un'altra casa.
-        """
-        tool = store.build_dream_tools(scope="project").get("memory")
-
-        out = await tool.execute(action="add", file="memory", text="- un fatto di progetto")
-
-        assert "Cannot write memory/MEMORY.md in this run" in out
-        assert not (store.workspace / "memory" / "MEMORY.md").exists()
-
-    async def test_a_write_to_user_md_passes(self, store):
-        """Il controllo positivo: il rifiuto deve essere selettivo, non totale.
-
-        Senza, un tool che rifiuta *tutto* passerebbe il test qui sopra e
-        renderebbe la corsia inutile senza che niente lo dica.
-        """
-        tool = store.build_dream_tools(scope="project").get("memory")
-
-        out = await tool.execute(action="add", file="user", text="- un fatto sulla persona")
-
-        assert "1 added" in out
-        assert "un fatto sulla persona" in (store.workspace / "USER.md").read_text()
-
-    async def test_the_personal_branch_still_writes_to_memory_md(self, store):
-        tool = store.build_dream_tools().get("memory")
-
-        out = await tool.execute(action="add", file="memory", text="- inventario")
-
-        assert "1 added" in out
-
-
-# ── la finestra di replay ────────────────────────────────────────────────────
-
-
-class TestTheReplayWindow:
-    """Perche' un run di progetto rilegge quel che ha gia' letto.
-
-    Misurato l'08/09/2026: su materiale ambiguo — quello in cui ogni fatto e'
-    vestito da progetto — quattro estrazioni identiche hanno dato sottoinsiemi
-    **diversi** (1, 2, 3 e 2 fatti su 4, intersezione vuota, unione completa),
-    mentre su materiale non ambiguo la stessa estrazione era stabile. Con un
-    cursore che avanza una volta sola, quella meta' persa e' persa per sempre.
-    """
-
-    pytestmark = pytest.mark.usefixtures("_configure_jenny_workspace")
-
-    def test_already_consumed_entries_return_to_the_prompt(self, store):
-        first = store.append_history("prima cosa di progetto", session_key=PROJECT)
-        store.set_last_dream_cursor(first)
-        store.append_history("seconda cosa di progetto", session_key=PROJECT)
-
-        result = store.build_dream_prompt()
-
-        assert result is not None
-        history = MemoryStore.dream_prompt_history(result.prompt)
-        assert "seconda cosa di progetto" in history
-        assert "prima cosa di progetto" in history, "la finestra non ha rimostrato niente"
-        assert "Already processed, shown again" in history
-
-    def test_an_already_consumed_entry_is_shown_again_whole(self, store):
-        """La finestra rimostra la voce intera, non i suoi primi 500 caratteri."""
-        lunga = "prima cosa di progetto " + "coda inventata " * 80 + "ultima parola"
-        first = store.append_history(lunga, session_key=PROJECT)
-        store.set_last_dream_cursor(first)
-        store.append_history("seconda cosa di progetto", session_key=PROJECT)
-
-        result = store.build_dream_prompt()
-
-        assert result is not None
-        assert lunga in MemoryStore.dream_prompt_history(result.prompt)
-
-    def test_the_cursor_advances_anyway(self, store):
-        """La differenza fra questo e un cursore che arretra.
-
-        Arretrare di N su un batch di N o meno vuol dire non avanzare mai —
-        livelock, e silenzioso. Qui la finestra e' contesto in piu' dentro un
-        batch che resta quello nuovo.
-        """
-        first = store.append_history("prima", session_key=PROJECT)
-        store.set_last_dream_cursor(first)
-        second = store.append_history("seconda", session_key=PROJECT)
-
-        result = store.build_dream_prompt()
-
-        assert result is not None
-        assert result.cursor == second
-
-    def test_a_tail_of_only_already_read_entries_starts_nothing(self, store):
-        """La finestra accompagna un batch nuovo, non ne inventa uno.
-
-        Senza questo, ogni giro di Dream troverebbe "qualcosa da fare" fintanto
-        che esiste una voce di progetto sul disco.
-        """
-        cursor = store.append_history("gia\' letta", session_key=PROJECT)
-        store.set_last_dream_cursor(cursor)
-
-        assert store.build_dream_prompt() is None
-
-    def test_the_window_does_not_touch_a_personal_batch(self, store):
-        cursor = store.append_history("vecchia personale", session_key=PERSONAL)
-        store.set_last_dream_cursor(cursor)
-        store.append_history("nuova personale", session_key=PERSONAL)
-
-        result = store.build_dream_prompt()
-
-        assert result is not None
-        history = MemoryStore.dream_prompt_history(result.prompt)
-        assert "vecchia personale" not in history
-        assert "Already processed" not in history

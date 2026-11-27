@@ -33,7 +33,11 @@ from jenny.providers.opencode import conversation_scope
 from jenny.security.workspace_access import WorkspaceScopeResolver
 from jenny.session.history_meta import COMPACTED_META
 from jenny.session.keys import is_project_session_key, project_name
-from jenny.session.manager import DIARY_HARVEST_METADATA_KEY, Session
+from jenny.session.manager import (
+    CLOSED_UNTIL_METADATA_KEY,
+    DIARY_HARVEST_METADATA_KEY,
+    Session,
+)
 from jenny.utils.helpers import (
     CHARS_PER_TOKEN,
     channel_delivery_aware_user_start,
@@ -1076,6 +1080,16 @@ class Consolidator:
                         if i < harvested and id(m) in kept
                     )
                 session.metadata[DIARY_HARVEST_METADATA_KEY] = harvested
+
+            # Il segno di Dream scorre allo stesso modo: dei tenuti, quanti
+            # erano già stati messi in ordine.
+            closed = session.metadata.get(CLOSED_UNTIL_METADATA_KEY)
+            if isinstance(closed, int) and not isinstance(closed, bool):
+                kept_ids = {id(m) for m in messages_to_keep}
+                session.metadata[CLOSED_UNTIL_METADATA_KEY] = sum(
+                    1 for i, m in enumerate(session.messages)
+                    if i < closed and id(m) in kept_ids
+                )
 
             session.messages = messages_to_keep
             session.last_consolidated = 0

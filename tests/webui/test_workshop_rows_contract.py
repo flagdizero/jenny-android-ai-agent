@@ -3,7 +3,7 @@
 La tavola mette etichetta e controllo **sulla stessa riga**, alta 44 px, con il
 comando di larghezza fissa. L'app li impilava: etichetta sopra, campo a tutta
 larghezza sotto. E' la differenza che si ripeteva piu' volte nei tre cassetti —
-«Parametri», «Ricerca web», i campi di Dream e del giardiniere.
+«Parametri», «Ricerca web».
 
 **E c'e' una trappola, che questo banco esiste soprattutto per tenere chiusa.**
 Le classi `.settings-field` / `.settings-label` / `.settings-input` non sono solo
@@ -45,9 +45,9 @@ def _body(name: str) -> str:
 # ── La riga a due colonne ────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("helper", ("_field", "_select", "_numberField"))
-def test_the_three_helpers_make_a_row_not_a_stack(helper: str) -> None:
-    """I tre che disegnano «etichetta + controllo» usano la riga, non la pila."""
+@pytest.mark.parametrize("helper", ("_field", "_select"))
+def test_the_helpers_make_a_row_not_a_stack(helper: str) -> None:
+    """I due che disegnano «etichetta + controllo» usano la riga, non la pila."""
     body = _body(helper)
     assert 'class="settings-row"' in body, (
         f"{helper} disegna ancora una pila: l'etichetta finirebbe sopra il campo"
@@ -451,33 +451,6 @@ def test_a_card_contains_instead_of_sending_elsewhere() -> None:
     )
 
 
-def test_the_caps_are_read_and_changed_elsewhere() -> None:
-    """«Quanto ricorda» è una domanda con una risposta da leggere."""
-    body = _body("_renderHowMuchItRemembers")
-    assert "_measureCap(" in body
-    assert "_numberField(" not in body, "i campi modificabili sono tornati in cassetto"
-    assert 'data-summary="caps"' in body, "manca il modo di cambiarli"
-    panel = _body("_openCaps")
-    assert panel.count("_numberField(") == 3, "i tre campi non sono nel pannello"
-
-
-def test_the_measure_says_how_much_remains_not_just_how_much_it_measures() -> None:
-    """«2.090 su 3.000» va letto e sottratto; «restano 910» è la risposta.
-
-    E sopra il tetto la frase cambia del tutto, perché cambia la conseguenza:
-    Dream smette di scrivere.
-    """
-    body = _body("_capState")
-    assert "_capState(" in _body("_measureCap")
-    assert "settings.memory.headroom" in body
-    assert "headroomOver" in body, "sopra il tetto non si dice cosa succede"
-
-    for language in ("it", "en"):
-        mem = locale(language)
-        mem = mem["settings"]["memory"]
-        assert "{left}" in mem["headroom"] and "{over}" in mem["headroomOver"]
-
-
 def test_a_brand_is_a_row_with_who_answers() -> None:
     """La pastiglia «risponde» la scheda non ce l'aveva: da qui si amministrano
     le marche, e sapere quale sta rispondendo è il contesto di ogni decisione."""
@@ -651,17 +624,6 @@ def test_the_drawers_no_longer_have_the_refresh_button() -> None:
     m = re.search(r"function drawer\(name\) \{(.*?)\n\}", header, re.S)
     assert m, "drawer() non trovata"
     assert "'refresh'" not in m.group(1), "l'icona «aggiorna» è tornata nei cassetti"
-
-
-def test_the_drawer_says_where_what_does_not_fit_lives() -> None:
-    """Un cassetto che si chiama «Cervello» sembra il posto dove cercare Dream:
-    è l'errore che il giro dei cassetti ha già fatto una volta."""
-    assert "workshop.link.dreamInMemory" in SETTINGS
-    assert ".settings-link {" in CSS
-
-    for language in ("it", "en"):
-        d = locale(language)
-        assert d["workshop"]["link"]["dreamInMemory"].strip()
 
 
 def test_a_periodic_job_is_a_row() -> None:

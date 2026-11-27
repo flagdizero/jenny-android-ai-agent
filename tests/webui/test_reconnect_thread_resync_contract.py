@@ -11,7 +11,7 @@ Misurato sul Titan 2 il 2026-08-17. Due comandi in due tempi di fila: la chat mo
 l'ack, di nuovo l'ack, l'esito del secondo (``... in 9.6s``) e
 **non** la risposta del primo run. L'API la serviva nell'ordine giusto — quindi
 niente perdita di dati — e dopo un riavvio dell'app il messaggio compariva. Lo
-paga chi risponde in due tempi (``cmd_dream``/``cmd_gardener``: ack sincrono, esito
+paga chi risponde in due tempi (``cmd_dream``: ack sincrono, esito
 da un task in background), perché fra i due passano secondi o minuti, cioè la
 finestra in cui lo schermo si spegne e il socket cade. In chat resta l'ack senza
 esito, che è indistinguibile da un comando piantato.

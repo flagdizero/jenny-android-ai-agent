@@ -26,7 +26,13 @@ from jenny.session.keys import (
     project_name,
     project_session_key,
 )
-from jenny.session.places import Place, main_place, notebook_place, place_of_path
+from jenny.session.places import (
+    Place,
+    main_place,
+    notebook_place,
+    place_of_path,
+    place_of_session,
+)
 from jenny.utils.errors import StatusError
 from jenny.utils.path import safe_expanduser
 from jenny.utils.wiki_paths import notebook_dir
@@ -244,6 +250,15 @@ class WorkspaceScopeResolver:
         """Lo scope della chat principale: la radice, e il posto principale."""
         return replace(self.default(), place=main_place(safe_expanduser(self.default_workspace)))
 
+    def _dream_place(self, session_key: str | None) -> Place | None:
+        from jenny.session.keys import DREAM_SESSION_PREFIX
+
+        if not (isinstance(session_key, str) and session_key.startswith(DREAM_SESSION_PREFIX)):
+            return None
+        place = place_of_session(
+            safe_expanduser(self.default_workspace), session_key, wikis_dir=self.projects_subdir)
+        return place if place is not None and place.exists else None
+
     def _placed(self, scope: WorkspaceScope) -> WorkspaceScope:
         """*scope* col posto a cui appartiene la sua cartella, se ne ha uno."""
         if scope.place is not None:
@@ -259,12 +274,21 @@ class WorkspaceScopeResolver:
         self,
         msg: Any,
         session_metadata: Any,
+        *,
+        session_key: str | None = None,
     ) -> WorkspaceScope:
+        """Lo scope del turno che *msg* apre.
+
+        *session_key* è la sessione in cui il turno gira davvero, quando non è
+        quella del messaggio: un turno interno (``process_direct``) entra con un
+        messaggio del canale interno e la sua chiave la sceglie chi lo lancia —
+        ed è lì che un passaggio di Dream porta il suo posto.
+        """
         return self.for_turn(
             channel=getattr(msg, "channel", None),
             message_metadata=getattr(msg, "metadata", None),
             session_metadata=session_metadata,
-            session_key=getattr(msg, "session_key", None),
+            session_key=session_key or getattr(msg, "session_key", None),
         )
 
     def for_turn(
@@ -284,6 +308,13 @@ class WorkspaceScopeResolver:
         diversa da quella che il suo nome dichiara. I metadati restano la strada
         per tutto il resto (uno scope scelto a mano, i test).
         """
+        # Un passaggio di Dream lavora su un posto, che sta nella sua chiave
+        # (``agent/dream.py``): senza, le sue note e le sue pagine non
+        # saprebbero dove andare, perché un turno interno non ha un posto.
+        dream_place = self._dream_place(session_key)
+        if dream_place is not None:
+            return (scope_for_notebook(dream_place) if dream_place.is_notebook
+                    else self.main())
         if channel != self.scoped_channel:
             # Telegram, una notifica, la mascotte, l'orologio: la conversazione
             # unica, quindi il posto principale. Un lavoro interno non ne ha uno.

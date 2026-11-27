@@ -1,16 +1,16 @@
 """Il composition root registra i lavori periodici che la config chiede.
 
-La proprietà è una sola, e vale per tutti e quattro i job condizionali (quelli
+La proprietà è una sola, e vale per ogni job condizionale (quelli
 delle estensioni sono registrati sempre: v. i loro test in fondo):
 **se la config lo accende, ``GatewayContainer.build()`` lo registra nel cron con
 l'orario configurato; se la spegne, non lo registra.**
 
 Perché serve un modulo a parte. Ogni pezzo è già provato in isolamento: la
 config sa costruire il proprio ``CronSchedule``, il ``CronDispatcher`` sa
-smistare un job *chiamato* "gardener". Nessuno provava la **giuntura**, cioè che
+smistare un job *chiamato* "reminders". Nessuno provava la **giuntura**, cioè che
 il composition root crei davvero quel job — e una giuntura non provata è una
-funzione che si può spedire morta. Misurato il 23/08 con una mutazione:
-``if gardener_cfg.enabled:`` -> ``if False:`` passava tutta la suite.
+funzione che si può spedire morta. Misurato il 23/08 con una mutazione: la
+condizione di un job messa a ``if False:`` passava tutta la suite.
 
 Questi test costruiscono il grafo **vero** (``build()``), non un finto: senza
 provider configurato ``build()`` prende la strada dell'onboarding — nessun
@@ -65,20 +65,6 @@ def _jobs(config: Config) -> dict[str, CronJob]:
 # una sola — e perché un job condizionale aggiunto senza toccarlo non risulterebbe
 # coperto, che è esattamente il difetto che questo modulo chiude.
 _CONDITIONAL_JOBS = [
-    pytest.param(
-        "dream",
-        lambda c, on: setattr(c.agents.defaults.dream, "enabled", on),
-        lambda c: setattr(c.agents.defaults.dream, "interval_h", 3),
-        3 * _HOUR_MS,
-        id="dream",
-    ),
-    pytest.param(
-        "gardener",
-        lambda c, on: setattr(c.agents.defaults.gardener, "enabled", on),
-        lambda c: setattr(c.agents.defaults.gardener, "interval_min", 17),
-        17 * _MINUTE_MS,
-        id="gardener",
-    ),
     # L'orologio dei quaderni non ha un intervallo configurabile: un giro ogni
     # quarto d'ora, che e' anche il passo minimo di una micro app. Lo accende la wiki.
     pytest.param(
@@ -104,8 +90,8 @@ def test_an_enabled_job_is_registered_with_its_configured_schedule(
 ) -> None:
     """L'orario è quello *della config*, non un default riasserito.
 
-    Il numero è deliberatamente strambo (17 minuti, 9 ore): con il default,
-    un ``build_schedule()`` cablato a mano nel container passerebbe comunque.
+    Il numero è deliberatamente strambo (7 ore): con il default, un orario
+    cablato a mano nel container passerebbe comunque.
     """
     config = Config()
     toggle(config, True)
