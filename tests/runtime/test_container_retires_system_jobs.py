@@ -153,3 +153,25 @@ def test_retiring_before_start_saves_the_store(workspace: Path) -> None:
 
     saved = {j["id"] for j in saved_jobs(path)}
     assert "atlas" not in saved and "a1b2c3" in saved
+
+
+def test_retiring_an_old_timed_worker_arms_the_one_time_notice(workspace: Path) -> None:
+    """Chi aveva Dream a orario viene da prima: gli si dice cosa è cambiato
+    (``runtime/changed_notice.py``). Un'installazione nuova non ha il segno."""
+    from jenny.runtime.changed_notice import META_KEY
+
+    container = GatewayContainer(Config())
+    container.build()
+    assert container.cron.meta(META_KEY) is None
+
+    CronService(workspace).register_system_job(
+        CronJob(
+            id="dream", name="dream",
+            schedule=CronSchedule(kind="every", every_ms=2 * _HOUR_MS),
+            payload=CronPayload(kind="system_event"),
+        )
+    )
+    container = GatewayContainer(Config())
+    container.build()
+
+    assert container.cron.meta(META_KEY) == '{"told": []}'

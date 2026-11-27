@@ -82,6 +82,13 @@ MAX_PASSES_PER_DAY = 12
 # Il tetto di quel che Jenny ha in mano su di te, quando la config non lo dice.
 USER_IN_HAND_CHARS = 4000
 
+# Quanti passaggi automatici in un'ora, su tutti i posti insieme, e mai due
+# nello stesso momento. Il primo avvio su un telefono con sedici quaderni trova
+# sedici arretrati: senza questo partirebbero tutti al primo giro, sedici
+# conversazioni col modello in parallelo che nessuno ha chiesto. Così ogni posto
+# smaltisce il suo quando tocca a lui, in qualche ora.
+MAX_PASSES_PER_HOUR = 4
+
 # Dopo quanti fallimenti di fila lo si dice all'utente, una volta.
 FAILURES_ARE_NOTABLE = 3
 
@@ -120,6 +127,9 @@ _SHELVED_NAMED = 4
 # I posti con un passaggio in corso, per id. Un insieme e non un lock: chi
 # arriva secondo non si mette in coda, torna indietro.
 _IN_FLIGHT: set[str] = set()
+
+# Quando sono partiti gli ultimi passaggi automatici (``time.monotonic``).
+_RECENT_PASSES: list[float] = []
 
 # Fallimenti di fila per posto. In memoria: un riavvio riparte da zero, e va
 # bene — serve a dire «non ci riesco» dopo tre tentativi, non a tenere un conto.
@@ -837,6 +847,13 @@ async def run_dream(
                 return Outcome("held", held)
             if _passes_today(agent, place, count=False) >= _settings()[1]:
                 return Outcome("held", "today's passes for this place are used up")
+            if len(_IN_FLIGHT) > 1:
+                return Outcome("held", "another place is being put in order")
+            now = time.monotonic()
+            _RECENT_PASSES[:] = [t for t in _RECENT_PASSES if now - t < 3600]
+            if len(_RECENT_PASSES) >= MAX_PASSES_PER_HOUR:
+                return Outcome("held", "this hour's passes are used up")
+            _RECENT_PASSES.append(now)
         outcome = await _pass(agent, material, manual=manual)
         if outcome.status == "failed":
             failures = _FAILURES[place.id] = _FAILURES.get(place.id, 0) + 1

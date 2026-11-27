@@ -57,6 +57,7 @@ def workspace(tmp_path: Path) -> Iterator[Path]:
     finally:
         dream._IN_FLIGHT.clear()
         dream._FAILURES.clear()
+        dream._RECENT_PASSES.clear()
         paths_mod.set_workspace_dir(str(previous) if previous else "")
 
 
@@ -320,6 +321,32 @@ async def test_the_daily_cap_holds_a_place_that_keeps_restarting(
     assert outcome.status == "held" and len(requests) == 1
     # Chiesto a mano non conta sul tetto.
     assert (await dream.run_dream(loop, place, manual=True)).status == "done"
+
+
+async def test_a_backlog_is_worked_off_a_few_places_an_hour_and_one_at_a_time(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Il primo avvio su un telefono con molti quaderni trova un arretrato in
+    ognuno: senza un tetto partirebbero tutti al primo giro. Il passaggio
+    chiesto a mano non conta e non aspetta."""
+    monkeypatch.setattr(dream, "MAX_PASSES_PER_HOUR", 2)
+    loop, requests = _loop(workspace)
+    names = ["piante", "orto", "casa", "auto"]
+    for name in names:
+        (workspace / "wikis" / name / "wiki").mkdir(parents=True, exist_ok=True)
+        _talk(loop, f"project:{name}", ("user", SAID))
+
+    outcomes = [(await dream.run_dream(loop, notebook_place(workspace, name))).status
+                for name in names]
+
+    assert outcomes == ["done", "done", "held", "held"] and len(requests) == 2
+    assert (await dream.run_dream(loop, notebook_place(workspace, "casa"), manual=True)
+            ).status == "done"
+    # Mentre un posto è in lavorazione, un altro aspetta il suo turno.
+    dream._RECENT_PASSES.clear()
+    dream._IN_FLIGHT.add("nb:orto")
+    held = await dream.run_dream(loop, notebook_place(workspace, "auto"))
+    assert (held.status, held.detail) == ("held", "another place is being put in order")
 
 
 async def test_three_failures_in_a_row_are_told_once(workspace: Path) -> None:

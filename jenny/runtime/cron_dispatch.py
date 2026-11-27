@@ -192,6 +192,9 @@ class CronDispatcher:
         # I ``reminders.json`` della 2.0.0 si portano nello scheduler al primo
         # giro dell'orologio di ogni avvio: v. ``jenny/board/legacy_reminders.py``.
         self._legacy_reminders_checked = False
+        # Chi viene da prima di «una sola Jenny» lo viene a sapere al primo job
+        # con un agente: v. ``jenny/runtime/changed_notice.py``.
+        self._changed_notice_checked = False
 
     async def dispatch(self, job: "CronJob") -> str | None:
         """Execute a cron job through the agent.
@@ -240,6 +243,9 @@ class CronDispatcher:
         if not self._heartbeat_retirement_checked:
             self._heartbeat_retirement_checked = True
             await self._announce_retired_heartbeat(agent)
+        if not self._changed_notice_checked:
+            self._changed_notice_checked = True
+            await self._announce_what_changed(agent)
 
         # Per id e solo sui ``system_event``, mai per nome: il nome di un job
         # dell'utente lo sceglie lui (o il modello), e un promemoria chiamato
@@ -279,6 +285,20 @@ class CronDispatcher:
             await announce_retired_heartbeat(agent, workspace)
         except Exception:
             logger.exception("heartbeat: retirement notice failed, retried at the next start")
+
+    async def _announce_what_changed(self, agent: "CronCapableAgent") -> None:
+        """L'avviso una tantum sul passaggio a «una sola Jenny». Non ferma il job."""
+        from pathlib import Path
+
+        from jenny.runtime.changed_notice import announce_what_changed
+
+        workspace = getattr(self._config, "workspace_path", None)
+        if not isinstance(workspace, Path):
+            return
+        try:
+            await announce_what_changed(agent, workspace, self._cron)
+        except Exception:
+            logger.exception("one-jenny: change notice failed, retried at the next start")
 
     async def _run_reminders(self, agent: "CronCapableAgent") -> str | None:
         """L'orologio dei quaderni: le attese delle bacheche, e gli eventi delle app.

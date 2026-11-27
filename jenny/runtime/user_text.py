@@ -141,6 +141,25 @@ _TEXT: dict[str, dict[str, str]] = {
             "`/gardener` is gone: Jenny now puts a place in order by herself when the "
             "conversation goes quiet. `/dream` does it now."
         ),
+        "changed.notice": (
+            "Since this update I keep your things in a simpler way.\n\n"
+            "- What you tell me I write down at once, where it belongs, and I say where.\n"
+            "- I no longer work in the background at fixed hours. I put a place in order "
+            "when its conversation goes quiet, I tell you there, and you can go back to "
+            "before.\n"
+            "- The envelope of proposals on the board is gone: a page you want on the "
+            "board gets its card at once.\n"
+            "- My old notes are now pages: you find them in the memory room."
+        ),
+        "changed.envelope_one": (
+            "The envelope of proposals is gone from this board, and one was left in "
+            "it{subjects}. If you still want it, tell me here and I will do it."
+        ),
+        "changed.envelope_many": (
+            "The envelope of proposals is gone from this board, and {count} were left in "
+            "it{subjects}. If you still want one, tell me here and I will do it."
+        ),
+        "changed.envelope_more": " and {count} more",
         "dream.did": "I put this place in order: {what}.",
         "dream.pages_one": "1 page updated ({pages})",
         "dream.pages_many": "{count} pages updated ({pages})",
@@ -408,6 +427,24 @@ _TEXT: dict[str, dict[str, str]] = {
             "`/gardener` non c'è più: ora Jenny mette in ordine un posto da sola quando la "
             "conversazione tace. `/dream` lo fa adesso."
         ),
+        "changed.notice": (
+            "Da questo aggiornamento tengo le tue cose in un modo più semplice.\n\n"
+            "- Quello che mi dici lo scrivo subito, dove va, e ti dico dove.\n"
+            "- Non lavoro più in sottofondo a orari fissi. Metto in ordine un posto quando "
+            "la sua conversazione tace, te lo dico lì, e puoi tornare a prima.\n"
+            "- Sulla bacheca la busta delle proposte non c'è più: una pagina che vuoi "
+            "sulla bacheca ha la sua scheda subito.\n"
+            "- I miei appunti di prima ora sono pagine: li trovi nella stanza della memoria."
+        ),
+        "changed.envelope_one": (
+            "Su questa bacheca la busta delle proposte non c'è più, e dentro ne era "
+            "rimasta una{subjects}. Se la vuoi ancora, dimmelo qui e la faccio."
+        ),
+        "changed.envelope_many": (
+            "Su questa bacheca la busta delle proposte non c'è più, e dentro ne erano "
+            "rimaste {count}{subjects}. Se ne vuoi ancora una, dimmelo qui e la faccio."
+        ),
+        "changed.envelope_more": " e altre {count}",
         "dream.did": "Ho messo in ordine qui: {what}.",
         "dream.pages_one": "1 pagina aggiornata ({pages})",
         "dream.pages_many": "{count} pagine aggiornate ({pages})",

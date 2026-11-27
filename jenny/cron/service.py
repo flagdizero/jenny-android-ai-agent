@@ -64,6 +64,68 @@ def _load_session_key(raw: Any) -> str | None:
     return normalize_user_session_key(raw)
 
 
+# Le chiavi che questa versione legge da una riga, per livello. Ogni altra chiave
+# è di qualcun altro — una versione più nuova, un ramo con una funzione in più — e
+# si riporta com'è a ogni salvataggio (``CronJob.unknown``). L'elenco dei noti
+# serve perché «assente nell'uscita» non basta a dire «sconosciuta»: un campo
+# noto che l'utente ha svuotato (il ``why`` tolto a un promemoria) è assente
+# apposta, e riportarlo dalla riga di prima lo farebbe tornare. **Chi aggiunge un
+# campo a** ``_parse_job``/``_job_to_dict`` **lo aggiunge anche qui.**
+_KNOWN_KEYS: dict[str, frozenset[str]] = {
+    "": frozenset({"id", "name", "enabled", "schedule", "payload", "state", "createdAtMs",
+                   "updatedAtMs", "deleteAfterRun", "pausedAtMs"}),
+    "schedule": frozenset({"kind", "atMs", "everyMs", "expr", "tz", "precision", "untilMs",
+                           "lat", "lng", "radiusM", "zoneName"}),
+    "payload": frozenset({"kind", "mode", "message", "sessionKey", "originChannel",
+                          "originChatId", "originMetadata", "board", "why", "condition",
+                          "autonomous"}),
+    "state": frozenset({"nextRunAtMs", "lastRunAtMs", "lastStatus", "lastError",
+                        "consecutiveCouldNotCheck", "couldNotCheckSinceMs",
+                        "couldNotCheckEscalatedAtMs", "couldNotCheckEscalated",
+                        "pendingSinceMs", "conditionNotified", "zoneInside",
+                        "zoneEnteredAtMs", "zoneFix", "runHistory"}),
+    "board": frozenset({"notebook", "card", "section"}),
+}
+
+
+def _unknown_fields(raw: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """I campi di *raw* che questa versione non legge, per livello (v. ``_KNOWN_KEYS``)."""
+    payload = raw.get("payload")
+    if not isinstance(payload, dict):
+        payload = {}
+    levels: dict[str, Any] = {
+        "": raw, "schedule": raw.get("schedule"), "payload": payload,
+        "state": raw.get("state"), "board": payload.get("board"),
+    }
+    found: dict[str, dict[str, Any]] = {}
+    for level, source in levels.items():
+        if not isinstance(source, dict):
+            continue
+        extra = {k: v for k, v in source.items() if k not in _KNOWN_KEYS[level]}
+        if extra:
+            found[level] = extra
+    return found
+
+
+def _with_unknown_fields(row: dict[str, Any], unknown: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """*row* con i campi sconosciuti rimessi dov'erano. Un campo noto non si tocca."""
+    if not unknown:
+        return row
+    targets: dict[str, Any] = {
+        "": row, "schedule": row.get("schedule"), "payload": row.get("payload"),
+        "state": row.get("state"), "board": (row.get("payload") or {}).get("board"),
+    }
+    for level, extra in unknown.items():
+        target = targets.get(level)
+        # Il legame col quaderno è sparito (il promemoria è stato staccato): i
+        # suoi campi in più non hanno più dove stare, e non lo ricreano.
+        if not isinstance(target, dict):
+            continue
+        for key, value in extra.items():
+            target.setdefault(key, value)
+    return row
+
+
 def _load_board_link(raw: Any) -> dict[str, str] | None:
     """Il legame di un cron del quaderno, o ``None``: tre stringhe, o niente."""
     if not isinstance(raw, dict):
@@ -637,6 +699,7 @@ class CronService:
             updated_at_ms=j.get("updatedAtMs", 0),
             delete_after_run=j.get("deleteAfterRun", False),
             paused_at_ms=j.get("pausedAtMs"),
+            unknown=_unknown_fields(j),
         )
 
     def _load_store(self) -> CronStore:
@@ -674,6 +737,13 @@ class CronService:
         cron_store.save_rows(self._db, [self._job_to_dict(j) for j in self._store.jobs],
                              removed=self._saved_ids - current, meta=meta)
         self._saved_ids = current
+
+    def meta(self, key: str) -> str | None:
+        """Un segno tenuto accanto ai job (``cron_meta``), o ``None``."""
+        return cron_store.read_meta(self._db, key)
+
+    def set_meta(self, key: str, value: str) -> None:
+        cron_store.save_rows(self._db, [], meta={key: value})
 
     def follow_timezone(self, tz_name: str | None) -> int:
         """Porta le ore dei job nel fuso *tz_name*; torna quanti ne ha spostati.
@@ -717,7 +787,12 @@ class CronService:
 
     @staticmethod
     def _job_to_dict(j: CronJob) -> dict[str, Any]:
-        """Un job come riga dello store (lo legge ``_parse_job``)."""
+        """Un job come riga dello store (lo legge ``_parse_job``), con i campi che
+        questa versione non conosce rimessi com'erano (``CronJob.unknown``)."""
+        return _with_unknown_fields(CronService._known_row(j), j.unknown)
+
+    @staticmethod
+    def _known_row(j: CronJob) -> dict[str, Any]:
         return {
             "id": j.id,
             "name": j.name,
@@ -751,7 +826,7 @@ class CronService:
                 "originMetadata": j.payload.origin_metadata,
                 # Solo per i cron del quaderno: uno store senza quaderni
                 # resta identico a prima, byte per byte.
-                **({"board": j.payload.board} if j.payload.board else {}),
+                **({"board": dict(j.payload.board)} if j.payload.board else {}),
                 **({"why": j.payload.why} if j.payload.why else {}),
                 **({"condition": j.payload.condition} if j.payload.condition else {}),
                 **({"autonomous": True} if j.payload.autonomous else {}),
@@ -1472,6 +1547,8 @@ class CronService:
         )
         if schedule is not None:
             job.schedule = schedule
+            # I campi in più della pianificazione descrivevano quella di prima.
+            job.unknown.pop("schedule", None)
             job.delete_after_run = job.delete_after_run or schedule.kind == "at"
             # Un cerchio nuovo (o un'ora al posto di un cerchio): dove si era
             # non vale più, e un arrivo in sospeso non è di questo posto.

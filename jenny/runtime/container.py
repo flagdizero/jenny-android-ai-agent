@@ -299,12 +299,16 @@ class GatewayContainer:
         """
         from jenny import extensions
         from jenny.cron.purposes import SYSTEM_JOB_PURPOSES
+        from jenny.runtime import changed_notice
 
         known = set(SYSTEM_JOB_PURPOSES) | set(extensions.system_jobs())
         for job in self.cron.list_jobs(include_disabled=True):
             if job.payload.kind == "system_event" and job.id not in known:
                 if self.cron.retire_system_job(job.id):
                     logger.info("Cron: retired system job '{}' (nothing runs it here)", job.id)
+                    # Il Dream a orario e il giardiniere: chi li aveva viene da
+                    # prima, e gli si dice cosa è cambiato (``changed_notice``).
+                    changed_notice.note_retired(self.cron, job.id)
 
     async def _take_snapshot(self, trigger: str) -> bool:
         """Checkpoint del workspace con l'etichetta *trigger*.
