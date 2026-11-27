@@ -668,6 +668,33 @@ def resolve_inside(root: Path, raw: str) -> Path | None:
     return None
 
 
+def files_of_folder(root: Path, raw: str, *, limit: int) -> tuple[list[Path], int] | None:
+    """I file di testo della cartella *raw* del quaderno, i più recenti prima.
+
+    ``None`` se *raw* non è una cartella dentro il quaderno. Torna i primi
+    *limit* e quanti erano in tutto. Chiedere «le pagine» passando ``wiki/`` è
+    la cosa più naturale da fare, e fino al 27/11/2026 era un errore: il primo
+    di una catena di quattro chiamate per leggere una riga (banco).
+    """
+    rel = _safe_pattern(raw)
+    if rel is None:
+        return None
+    base = root.resolve()
+    for candidate in (root / rel, root / "wiki" / rel):
+        try:
+            folder = candidate.resolve()
+            if not (is_path_within(folder, base) and folder.is_dir()):
+                continue
+            found = [p for p in folder.rglob("*")
+                     if p.is_file() and p.suffix.lower() in _TEXT_SUFFIXES and _shown(p)
+                     and not any(part.startswith(".") for part in p.relative_to(folder).parts)]
+            found.sort(key=lambda p: (-p.stat().st_mtime, p.as_posix()))
+            return found[:limit], len(found)
+        except OSError:
+            continue
+    return None
+
+
 def _extract(text: str, mode: str, lines: int) -> tuple[str, int | None]:
     if mode == "frontmatter":
         match = FRONTMATTER_RE.match(text)
@@ -713,10 +740,23 @@ def read_many(root: Path, paths: Sequence[str], *, mode: str, lines: int,
     notes: list[str] = []
     for raw in paths:
         resolved = resolve_inside(root, raw)
-        if resolved is None:
+        if resolved is not None:
+            if all(resolved != p for _, p in seen):
+                seen.append((_rel(root, resolved), resolved))
+            continue
+        folder = files_of_folder(root, raw, limit=max(0, MAX_READ_PATHS - len(seen)))
+        if folder is None:
             notes.append(f"{_short(raw)}: not a file inside this notebook")
-        elif all(resolved != p for _, p in seen):
-            seen.append((_rel(root, resolved), resolved))
+            continue
+        files, total = folder
+        if not total:
+            notes.append(f"{_short(raw)}: a folder with no pages in it")
+        elif total > len(files):
+            notes.append(f"{_short(raw)}: a folder of {total} files, the {len(files)} most "
+                         "recent read")
+        for path in files:
+            if all(path != p for _, p in seen):
+                seen.append((_rel(root, path), path))
     # Un carattere pesa al più 4 byte: oltre questo il file non entrerebbe comunque.
     max_bytes = max(total_chars, max_chars or 0) * 4 + 4096
     bodies: list[tuple[str, Path, str, int | None, str]] = []

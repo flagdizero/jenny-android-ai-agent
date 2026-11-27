@@ -121,7 +121,8 @@ def _schema(edit: bool) -> dict[str, Any]:
         paths=ArraySchema(
             StringSchema("A path inside the notebook."),
             description="map: the folders to search (default wiki/ and raw/). read_many: the "
-                        "files, relative to the notebook (or to wiki/).",
+                        "files, relative to the notebook (or to wiki/); a folder reads its "
+                        "most recent pages.",
             max_items=ops.MAX_READ_PATHS),
         mode=StringSchema("read_many: frontmatter, head (the first `lines`) or full "
                           "(default).", enum=["frontmatter", "head", "full"]),

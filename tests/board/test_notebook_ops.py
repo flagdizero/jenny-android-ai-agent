@@ -302,3 +302,47 @@ def test_quoted_page_text_counts_as_read(broken: Path, monkeypatch) -> None:
     ops.check_notebook(broken)
     assert "acero.md" in shown  # il link morto è citato: testo della pagina
     assert {"board.json", "acero.json"} <= set(shown)
+
+
+def test_read_many_of_a_folder_reads_its_pages_newest_first(tmp_path: Path) -> None:
+    """«Leggimi le pagine» passando ``wiki/`` era un errore, il primo di una
+    catena di quattro chiamate per trovare una riga (banco del 27/11/2026)."""
+    import os
+
+    root = tmp_path / "q"
+    _write(root / "wiki" / "vecchia.md", "# Vecchia\n")
+    _write(root / "wiki" / "nuova.md", "# Nuova\n")
+    _write(root / "wiki" / "sotto" / "figlia.md", "# Figlia\n")
+    _write(root / "wiki" / ".bozze" / "nascosta.md", "# Nascosta\n")
+    _write(root / "wiki" / "foto.png", "x")
+    os.utime(root / "wiki" / "vecchia.md", (1_000, 1_000))
+    os.utime(root / "wiki" / "sotto" / "figlia.md", (2_000, 2_000))
+    os.utime(root / "wiki" / "nuova.md", (3_000, 3_000))
+
+    res = ops.read_many(root, ["wiki/"], mode="head", lines=1, max_chars=None, total_chars=4000)
+
+    assert [p.name for p, _ in res.read] == ["nuova.md", "figlia.md", "vecchia.md"]
+    assert "not a file inside this notebook" not in res.text
+
+
+def test_read_many_of_an_empty_folder_says_so(tmp_path: Path) -> None:
+    root = tmp_path / "q"
+    (root / "wiki").mkdir(parents=True)
+
+    res = ops.read_many(root, ["wiki/"], mode="full", lines=20, max_chars=None, total_chars=4000)
+
+    assert "wiki/: a folder with no pages in it" in res.text
+    assert res.read == []
+
+
+def test_read_many_of_a_big_folder_reads_the_most_recent_and_counts_the_rest(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "q"
+    for n in range(ops.MAX_READ_PATHS + 5):
+        _write(root / "wiki" / f"p{n:02d}.md", f"# P{n}\n")
+
+    res = ops.read_many(root, ["wiki"], mode="head", lines=1, max_chars=None, total_chars=14000)
+
+    assert len(res.read) == ops.MAX_READ_PATHS
+    assert f"a folder of {ops.MAX_READ_PATHS + 5} files, the {ops.MAX_READ_PATHS} most recent" in res.text
