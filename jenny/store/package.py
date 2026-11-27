@@ -40,7 +40,13 @@ def known_kinds() -> tuple[str, ...]:
     """
     import importlib.util
 
-    if importlib.util.find_spec("jenny.flow") is None:
+    # Il modulo, non la cartella: dopo un cambio di ramo resta spesso un
+    # ``jenny/flow/__pycache__`` che Python prende per un pacchetto vuoto.
+    try:
+        has_flows = importlib.util.find_spec("jenny.flow.driver") is not None
+    except ModuleNotFoundError:
+        has_flows = False
+    if not has_flows:
         return tuple(k for k in KINDS if k != "flow")
     return KINDS
 

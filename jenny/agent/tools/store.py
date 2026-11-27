@@ -20,9 +20,8 @@ from jenny.agent.tools.schema import StringSchema, tool_parameters_schema
 
 SCHEME = "jenny://store/"
 _HOWTO = (
-    "To show a piece to the user, copy its chatLink exactly, alone on its own line: the chat "
-    "turns it into a card with Install and Look. Only the user installs: never say a piece is "
-    "installed because you suggested it."
+    "To show a piece, copy its chatLink alone on its own line: it becomes a card with Install. "
+    "Only the user installs."
 )
 
 
@@ -45,10 +44,8 @@ class StoreTool(Tool):
 
     name = "store"
     description = (
-        "The shop of ready pieces for Jenny: apps (they open), skills (you learn them) and "
-        "flows (a notebook that goes through phases). Search it when the user wants to do "
-        "something a ready piece already does, and suggest that piece instead of building "
-        "one. " + _HOWTO
+        "The shop of ready apps, skills and flows. When the user wants something a ready piece "
+        "already does, suggest it instead of building one. " + _HOWTO
     )
 
     @classmethod

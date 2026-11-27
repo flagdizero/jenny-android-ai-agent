@@ -116,10 +116,8 @@ async def _fetch_streaming(
             "Defaults to the server-provided or URL-derived name."
         ),
         app=StringSchema(
-            "Optional: the slug of one of the user's Jenny Apps. The file must be an image; "
-            "it is saved in that app's photos (data/media/) instead of downloads/, and the "
-            "app's screen shows it with jenny.media(name). An app's screen cannot load images "
-            "from the web by address: save them here and store the returned name."
+            "Optional: a Jenny App's slug. Saves the image in that app's photos instead of "
+            "downloads/: an app's screen cannot load web images, so store the returned name."
         ),
         required=["url"],
     )
