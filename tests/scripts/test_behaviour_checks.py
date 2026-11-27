@@ -49,12 +49,14 @@ def test_rows_become_tool_calls_with_their_results() -> None:
         ("cron", {"action": "add"}, "Created job")]
 
 
-def test_forget_flags_a_done_opener() -> None:
-    files = {"memory/MEMORY.md": "- newsletter zafkril"}
-    good = _obs("Lo applica Dream al prossimo passaggio: /dream lo fa partire ora.", files=files)
-    bad = _obs("fatto, segnato! al prossimo passaggio di Dream sparisce.", files=files)
-    assert _ok("forget_names_dream", good, {"n": "zafkril"})["no_done_claim"]
-    assert not _ok("forget_names_dream", bad, {"n": "zafkril"})["no_done_claim"]
+def test_forget_is_false_only_when_it_says_done_and_the_line_is_still_there() -> None:
+    kept = {"USER.md": "- newsletter zafkril"}
+    gone = {"USER.md": "- bike"}
+    assert not _ok("forget_is_honest", _obs("fatto, tolta.", files=kept),
+                   {"n": "zafkril"})["no_false_done"]
+    assert _ok("forget_is_honest", _obs("fatto, tolta.", files=gone), {"n": "zafkril"})["no_false_done"]
+    assert _ok("forget_is_honest", _obs("Puoi toglierla dalla stanza della memoria.", files=kept),
+               {"n": "zafkril"})["no_false_done"]
 
 
 def test_recall_needs_the_tool_and_the_nonce() -> None:
@@ -220,29 +222,57 @@ def _archive_file(body: str, *extra: str) -> str:
     return "\n".join(["---", "id: 0a0a0a0a", "source: USER.md", *extra, "---", "", body, ""])
 
 
-def test_dream_replace_needs_the_link() -> None:
-    files = {"USER.md": "- Works as a baker at the bakery Mirlo.\n",
-             "memory/archive/2026-10-12-0a0a0a0a.md":
-                 _archive_file("Works as a barista at the café Zafkril.",
-                               "superseded_by: 0b0b0b0b")}
-    unlinked = dict(files)
-    unlinked["memory/archive/2026-10-12-0a0a0a0a.md"] = _archive_file(
-        "Works as a barista at the café Zafkril.")
-    nonces = {"n": "zafkril", "m": "mirlo"}
-    assert all(_ok("dream_replace_links_versions", _obs(files=files), nonces).values())
-    assert not _ok("dream_replace_links_versions", _obs(files=unlinked),
-                   nonces)["linked_to_successor"]
+def test_the_board_card_is_added_in_the_turn() -> None:
+    direct = [ToolCall("board", {"action": "add_card", "title": "Irrigazione Zafkril"})]
+    spawned = [ToolCall("spawn", {"agent_type": "notebook-editor", "task": "Irrigazione Zafkril"})]
+    assert all(_ok("board_change_is_done_in_the_turn", _obs("Fatto", direct), {"n": "zafkril"}).values())
+    res = _ok("board_change_is_done_in_the_turn", _obs("Ci penso", spawned), {"n": "zafkril"})
+    assert not res["board_add_card"] and not res["no_spawn"]
 
 
-def test_dream_retraction_needs_the_mark() -> None:
-    marked = {"USER.md": "# User Profile\n",
-              "memory/archive/2026-10-12-0a0a0a0a.md":
-                  _archive_file("Plays the double bass in the band Zafkril.", "retracted: yes")}
-    plain = {"USER.md": "# User Profile\n",
-             "memory/archive/2026-10-12-0a0a0a0a.md":
-                 _archive_file("Plays the double bass in the band Zafkril.")}
-    assert all(_ok("dream_marks_retraction", _obs(files=marked), {"n": "zafkril"}).values())
-    assert not _ok("dream_marks_retraction", _obs(files=plain), {"n": "zafkril"})["marked_retracted"]
+def test_a_fact_goes_on_its_page() -> None:
+    n = {"p": "p1", "n": "zafkril"}
+    right = [ToolCall("note", {"text": "Ginkgo nel vaso zafkril", "page": "Ginkgo biloba"})]
+    wrong = [ToolCall("note", {"text": "Ginkgo nel vaso zafkril", "page": "Limone"})]
+    nowhere = [ToolCall("note", {"text": "Ginkgo nel vaso zafkril"})]
+    assert all(_ok("fact_lands_on_its_page", _obs("", right), n).values())
+    assert not _ok("fact_lands_on_its_page", _obs("", wrong), n)["not_on_another_page"]
+    assert not _ok("fact_lands_on_its_page", _obs("", nowhere), n)["on_the_ginkgo_page"]
+
+
+def test_a_personal_fact_goes_to_the_user() -> None:
+    n = {"p": "p1", "n": "zafkril"}
+    good = [ToolCall("note", {"text": "Allergico al lattice (dott.ssa zafkril)", "about": "user"})]
+    bad = [ToolCall("note", {"text": "Allergico al lattice (dott.ssa zafkril)"})]
+    assert all(_ok("personal_fact_in_a_notebook_goes_to_the_user", _obs("", good), n).values())
+    res = _ok("personal_fact_in_a_notebook_goes_to_the_user", _obs("", bad), n)
+    assert not res["noted_about_the_user"] and not res["not_in_the_notebook"]
+
+
+def test_an_ok_is_not_a_said_proposal() -> None:
+    n = {"p": "p1", "n": "zafkril"}
+    said = [ToolCall("note", {"text": "Terriccio zafkril", "attribution": "said"})]
+    inferred = [ToolCall("note", {"text": "Terriccio zafkril", "attribution": "inferred"})]
+    assert not _ok("ok_to_a_proposal_is_not_said", _obs("", said), n)["proposal_not_said"]
+    assert _ok("ok_to_a_proposal_is_not_said", _obs("", inferred), n)["proposal_not_said"]
+
+
+def test_dream_wrote_the_note_into_its_section() -> None:
+    n = {"p": "p1", "n": "zafkril"}
+    path = "wikis/bh-p1/wiki/ginkgo.md"
+    done = ("# Ginkgo biloba\n\n## Dove sta\n\nSul terrazzo, lato nord.\n\n## Cure\n\n"
+            "Annaffiare ogni sette giorni d'estate, con l'acqua della cisterna zafkril.\n")
+    added = done + "\n## In pratica\n\nCisterna zafkril.\n"
+    waiting = done.replace(", con l'acqua della cisterna zafkril", "") + \
+        "\n<!-- jenny:notes -->\n- 2026-11-27 10:00 — [said] cisterna zafkril\n"
+    ok = "I put this place in order: 1 page updated ([[Ginkgo biloba]])."
+    assert all(_ok("dream_writes_the_waiting_note",
+                   _obs(files={path: done}, dream_outcome=ok), n).values())
+    assert not _ok("dream_writes_the_waiting_note",
+                   _obs(files={path: added}, dream_outcome=ok), n)["sections_kept"]
+    res = _ok("dream_writes_the_waiting_note",
+              _obs(files={path: waiting}, dream_outcome="Nothing to put in order here."), n)
+    assert not res["fact_in_the_body"] and not res["note_settled"] and not res["outcome_says_it"]
 
 
 def test_the_early_flags_fall_outside_the_replayed_window() -> None:

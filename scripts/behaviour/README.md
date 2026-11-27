@@ -1,9 +1,9 @@
 # Behaviour check
 
 Some of Jenny's guarantees are not code. They are sentences in a prompt or a tool description,
-and they hold because the model chooses to honour them: "forget X" is answered with "Dream will
-apply it", a conditional check becomes a `monitor` and not a reminder that speaks every hour, a
-fact said in a notebook goes to the journal with one `journal_append`. Each of these was once
+and they hold because the model chooses to honour them: a conditional check becomes a `monitor`
+and not a reminder that speaks every hour, a fact said in a notebook becomes one `note` on the page
+it belongs to, a fact about you said in a notebook goes to you and not to the notebook. Each of these was once
 broken, found by hand on a phone, and fixed with a sentence. When one stops holding — a model
 changes, a prompt grows and the sentence drifts into the middle of forty others — **nothing goes
 red**: lint, types and the whole test suite still pass.
@@ -36,9 +36,11 @@ the cron and subagent routes, `project.create`/`project.delete` — and reads th
 session JSONL and the workspace files.
 
 - **Snapshot.** At the start it `tar`s the mutable part of the workspace (`memory/`, `USER.md`,
-  `SOUL.md`, `skills/`, `cron/`, `sessions/`, `wikis/`) and moves the system jobs
-  (Dream, gardener, notebook clock) a day ahead, so none of them fires in the middle of a
-  scenario. At the end — also after an error or Ctrl-C — it puts the snapshot back and restarts
+  `SOUL.md`, `skills/`, `wikis/`, `config.json`) and the state database, moves the system jobs
+  (the notebook clock, the update check) a day ahead, and switches off Dream at the close
+  (`agents.defaults.dream.enabled`), so nothing writes pages between two runs and no `/new` of a
+  run pays for a Dream pass. Scenarios about Dream send `/dream`, which works either way, and wait
+  for the message Dream writes in that chat. At the end — also after an error or Ctrl-C — it puts the snapshot back and restarts
   the app. If a run died without restoring, `--restore` does it.
 - **A fresh session per run.** A session that has seen a behaviour imitates it, so every run
   starts with `/new` (or in a throwaway notebook). `/new` archives the discarded conversation in
