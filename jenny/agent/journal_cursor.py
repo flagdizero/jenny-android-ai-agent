@@ -104,9 +104,8 @@ def journal_witness(lines: Sequence[str]) -> str:
 
     Sul **prefisso consumato**, non sul file intero: un digest di tutto il file
     non distinguerebbe «cresciuto» — che è il caso normale, ogni voce nuova — da
-    «riscritto». È la stessa ragione per cui il lint del diario tiene un
-    ``head_digest`` invece del digest della pagina
-    (``jenny/skills/llm-wiki/scripts/lint_wiki.py``).
+    «riscritto». È la stessa ragione per cui il lint del diario, finché c'è
+    stato, teneva un ``head_digest`` invece del digest della pagina.
 
     Sul prefisso **intero** e non sull'ultima riga consumata: l'ultima riga da
     sola vede le cancellazioni — cancellare fa scorrere in su tutto il resto —

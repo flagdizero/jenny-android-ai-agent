@@ -310,25 +310,6 @@ class GatewayContainer:
                     # prima, e gli si dice cosa è cambiato (``changed_notice``).
                     changed_notice.note_retired(self.cron, job.id)
 
-    async def _take_snapshot(self, trigger: str) -> bool:
-        """Checkpoint del workspace con l'etichetta *trigger*.
-
-        Il **meccanismo** dietro i checkpoint pre-lavoro, uno solo. I contratti
-        che ci stanno sopra sono invece due e restano distinti, perché dicono
-        cose diverse al modello: Dream usa il booleano per scegliere un ramo di
-        prompt ("le tue modifiche sono reversibili", che serve a far potare di
-        più), il giardiniere no e non deve — aggiungere-non-riscrivere vale
-        *anche* con la rete, e prometterla sposterebbe il suo giudizio.
-
-        Ritorna ``False`` con gli snapshot spenti, e le eccezioni si propagano:
-        il fail-open sta nei chiamanti, che sono gli unici a sapere se il proprio
-        lavoro deve procedere senza rete.
-        """
-        if not self.snapshot:
-            return False
-        await self.snapshot.snapshot_now(trigger)
-        return True
-
     # -- costruzione del grafo ----------------------------------------------
 
     def _sync_templates(self) -> None:

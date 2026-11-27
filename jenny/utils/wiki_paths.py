@@ -20,8 +20,7 @@ if TYPE_CHECKING:
 
 from loguru import logger
 
-# La frontmatter di una pagina, letta come la legge il lint
-# (``lint_wiki.FRONTMATTER_RE``, una copia: il lint non importa ``jenny``): un BOM
+# La frontmatter di una pagina, per chi ancora la legge: un BOM
 # o una riga vuota prima del ``---``, e il ``---`` finale senza a capo. Una sola
 # forma per tutti i lettori, guardia di provenienza compresa: se la guardia
 # leggesse «nessuna frontmatter» dove il lint legge ``state: decided``, una riga
@@ -78,16 +77,14 @@ def wiki_journal_dir(wiki_root: Path) -> Path:
     return wiki_root / JOURNAL_DIRNAME
 
 
-# Le cartelle di ``wiki/`` che dichiarano il layout di ricerca. Copia di
-# ``lint_wiki.RESEARCH_SUBDIRS`` (lo script della skill non importa ``jenny``):
-# ``tests/board/test_notebook_ops.py`` le tiene uguali.
+# Le cartelle di ``wiki/`` che dichiarano il layout di ricerca.
 RESEARCH_SUBDIRS = ("concepts", "entities", "summaries")
 
 
 def is_research_layout(pages_dir: Path) -> bool:
     """Se le **pagine** di ``wiki/`` (*pages_dir*) sono una biblioteca di ricerca.
 
-    La regola del lint (``lint_wiki.is_research_layout``): almeno un ``.md`` in
+    La regola: almeno un ``.md`` in
     una delle :data:`RESEARCH_SUBDIRS`. :func:`is_research_wiki` chiede di più,
     e per un'altra domanda: se un quaderno merita una bacheca.
     """
@@ -239,12 +236,6 @@ def is_wiki_page_rel(
 
     *skip_dirs* e' un parametro e non una costante letta dentro perche' il
     fingerprint ha un insieme suo (piu' largo, per quella ragione).
-
-    **Una quinta copia esiste e resta**, in
-    ``jenny/skills/llm-wiki/scripts/lint_wiki.py::is_injected_page``: quello
-    script e' un checkout della skill, gira anche fuori dall'app e non puo'
-    importare ``jenny``. Come per :data:`MAP_MAX_CHARS`, il prezzo e' che le due
-    copie si tengono allineate a mano, e il commento la' punta qui.
     """
     parts = rel.parts
     if any(part.startswith(".") for part in parts):
@@ -269,19 +260,12 @@ def is_wiki_page_rel(
 # che e' il registro delle wiki e non la mappa di una.
 WIKI_INDEX_FILENAME = "index.md"
 
-# Il tetto della mappa, in caratteri: quanto ne entra nel blocco di progetto di
-# ogni turno (``agent/context.py``, T3) e la soglia oltre cui il giardiniere la
-# pota (``agent/gardener.py``). Si paga a **ogni** turno del progetto, quindi è
-# una soglia sui caratteri e non sui token: è quella che si legge a occhio nel
-# file. Duemila caratteri sono circa una schermata piena sul telefono, cioè
-# esattamente quel che la mappa dichiara di essere.
-#
-# Una misura per due lettori, qui e non in uno dei due:
-# ``context.py`` tira dentro mezzo repo, e il giardiniere se lo copiava per non
-# importarlo. **La copia che resta è voluta**: ``MAP_MAX_CHARS`` in
-# ``jenny/skills/llm-wiki/scripts/lint_wiki.py``, che gira anche fuori dall'app e
-# non importa ``jenny`` (v. ``FORK_BOUNDARY.md``); li tiene uguali
-# ``tests/skills/llm_wiki/test_lint_wiki.py::test_the_ceiling_matches_the_one_the_prompt_uses``.
+# Il tetto, in caratteri, di ciò che di un posto sta in mano a ogni turno: le
+# righe della bacheca, o l'indice delle pagine (``agent/context.py``). Si paga a
+# **ogni** turno, quindi è una soglia sui caratteri e non sui token: è quella che
+# si legge a occhio nel file. Duemila caratteri sono circa una schermata piena
+# sul telefono. Fino al 26/11/2026 era il tetto della mappa ``wiki/index.md``,
+# che entrava nel prompt; il nome è rimasto.
 WIKI_MAP_MAX_CHARS = 2000
 
 
@@ -403,9 +387,7 @@ def wiki_page_rel(path: Path) -> str | None:
     Risponde alla domanda che i tool di scrittura non sapevano porsi (T9.12):
     *questo file e' una pagina che il blocco di progetto inietta?* Sono loro il
     chiamante, e la risposta e' `None` per tutto il resto del workspace — in
-    particolare per ``memory/``, che ha un budget suo e un guard suo
-    (``memory_budget.make_write_size_guard``): un avviso sul tetto delle pagine,
-    la', sarebbe sbagliato due volte.
+    particolare per ``memory/``.
 
     La forma della risposta e' il percorso relativo alla pages-dir perche' e' il
     nome con cui la mappa e l'inventario chiamano una pagina.
@@ -796,9 +778,7 @@ def suffix_rank(path: Path) -> tuple[int, str]:
     Vince la più vicina alla radice, a pari profondità la prima in ordine
     alfabetico. Serve solo a rendere la scelta **deterministica**: senza una
     regola, l'ordine di ``rglob`` è quello del filesystem, quindi lo stesso link
-    poteva aprire due pagine diverse su due telefoni. La stessa regola è copiata
-    in ``jenny/skills/llm-wiki/scripts/lint_wiki.py::page_for_link`` — il lint
-    non può importare il package — e i due test la confrontano.
+    poteva aprire due pagine diverse su due telefoni.
     """
     return (len(path.parts), path.as_posix())
 

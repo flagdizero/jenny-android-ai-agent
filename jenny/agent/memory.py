@@ -470,8 +470,8 @@ class MemoryStore:
         progetto era un'*assenza*. Adesso e' **una chiave piu' una destinazione**,
         ed e' un confine piu' stretto e non piu' largo: la chiave tiene la voce
         fuori dal blocco di storia di ogni prompt
-        (:meth:`read_recent_history_for_prompt`), e a valle Dream puo' scriverne
-        solo in ``USER.md`` (:meth:`build_dream_tools`). **Non** la tiene fuori da
+        (:meth:`read_recent_history_for_prompt`), e a valle Dream lavora solo nel
+        posto per cui è partito (``agent/dream.py``). **Non** la tiene fuori da
         ``recall_history`` (``tools/memory_recall.py``): dalla chat personale quel
         tool elenca e apre ogni voce del file, qualunque sia la chiave, quindi
         anche i diari dei quaderni (progetti).
@@ -843,8 +843,8 @@ class MemoryStore:
         alternati che gli davano batch da una voce — perdeva storia mai
         consolidata. Ora una voce personale o di progetto oltre il cursore resta
         anche fuori dal tetto, e il file sfora finché Dream non recupera. È lo
-        scambio giusto: un Dream fermo ha già il suo allarme
-        (``dream_cycle._alert_stuck``), mentre la storia persa in silenzio non ne
+        scambio giusto: un Dream che non riesce lo dice dopo tre
+        tentativi (``dream.FAILURES_ARE_NOTABLE``), mentre la storia persa in silenzio non ne
         aveva nessuno. Le voci interne invece si tagliano come prima: Dream non le
         legge, e trattenerle vorrebbe dire non tagliarle mai su un'installazione
         dove parlano solo i job del cron.

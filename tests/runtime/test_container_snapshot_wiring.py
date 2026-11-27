@@ -71,26 +71,6 @@ def _bare_container(order: list[str], *, fail_shutdown: bool = False) -> Gateway
     return container
 
 
-async def test_take_snapshot_passes_the_trigger_through() -> None:
-    """Il meccanismo generico dietro i checkpoint pre-lavoro: l'etichetta arriva
-    a ``snapshot_now`` com'è."""
-    order: list[str] = []
-    container = GatewayContainer.__new__(GatewayContainer)
-    container.snapshot = _RecordingSnapshot(order)
-
-    assert await container._take_snapshot("pre_work") is True
-    assert order == ["snapshot:pre_work"]
-
-
-async def test_take_snapshot_says_false_when_snapshots_are_off() -> None:
-    """«Nel dubbio si mente al ribasso»: con gli snapshot spenti il checkpoint
-    **non** è avvenuto, e dichiararlo avvenuto sarebbe promettere una rete che
-    non c'è."""
-    container = GatewayContainer.__new__(GatewayContainer)
-    container.snapshot = None
-
-    assert await container._take_snapshot("pre_work") is False
-
 
 async def test_run_takes_shutdown_snapshot_after_flush() -> None:
     """Lo snapshot finale deve fotografare le sessioni GIÀ flushate su disco."""

@@ -3,15 +3,16 @@
 Ce l'hanno Jenny (scope ``core`` e ``orchestrator``) e l'editore dei quaderni
 (scope ``notebook``). Fino al 26/11/2026 era solo dell'editore: per spostare una
 scheda serviva un aiutante. Gli altri aiutanti non lo ereditano. Dal 09/10/2026
-un quaderno si cambia tutto su richiesta — pagine, mappa e bacheca. Il
-giardiniere resta l'altra metà, e non si toccano: lui lavora di sua iniziativa,
-propone e basta (``jenny/agent/board_tools.py``).
+un quaderno si cambia tutto su richiesta — pagine, mappa e bacheca. Fino
+al 27/11/2026 c'era un'altra metà, la passata del giardiniere, che lavorava di
+sua iniziativa e proponeva: non c'è più, e Dream della bacheca ha solo
+``show`` e ``write_drawer`` (``jenny/agent/dream.py``).
 
 Ogni scrittura passa da :mod:`jenny.board.edit`, la stessa strada
-dell'interfaccia, e vale come dell'utente: il giardiniere non può disfarla
+dell'interfaccia, e vale come dell'utente
 (:func:`jenny.board.model.ownership_violations`). Il cassetto di una scheda le
-cui pagine cambiano lo riscrive l'editore stesso, con le regole della passata
-(:mod:`jenny.board.drawers`).
+cui pagine cambiano lo riscrive chi le ha cambiate, con le regole di
+:mod:`jenny.board.drawers`.
 
 Lavora sul quaderno del turno (``security.workspace_access.current_place``), o
 su uno nominato dall'utente (``notebook=``). Un promemoria che scatta la legge e

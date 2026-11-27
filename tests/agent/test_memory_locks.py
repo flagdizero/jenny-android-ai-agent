@@ -24,7 +24,6 @@ from jenny.agent.memory_archive import (
 from jenny.agent.memory_locks import (
     NO_SUCCESSOR,
     MemoryLocks,
-    budget_exemptions,
     reassert,
     reconcile,
 )
@@ -375,18 +374,4 @@ class TestReconcile:
 
         monkeypatch.setattr(MemoryLocks, "rows", boom)
         assert reconcile(ws) == 0
-
-
-# ── Il budget ──────────────────────────────────────────────────────────────
-
-
-class TestTheBudgetSkipsLockedEntries:
-    def test_an_unreadable_database_exempts_nothing(self, ws, monkeypatch):
-        import sqlite3
-
-        def boom(*_a, **_k):
-            raise sqlite3.OperationalError("locked")
-
-        monkeypatch.setattr(MemoryLocks, "rows", boom)
-        assert budget_exemptions(ws) == {}
 

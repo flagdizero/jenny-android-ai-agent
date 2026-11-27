@@ -4,13 +4,13 @@
  *
  *    - Modifica  = *lo aggiusto io adesso*. Un refuso, una riga storta.
  *    - Segnala   = *e' sbagliato nel merito, aggiustalo tu* — e resta scritto
- *                  dove il linter lo vede, ancorato al punto esatto.
+ *                  nel quaderno, ancorato al punto esatto.
  *
- *  Il giro degli audit e' vivo da entrambi i lati tranne uno: Jenny li legge a
- *  inizio passata (`scripts/audit_review.py`), il linter li controlla
- *  (`scripts/lint_wiki.py`), ogni quaderno ha le sue cartelle. Dal 21/09/2026,
- *  quando la selezione del testo e' uscita dal lettore, mancava solo il modo di
- *  metterci qualcosa: il canale c'era ed era muto.
+ *  Una segnalazione e' due cose insieme: un file in `audit/`, che resta, e un
+ *  messaggio nella chat del quaderno, che e' quello che Jenny legge e su cui
+ *  lavora nel turno. Fino al 27/11/2026 gli audit li leggeva anche una passata
+ *  a orario, con uno script della skill, e li controllava un linter: non ci
+ *  sono piu', e il messaggio in chat e' l'unica strada.
  *
  *  **Niente gravita'.** Il formato aveva quattro livelli — info/suggest/warn/
  *  error — che chi segnalava sceglieva prima di scrivere. Sono usciti dal

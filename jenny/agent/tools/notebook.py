@@ -2,7 +2,7 @@
 
 Nato dalla prova del Piano a lista del 23/10/2026 sul telefono: per verificare
 un quaderno l'editore ha fatto 39 ``read_file`` in 39 iterazioni, e un analyst
-ha riscritto in ``python_exec`` i controlli che ``lint_wiki.py`` fa già. Qui le
+ha riscritto in ``python_exec`` i controlli che il lint della skill faceva già. Qui le
 stesse cose sono una chiamata: ``check`` (i difetti, contati, con
 percorso:riga), ``map`` (quali file nominano quale soggetto × argomento),
 ``read_many`` (fino a 30 file insieme). La logica sta in
@@ -67,9 +67,8 @@ _PER_CELL = 3
 _MAX_REMOVE = 50
 _DEFAULT_LIMIT = 40
 # Dove resta la traccia di una pagina tolta: ``raw/removed/<giorno>.md``. Non in
-# ``raw/notes/`` (il passo 11 di ``lint_wiki`` vuole un riassunto per ogni nota)
-# e non in ``audit/`` (il passo 6 vuole voci di audit, con il loro frontmatter):
-# ``raw/removed/`` non lo guarda nessun passo del lint.
+# ``raw/notes/``, che sono fonti, e non in ``audit/``, che sono segnalazioni
+# dell'utente con il loro frontmatter.
 _TRACE_DIR = "raw/removed"
 # Le cartelle del quaderno accanto a ``wiki/``: niente lì è una pagina.
 _NOT_PAGES = frozenset({"raw", "audit", "log", "board", ".jenny"})

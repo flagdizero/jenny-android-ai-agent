@@ -482,9 +482,8 @@ class TestTheTool:
 class TestItPlaysByTheWriteRules:
     """I due contratti di chi scrive con un ``FileStates`` e un guard.
 
-    Non è simmetria estetica: ``internal_run_should_commit`` decide se un run
-    può registrare il suo progresso leggendo ``writes_attempted``/``writes_ok``,
-    e il guard (``write_size_guard``) è il gancio da cui passa un rifiuto prima
+    I contatori ``writes_attempted``/``writes_ok`` dicono se un passaggio ha
+    scritto qualcosa, e il guard (``write_size_guard``) è il gancio da cui passa un rifiuto prima
     della scrittura. Un secondo percorso di scrittura che sfuggisse a uno dei due
     farebbe registrare il progresso su un fatto rimasto fuori, oppure aprirebbe
     un buco nel guard per distrazione invece che per scelta.

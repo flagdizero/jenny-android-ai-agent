@@ -9,8 +9,7 @@ di là (``page.write``).
 commento è testo libero, quindi dal 26/09/2026 è il comando ``audit.create``.
 Leggerle e chiuderle non passa di qui:
 dal 22/09/2026 confermarne una porta l'utente nella chat del quaderno, e di lì in
-poi sono Jenny e i suoi strumenti file a lavorarle, con lo script della skill
-(``llm-wiki/scripts/audit_review.py``). Le rotte che le elencavano e il comando
+poi sono Jenny e i suoi strumenti file a lavorarle. Le rotte che le elencavano e il comando
 che le chiudeva erano rimasti senza un cliente, e se ne sono andati con lo stesso
 giro.
 """

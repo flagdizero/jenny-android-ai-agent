@@ -448,8 +448,7 @@ class ContextBuilder:
         # si prendeva le sezioni su ``python_exec``, ``grep``, i tool web,
         # ``download_file`` e ``message`` — ~6 kB di istruzioni su tool assenti, e
         # non solo contesto sprecato: fra quelle righe c'era "deleting is the one
-        # file operation that needs ``python_exec``", detta all'unico agente a cui
-        # ``dream_review.md`` chiede di cancellare e che ``python_exec`` non ce
+        # file operation that needs ``python_exec``", detta a un agente che ``python_exec`` non ce
         # l'ha.
         #
         # Stessa semantica del gate di ``agent/scheduling.md`` poco sotto: ``None``
@@ -478,8 +477,8 @@ class ContextBuilder:
         # restava il testo della versione in cui era stato installato.
         #
         # Guardia sul tool e non sul modo: l'orchestratore `cron` ce l'ha
-        # (``CronTool._scopes``), Dream no (``build_dream_tools``), e
-        # fin qui si vedevano recapitare l'istruzione di schedulare con un tool
+        # (``CronTool._scopes``), Dream no (``dream.build_tools``), e
+        # fin qui si vedeva recapitare l'istruzione di schedulare con un tool
         # che il loro registry non contiene — lo stesso difetto che il parametro
         # `orchestrator` per-turno è nato per chiudere. ``None`` vuol dire "non
         # lo so" (nessun registry per-turno, nessuna callable), non "il tool non
@@ -950,10 +949,10 @@ class ContextBuilder:
             if not content.strip():
                 # File esistente ma senza contenuto: un heading con sotto il
                 # nulla, pagato a ogni turno e senza nemmeno dire cosa manca.
-                # Non è ipotetico: ``agent/dream_review.md`` ordina di
-                # cancellare "l'introduzione che spiega a cosa serve il file",
-                # e il template di ``USER.md`` è fatto solo di quella — una
-                # revisione che lo esegue alla lettera lascia il file vuoto.
+                # Non è ipotetico: la revisione di Dream di prima (fino al
+                # 27/11/2026) cancellava "l'introduzione che spiega a cosa
+                # serve il file", e il template di ``USER.md`` è fatto solo di
+                # quella — eseguita alla lettera lasciava il file vuoto.
                 #
                 # La guardia sta *prima* di ``_is_template_content`` perché
                 # quel confronto legge il vuoto in due modi opposti a seconda

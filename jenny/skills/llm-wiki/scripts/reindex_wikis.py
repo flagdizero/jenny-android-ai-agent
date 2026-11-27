@@ -19,8 +19,8 @@ between them is wikis/_index.md, which carries an auto-generated registry block:
 
 Only the text *between* the markers is managed. Everything else in _index.md
 (title, curated notes about how the wikis relate) belongs to the agent and is
-never touched. `scaffold.py` calls regenerate_index() when it creates a wiki;
-`lint_wiki.py --workspace` calls check_index() to detect drift.
+never touched. Jenny calls regenerate_index() when a notebook is created,
+renamed or deleted; check_index() detects drift.
 
 Exit codes:
   0 — done (default mode) / registry in sync (--check)
@@ -111,7 +111,7 @@ def read_wiki_scope(wiki_root: Path) -> str:
     # allineati in ogni lettore, e i lettori sono quattro. Il nome vecchio resta
     # noto a chi lo *rinomina* (``utils/wiki_migration.py``, a ogni avvio), a
     # ``wiki_paths.wiki_id`` e a chi deve solo accorgersi che c'e' per non
-    # scriverci accanto un secondo file (``scaffold.py``). Nessuno di quelli
+    # scriverci accanto un secondo file. Nessuno di quelli
     # legge uno scope. Quindi una wiki non ancora migrata dice
     # «(no AGENTS.md)» — che e' la verita', e la finestra la chiude l'avvio dopo.
     schema = wiki_root / "AGENTS.md"
@@ -154,7 +154,7 @@ def build_registry_lines(wikis_dir: Path) -> list[str]:
         scope = read_wiki_scope(wikis_dir / name)
         lines.append(f"- [[{name}/wiki/index|{name}]] — {scope}")
     if not lines:
-        lines.append("*(no wikis yet — scaffold one with scaffold.py)*")
+        lines.append("*(no wikis yet)*")
     return lines
 
 
@@ -163,8 +163,8 @@ def _default_index(block_body: str) -> str:
         "# Workspace Index\n"
         "\n"
         "> Curated notes about how these wikis relate belong above the registry\n"
-        "> block. The block below is auto-generated — add wikis with scaffold.py,\n"
-        "> don't hand-edit the list.\n"
+        "> block. The block below is auto-generated — a notebook is added from the\n"
+        "> app; don't hand-edit the list.\n"
         "\n"
         f"{BEGIN_MARKER}\n{block_body}\n{END_MARKER}\n"
     )

@@ -6,9 +6,8 @@ for markdown-based audit files with YAML frontmatter.
 **Scrive e non legge**, dal 22/09/2026. C'era un ``from_markdown``, e i suoi due
 chiamanti — l'elenco degli audit e la loro chiusura — se ne sono andati con le
 rotte che li esponevano: dal telefono una segnalazione si apre e basta, e chi la
-legge e la chiude e' Jenny, con i suoi strumenti file e lo script della skill
-(``llm-wiki/scripts/audit_review.py``, che il frontmatter se lo analizza da
-solo). Un lettore Python senza lettori sarebbe stato codice morto con un banco
+legge e la chiude e' Jenny, con i suoi strumenti file, nel turno che la
+segnalazione apre nella chat del quaderno. Un lettore Python senza lettori sarebbe stato codice morto con un banco
 sopra a tenerlo in vita.
 """
 

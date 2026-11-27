@@ -22,7 +22,7 @@ class ToolRegistry:
     def __init__(self):
         self._tools: dict[str, Tool] = {}
         self._cached_definitions: list[dict[str, Any]] | None = None
-        # Facoltativo: alcuni builder (es. ``MemoryStore.build_dream_tools``)
+        # Facoltativo: alcuni builder (es. ``dream.build_tools``)
         # creano un ``FileStates`` per-run e lo condividono tra i tool del
         # registry; esporlo qui permette al chiamante di ispezionare l'attività
         # di scrittura del run senza cambiare la firma del builder.
