@@ -2096,7 +2096,7 @@
         "flow": "for a notebook"
       },
       "state": {
-        "installed": "✓ Installed",
+        "installed": "Installed",
         "update": "Update",
         "free": "Free"
       },

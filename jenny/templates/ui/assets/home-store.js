@@ -13,7 +13,9 @@
  *
  *  Le tre forme dicono il tipo prima del nome: l'app e' una tessera quadrata,
  *  la skill ha la costa come un manuale, il flusso e' tratteggiato con la fila
- *  delle fasi.
+ *  delle fasi. In cima a «Tutto» un pezzo in vetrina, grande; un tipo con uno
+ *  o due pezzi li mostra a tutta larghezza, perche' uno scaffale mezzo vuoto
+ *  sembra un errore.
  */
 
 import { rpc } from './shared/rpc-client.js';
@@ -28,11 +30,30 @@ const KIND_GLYPH = { app: 'ti-apps', skill: 'ti-book-2', flow: 'ti-route' };
 /* Oltre questo numero un tipo non sta piu' in una fila che scorre: diventa una
    griglia a due colonne, divisa per gruppi. */
 const SHELF_MAX = 6;
+/* Fino a questo numero un tipo non fa scaffale: le sue schede vanno a tutta
+   larghezza. */
+const WIDE_MAX = 2;
 
 export function stateLabel(item) {
   if (item.state === 'installed' || item.state === 'builtin') return t('state.installed');
   if (item.state === 'update') return t('state.update');
   return item.price || t('state.free');
+}
+
+/** Il bollino dello stato: il prezzo, «Installata» o «Aggiornamento». */
+function statePill(item) {
+  const pill = el('span', `home-store-pill is-${item.state}`);
+  if (item.state === 'installed' || item.state === 'builtin') pill.appendChild(icon('ti-check'));
+  pill.appendChild(document.createTextNode(stateLabel(item)));
+  return pill;
+}
+
+/** Il pezzo in vetrina: quello col `featured` del catalogo, se no il primo da
+ *  prendere con una copertina larga (una skill o un flusso), se no il primo. */
+export function featuredOf(items) {
+  const free = items.filter((i) => i.state === 'available');
+  return free.find((i) => i.featured) || free.find((i) => i.kind !== 'app' && i.cover)
+    || free[0] || null;
 }
 
 export function originLine(item) {
@@ -150,8 +171,11 @@ export class HomeStore {
     if (!visible.length) {
       wrap.appendChild(el('p', 'home-card-note', t(this.side === 'take' ? 'emptyTake' : 'emptyMine')));
     }
+    const hero = this.side === 'take' && this.filter === 'all' && !this.query
+      ? featuredOf(visible) : null;
+    if (hero) wrap.appendChild(this._hero(hero));
     for (const kind of KINDS) {
-      const of = visible.filter((i) => i.kind === kind);
+      const of = visible.filter((i) => i.kind === kind && i !== hero);
       if (!of.length) continue;
       wrap.appendChild(this._head(kind, of.length));
       wrap.appendChild(this.side === 'take' ? this._shelf(kind, of) : this._list(of));
@@ -222,7 +246,40 @@ export class HomeStore {
     return head;
   }
 
+  _hero(item) {
+    const hero = button(`home-store-hero is-${item.kind}`, null, () => this.openItem(item.id));
+    hero.appendChild(cover(item, 'is-wide'));
+    const text = el('span', 'home-store-hero-text');
+    const words = el('span', 'home-store-hero-words');
+    words.append(el('span', `home-store-kind is-${item.kind}`, t(`one.${item.kind}`)),
+      el('b', '', item.title), el('small', '', item.summary));
+    text.append(words, statePill(item));
+    hero.appendChild(text);
+    hero.setAttribute('aria-label', `${item.title}, ${t(`one.${item.kind}`)}, ${stateLabel(item)}`);
+    return hero;
+  }
+
+  /* Uno o due pezzi di un tipo: schede a tutta larghezza. L'app tiene la sua
+     tessera quadrata a sinistra; skill e flusso la copertina larga sopra. */
+  _wide(items) {
+    const box = el('div', 'home-store-wides');
+    for (const item of items) {
+      const card = button(`home-store-wide is-${item.kind}`, null, () => this.openItem(item.id));
+      card.appendChild(cover(item, item.kind === 'app' ? 'is-icon' : 'is-wide'));
+      const text = el('span', 'home-store-wide-text');
+      const top = el('span', 'home-store-wide-top');
+      top.append(el('b', '', item.title), statePill(item));
+      text.append(top, el('span', 'home-store-wide-sum', item.summary));
+      if (item.kind === 'flow' && item.phases) text.appendChild(phasesLine(item.phases));
+      card.appendChild(text);
+      card.setAttribute('aria-label', `${item.title}, ${t(`one.${item.kind}`)}, ${stateLabel(item)}`);
+      box.appendChild(card);
+    }
+    return box;
+  }
+
   _shelf(kind, items) {
+    if (items.length <= WIDE_MAX) return this._wide(items);
     if (items.length > SHELF_MAX) return this._grid(items);
     const shelf = el('div', `home-store-shelf is-${kind}`);
     for (const item of items) shelf.appendChild(this._tile(item));
@@ -253,8 +310,7 @@ export class HomeStore {
     text.appendChild(el('b', '', item.title));
     if (item.kind !== 'app') text.appendChild(el('span', '', item.summary));
     if (item.kind === 'flow' && item.phases) text.appendChild(phasesLine(item.phases));
-    const state = el('small', `home-store-state is-${item.state}`, stateLabel(item));
-    text.appendChild(state);
+    text.appendChild(statePill(item));
     tile.appendChild(text);
     tile.setAttribute('aria-label', `${item.title}, ${t(`one.${item.kind}`)}, ${stateLabel(item)}`);
     return tile;
@@ -295,18 +351,30 @@ export class HomeStore {
   }
 
   _sheetFor(item) {
-    const top = el('div', 'home-store-sheet-top');
-    top.appendChild(cover(item, 'is-hero'));
+    /* La copertina intera, mai tagliata: un'app (quadrata) siede al centro sul
+       suo stesso colore sfocato; una skill o un flusso tengono le proporzioni. */
+    const top = el('div', `home-store-sheet-top is-${item.kind}`);
+    if (item.kind === 'app' && item.cover) {
+      const blur = document.createElement('img');
+      blur.src = item.cover;
+      blur.alt = '';
+      blur.className = 'home-store-sheet-blur';
+      top.append(blur, cover(item, 'is-sheet-icon'));
+    } else {
+      top.appendChild(cover(item, 'is-hero'));
+    }
     const title = el('div', 'home-store-sheet-title');
-    title.append(el('span', `home-store-kind is-${item.kind}`, t(`one.${item.kind}`)),
-      el('h2', '', item.title));
+    const meta = el('span', 'home-store-sheet-meta');
+    meta.append(el('span', `home-store-kind is-${item.kind}`, t(`one.${item.kind}`)), statePill(item));
+    title.append(meta, el('h2', '', item.title));
     const children = [top, title, el('p', 'home-store-desc', item.description || item.summary)];
     if (item.preview?.length) children.push(this._preview(item.preview));
     if (item.kind === 'flow' && item.phase_list?.length) children.push(this._steps(item.phase_list));
     const facts = this._facts(item);
     if (facts) children.push(facts);
-    children.push(this._primary(item));
-    children.push(el('p', 'home-store-under', t(item.price ? 'underPaid' : 'under')));
+    const foot = el('div', 'home-store-foot');
+    foot.append(this._primary(item), el('p', 'home-store-under', t(item.price ? 'underPaid' : 'under')));
+    children.push(foot);
     openActionSheet(this.sheet, {
       children, cls: 'home-store-sheet', closeLabel: t('close'),
       onClose: () => closeActionSheet(this.sheet),

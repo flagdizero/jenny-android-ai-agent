@@ -894,7 +894,7 @@ class HomeApp {
   }
 
   /* La porta della bottega, sotto «Chiedi a Jenny un'app»: una riga, e con
-     delle novita' le loro tre copertine. */
+     delle novita' le loro copertine in un mazzetto e i loro nomi. */
   _wireStoreDoor() {
     const door = document.getElementById('home-store-door');
     if (!door || door.dataset.wired) return;
@@ -909,33 +909,31 @@ class HomeApp {
     const badge = document.getElementById('home-store-door-new');
     const covers = document.getElementById('home-store-door-covers');
     if (title) title.textContent = i18n.t('home.store.title');
-    if (sub) sub.textContent = i18n.t('home.store.doorSub');
     const fresh = (this.storeRoom?.items || []).filter((i) => i.state === 'available');
+    /* Con delle novita' la riga sotto dice i loro nomi: sono loro il motivo
+       per entrare. */
+    if (sub) {
+      sub.textContent = fresh.length
+        ? fresh.map((i) => i.title).join(' · ')
+        : i18n.t('home.store.doorSub');
+    }
     if (badge) {
       badge.hidden = !fresh.length;
       badge.textContent = i18n.t('home.store.doorNew', { count: fresh.length });
     }
     if (!covers) return;
     covers.replaceChildren();
-    covers.hidden = !fresh.length;
-    for (const item of fresh.slice(0, 3)) {
-      const cell = document.createElement('span');
-      cell.className = `home-store-door-cover is-${item.kind}`;
+    const withCover = fresh.filter((i) => i.cover).slice(0, 3);
+    covers.hidden = !withCover.length;
+    for (const item of withCover) {
       const art = document.createElement('span');
-      art.className = 'home-store-door-art';
-      if (item.cover) {
-        const img = document.createElement('img');
-        img.src = item.cover;
-        img.alt = '';
-        img.draggable = false;
-        art.appendChild(img);
-      }
-      const name = document.createElement('b');
-      name.textContent = item.title;
-      const what = document.createElement('small');
-      what.textContent = `${i18n.t(`home.store.one.${item.kind}`)} · ${item.price || i18n.t('home.store.state.free')}`;
-      cell.append(art, name, what);
-      covers.appendChild(cell);
+      art.className = `home-store-door-art is-${item.kind}`;
+      const img = document.createElement('img');
+      img.src = item.cover;
+      img.alt = '';
+      img.draggable = false;
+      art.appendChild(img);
+      covers.appendChild(art);
     }
   }
 

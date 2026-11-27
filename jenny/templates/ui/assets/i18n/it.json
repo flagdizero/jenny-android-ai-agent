@@ -2096,7 +2096,7 @@
         "flow": "per un quaderno"
       },
       "state": {
-        "installed": "✓ Installata",
+        "installed": "Installata",
         "update": "Aggiornamento",
         "free": "Gratis"
       },

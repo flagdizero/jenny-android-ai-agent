@@ -53,6 +53,12 @@ function key(label, main, run) {
   return b;
 }
 
+function okPill(label) {
+  const pill = node('span', 'store-card-ok');
+  pill.append(node('i', 'ti ti-check'), document.createTextNode(label));
+  return pill;
+}
+
 function look(id) {
   window.dispatchEvent(new CustomEvent('jenny:store-open', { detail: { id } }));
 }
@@ -66,13 +72,18 @@ function draw(card, item) {
   card.className = `store-card is-${item.kind}`;
   card.replaceChildren();
   const art = node('div', 'store-card-art');
-  if (item.cover) {
+  const picture = (cls) => {
     const img = document.createElement('img');
     img.src = item.cover;
     img.alt = '';
     img.draggable = false;
-    art.appendChild(img);
-  }
+    if (cls) img.className = cls;
+    return img;
+  };
+  /* L'app ha una copertina quadrata: siede al centro sul suo colore sfocato,
+     come nella scheda della bottega, invece di uscire tagliata. */
+  if (item.cover && item.kind === 'app') art.append(picture('is-blur'), picture('is-icon'));
+  else if (item.cover) art.appendChild(picture());
   const text = node('div', 'store-card-text');
   const head = node('div', 'store-card-head', item.title);
   head.appendChild(node('small', '', `${t(`one.${item.kind}`)} · ${item.price || t('state.free')}`));
@@ -80,7 +91,7 @@ function draw(card, item) {
   const keys = node('div', 'store-card-keys');
   const installed = item.state === 'installed' || item.state === 'builtin';
   if (item.kind === 'flow' && installed) {
-    text.appendChild(node('span', 'store-card-ok', t('card.installed')));
+    keys.appendChild(okPill(t('card.installed')));
     const template = templateOf(item);
     if (template) {
       keys.appendChild(key(t('where.new'), true, () => window.dispatchEvent(
@@ -88,7 +99,7 @@ function draw(card, item) {
     }
     keys.appendChild(key(t('card.look'), false, () => look(item.id)));
   } else if (installed) {
-    text.appendChild(node('span', 'store-card-ok', t('card.installedOther')));
+    keys.appendChild(okPill(t('card.installedOther')));
     keys.appendChild(key(t('card.look'), false, () => look(item.id)));
   } else {
     const label = item.state === 'update' ? t('update')
