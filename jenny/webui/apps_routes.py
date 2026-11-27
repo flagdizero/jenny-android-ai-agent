@@ -47,9 +47,29 @@ APP_CORS_HEADERS = [
 # stessa pagina aperta in un frame con `allow-same-origin` (la vista esterna di
 # un'altra app che ci naviga) o a tutta pagina girerebbe con l'origine del
 # gateway, cioe' col DOM e lo storage della SPA. Con la CSP `sandbox` il
-# documento e' opaco comunque. Stesse restrizioni della cornice, quindi alle app
-# di oggi non cambia niente.
-APP_SANDBOX_CSP = ("Content-Security-Policy", "sandbox allow-scripts")
+# documento e' opaco comunque.
+#
+# **E la rete chiusa.** Fino al 27/11/2026 c'era solo ``sandbox``: lo schermo di
+# un'app poteva leggere i suoi dati con un'azione e mandarli fuori con una
+# ``fetch`` o un ``<img src>`` verso qualunque sito. Ora ogni sorgente e'
+# ``'self'``, cioe' il gateway da cui e' arrivata la pagina: SDK, kit, font e
+# vendor stanno gia' tutti li', e chi vuole dati da fuori passa da un'azione
+# ``http`` (``apps/http.py``, con le protezioni SSRF). ``'self'`` vale anche
+# in un documento sandboxato: Chromium lo confronta con l'URL della risposta,
+# non con l'origine opaca (provato in Chrome 158). Niente origine scritta a
+# mano, perche' il gateway risponde su due listener (la WebView e Tailscale).
+# Il codice inline e ``eval`` restano permessi: la regola chiude la rete, non
+# cambia come si scrive un'app. Resta aperta la navigazione della cornice
+# stessa verso un altro indirizzo, che la CSP di Chromium non sa fermare.
+# La vista esterna (``apps/proxy.py``) non passa di qui e non la riceve.
+APP_SANDBOX_CSP = (
+    "Content-Security-Policy",
+    "sandbox allow-scripts; default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; "
+    "connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; "
+    "form-action 'self'; base-uri 'none'",
+)
 
 
 class AppsRoutes:
