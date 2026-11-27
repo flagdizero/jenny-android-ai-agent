@@ -81,6 +81,12 @@ class ArchivedEntry:
     col richiamo per nome (``agent/facts.py``) né con ``recall``. Il file resta
     come lapide, e non per pigrizia: se Dream riaggiunge la stessa frase, la
     lapide è ciò che la riconosce (stesso id, perché l'id è l'hash del testo).
+
+    ``shelved`` dice che la voce è **solo nel registro**: è vera e vale ancora,
+    ma è uscita da quel che Jenny ha in mano a ogni turno perché lì non c'era
+    più posto (``memory_service.shelve_over_budget``). Torna da sola quando
+    l'utente nomina qualcosa che contiene (``agent/facts.py``), e nella stanza
+    della memoria si rimette in mano con un tocco.
     """
 
     id: str
@@ -92,6 +98,7 @@ class ArchivedEntry:
     superseded_by: str = ""
     retracted: bool = False
     forgotten: bool = False
+    shelved: bool = False
 
 
 def archive_dir(memory_dir: Path) -> Path:
@@ -124,6 +131,7 @@ def render_archived(entry: ArchivedEntry) -> str:
         ("superseded_by", entry.superseded_by),
         ("retracted", "yes" if entry.retracted else ""),
         ("forgotten", "yes" if entry.forgotten else ""),
+        ("shelved", "yes" if entry.shelved else ""),
     ]
     head = [f"{k}: {v}" for k, v in fields if v]
     body = _BULLET_PREFIX.sub("", entry.text.strip()).strip()
@@ -178,6 +186,7 @@ def archive_entry(
         superseded_by=entry.superseded_by,
         retracted=entry.retracted,
         forgotten=entry.forgotten,
+        shelved=entry.shelved,
     )
     directory = archive_dir(memory_dir)
     directory.mkdir(parents=True, exist_ok=True)
@@ -202,6 +211,8 @@ def _add_lineage(path: Path, entry: ArchivedEntry) -> None:
         # Una voce che Dream aveva già archiviato e che poi l'utente toglie: la
         # lapide si aggiunge al file che c'è, che tiene la sua data di allora.
         "forgotten": "yes" if entry.forgotten else "",
+        # Una formulazione che era già in archivio e che ora esce dalla mano.
+        "shelved": "yes" if entry.shelved else "",
     }
     if not any(wanted.values()):
         return
@@ -326,6 +337,7 @@ def read_archived(path: Path) -> ArchivedEntry | None:
         superseded_by=fields.get("superseded_by", ""),
         retracted=fields.get("retracted", "").lower() in {"yes", "true"},
         forgotten=fields.get("forgotten", "").lower() in {"yes", "true"},
+        shelved=fields.get("shelved", "").lower() in {"yes", "true"},
     )
 
 

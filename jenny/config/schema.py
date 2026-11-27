@@ -48,6 +48,19 @@ class DreamConfig(Base):
         validation_alias=AliasChoices("maxPassesPerDay", "max_passes_per_day"),
         serialization_alias="maxPassesPerDay",
     )
+    # Quanto di quel che Jenny sa di te sta in mano a ogni turno, in caratteri
+    # di frasi. Sopra, una nota riesce lo stesso; alla chiusura di una
+    # conversazione le frasi in più diventano «solo nel registro»
+    # (``memory_service.shelve_over_budget``). Zero spegne il tetto. Un nome
+    # nuovo, e non ``userBudgetChars`` di prima: quello era il tetto oltre cui
+    # una scrittura veniva rifiutata, e un telefono che l'aveva stretto non
+    # deve ritrovarsi le frasi spostate per un numero scelto per altro.
+    user_in_hand_chars: int = Field(
+        default=4000,
+        ge=0,
+        validation_alias=AliasChoices("userInHandChars", "user_in_hand_chars"),
+        serialization_alias="userInHandChars",
+    )
 
 
 class AgentDefaults(Base):

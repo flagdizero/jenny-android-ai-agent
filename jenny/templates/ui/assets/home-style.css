@@ -6554,6 +6554,22 @@ dialog.home-photo-viewer[open] { display: flex; }
 }
 .home-memory-drop .ti { font-size: 17px; }
 .home-memory-drop:active { background: var(--hover); }
+/* «Tienila sempre in mano»: stesso posto e stessa forma di «Togli», senza il
+   rosso — non toglie niente. */
+.home-memory-pin {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 44px; margin-top: 6px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+}
+.home-memory-pin .ti { font-size: 17px; }
+/* Una pagina di Jenny, da leggere nel foglio: il testo com'e' scritto. */
+.home-memory-page {
+  margin: 0; max-height: 56vh; overflow: auto; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  color: var(--text); font: inherit; font-size: 14px; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.home-memory-pin:active { background: var(--hover); }
 .home-memory-row { gap: 8px; cursor: default; }
 .home-memory-text {
   flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;

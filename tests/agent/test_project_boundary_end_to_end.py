@@ -128,19 +128,16 @@ def test_who_she_is_travels_into_a_project(
 def test_the_long_term_memory_does_not_travel_but_says_where_it_is(
     install: pathlib.Path,
 ) -> None:
-    """L'inventario resta fuori, e lascia un indirizzo.
+    """Gli appunti della chat principale restano fuori, e lasciano un indirizzo.
 
-    Le due asserzioni sono una sola decisione presa da due lati: se il puntatore
-    sparisse insieme al contenuto, il file diventerebbe irraggiungibile in pratica
-    — e ``recall`` non lo copre, perché legge ``memory/archive/``, il tier freddo,
-    non il file vivo.
+    Le due asserzioni sono una sola decisione presa da due lati: se l'indirizzo
+    sparisse insieme al contenuto, quelle pagine sarebbero irraggiungibili in
+    pratica da un quaderno.
     """
-    from jenny.agent.memory import MemoryStore
-
     prompt = _prompt(install, "palestra")
 
     assert "PAROLA-MEMORIA" not in prompt, "il contenuto è «dove altro lavori»"
-    assert MemoryStore(install).get_memory_pointer_context() in prompt
+    assert f"{install.resolve()}/memory/wiki/" in prompt
 
 
 def test_the_personal_chat_keeps_the_directory(install: pathlib.Path) -> None:

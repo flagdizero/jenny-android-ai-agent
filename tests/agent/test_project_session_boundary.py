@@ -378,17 +378,18 @@ class TestTheProjectPrompt:
         assert "storia personale" not in prompt
         assert "storia di un job" not in prompt
 
-    def test_the_personal_conversation_still_has_it(self, tmp_path):
-        """Controllo: il blocco non e' scomparso per tutti."""
+    def test_the_personal_conversation_has_none_either_and_internal_work_does(self, tmp_path):
+        """Una conversazione dell'utente ha il proprio riassunto e il diario;
+        «Recent History» resta al lavoro interno, che non ha una conversazione
+        sua (un promemoria che deve sapere cosa si è detto di recente)."""
         workspace = tmp_path / "workspace"
         workspace.mkdir(parents=True)
         builder = ContextBuilder(workspace)
         builder.memory.append_history("storia personale", session_key=PERSONAL)
 
-        prompt = builder.build_system_prompt(session_key=PERSONAL)
-
-        assert "# Recent History" in prompt
-        assert "storia personale" in prompt
+        assert "# Recent History" not in builder.build_system_prompt(session_key=PERSONAL)
+        internal = builder.build_system_prompt(session_key="cron:job-1")
+        assert "# Recent History" in internal and "storia personale" in internal
 
 # ── la compattazione, che deve continuare a funzionare ───────────────────────
 

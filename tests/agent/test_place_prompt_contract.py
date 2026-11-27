@@ -32,7 +32,6 @@ import pytest
 
 from jenny.agent.context import ContextBuilder
 from jenny.agent.frozen_view import REFREEZE_AFTER_IDLE
-from jenny.agent.memory import MemoryStore
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / "jenny"
 
@@ -232,7 +231,7 @@ def test_memory_and_skills_are_named_at_the_installation_not_at_the_project(tmp_
     prompt = ContextBuilder(root).build_system_prompt(
         workspace=project, session_key="project:etna-guide"
     )
-    for tail in ("memory/MEMORY.md", "memory/history.jsonl", "skills/"):
+    for tail in ("memory/wiki/", "memory/history.jsonl", "skills/"):
         assert f"{project}/{tail}" not in prompt, (
             f"il prompt promette {tail} dentro la cartella del progetto, dove non c'è"
         )
@@ -281,54 +280,43 @@ def test_the_personal_chat_keeps_the_directory(tmp_path) -> None:
     assert "palestra-schede" in prompt
 
 
-def test_long_term_memory_does_not_travel_into_a_project(tmp_path) -> None:
-    """``MEMORY.md`` **non** entra in un progetto, e al suo posto entra un puntatore.
-
-    Correzione del 24/08 alla decisione dell'1.2. Quella diceva «chi sei viaggia,
-    dove altro lavori no» e metteva questo file sul lato «chi sei»: la riga di
-    confine non è cambiata, era la **classificazione** a essere sbagliata.
-    Contate una per una, le voci di ``MEMORY.md`` servono ognuna a **un** progetto
-    — un server a una wiki, un agente interno a un'altra, il repo a una terza —
-    cioè sono «dove altro lavori», e un fatto che serve a un progetto ha già una
-    casa: la wiki di quel progetto.
-
-    «Jenny non è più Jenny» — la ragione con cui questa asserzione stava al
-    contrario — resta vera e resta coperta: sono ``SOUL.md`` e ``USER.md``, che
-    passano da ``_IDENTITY_FILES`` e questo cancello non li tocca
-    (``test_project_boundary_end_to_end.py``).
-
-    Il puntatore c'è per la stessa ragione della riga dell'archivio: un file che
-    il modello non sa esistere non viene mai aperto, quindi dal suo punto di vista
-    non è «non iniettato», è cancellato. E ``recall`` non copre il buco — legge
-    l'archivio, il tier freddo, non il file vivo.
-    """
+def test_the_old_long_term_memory_file_enters_no_prompt(tmp_path) -> None:
+    """``memory/MEMORY.md`` non entra più in nessun prompt, nemmeno in quello
+    della chat principale: dal 27/11/2026 i suoi appunti sono pagine di quel
+    posto (``db_migration/memory_page.py``), e di una pagina in mano c'è il
+    titolo. Prima entrava intero a ogni turno della chat personale, e in un
+    quaderno al suo posto c'era un puntatore al file."""
     root = _with_directory(tmp_path)
     (root / "memory" / "MEMORY.md").write_text(
         "# Memoria\n\n- Il gatto si chiama Pixel.\n", encoding="utf-8"
     )
-    prompt = ContextBuilder(root).build_system_prompt(
-        workspace=_wiki(root, "etna-guide"), session_key="project:etna-guide"
-    )
+    builder = ContextBuilder(root)
 
-    assert "Pixel" not in prompt, "il contenuto di MEMORY.md non entra in un progetto"
-    assert MemoryStore(root).get_memory_pointer_context() in prompt, (
-        "ma il puntatore sì: senza, il file è irraggiungibile in pratica"
-    )
+    for prompt in (
+        builder.build_system_prompt(session_key="unified:default"),
+        builder.build_system_prompt(
+            workspace=_wiki(root, "etna-guide"), session_key="project:etna-guide"),
+    ):
+        assert "Pixel" not in prompt
+        assert "## Long-term Memory" not in prompt
 
 
-def test_the_personal_chat_still_gets_the_whole_long_term_memory(tmp_path) -> None:
-    """Il verso che non deve muoversi: è un restringimento, non uno spostamento."""
+def test_a_notebook_is_told_where_the_main_chats_own_pages_are(tmp_path) -> None:
+    """Un posto che il modello non sa esistere non viene mai aperto: da un
+    quaderno le pagine della chat principale non sono elencate, ma l'indirizzo
+    c'è, ed è quello dell'installazione."""
     root = _with_directory(tmp_path)
-    (root / "memory" / "MEMORY.md").write_text(
-        "# Memoria\n\n- Il gatto si chiama Pixel.\n", encoding="utf-8"
-    )
+    (root / "memory" / "wiki").mkdir(parents=True)
+    (root / "memory" / "wiki" / "casa.md").write_text(
+        "# Casa\n\nIl gatto si chiama Pixel.\n", encoding="utf-8")
 
-    prompt = ContextBuilder(root).build_system_prompt(session_key="unified:default")
+    in_notebook = ContextBuilder(root).build_system_prompt(
+        workspace=_wiki(root, "etna-guide"), session_key="project:etna-guide")
+    in_main = ContextBuilder(root).build_system_prompt(session_key="unified:default")
 
-    assert "Pixel" in prompt
-    assert MemoryStore(root).get_memory_pointer_context() not in prompt, (
-        "il puntatore è il sostituto, non un'aggiunta: chi ha il file non lo vuole"
-    )
+    assert f"{root.resolve()}/memory/wiki/" in in_notebook
+    assert "- Casa (`casa.md`)" in in_main and "- Casa (`casa.md`)" not in in_notebook
+    assert "Pixel" not in in_main, "di una pagina in mano c'è il titolo, non il testo"
 
 
 # ── Il subagent riceve lo stesso file, non una copia ──────────────────────

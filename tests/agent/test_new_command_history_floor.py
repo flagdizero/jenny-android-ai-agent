@@ -64,46 +64,6 @@ class TestTheJournalFloor:
         # sbagliare (stessa forma del confine di progetto).
         assert "# Recent History" not in prompt
 
-    def test_what_comes_after_the_floor_is_visible(self, tmp_path):
-        """Controllo: il pavimento non spegne il blocco per sempre."""
-        builder = _builder(tmp_path)
-        builder.memory.append_history("prima del reset", session_key=PERSONAL)
-        floor = builder.memory.current_history_cursor()
-        builder.memory.append_history("dopo il reset", session_key=PERSONAL)
-
-        prompt = builder.build_system_prompt(session_key=PERSONAL, history_floor=floor)
-
-        assert "dopo il reset" in prompt
-        assert "prima del reset" not in prompt
-
-    def test_without_floor_nothing_changes(self, tmp_path):
-        """Il default e' il comportamento di sempre, per ogni sessione mai azzerata."""
-        builder = _builder(tmp_path)
-        builder.memory.append_history("storia personale", session_key=PERSONAL)
-
-        prompt = builder.build_system_prompt(session_key=PERSONAL)
-
-        assert "storia personale" in prompt
-
-    def test_a_corrupt_floor_counts_as_zero(self, tmp_path):
-        """I metadata sono un file su disco: una chiave assurda non ferma il turno.
-
-        Il ripiego e' *nessun pavimento*, cioe' il comportamento di sempre: il
-        contrario — trattare l'illeggibile come "nascondi tutto" — sarebbe una
-        sessione che perde silenziosamente la propria coda per un carattere
-        sbagliato.
-        """
-        builder = _builder(tmp_path)
-        builder.memory.append_history("storia personale", session_key=PERSONAL)
-
-        for junk in ("molti", None, True, -3):
-            messages = builder.build_messages(
-                history=[],
-                current_message="ciao",
-                session_key=PERSONAL,
-                session_metadata={HISTORY_FLOOR_METADATA_KEY: junk},
-            )
-            assert "storia personale" in messages[0]["content"], junk
 
     def test_the_floor_comes_from_the_session_metadata(self, tmp_path):
         """La strada vera: `build_messages` lo legge da solo, il loop non lo passa."""
@@ -154,19 +114,6 @@ class TestTheEntryInvisibleToPrompts:
         entries = store.read_unprocessed_history(since_cursor=0)
 
         assert [e["content"] for e in entries] == ["riassunto della conversazione buttata"]
-
-    def test_a_normal_entry_stays_visible(self, tmp_path):
-        """Controllo: il flag e' un'eccezione dichiarata, non il nuovo default.
-
-        L'auto-compattazione riassume una conversazione **che continua**, e quella
-        coda il modello deve continuare a vederla.
-        """
-        builder = _builder(tmp_path)
-        builder.memory.append_history("compattazione ordinaria", session_key=PERSONAL)
-
-        prompt = builder.build_system_prompt(session_key=PERSONAL)
-
-        assert "compattazione ordinaria" in prompt
 
 
 # ── il comando ───────────────────────────────────────────────────────────────

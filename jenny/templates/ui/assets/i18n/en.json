@@ -1819,7 +1819,7 @@
       "failed": "That didn't work, try again.",
       "foot": "Tell her a new fact in the chat: {name} writes it here herself.",
       "hint": "Tap a sentence to correct or remove it.",
-      "notesHint": "What {name} notes down to work with you.",
+      "notesHint": "The pages {name} keeps for herself: what belongs to no notebook. Tap a title to read it.",
       "removedByYou": "Removed by you",
       "removedHint": "They stay here for four weeks.",
       "save": "Save",
@@ -1837,7 +1837,15 @@
         "plans": "Goals",
         "answers": "How to answer you",
         "other": "Other"
-      }
+      },
+      "pin": "Always keep it in hand",
+      "unpin": "Stop always keeping it in hand",
+      "pinned": "I'll always keep it in hand",
+      "unpinned": "Done",
+      "onlyInRegister": "Only in the register",
+      "shelvedHint": "They are true, but there was no room left among what {name} keeps in hand at every message. She finds them when you name something they hold.",
+      "putBackInHand": "Put back in hand",
+      "pageSub": "One of {name}'s pages: to change it, ask her in the chat."
     },
     "did": {
       "label": "Done: {what}",

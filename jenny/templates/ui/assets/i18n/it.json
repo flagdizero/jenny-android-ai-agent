@@ -1819,7 +1819,7 @@
       "failed": "Non ci sono riuscita, riprova.",
       "foot": "Un fatto nuovo lo dici in chat: {name} lo scrive qui da sola.",
       "hint": "Tocca una frase per correggerla o toglierla.",
-      "notesHint": "Quello che {name} si segna per lavorare con te.",
+      "notesHint": "Le pagine che {name} tiene per sé: quel che non sta in nessun quaderno. Tocca un titolo per leggerla.",
       "removedByYou": "Tolte da te",
       "removedHint": "Restano qui per quattro settimane.",
       "save": "Salva",
@@ -1837,7 +1837,15 @@
         "plans": "Obiettivi",
         "answers": "Come vuoi le risposte",
         "other": "Altro"
-      }
+      },
+      "pin": "Tienila sempre in mano",
+      "unpin": "Non tenerla più sempre in mano",
+      "pinned": "La tengo sempre in mano",
+      "unpinned": "Fatto",
+      "onlyInRegister": "Solo nel registro",
+      "shelvedHint": "Sono vere, ma non c'era più posto fra quelle che {name} ha in mano a ogni messaggio. Le ritrova quando nomini qualcosa che contengono.",
+      "putBackInHand": "Rimetti in mano",
+      "pageSub": "Una pagina di {name}: per cambiarla, chiediglielo in chat."
     },
     "did": {
       "label": "Ho fatto: {what}",

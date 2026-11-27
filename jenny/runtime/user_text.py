@@ -151,6 +151,16 @@ _TEXT: dict[str, dict[str, str]] = {
             "in the notebook's `raw/replaced/`."
         ),
         "dream.nothing": "Nothing to put in order here.",
+        "dream.shelved_one": (
+            "What I keep in hand about you was full, so one fact is now only in the "
+            "register: {facts}. It comes back when you name it, and Memory puts it back in hand."
+        ),
+        "dream.shelved_many": (
+            "What I keep in hand about you was full, so {count} facts are now only in the "
+            "register: {facts}. They come back when you name them, and Memory puts them back "
+            "in hand."
+        ),
+        "dream.shelved_more": " and {count} more",
         "dream.held": "Not now: someone is working here. I will do it when it is quiet.",
         "dream.yielded": "I stopped because you came back; I will finish when it is quiet.",
         "dream.failed": (
@@ -408,6 +418,15 @@ _TEXT: dict[str, dict[str, str]] = {
             "`raw/replaced/` del quaderno."
         ),
         "dream.nothing": "Qui non c'era niente da mettere in ordine.",
+        "dream.shelved_one": (
+            "Quel che tengo in mano su di te era pieno, quindi un fatto ora sta solo nel "
+            "registro: {facts}. Torna quando lo nomini, e da Memoria lo rimetti in mano."
+        ),
+        "dream.shelved_many": (
+            "Quel che tengo in mano su di te era pieno, quindi {count} fatti ora stanno solo "
+            "nel registro: {facts}. Tornano quando li nomini, e da Memoria li rimetti in mano."
+        ),
+        "dream.shelved_more": " e altri {count}",
         "dream.held": "Non adesso: qui c'è qualcuno al lavoro. Lo faccio quando è quieto.",
         "dream.yielded": "Mi sono fermata perché sei tornato; finisco quando è quieto.",
         "dream.failed": (

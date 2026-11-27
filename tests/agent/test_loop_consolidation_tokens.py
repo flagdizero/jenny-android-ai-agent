@@ -177,7 +177,8 @@ async def test_consolidation_persists_summary_for_next_prepare_session(tmp_path,
     reloaded = loop.sessions.get_or_create("internal:test")
     meta = reloaded.metadata.get("_last_summary")
     assert meta is not None
-    assert meta["text"] == "User discussed project status."
+    # Datato, come ogni pezzo: i riassunti si accumulano in ogni posto.
+    assert meta["text"].endswith("]\nUser discussed project status.")
 
     reloaded, pending = loop.auto_compact.prepare_session(reloaded, "internal:test")
     assert pending is not None

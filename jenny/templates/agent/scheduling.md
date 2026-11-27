@@ -12,4 +12,4 @@ Any request phrased as a condition — "only tell me if…", "warn me when…", 
 
 Every run costs a full turn: pick the widest interval that does the job.
 
-Writing a reminder into `memory/MEMORY.md` schedules nothing. Before scheduling, read `skills/cron/SKILL.md`: syntax, timezones, examples and `list` semantics live there.
+Keeping a reminder as a note schedules nothing. Before scheduling, read `skills/cron/SKILL.md`: syntax, timezones, examples and `list` semantics live there.

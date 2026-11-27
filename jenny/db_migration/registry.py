@@ -60,6 +60,7 @@ def migrations() -> tuple[Migration, ...]:
     """L'elenco, letto a ogni boot: un modulo per archivio, in ordine."""
     from jenny.db_migration import (
         cron,
+        memory_page,
         plans,
         sessions,
         small_state,
@@ -87,4 +88,8 @@ def migrations() -> tuple[Migration, ...]:
                   pending=sessions.pending, cleanup=sessions.cleanup),
         Migration("transcripts", remove_after="2.3.0", run=transcripts.run,
                   pending=transcripts.pending, cleanup=transcripts.cleanup),
+        # Non tocca il database e non rinomina niente: copia gli appunti di
+        # ``MEMORY.md`` in pagine, e il file resta (v. il suo modulo).
+        Migration("memory_page", remove_after="2.4.0", run=memory_page.run,
+                  pending=memory_page.pending),
     )

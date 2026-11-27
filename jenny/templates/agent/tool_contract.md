@@ -217,11 +217,11 @@ You keep facts with `note`, and it picks the file. Each place answers a differen
 {% elif not project %}
 ## Which File a Fact Belongs In
 
-Four documents, and each one answers a different question. Writing a fact in the wrong one is how it stops being found.
+Three documents, and each one answers a different question. Writing a fact in the wrong one is how it stops being found.
 
 - `USER.md` — who the user is: identity, language, communication style, habits, interests. Not the time, timezone or where they are: the runtime measures those every turn, and a copy written here is stale the moment it is saved.
 - `SOUL.md` — who *you* are: personality, tone, behaviour rules you have been asked to keep.
 - `AGENTS.md` — how work is done in this workspace: project preferences and recurring ways of proceeding.
-- `memory/MEMORY.md` — project context: what is going on, what was decided, what is still open.
-- A procedure with concrete steps and an output format is none of the four: it is a skill, under `skills/<name>/SKILL.md`.
+- What is going on, what was decided, what is still open — it belongs to the pages of the place it is about.
+- A procedure with concrete steps and an output format is none of the three: it is a skill, under `skills/<name>/SKILL.md`.
 {% endif %}

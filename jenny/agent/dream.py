@@ -39,7 +39,7 @@ import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -79,6 +79,9 @@ MAX_PAGES = 5
 # un difetto che facesse ripartire il passaggio a ogni giro.
 MAX_PASSES_PER_DAY = 12
 
+# Il tetto di quel che Jenny ha in mano su di te, quando la config non lo dice.
+USER_IN_HAND_CHARS = 4000
+
 # Dopo quanti fallimenti di fila lo si dice all'utente, una volta.
 FAILURES_ARE_NOTABLE = 3
 
@@ -111,6 +114,8 @@ _STAMP_RE = re.compile(r"^-\s+(?:\d{4}-\d{2}-\d{2}\s+)?\d{1,2}:\d{2}\s+—\s+")
 
 _TELL_RE = re.compile(r"^[ \t>*_`#-]*TELL:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
 _TELL_MAX_CHARS = 300
+# Quante frasi spostate si nominano nel messaggio; le altre si contano.
+_SHELVED_NAMED = 4
 
 # I posti con un passaggio in corso, per id. Un insieme e non un lock: chi
 # arriva secondo non si mette in coda, torna indietro.
@@ -193,6 +198,8 @@ class Outcome:
     lost: dict[str, tuple[str, ...]] = field(default_factory=dict)
     tell: str = ""
     turn: str = ""
+    shelved: tuple[str, ...] = ()
+    """Le frasi su di te uscite dalla mano in questa chiusura (solo nel registro)."""
 
     @property
     def closed(self) -> bool:
@@ -201,7 +208,7 @@ class Outcome:
 
     @property
     def changed(self) -> bool:
-        return bool(self.pages or self.notes)
+        return bool(self.pages or self.notes or self.shelved)
 
 
 # ── raccolta ────────────────────────────────────────────────────────────
@@ -731,6 +738,36 @@ def enabled() -> bool:
     return _settings()[0]
 
 
+def _in_hand_budget() -> int:
+    try:
+        from jenny.config.loader import load_config
+
+        return int(load_config().agents.defaults.dream.user_in_hand_chars)
+    except Exception:  # noqa: BLE001 — senza config, il tetto di serie
+        return USER_IN_HAND_CHARS
+
+
+def _shelve(place: Place) -> tuple[str, ...]:
+    """Le frasi su di te che escono dalla mano perché non c'è più posto.
+
+    Alla chiusura di ogni posto, perché un fatto su di te si annota da ovunque.
+    Non è il modello a scegliere: v. ``memory_service.shelve_over_budget``.
+    """
+    from jenny.agent import memory_locks
+    from jenny.agent.memory_service import shelve_over_budget
+
+    try:
+        # Prima i segni delle frasi fissate si riallineano ai file: una frase
+        # che l'utente ha cambiato dall'officina porta con sé il suo segno, e
+        # una che ha tolto lo perde. Lo faceva l'inizio del ciclo a orario.
+        memory_locks.reconcile(place.workspace)
+        moved = shelve_over_budget(place.workspace, _in_hand_budget())
+    except Exception:  # noqa: BLE001 — la chiusura non fallisce per questo
+        logger.opt(exception=True).warning("dream: USER.md was not brought under its budget")
+        return ()
+    return tuple(str(row["text"]) for row in moved)
+
+
 def _held_by(agent: Any, place: Place) -> str:
     """Perché adesso non è il momento, o ``""``."""
     if place.session_key in set(_active(agent)):
@@ -789,11 +826,11 @@ async def run_dream(
             return Outcome("nothing")
         if material is None:
             if not manual and not due(agent, place):
-                return Outcome("nothing")
+                return await _nothing_to_read(place, say, manual=manual)
             material = gather(agent, place)
         if not material.has_work:
             _commit(agent, material)
-            return Outcome("nothing")
+            return await _nothing_to_read(place, say, manual=manual)
         if not manual:
             held = _held_by(agent, place)
             if held:
@@ -809,15 +846,36 @@ async def run_dream(
                 return outcome
         else:
             _FAILURES.pop(place.id, None)
+        if outcome.closed:
+            outcome = replace(outcome, shelved=_shelve(place))
         if say is not None and not manual and (outcome.changed or outcome.tell
                                                or outcome.status == "failed"):
-            try:
-                await say(place, outcome)
-            except Exception:  # noqa: BLE001 — il lavoro è fatto anche se non si è detto
-                logger.opt(exception=True).warning("dream: the outcome was not delivered")
+            await _deliver(say, place, outcome)
         return outcome
     finally:
         _IN_FLIGHT.discard(place.id)
+
+
+async def _nothing_to_read(
+    place: Place, say: Callable[[Place, Outcome], Awaitable[None]] | None, *, manual: bool,
+) -> Outcome:
+    """La chiusura di un posto in cui non c'è niente da leggere.
+
+    Resta una cosa che non chiede un modello: quel che Jenny ha in mano su di
+    te può essere oltre il suo tetto, per una nota presa altrove.
+    """
+    quiet = Outcome("nothing", shelved=_shelve(place))
+    if quiet.shelved and say is not None and not manual:
+        await _deliver(say, place, quiet)
+    return quiet
+
+
+async def _deliver(say: Callable[[Place, Outcome], Awaitable[None]], place: Place,
+                   outcome: Outcome) -> None:
+    try:
+        await say(place, outcome)
+    except Exception:  # noqa: BLE001 — il lavoro è fatto anche se non si è detto
+        logger.opt(exception=True).warning("dream: the outcome was not delivered")
 
 
 async def _pass(agent: Any, material: Material, *, manual: bool) -> Outcome:
@@ -893,6 +951,13 @@ def describe(outcome: Outcome) -> str:
     lines = [text("dream.did", what=" · ".join(parts))] if parts else []
     for title, names in outcome.lost.items():
         lines.append(text("dream.lost", page=title, names=", ".join(names)))
+    if outcome.shelved:
+        listed = "; ".join(f"«{fact}»" for fact in outcome.shelved[:_SHELVED_NAMED])
+        more = len(outcome.shelved) - _SHELVED_NAMED
+        if more > 0:
+            listed += text("dream.shelved_more", count=more)
+        lines.append(text("dream.shelved_one" if len(outcome.shelved) == 1
+                          else "dream.shelved_many", count=len(outcome.shelved), facts=listed))
     if outcome.tell:
         lines.append(outcome.tell)
     return "\n\n".join(lines) if lines else text("dream.nothing")

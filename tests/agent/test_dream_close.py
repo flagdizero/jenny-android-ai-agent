@@ -385,6 +385,35 @@ async def test_a_summary_written_after_the_switch_is_not_read_again(workspace: P
     assert dream.due(loop, place) is False
 
 
+# ── quel che sa di te, in mano ───────────────────────────────────────────
+
+
+async def test_the_close_moves_what_does_not_fit_in_hand_and_says_so(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Senza chiamare il modello: chi esce lo decide il codice
+    (``memory_service.shelve_over_budget``), e la chiusura lo dice nella chat."""
+    (workspace / "USER.md").write_text(
+        "# User\n\n- Name: Alex Doe\n- Does not eat mushrooms\n"
+        "- The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025\n",
+        encoding="utf-8")
+    monkeypatch.setattr(dream, "_in_hand_budget", lambda: 40)
+    loop, requests = _loop(workspace)
+    told: list[Any] = []
+
+    async def say(_where: Any, outcome: Any) -> None:
+        told.append(outcome)
+
+    outcome = await dream.run_dream(loop, notebook_place(workspace, "piante"), say=say)
+
+    assert not requests and outcome.status == "nothing"
+    assert outcome.shelved == (
+        "The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025",)
+    assert told == [outcome]
+    assert "Calidus K24" in dream.describe(outcome)
+    assert "Does not eat mushrooms" in (workspace / "USER.md").read_text(encoding="utf-8")
+
+
 # ── /new ────────────────────────────────────────────────────────────────────
 
 

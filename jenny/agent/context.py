@@ -524,39 +524,12 @@ class ContextBuilder:
                 "agent/orchestrator.md", phone=self._tool_predicate(tool_names)("phone_do"),
             ))
 
-        # Il blocco memoria ha due sottosezioni con due proprietari distinti:
-        # "Long-term Memory" (MEMORY.md, scritto da Dream) e "Wikis" (l'elenco
-        # delle wiki, letto dal disco). Vanno composte in modo
-        # indipendente: annidare la seconda dentro la guardia della prima
-        # farebbe sparire l'elenco ogni volta che MEMORY.md è ancora il
-        # template intatto. Heading unico e ordine fisso tengono stabile il
-        # prefisso del prompt per la cache del provider.
+        # Il blocco memoria: una riga per quaderno, e una che dice che l'archivio
+        # esiste. ``memory/MEMORY.md`` non c'è più dal 27/11/2026: i suoi appunti
+        # sono pagine della chat principale (``db_migration/memory_page.py``), e
+        # di una pagina in mano c'è il titolo — si apre quando serve, come in un
+        # quaderno. Prima entrava intero a ogni turno della chat personale.
         memory_sections: list[str] = []
-        is_project = session_kind(session_key or "") == "project"
-        memory = self.memory.get_memory_context()
-        if memory and not self._is_template_content(self.memory.read_memory(), "memory/MEMORY.md"):
-            # ``MEMORY.md`` **non** e' identita', misurato e non dedotto: contate
-            # una per una, le sue voci servono ognuna a **un** progetto — un
-            # server a una wiki, un agente interno a un'altra, il repo a una
-            # terza — piu' un residuo che non serve a nessuna. Cioe' e'
-            # l'inventario di «dove altro lavori», la categoria che la riga di
-            # confine chiude, e non «chi sei», che resta in ``SOUL.md`` e
-            # ``USER.md`` (:attr:`_IDENTITY_FILES`, sempre dalla radice
-            # dell'installazione, per **ogni** specie di sessione: quella meta'
-            # del confine questo cancello non la tocca).
-            #
-            # E un fatto che serve a un progetto ha gia' una casa: la wiki di quel
-            # progetto, o il suo ``AGENTS.md``. Spingerlo in **tutti** i progetti
-            # e' broadcast, ed e' costato piu' che il posto che occupa: misurato
-            # il 24/08 su una chat di progetto, zero voci utili su undici e due
-            # dannose — una falsa (un progetto dichiarato chiuso mentre la
-            # conversazione lo riapriva) e una che ha fatto inventare al turno un
-            # collegamento che l'utente non aveva mai nominato.
-            #
-            if not is_project:
-                memory_sections.append(memory)
-            else:
-                memory_sections.append(self.memory.get_memory_pointer_context())
         # Una riga per quaderno, resa dal disco a ogni build, in ogni posto: un
         # indice che nessuno sa esistere non viene mai aperto, e da un quaderno
         # si può nominarne un altro.
@@ -605,7 +578,13 @@ class ContextBuilder:
             # ``build_messages``, che ha la sessione, e qui entra com'e'.
             parts.append(diary_section)
 
-        if include_memory_recent_history:
+        # «Recent History» è per il lavoro interno (un promemoria, un turno di
+        # sistema), che non ha una conversazione sua. Una conversazione
+        # dell'utente ha già il proprio riassunto (``session_summary``) e, di
+        # quel che si è detto altrove, il diario: fino al 27/11/2026 qui
+        # arrivavano anche i riassunti in attesa del Dream a orario, che ora
+        # legge la conversazione prima che si compatti.
+        if include_memory_recent_history and session_kind(session_key or "") == "internal":
             # Due pavimenti, e vince il più alto. Quello di Dream dice «queste
             # voci non sono ancora entrate nella memoria di lungo periodo»;
             # ``history_floor`` dice «questa sessione è stata azzerata qui», ed è
@@ -1175,8 +1154,8 @@ class ContextBuilder:
                 return []
             files = [self.memory.read_file(self.memory.user_file),
                      self.memory.read_file(self.memory.soul_file)]
-            if personal:
-                files.append(self.memory.read_memory())
+            # ``MEMORY.md`` non è più nel prompt: non conta fra le cose che il
+            # turno ha già davanti.
             known = "\n".join([*files, diary_section, message, recalled_history_text(history)])
             sources = (USER_SOURCE, MEMORY_SOURCE) if personal else (USER_SOURCE,)
             lines = self.facts.recall_lines(message, known=known, sources=sources,

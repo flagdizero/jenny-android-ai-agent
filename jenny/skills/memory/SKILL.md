@@ -11,7 +11,8 @@ internal: true
   is written at once; `replaces` corrects an old one. Never change the file with a file tool.
 - `SOUL.md` — personality, and the standing rules the user gave. A rule for one place is kept
   in that place with `note about="rules"`.
-- `memory/MEMORY.md` — older long-term facts. Read it, never edit it: a new fact is a `note`.
+- `memory/wiki/` — the main chat's own pages: long-term notes that belong to no notebook.
+  From a notebook, open them when a question turns on something outside it.
 - `memory/history.jsonl` — past conversations, one JSON object per line, never loaded into the
   prompt; the oldest move to `memory/history-archive/`. Do not read them whole.
 - `wikis/<name>/` — the user's notebooks, pages under `wiki/`. Do not copy their content into

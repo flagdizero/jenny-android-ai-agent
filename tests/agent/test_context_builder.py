@@ -1160,10 +1160,14 @@ class TestWhichFileAFactBelongsIn:
         assert way in contract
         assert "memory/MEMORY.md" not in contract.split("Which File a Fact Belongs In")[1]
 
-    def test_who_has_no_note_tool_still_gets_the_four_documents(self):
-        """Dream ha i suoi strumenti e non ``note``: a lui restano i quattro file."""
-        assert "memory/MEMORY.md" in self._contract(
-            TestTheToolContractIsGatedByTool.DREAM_TOOLS)
+    def test_who_has_no_note_tool_gets_the_three_documents(self):
+        """Chi non ha ``note`` (un aiutante con gli strumenti dei file) riceve i
+        tre file per nome; ``memory/MEMORY.md`` non è più fra i posti dove si
+        scrive un fatto."""
+        contract = self._contract(TestTheToolContractIsGatedByTool.DREAM_TOOLS)
+
+        assert "Three documents" in contract and "memory/MEMORY.md" not in contract
+        assert "belongs to the pages of the place it is about" in contract
 
     def test_it_survives_the_tool_gate(self):
         """Sta nella coda non gated di proposito: è Dream che ne ha più bisogno."""
