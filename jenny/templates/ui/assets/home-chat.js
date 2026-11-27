@@ -228,9 +228,6 @@ export class HomeChat {
     this.onSendRejected = null;
     /* Chi rilegge il filo dopo un `session_boundary` (v. `_message`). */
     this.onSessionBoundary = null;
-    /* Chi sa dire se un testo con `work_id` racconta un lavoro che e' gia' una
-       bolla (`WorkBubbles.claims`): quel testo non si disegna due volte. */
-    this.claimsWork = null;
     /* Chi rimanda un messaggio dopo un errore del modello (il «Riprova» sotto
        la risposta che non e' arrivata): riceve `{text, media, entries}`, cioe'
        la domanda intera, allegati compresi. */
@@ -680,9 +677,6 @@ export class HomeChat {
     }
     // Un suggerimento di strumento e' esattamente cio' che la casa non mostra.
     if (msg.kind === 'tool_hint') return;
-    // L'annuncio o il resoconto di un lavoro che e' gia' una bolla: la bolla
-    // dice la stessa cosa, e meglio.
-    if (msg.work_id && this.claimsWork?.(msg.work_id)) return;
     if (msg.text || msg.media_urls?.length) {
       if (this.buffer) this._streamEnd();
       /* Solo un testo che risponde prende il posto della frase di passaggio.

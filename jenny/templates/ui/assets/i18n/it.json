@@ -156,9 +156,6 @@
   "settings": {
     "saved": "Salvato!",
     "webSearch": "Ricerca web",
-    "memory": {
-      "changeBudgets": "Cambia i tetti"
-    },
     "system": "Sistema",
     "configRecoveredBackup": "Le impostazioni sono state recuperate dall'ultimo backup valido: all'avvio config.json non era leggibile.",
     "configRecoveredDefaults": "config.json non era leggibile e non c'era un backup utilizzabile, quindi Jenny è partita dai valori predefiniti — la chiave API va rimessa. Il file illeggibile è stato messo da parte qui:",

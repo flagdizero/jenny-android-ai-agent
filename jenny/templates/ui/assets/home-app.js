@@ -195,7 +195,6 @@ class HomeApp {
     this.work = new WorkBubbles(this.chat.live, {
       chat: this.chat,
       currentKey: () => sessionManager.currentKey,
-      fetchWork: (sessionKey) => api.getWork({ sessionKey }),
       fetchSubagents: (sessionKey) => api.getSubagents({ sessionKey }),
       restartSubagent: (taskId, sessionKey) => api.restartSubagent(taskId, { sessionKey }),
       continueSubagent: (taskId, sessionKey) => api.continueSubagent(taskId, { sessionKey }),
@@ -221,7 +220,6 @@ class HomeApp {
       onItems: () => this.plan?.stagedChanged(),
       hidden: () => this.plan?.draftIds() || null,
     });
-    this.chat.claimsWork = (workId) => this.work.claims(workId);
     this.empty = document.getElementById('home-empty');
     this.emptyText = document.getElementById('home-empty-text');
     this.wire = document.getElementById('home-wire');
@@ -670,7 +668,6 @@ class HomeApp {
     sessionManager.addEventListener('chat:switch', () => {
       this.work.clear();
       this.work.loadSubagents();
-      this.work.loadWork();
     });
     /* Il piano e' del quaderno: la scheda si rilegge per quello nuovo, il tasto
        Piano torna spento, e la bacheca e il lettore si chiudono o si aprono. */
@@ -689,7 +686,6 @@ class HomeApp {
       this._readRunStatus(e.detail);
       this._readActivity(e.detail);
       this._readSubagents(e.detail);
-      this._readWork(e.detail);
       this._readBoardChanged(e.detail);
       this._readRuntimeModel(e.detail);
       this.staged.handleFrame(e.detail);
@@ -3026,12 +3022,6 @@ class HomeApp {
     this.work.ingestSubagents(msg);
   }
 
-  /* Lo stato di un lavoro lungo (giardiniere, Dream), se e' di questa chat. */
-  _readWork(msg) {
-    if (msg?.event !== 'work_status' || !this._frameIsHere(msg)) return;
-    this.work.ingestWork(msg);
-  }
-
   /* `board_changed`: una bacheca e' cambiata fuori dalla bacheca (l'editore
      lanciato dalla chat, la passata del giardiniere). Non e' di una
      conversazione: vale per chiunque abbia aperta quella bacheca. */
@@ -3126,7 +3116,6 @@ class HomeApp {
     /* Chi lavora si rilegge a ogni apertura, la prima compresa: le
        transizioni avvenute a socket chiuso non le ridice nessuno. */
     this.work.loadSubagents();
-    this.work.loadWork();
     this.staged?.refresh();
     this.plan?.refresh();
     this.plan?.refreshList();

@@ -59,8 +59,7 @@ def parse(text: str) -> tuple[str, dict[str, str]] | None:
     """Quale riga d'attesa e' *text* (``waiting``/``stopped``/``gave_up``) e i suoi campi.
 
     ``None`` per qualunque altro testo. Serve a chi la riga non la mostra ma la
-    legge: la bolla di lavoro della home (``jenny/runtime/work_status.py``) ne
-    tiene solo il tentativo. Gli stessi modelli di :func:`localize`, cosi' una
+    legge e ne tiene solo il tentativo. Gli stessi modelli di :func:`localize`, cosi' una
     frase cambiata non smette di essere riconosciuta da uno dei due.
     """
     for name, pattern in _PATTERNS:

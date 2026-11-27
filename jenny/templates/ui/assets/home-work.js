@@ -1,8 +1,7 @@
 /** La casa — la bolla di lavoro.
  *
  *  Quando qualcuno lavora e tu stai aspettando in questa chat, in fondo al filo
- *  c'e' una bolla, come un messaggio di Jenny che sta per arrivare. Una sola
- *  forma per chiunque lavori: un lavoro lungo della conversazione, le mini-me
+ *  c'e' una bolla, come un messaggio di Jenny che sta per arrivare: le mini-me
  *  (i subagent) che Jenny ha messo al lavoro. Il turno di Jenny non
  *  ha una bolla: e' un divisore in fondo al posto vivo (`home-activity.js`),
  *  perche' con la stessa pelle si leggeva come un messaggio.
@@ -14,18 +13,17 @@
  *  - **fatta**: la stessa bolla diventa il resoconto, con un'azione sola;
  *  - **non riuscita**: il motivo in parole normali, e «Riprova».
  *
- *  Gli ultimi due sono delle mini-me. Un lavoro lungo ha la bolla solo finche'
- *  lavora: la casa non ha parole sue per il suo esito, quindi alla fine la
- *  bolla esce e il resoconto resta il testo che il server manda nel filo.
+ *  Fino al 27/11/2026 la stessa bolla raccontava anche i due lavori lunghi a
+ *  orario (giardiniere, Dream), dal frame `work_status`: non esistono piu', e
+ *  Dream dice com'e' andata con un messaggio nel filo.
  *
  *  Nasce dal 05/10/2026: prima la chat diceva una riga di annuncio e poi
  *  niente per sei minuti, e sembrava ferma. Sostituisce la riga piccola sotto
  *  la chat e il chip degli agenti, che dicevano *che* qualcuno lavorava ma non
  *  si vedevano.
  *
- *  **Da dove vengono i dati.** Il lavoro lungo dal frame `work_status`
- *  (`jenny/runtime/work_status.py`) e, a ogni riapertura, da `/api/work`; gli
- *  aiutanti dallo snapshot `subagent_status` e da `/api/subagents`. Niente
+ *  **Da dove vengono i dati.** Dallo snapshot `subagent_status` e, a ogni
+ *  riapertura, da `/api/subagents`. Niente
  *  polling: l'unico timer e' quello dei minuti, e gira solo mentre c'e' una
  *  bolla in corso.
  *
@@ -66,7 +64,6 @@ const FAILED_FRESH_MS = 10 * 60_000;
 const DONE_LINGER_MS = 6_000;
 
 const ICON = {
-  work: 'ti-progress',
   helpers: 'ti-users',
   done: 'ti-check',
   failed: 'ti-alert-circle',
@@ -91,7 +88,6 @@ export class WorkBubbles {
    * @param {{
    *   chat: { settle: (node: HTMLElement) => void, liveChanged: () => void },
    *   currentKey: () => string,
-   *   fetchWork: (sessionKey: string) => Promise<any>,
    *   fetchSubagents: (sessionKey: string) => Promise<any>,
    *   restartSubagent?: (taskId: string, sessionKey: string) => Promise<any>,
    *   continueSubagent?: (taskId: string, sessionKey: string) => Promise<any>,
@@ -107,8 +103,6 @@ export class WorkBubbles {
     this.live = liveEl;
     this.deps = deps;
     this._now = deps.now || (() => Date.now());
-    /* id del lavoro -> { payload, node, receivedAt, ended }. */
-    this.works = new Map();
     this.helpers = [];
     this._helpersNode = null;
     this._helpersAt = 0;
@@ -133,89 +127,12 @@ export class WorkBubbles {
     /* Ogni frame alza il contatore: una lettura HTTP partita prima di un frame
        porta uno stato piu' vecchio, e non deve sovrascriverlo (la regola del
        chip degli agenti, che questa bolla sostituisce). */
-    this._workFrames = 0;
     this._helperFrames = 0;
     this._tick = null;
     /* Il foglio di «Fermala» / «Annulla le sue modifiche» (`index.html`). */
     this.sheet = deps.sheet !== undefined ? deps.sheet
       : (typeof document !== 'undefined' ? document.getElementById('home-work-sheet') : null);
     this._sheetBusy = false;
-  }
-
-  /* ── Il lavoro lungo ── */
-
-  /** Un frame `work_status` della conversazione a schermo. */
-  ingestWork(payload) {
-    this._workFrames += 1;
-    this._upsertWork(payload);
-  }
-
-  /** Rilegge i lavori della conversazione a schermo (riapertura, cambio chat). */
-  async loadWork() {
-    const key = this.deps.currentKey();
-    const before = this._workFrames;
-    let body;
-    try {
-      body = await this.deps.fetchWork(key);
-    } catch {
-      return;
-    }
-    if (key !== this.deps.currentKey() || before !== this._workFrames) return;
-    for (const payload of body?.work || []) this._upsertWork(payload);
-  }
-
-  /** Vero se il testo con questo `work_id` non va disegnato perche' lo racconta
-   *  gia' una bolla. Nessun lavoro lungo ha un resoconto in bolla: l'annuncio e
-   *  l'esito restano i testi del filo, e la bolla dice solo che si lavora. */
-  claims(_workId) {
-    return false;
-  }
-
-  _upsertWork(payload) {
-    if (!payload || typeof payload.id !== 'string') return;
-    const known = this.works.get(payload.id);
-    /* Un lavoro finito non torna in bolla: un frame arrivato in ritardo non
-       lo riapre. */
-    if (known?.ended) return;
-    const finished = payload.state === 'done' || payload.state === 'failed';
-    if (finished) {
-      known?.node?.remove();
-      this.works.set(payload.id, { payload, node: null, ended: true });
-      this._changed();
-      return;
-    }
-    const entry = known || { node: null };
-    entry.payload = payload;
-    entry.receivedAt = this._now();
-    this.works.set(payload.id, entry);
-    if (!entry.node) {
-      entry.node = this._bubble('work');
-      this._mountLive(entry.node);
-    }
-    this._paintWork(entry);
-    this._changed();
-  }
-
-  _paintWork(entry) {
-    const p = entry.payload;
-    const node = entry.node;
-    this._head(node, ICON.work, i18n.t('home.work.inProgress'),
-      this._elapsed(p.started_at * 1000, this._now()));
-    this._bar(node, p.phases, p.phase);
-    /* Le fasi hanno un nome solo per chi le ha scritte: dopo l'avvio parla la
-       barra, un tratto per fase. */
-    this._line(node, p.phase ? '' : i18n.t('home.work.phase.start'), true);
-    this._slow(node, this._slowText(p, entry.receivedAt));
-    this._note(node, '');
-    this._action(node, null);
-  }
-
-  _slowText(p, receivedAt) {
-    if (p.retry && p.retry.attempt) {
-      return i18n.t('home.work.retry', { attempt: p.retry.attempt, of: p.retry.of || 3 });
-    }
-    const updated = typeof p.updated_at === 'number' ? p.updated_at * 1000 : receivedAt;
-    return this._now() - Math.max(updated, receivedAt) > SLOW_AFTER_MS ? i18n.t('home.work.slow') : '';
   }
 
   /* ── Gli aiutanti ── */
@@ -762,10 +679,7 @@ export class WorkBubbles {
 
   /** Si cambia conversazione: quel che era in corso qui era dell'altra. */
   clear() {
-    this._workFrames += 1;
     this._helperFrames += 1;
-    for (const entry of this.works.values()) entry.node?.remove();
-    this.works.clear();
     this._helpersNode?.remove();
     this._helpersNode = null;
     this.helpers = [];
@@ -777,7 +691,6 @@ export class WorkBubbles {
   }
 
   applyTranslations() {
-    for (const entry of this.works.values()) if (!entry.ended) this._paintWork(entry);
     if (this._helpersNode) this._paintHelpers();
     if (this._doneNode) this._paintDone();
   }
@@ -952,7 +865,7 @@ export class WorkBubbles {
   }
 
   _changed() {
-    const running = [...this.works.values()].some((e) => !e.ended) || this.helpers.length > 0;
+    const running = this.helpers.length > 0;
     if (running && !this._tick) {
       this._tick = setInterval(() => this._onTick(), TICK_MS);
       /* Fuori dal browser (i banchi in node) il timer non deve tenere vivo il
@@ -966,7 +879,6 @@ export class WorkBubbles {
   }
 
   _onTick() {
-    for (const entry of this.works.values()) if (!entry.ended) this._paintWork(entry);
     if (this._helpersNode) this._paintHelpers();
   }
 }
