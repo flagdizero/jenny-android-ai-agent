@@ -41,6 +41,7 @@ const ROOM_ELEMENTS = {
   backup: 'home-backup-room',
   reminders: 'home-reminders-room',
   memory: 'home-memory-room',
+  store: 'home-store-room',
 };
 
 /* Quanto aspettare il DOM di un'app: lo stesso margine dell'officina, dentro i

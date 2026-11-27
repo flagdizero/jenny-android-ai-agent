@@ -87,6 +87,9 @@ def _flow_phases(package: Package, lang: str) -> list[dict[str, str]]:
 
 
 def _state(workspace: Path, package: Package) -> tuple[str, ledger.Item | None]:
+    if isinstance(package.meta.get("builtin"), str):
+        # Un modello che Jenny ha già di serie: non si installa, si usa.
+        return "builtin", None
     item = ledger.get(workspace, package.id)
     if item is None:
         return "available", None
@@ -106,7 +109,19 @@ def _card(workspace: Path, package: Package, lang: str) -> dict[str, Any]:
         "price": package.meta.get("price"), "cover": _cover_url(package),
         "state": state, "folder": item.folder if item else None,
         "phases": len(_flow_phases(package, lang)) if package.kind == "flow" else None,
+        "templates": _flow_template_ids(package, item) if package.kind == "flow" else None,
     }
+
+
+def _flow_template_ids(package: Package, item: ledger.Item | None) -> dict[str, str]:
+    """Per lingua, l'id con cui ``flow.create`` mette il modello in un quaderno."""
+    builtin = package.meta.get("builtin")
+    langs = package.flow_languages()
+    if isinstance(builtin, str):
+        return {lang: f"{builtin}.{lang}" for lang in langs}
+    if item is not None and item.trash_id is None:
+        return {lang: f"installed/{item.folder}.{lang}" for lang in langs}
+    return {}
 
 
 def _texts_for_jenny(package: Package) -> list[dict[str, str]]:
@@ -125,6 +140,7 @@ def _detail(workspace: Path, package: Package, lang: str) -> dict[str, Any]:
     card = _card(workspace, package, lang)
     card.update({
         "description": package.text("description", lang),
+        "say": package.text("say", lang),
         "preview": _preview(package.meta, lang),
         "hosts": package.hosts, "has_code": package.has_code,
         "phase_list": _flow_phases(package, lang) if package.kind == "flow" else [],
@@ -232,6 +248,8 @@ async def store_install(ctx: CommandContext, params: Mapping[str, Any]) -> dict[
     package = catalog_mod.find(required_str(params, "id"))
     if package is None:
         raise CommandError("not_found", "no such piece in the store")
+    if isinstance(package.meta.get("builtin"), str):
+        raise CommandError("conflict", "this piece comes with Jenny: nothing to install")
     try:
         item = await asyncio.to_thread(installer.install, ctx.get_workspace_root(), package,
                                        origin="bottega", reviewed=True)

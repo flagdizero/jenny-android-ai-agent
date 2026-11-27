@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spese di viaggio</title>
+  <link rel="stylesheet" href="/html-mobile/assets/apps/jenny-kit.css">
+  <script src="/html-mobile/assets/apps/jenny-sdk.js"></script>
+  <style>
+    body { margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+    form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    form input { min-height: 44px; box-sizing: border-box; }
+    form input[name="what"] { grid-column: 1 / -1; }
+    form button { grid-column: 1 / -1; min-height: 44px; }
+    .balance { display: flex; flex-direction: column; gap: 6px; }
+    .row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border, #333); }
+    .row:first-child { border-top: 0; }
+    .row .what { flex: 1; min-width: 0; }
+    .row small { display: block; opacity: .7; }
+    .row button { min-width: 44px; min-height: 44px; }
+    .empty { opacity: .7; }
+  </style>
+</head>
+<body>
+  <section class="balance" id="balance"></section>
+  <form id="add">
+    <input name="what" placeholder="Cosa (es. cena)" required>
+    <input name="paid_by" placeholder="Chi ha pagato" required>
+    <input name="amount" type="number" step="0.01" min="0" placeholder="Euro" required>
+    <button type="submit">Segna</button>
+  </form>
+  <section id="list"></section>
+  <script>
+    const euro = (n) => n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+
+    function settle(expenses) {
+      const paid = new Map();
+      for (const e of expenses) paid.set(e.paid_by, (paid.get(e.paid_by) || 0) + Number(e.amount || 0));
+      const people = [...paid.keys()];
+      if (people.length < 2) return [];
+      const share = [...paid.values()].reduce((a, b) => a + b, 0) / people.length;
+      const debtors = people.map((p) => [p, share - paid.get(p)]).filter(([, d]) => d > 0.005);
+      const creditors = people.map((p) => [p, paid.get(p) - share]).filter(([, c]) => c > 0.005);
+      const moves = [];
+      for (const debtor of debtors) {
+        for (const creditor of creditors) {
+          const amount = Math.min(debtor[1], creditor[1]);
+          if (amount > 0.005) {
+            moves.push(`${debtor[0]} deve ${euro(amount)} a ${creditor[0]}`);
+            debtor[1] -= amount;
+            creditor[1] -= amount;
+          }
+        }
+      }
+      return moves;
+    }
+
+    function render(expenses) {
+      const balance = document.getElementById('balance');
+      const list = document.getElementById('list');
+      const moves = settle(expenses);
+      balance.replaceChildren(...(moves.length ? moves : ['Siete pari.']).map((text) => {
+        const p = document.createElement('strong');
+        p.textContent = text;
+        return p;
+      }));
+      if (!expenses.length) {
+        list.innerHTML = '<p class="empty">Nessuna spesa ancora.</p>';
+        return;
+      }
+      list.replaceChildren(...expenses.map((e) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const what = document.createElement('span');
+        what.className = 'what';
+        what.textContent = e.what;
+        const who = document.createElement('small');
+        who.textContent = `${e.paid_by} · ${euro(Number(e.amount || 0))}`;
+        what.appendChild(who);
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.setAttribute('aria-label', 'Togli');
+        del.textContent = '×';
+        del.onclick = async () => { await jenny.action('delete_expense', { id: e.id }); load(); };
+        row.append(what, del);
+        return row;
+      }));
+    }
+
+    async function load() {
+      const out = await jenny.action('list_expenses');
+      render(out.records || out.items || out.result || []);
+    }
+
+    document.getElementById('add').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      await jenny.action('add_expense', {
+        what: form.get('what'), paid_by: form.get('paid_by'), amount: Number(form.get('amount')),
+      });
+      event.target.reset();
+      load();
+    });
+
+    load();
+  </script>
+</body>
+</html>

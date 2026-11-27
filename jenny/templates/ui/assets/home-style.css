@@ -3016,6 +3016,7 @@ button.home-wakes-act:active { background: var(--active); }
 .home-peers-room,
 .home-reminders-room,
 .home-memory-room,
+.home-store-room,
 .home-backup-room {
   display: none;
   flex: 1;
@@ -3030,6 +3031,7 @@ button.home-wakes-act:active { background: var(--active); }
 .home-shell[data-view='peers'] .home-peers-room,
 .home-shell[data-view='reminders'] .home-reminders-room,
 .home-shell[data-view='memory'] .home-memory-room,
+.home-shell[data-view='store'] .home-store-room,
 .home-shell[data-view='backup'] .home-backup-room { display: flex; }
 
 /* Sei righe diventate una: da quando la chat sta dentro un pannello della
@@ -7170,3 +7172,190 @@ div.home-memory-text { cursor: default; }
 .home-ask-app span { display: flex; flex-direction: column; gap: 2px; }
 .home-ask-app small { color: var(--text-muted); font-size: 12px; line-height: 1.35; }
 .home-ask-app:active { background: var(--hover); }
+
+
+/* ── «Bottega» (`home-store.js`) ──────────────────────────────────────────
+   Tre forme per tre tipi, nelle tavole del 24-27/11/2026: l'app e' una
+   tessera quadrata, la skill ha la costa a sinistra come un manuale, il flusso
+   e' tratteggiato con la fila delle fasi. I colori dei tipi sono gli unici
+   nuovi: l'accento del tema per le app, un giallo per le skill, un turchese
+   per i flussi. Niente z-index: quello resta di Jenny. */
+:root {
+  --store-app: var(--accent);
+  --store-skill: #ffd166;
+  --store-flow: #3ddbd9;
+}
+.home-store { display: flex; flex-direction: column; gap: 14px; padding-bottom: 96px; }
+.home-store-search {
+  display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px;
+  border: 1px solid var(--border-strong); border-radius: 14px; color: var(--text-muted);
+}
+.home-store-search input {
+  flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px;
+}
+.home-store-search input:focus { outline: none; }
+.home-store-sides {
+  display: grid; grid-template-columns: 1fr 1fr; padding: 3px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
+}
+.home-store-side {
+  min-height: 38px; border: 0; border-radius: 999px; background: none;
+  color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 600;
+}
+.home-store-side.is-on { background: color-mix(in oklab, var(--accent) 20%, transparent); color: var(--text); }
+.home-store-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.home-store-chip {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px;
+  border: 1px solid var(--border-strong); border-radius: 999px; background: none;
+  color: var(--text-muted); font: inherit; font-size: 13.5px; font-weight: 600;
+}
+.home-store-chip.is-on { color: var(--text); border-color: var(--k, var(--accent));
+  background: color-mix(in oklab, var(--k, var(--accent)) 16%, transparent); }
+.home-store-chip.is-app, .home-store-head.is-app, .home-store-kind.is-app { --k: var(--store-app); }
+.home-store-chip.is-skill, .home-store-head.is-skill, .home-store-kind.is-skill { --k: var(--store-skill); }
+.home-store-chip.is-flow, .home-store-head.is-flow, .home-store-kind.is-flow { --k: var(--store-flow); }
+.home-store-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--k); flex: none; }
+.home-store-head {
+  display: flex; align-items: center; gap: 8px; margin: 4px 2px -4px;
+  font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted);
+}
+.home-store-head small { margin-left: auto; font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.home-store-shelf { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin-right: -18px; padding-right: 18px; }
+.home-store-shelf::-webkit-scrollbar { display: none; }
+.home-store-tile {
+  flex: none; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; text-align: left;
+  border: 1px solid var(--border-strong); background: var(--overlay, transparent); color: var(--text); font: inherit;
+}
+.home-store-tile.is-app { width: 112px; border: 0; background: none; gap: 7px; }
+.home-store-tile.is-skill { width: 196px; border-radius: 4px 16px 16px 4px; border-left: 5px solid var(--store-skill); }
+.home-store-tile.is-flow { width: 236px; border-radius: 16px; border-style: dashed; border-color: color-mix(in oklab, var(--store-flow) 70%, transparent); }
+.home-store-art { display: grid; place-items: center; overflow: hidden; color: #fff; background: var(--overlay-strong, #333); }
+.home-store-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-store-art .ti { font-size: 28px; }
+.home-store-art.is-tile { width: 100%; height: 108px; }
+.home-store-tile.is-app .home-store-art { width: 112px; height: 112px; border-radius: 22px; }
+.home-store-tile-text { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px 12px; }
+.home-store-tile.is-app .home-store-tile-text { padding: 0; gap: 2px; }
+.home-store-tile-text b { font-size: 14.5px; color: var(--heading); font-weight: 600; }
+.home-store-tile-text > span { font-size: 12.5px; line-height: 1.35; color: var(--text-muted); }
+.home-store-state { font-size: 12px; color: var(--text-muted); }
+.home-store-state.is-installed, .home-store-state.is-builtin { color: var(--ok); font-weight: 600; }
+.home-store-state.is-update { color: var(--accent); font-weight: 600; }
+.home-store-phases { display: flex; align-items: center; }
+.home-store-phases i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--store-flow); flex: none; box-sizing: border-box; }
+.home-store-phases u { flex: 1; height: 1.5px; background: color-mix(in oklab, var(--store-flow) 55%, transparent); }
+.home-store-phases em { margin-left: 8px; font-style: normal; font-size: 11.5px; color: var(--text-muted); }
+.home-store-groups { display: flex; flex-direction: column; gap: 10px; }
+.home-store-group { font-size: 13px; font-weight: 600; color: var(--text); margin: 4px 2px 0; }
+.home-store-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.home-store-grid .home-store-tile { width: auto; }
+.home-store-grid .home-store-tile.is-app .home-store-art { width: 100%; height: auto; aspect-ratio: 1; }
+.home-store-list { border: 1px solid var(--border); border-radius: 14px; }
+.home-store-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--border); }
+.home-store-row:first-child { border-top: 0; }
+.home-store-art.is-thumb { flex: none; width: 54px; height: 54px; border-radius: 14px; position: relative; }
+.home-store-row.is-skill .home-store-art.is-thumb { border-radius: 3px 12px 12px 3px; border-left: 4px solid var(--store-skill); }
+.home-store-row.is-flow .home-store-art.is-thumb { border-radius: 12px; outline: 1.5px dashed var(--store-flow); outline-offset: -1.5px; }
+.home-store-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14.5px; }
+.home-store-row-text small { font-size: 12.5px; color: var(--text-muted); }
+.home-store-update {
+  flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--accent);
+  background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 700;
+}
+.home-store-more { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text-muted); font-size: 18px; }
+.home-store-ask {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left;
+  border: 1px dashed var(--border-strong); border-radius: 14px; background: none; color: var(--text); font: inherit; font-size: 14px;
+}
+.home-store-ask > .ti { font-size: 22px; color: var(--accent); }
+.home-store-ask span { display: flex; flex-direction: column; gap: 2px; }
+.home-store-ask small { color: var(--text-muted); font-size: 12.5px; }
+
+/* La scheda di un pezzo. */
+.home-store-sheet-top { margin: -6px -18px 4px; }
+.home-store-art.is-hero { width: 100%; height: 180px; border-radius: 22px 22px 0 0; }
+.home-store-sheet-title { display: flex; flex-direction: column; gap: 2px; }
+.home-store-sheet-title h2 { margin: 0; font-size: 21px; color: var(--heading); }
+.home-store-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.home-store-kind::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+.home-store-desc { margin: 4px 0; font-size: 14.5px; line-height: 1.5; color: var(--text); }
+.home-store-try {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid var(--border); background: color-mix(in oklab, var(--store-skill) 6%, transparent);
+}
+.home-store-try-head { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+.home-store-try-user {
+  align-self: flex-end; max-width: 82%; padding: 7px 11px; border-radius: 14px 14px 4px 14px;
+  background: var(--accent); color: var(--on-accent); font-size: 13px; line-height: 1.35;
+}
+.home-store-try-jenny { align-self: flex-start; max-width: 92%; font-size: 13px; line-height: 1.4; color: var(--text); }
+.home-store-steps { margin: 4px 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.home-store-steps li { position: relative; padding: 0 0 12px 24px; font-size: 13.5px; line-height: 1.4; }
+.home-store-steps li::before {
+  content: ''; position: absolute; left: 0; top: 4px; width: 11px; height: 11px; border-radius: 50%;
+  border: 1.5px solid var(--store-flow); box-sizing: border-box;
+}
+.home-store-steps li::after {
+  content: ''; position: absolute; left: 5px; top: 16px; bottom: 0; width: 1.5px;
+  background: color-mix(in oklab, var(--store-flow) 50%, transparent);
+}
+.home-store-steps li:last-child::after { display: none; }
+.home-store-steps b { display: block; color: var(--heading); font-weight: 600; }
+.home-store-steps small { color: var(--text-muted); font-size: 12.5px; }
+.home-store-facts { border: 1px solid var(--border); border-radius: 14px; }
+.home-store-fact { display: flex; gap: 12px; align-items: flex-start; padding: 11px 13px; font-size: 13.5px; line-height: 1.4; }
+.home-store-fact + .home-store-fact { border-top: 1px solid var(--border); }
+.home-store-fact .ti { flex: none; font-size: 18px; color: var(--text-muted); margin-top: 1px; }
+.home-store-fact span { display: flex; flex-direction: column; gap: 2px; }
+.home-store-fact small { color: var(--text-muted); font-size: 12.5px; }
+.home-store-big {
+  width: 100%; min-height: 48px; border: 0; border-radius: 999px; background: var(--accent);
+  color: var(--on-accent); font: inherit; font-size: 15.5px; font-weight: 700;
+}
+.home-store-second {
+  width: 100%; min-height: 44px; margin-top: 8px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: none; color: var(--text-muted); font: inherit; font-size: 14.5px; font-weight: 600;
+}
+.home-store-under { margin: 8px 0 0; text-align: center; font-size: 12.5px; color: var(--text-muted); }
+
+/* La porta nella pagina App, sotto «Chiedi a Jenny un'app». */
+.home-store-door {
+  display: flex; flex-direction: column; gap: 12px; margin: 0 18px 10px; padding: 12px 14px; text-align: left;
+  border: 1px solid var(--border-strong); border-radius: 14px; background: var(--overlay, transparent);
+  color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+}
+.home-store-door:active { background: var(--hover); }
+.home-store-door-top { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 16px; gap: 10px; align-items: center; }
+.home-store-door-top > .ti:first-child { color: var(--accent); font-size: 19px; }
+.home-store-door-top > .ti:last-child { color: var(--text-faint); font-size: 16px; }
+.home-store-door-top > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; }
+.home-store-door-top small { color: var(--text-muted); font-size: 12px; }
+.home-store-door-new { padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11.5px; font-weight: 700; }
+.home-store-door-new[hidden], .home-store-door-covers[hidden] { display: none; }
+.home-store-door-covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.home-store-door-cover { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; line-height: 1.2; }
+.home-store-door-cover b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-store-door-cover small { color: var(--text-muted); font-size: 11px; }
+.home-store-door-art { height: 64px; border-radius: 12px; overflow: hidden; background: var(--overlay-strong, #333); }
+.home-store-door-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-store-door-cover.is-skill .home-store-door-art { border-left: 4px solid var(--store-skill); border-radius: 3px 12px 12px 3px; }
+.home-store-door-cover.is-flow .home-store-door-art { outline: 1.5px dashed var(--store-flow); outline-offset: -1.5px; }
+
+/* La scheda che Jenny mostra in chat (`shared/store-card.js`): la stessa forma
+   dello scaffale, con «Installa» e «Guarda». */
+.store-card { display: flex; flex-direction: column; margin-top: 8px; overflow: hidden; border-radius: 16px; border: 1px solid var(--border-strong); }
+.store-card.is-flow { border-style: dashed; border-color: color-mix(in oklab, var(--store-flow) 70%, transparent); }
+.store-card.is-skill { border-left: 5px solid var(--store-skill); border-radius: 4px 16px 16px 4px; }
+.store-card-art { height: 118px; overflow: hidden; background: var(--overlay-strong, #333); }
+.store-card-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.store-card-text { display: flex; flex-direction: column; gap: 8px; padding: 11px 13px 13px; }
+.store-card-head { display: flex; align-items: baseline; gap: 8px; font-size: 15.5px; font-weight: 600; color: var(--heading); }
+.store-card-head small { margin-left: auto; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.store-card-sum { font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+.store-card-ok { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--ok); }
+.store-card-keys { display: flex; gap: 8px; flex-wrap: wrap; }
+.store-card-keys button {
+  min-height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700;
+  border: 1px solid var(--border-strong); background: none; color: var(--text);
+}
+.store-card-keys button.is-main { border: 0; background: var(--accent); color: var(--on-accent); }
