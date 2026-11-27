@@ -485,8 +485,8 @@ class HistoryRecallTool(_RecallTool):
     @property
     def description(self) -> str:
         return (
-            "Search the notes taken on the personal conversation: one entry per stretch "
-            "that was compacted, written before Dream chose what to keep. They are "
+            "Search the register: the notes that were taken, and one entry per stretch of "
+            "conversation that was compacted. They are "
             "summaries, not the exact words said. Pass `query` with words in both Italian "
             "and English to get the notes that contain them; omit it to browse the index, "
             "one line per entry, newest first, a page at a time. Then call it again with "

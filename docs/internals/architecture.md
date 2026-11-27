@@ -36,7 +36,8 @@ Main files:
 | Provider/tool conversation loop | `jenny/agent/runner.py` (+ mixins: `request_execution.py`, `tool_execution.py`) |
 | Context construction | `jenny/agent/context.py` |
 | Session storage and compaction | `jenny/session/manager.py`, `jenny/agent/autocompact.py` |
-| Long-term memory and Dream | `jenny/agent/memory.py` |
+| Long-term memory | `jenny/agent/memory.py` (the register), `jenny/agent/tools/note.py`, `jenny/agent/tools/page.py` |
+| Dream at the close of a conversation | `jenny/agent/dream.py`, `jenny/agent/autocompact.py` |
 | Composition root | `jenny/runtime/container.py` (`GatewayContainer`) |
 | Runtime state (workspace dir, Android context, config path override) | `jenny/runtime/context.py` (`RuntimeContext`) |
 
@@ -103,7 +104,7 @@ The gateway (started by the Android runtime via `jenny.android_entry.run_gateway
 
 - the WebSocket channel, the Telegram channel if configured, and — when an Android context is present — the notification and floating channels (all via `WebSocketDispatcher`);
 - the workspace-scoped cron service;
-- system jobs such as Dream and the gardener;
+- the system jobs (the notebooks' clock, the update check, and the jobs of what is switched on);
 - the HTTP API routes under `/api/` (settings, apps, media, skills, wiki, transcript, backup...) served from the same asyncio process.
 
 **There is no `/health` endpoint.** No route named `health` exists anywhere in `jenny/channels/` or `jenny/webui/`. On Android, `run_gateway()` forces `host="127.0.0.1"` and `port=18790` for both the WebSocket handshake and the HTTP API (`_apply_gateway_overrides()` in `jenny/gateway_runtime.py` sets `config.gateway.port`, `config.websocket["port"]`, and defaults `config.websocket["enabled"]` to `true`) — WebSocket and HTTP genuinely share one origin so the WebView can reach both without CORS. `gateway.port` defaults to `18790` in the schema. `config.websocket` is a free-form dict in the schema (`websocket: dict = {}`); the `8765` port and `enabled = false` defaults live on `WebSocketConfig` in `jenny/channels/websocket.py`, the model the channel validates that dict against. Those are the desktop-testing defaults, and the Android entry point always overrides them at startup.
@@ -131,29 +132,33 @@ Tools are **explicitly registered**, not discovered by scanning the filesystem. 
 | 8 | `spawn.py` | `SpawnTool` | Spawns a subagent, blind to the parent conversation |
 | 9 | `subagent_control.py` | `SubagentStatusTool`, `SubagentCancelTool`, `SubagentRestartTool`, `SubagentSendTool` | Drive running subagents (status/cancel/restart/send). The only module whose tools are `orchestrator`-scope **only** — never `core`, never `subagent` |
 | 10 | `cron.py` | `CronTool` | Create/list/cancel reminders and scheduled jobs |
-| 11 | `journal.py` | `JournalAppendTool`, `SuggestNotebookTool` | Appends one line to the project's working journal (`raw/journal/<today>.md`), and offers to move a personal-chat conversation into one of your notebooks. No config toggle: always registered |
-| 12 | `app_tool.py` | `AppTool`, `AppBuildTool`, `AppPublishTool` | The `app` tool, one class per scope so the three never meet in one registry: `core`, the `app-builder` subagent's `draft`/`edit`/`set` (scope `apps`), and the orchestrator's `publish`/`place` |
-| 13 | `self.py` | *(none — see below)* | Declares `MyTool` but registers it manually, not through `TOOLS` |
-| 14 | `memory_recall.py` | `MemoryRecallTool`, `HistoryRecallTool`, `ChatRecallTool` | Search the memory archive (`recall`), the notes taken on past conversation (`recall_history`) and the exact words of past chats (`recall_chat`, over `webui/chat_index.py`). `core` + `orchestrator` only |
-| 15 | `search.py` | `FindFilesTool`, `GrepTool` | Filename and content search inside the workspace |
-| 16 | `message.py` | `MessageTool` | Sends a proactive message (with attachments/buttons) outside the current turn |
-| 17 | `nothing_to_report.py` | `NothingToReportTool` | Lets a silent scheduled run declare that there is nothing for the user to see, instead of sending an empty message. `core` + `orchestrator` |
-| 18 | `apply_patch.py` | `ApplyPatchTool` | Atomic multi-file patch application with rollback |
-| 19 | `exec_session.py` | `ListExecSessionsTool`, `WriteStdinTool` | Manage long-running `python_exec` sessions (poll/stdin/terminate) |
-| 20 | `introspect.py` | `GetSourceTool` | Read-only access to Jenny's own bundled Python source |
-| 21 | `diagnostics.py` | `GetRecentLogsTool` | Reads the in-memory log ring buffer |
-| 22 | `ui_view.py` | `UiViewTool` | Pull-based view of what's on screen right now; fails from Telegram, cron, or with the screen off |
-| 23 | `ssh.py` | `SshHostsTool`, `SshExecTool`, `SshJobTool`, `SshTransferTool` | Remote machines over SSH. Scope `remote`, which no agent loads by default — only the `sysadmin` subagent type asks for it |
-| 24 | `app_update.py` | `UpdateStatusTool`, `InstallUpdateTool` | Report a pending app update and install it. Android-only; `install_update` kills the process by design |
-| 25 | `board.py` | `BoardTool` | Edits a notebook's board. Scope `notebook`: only the `notebook-editor` subagent has it |
-| 26 | `plan.py` | `PlanProposeTool`, `PlanStepDoneTool`, `PlanStepSkipTool`, `PlanBlockedTool` | The step-by-step plan: listed in every turn of a chat that can plan; `plan_propose` runs only in a planning turn, the other three only while a plan step is open, and outside those turns the call answers with the reason |
-| 27 | `notebook.py` | `NotebookReadTool`, `NotebookEditTool` | Bulk notebook reads and checks (`check`/`map`/`read_many`, `core` + `orchestrator`), and `remove_pages` for the `notebook-editor` (scope `notebook`) |
+| 11 | `journal.py` | `SuggestNotebookTool` | Offers to continue the conversation in a notebook. The module also holds the journal writer that notes, the board and the plans share |
+| 12 | `note.py` | `NoteTool` | Keeps one fact in the turn: in the place, about the user (`USER.md`), or as a rule (`AGENTS.md`). Scopes `core`, `orchestrator`, `subagent` |
+| 13 | `page.py` | `PageTool` | Changes one section of a page, adds a page, or splits one word for word. Scopes `core`, `orchestrator`, `notebook` |
+| 14 | `app_tool.py` | `AppTool`, `AppBuildTool`, `AppPublishTool` | The `app` tool, one class per scope so the three never meet in one registry: `core`, the `app-builder` subagent's `draft`/`edit`/`set` (scope `apps`), and the orchestrator's `publish`/`place` |
+| 15 | `self.py` | *(none — see below)* | Declares `MyTool` but registers it manually, not through `TOOLS` |
+| 16 | `memory_recall.py` | `MemoryRecallTool`, `HistoryRecallTool`, `ChatRecallTool` | Search the memory archive (`recall`), the notes taken on past conversation (`recall_history`) and the exact words of past chats (`recall_chat`, over `webui/chat_index.py`). `core` + `orchestrator` only |
+| 17 | `search.py` | `FindFilesTool`, `GrepTool` | Filename and content search inside the workspace |
+| 18 | `message.py` | `MessageTool` | Sends a proactive message (with attachments/buttons) outside the current turn |
+| 19 | `nothing_to_report.py` | `NothingToReportTool` | Lets a silent scheduled run declare that there is nothing for the user to see, instead of sending an empty message. `core` + `orchestrator` |
+| 20 | `apply_patch.py` | `ApplyPatchTool` | Atomic multi-file patch application with rollback |
+| 21 | `exec_session.py` | `ListExecSessionsTool`, `WriteStdinTool` | Manage long-running `python_exec` sessions (poll/stdin/terminate) |
+| 22 | `introspect.py` | `GetSourceTool` | Read-only access to Jenny's own bundled Python source |
+| 23 | `diagnostics.py` | `GetRecentLogsTool` | Reads the in-memory log ring buffer |
+| 24 | `ui_view.py` | `UiViewTool` | Pull-based view of what's on screen right now; fails from Telegram, cron, or with the screen off |
+| 25 | `ssh.py` | `SshHostsTool`, `SshExecTool`, `SshJobTool`, `SshTransferTool` | Remote machines over SSH. Scope `remote`, which no agent loads by default — only the `sysadmin` subagent type asks for it |
+| 26 | `app_update.py` | `UpdateStatusTool`, `InstallUpdateTool` | Report a pending app update and install it. Android-only; `install_update` kills the process by design |
+| 27 | `board.py` | `BoardTool` | Edits a notebook's board. Scopes `core`, `orchestrator` and `notebook`: the agent the user talks to and the `notebook-editor` |
+| 28 | `plan.py` | `PlanProposeTool`, `PlanStepDoneTool`, `PlanStepSkipTool`, `PlanBlockedTool` | The step-by-step plan: listed in every turn of a chat that can plan; `plan_propose` runs only in a planning turn, the other three only while a plan step is open, and outside those turns the call answers with the reason |
+| 29 | `notebook.py` | `NotebookReadTool`, `NotebookEditTool` | Bulk notebook reads and checks (`check`/`map`/`read_many`, `core` + `orchestrator`), and `remove_pages` for the `notebook-editor` (scope `notebook`) |
+| 30 | `peer.py` | `PeerAskTool`, `PeerAttachTool`, `PeerLineTool`, `LineMoveTool` | Another Jenny of the same user: a question, a file to send back, the line, and moving the line to a notebook |
+| 31 | `phone.py` | `PhoneSnapshotTool`, `PhoneDoTool` | The other apps on the phone: read the screen as numbered elements, and act on it after the consent gate |
 
 The numbering is the load order in `_HARDCODED_TOOL_MODULES`, which is the order `discover()` walks.
 
-`self.py`'s module-level `TOOLS` list is deliberately empty. `MyTool` (the `my` introspection/self-check tool) needs a live reference to the running `AgentLoop`, which the generic loader can't provide, so it is instantiated and registered by hand in `AgentLoop._register_default_tools()`, gated on `tools.my.enable`. Two other tool classes are built outside the loader for the same reason — `memory` (`MemoryEntryTool`) needs the memory store, and is registered only in Dream's own registry (`MemoryStore.build_dream_tools`), never in a conversation agent's; and `use_app` (`UseAppTool`, `app_actions.py`), the one tool every Jenny App action runs through, is registered and synced per turn by `AppToolsSyncer` — so this list is not a complete inventory of the tool surface.
+`self.py`'s module-level `TOOLS` list is deliberately empty. `MyTool` (the `my` introspection/self-check tool) needs a live reference to the running `AgentLoop`, which the generic loader can't provide, so it is instantiated and registered by hand in `AgentLoop._register_default_tools()`, gated on `tools.my.enable`. One other tool class is built outside the loader for the same reason: `use_app` (`UseAppTool`, `app_actions.py`), the one tool every Jenny App action runs through, is registered and synced per turn by `AppToolsSyncer` — so this list is not a complete inventory of the tool surface.
 
-`ToolLoader.discover()` therefore returns 53 tool classes across those 27 modules — 50 names, since `app` has three classes and `notebook` two, one per scope — plus the manually-registered `MyTool`: 51 built-in tools a conversation agent can draw on. Not all of them are necessarily *registered* at runtime, and no single agent ever sees all 51: `ToolLoader.load()` filters by the caller's `scope` against each tool's `_scopes` (`core`, `orchestrator`, `subagent`, `remote`, `apps`, `notebook`), then optionally by an `allow` list of names (that is how agent types narrow their toolset), then checks each tool's `enabled(ctx)` against the current config. The live tool count for a given install therefore depends on the config toggles *and* on which agent is asking. On top of the built-ins, Jenny Apps add `use_app` while at least one app has an action (`AppToolsSyncer`) — see [Mini-apps](../using/mini-apps.md) and [Tool reference](../reference/tools.md) for the full, toggle-aware picture.
+`ToolLoader.discover()` therefore returns 60 tool classes across those 31 modules — 57 names, since `app` has three classes and `notebook` two, one per scope — plus the manually-registered `MyTool`: 58 built-in tools a conversation agent can draw on. Not all of them are necessarily *registered* at runtime, and no single agent ever sees all 58: `ToolLoader.load()` filters by the caller's `scope` against each tool's `_scopes` (`core`, `orchestrator`, `subagent`, `remote`, `apps`, `notebook`), then optionally by an `allow` list of names (that is how agent types narrow their toolset), then checks each tool's `enabled(ctx)` against the current config. The live tool count for a given install therefore depends on the config toggles *and* on which agent is asking. On top of the built-ins, Jenny Apps add `use_app` while at least one app has an action (`AppToolsSyncer`) — see [Mini-apps](../using/mini-apps.md) and [Tool reference](../reference/tools.md) for the full, toggle-aware picture.
 
 Tool behavior is part of the model contract: user-visible tool names, schemas, and error messages should be treated as an interface — changing them affects how the model uses the tool, so keep changes intentional and covered by tests.
 
@@ -170,7 +175,7 @@ Defaults (all relative to the workspace root unless noted):
 | Config | `workspace/config.json` |
 | Workspace | `<filesDir>/workspace` (Android) |
 | Sessions | Tables `sessions` and `session_messages` of `<runtime_root>/db/state.sqlite` (`jenny/session/store.py`): one row per message, a save writes only what changed; the in-flight turn's journal is two more tables. The 2.x `sessions/*.jsonl` are imported once by `jenny/db_migration/sessions.py` |
-| Memory | `<workspace>/memory/` (`MEMORY.md`, `history.jsonl`) |
+| Memory | `<workspace>/USER.md`, `<workspace>/memory/` (`wiki/` with Jenny's own pages, `history.jsonl`, `archive/`) |
 | Cron store | Tables `cron_jobs` and `cron_runs` in `<runtime_root>/db/state.sqlite` (`jenny/cron/store.py`), written in one transaction per save; a row that cannot be read is skipped and logged. The 2.x `cron/jobs.json` is imported once by `jenny/db_migration/cron.py` |
 | Uploads (chat attachments) | `<workspace>/uploads/` |
 | WebUI display threads | Table `transcript_rows` of `<runtime_root>/db/state.sqlite` (`jenny/webui/transcript_store.py`): one row per frame. The 2.x `.jenny/webui/*.jsonl` are imported once by `jenny/db_migration/transcripts.py` |
@@ -186,13 +191,14 @@ Session history is the near-term conversation replay. Memory is the longer-term 
 | Store | File area | Notes |
 |---|---|---|
 | Sessions | `state.sqlite` (`session/store.py`) | Recent conversation turns, replayed into context; compacted on idle (`agents.defaults.idleCompactAfterMinutes`, default 15 min) and capped by `max_messages` (default 120) |
-| Long-term memory | `<workspace>/memory/MEMORY.md` | Facts and durable context Dream writes back |
-| Consolidation source history | `<workspace>/memory/history.jsonl` | Append-only log Dream reads from; capped at 1000 entries, older ones moved to `memory/history-archive/<YYYY-MM>.jsonl` (never deleted) |
-| Bootstrap identity files | `<workspace>/SOUL.md`, `<workspace>/USER.md`, seeded from `jenny/templates/` | Identity/persona and user-facts files Dream also updates |
+| What Jenny knows about the user | `<workspace>/USER.md` | A list of sentences, in every prompt. Written in the turn by `note about=user`; over its ceiling (`dream.userInHandChars`) sentences move to `memory/archive/` at a close |
+| Jenny's own pages | `<workspace>/memory/wiki/` | What belongs to no notebook. Only the titles are in the prompt. `memory/MEMORY.md`, the single file of earlier versions, is copied here once (`db_migration/memory_page.py`) and no longer read |
+| The register | `<workspace>/memory/history.jsonl` | Append-only: every note (place, said or inferred, page, turn) and every conversation summary; capped at 1000 entries, older ones moved to `memory/history-archive/<YYYY-MM>.jsonl` (never deleted) |
+| Bootstrap identity files | `<workspace>/SOUL.md`, `<workspace>/AGENTS.md`, seeded from `jenny/templates/` | Persona and working rules. Nothing rewrites them on its own: `note about=rules` adds a line to the `AGENTS.md` of the place |
 
-Dream is implemented in `jenny/agent/memory.py` and scheduled by the runtime when `agents.defaults.dream.enabled` is true (default `true`, every `dream.interval_h` hours, default `2`). Its interval is a relative `every` schedule, not a wall-clock cron expression, but the deadline is persisted in the cron store and preserved across restarts: `CronService._recompute_next_runs()` recomputes `at` and `cron` jobs and leaves an `every` job's stored deadline alone (clamped to at most `now + interval`, so a shortened interval or a clock jump still lands). A deadline that passed while the app was down therefore fires at the first tick after startup rather than being pushed forward another full interval. See [Memory and Dream](../using/memory.md) for the user-facing behavior.
+Dream is implemented in `jenny/agent/dream.py` and is **not a scheduled job**. `AutoCompact.check_expired()` (`jenny/agent/autocompact.py`) finds the conversations that went quiet and calls `AgentLoop._close_place`, which runs one Dream pass on that place — the main chat or one notebook — before the conversation is compacted. A pass is an internal turn with a closed tool registry (`dream.build_tools`: read, `note`, `page`, and the board's `show`/`write_drawer`), its own undo journal, and a message built by code in that place's chat (`ChannelDeliverer.say_in_chat`: recorded in the session, no notification, no Telegram copy). Its bookmarks are the ones the earlier workers left: `CLOSED_UNTIL_METADATA_KEY` in the session, the journal cursor in `<notebook>/.jenny/gardener.json` (`agent/journal_cursor.py`), and `memory/.dream_cursor` — so what was pending on an installation on the day of the update is neither lost nor migrated. Until 2.0.0 the same work was done by three timed jobs (`dream`, `gardener` and the board pass); their jobs are retired from the cron store at the first start (`GatewayContainer._retire_orphan_system_jobs`), and the user is told once what changed (`runtime/changed_notice.py`).
 
-The list of wikis that reaches the personal prompt is not a memory file: `ContextBuilder._get_wikis_context` renders it from `<workspace>/wikis/` at every build (name, `summary:` scope, index path), gated off project and gardener sessions. It replaced a periodic compilation job (Atlas, removed in 0.10.0) whose state — a cron job, a config block, `memory/WIKI.md` — is retired at the first start of a version without it: `CronService.retire_system_job`, `config/loader.py::RETIRED_KEY_PATHS`, `runtime/retired_artifacts.py`.
+The list of wikis that reaches every prompt is not a memory file: `ContextBuilder._get_wikis_context` renders it from `<workspace>/wikis/` at every build (name, `summary:` scope, index path), in the main chat and in a notebook alike. It replaced a periodic compilation job (Atlas, removed in 0.10.0) whose state — a cron job, a config block, `memory/WIKI.md` — is retired at the first start of a version without it: `CronService.retire_system_job`, `config/loader.py::RETIRED_KEY_PATHS`, `runtime/retired_artifacts.py`.
 
 ## Security Boundaries
 

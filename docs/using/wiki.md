@@ -6,21 +6,21 @@ A wiki — a **notebook**, in the app — is a browsable knowledge base that Jen
 
 A wiki, here, is a set of cross-linked Markdown pages that Jenny compiles from raw material — articles, notes, PDFs, web pages — into concept and entity pages that reference each other with `[[wikilinks]]`. Jenny builds and maintains it using a built-in skill called `llm-wiki`, which you invoke conversationally rather than through any dedicated button:
 
-- "Create a wiki about X" — scaffolds a new one.
+- "Create a wiki about X" — makes a new one.
 - "Ingest this article/PDF/page into the X wiki" — adds a raw source.
 - "Compile the notes I gave you into pages" — turns raw material into wiki pages.
 - "What does the wiki say about Y?" — answers a question from what's already compiled.
-- "Run a lint pass on the wiki" — checks for dead links, orphan pages, and coverage gaps.
+- "Check the wiki" — lists what is broken: dead links, a card or a drawer naming a page that is gone.
 
 There is no in-app "new wiki" form: everything starts as a chat request.
 
-**The wiki does not update itself.** Ingesting a source doesn't automatically compile it into pages, and pages don't automatically get relinted after you edit them — each of those steps only happens when you (or a scheduled task you've set up) explicitly asks Jenny to do it.
+**The wiki does not update itself.** Ingesting a source doesn't automatically compile it into pages — that happens when you (or a scheduled task you've set up) ask Jenny to do it. What does happen on its own, in a notebook, is smaller: the facts you mention are kept as notes, and Dream writes them into their pages when the conversation goes quiet.
 
-The one thing that *does* happen on its own is the reverse direction: the personal chat's system prompt lists every wiki you have — name and one-line scope, read from disk on every turn — so Jenny knows a wiki exists and what it is about before she opens it. See [How Jenny knows which wikis you have](./memory.md#how-jenny-knows-which-wikis-you-have).
+And in the reverse direction: every chat's system prompt lists every wiki you have — name and one-line scope, read from disk on every turn — so Jenny knows a wiki exists and what it is about before she opens it. See [How Jenny knows which wikis you have](./memory.md#how-jenny-knows-which-wikis-you-have).
 
 ## Wikis and notebooks
 
-Everything on this page describes a wiki as something you *ask* Jenny to build and maintain. There is a second way to work with one: open it as a **[notebook](./projects.md)** from the **Notebooks** page. A notebook is a wiki — the same folder, the same pages, the same links — but the conversation is bound to it, it opens on a [board](./board.md) of the subjects it keeps coming back to, its board (or its map) and pages are put in front of Jenny on every turn, facts you mention are captured into a journal inside it, and a background pass (the [gardener](./gardener.md)) turns those journal lines into pages between conversations.
+Everything on this page describes a wiki as something you *ask* Jenny to build and maintain. There is a second way to work with one: open it as a **[notebook](./projects.md)** from the **Notebooks** page. A notebook is a wiki — the same folder, the same pages, the same links — but the conversation is bound to it, it opens on a [board](./board.md) of the subjects it keeps coming back to, its board (or an index of its pages) is in front of Jenny on every turn, facts you mention are kept as notes — in a journal inside it and at the bottom of the page they belong to — and [Dream](./memory.md#dream-putting-a-place-in-order) writes those notes into the pages when the conversation goes quiet.
 
 So the two views are not alternatives: a wiki you created by asking can be opened as a notebook tomorrow, and a notebook you created in the app is immediately a wiki you can ask Jenny about.
 
@@ -104,7 +104,7 @@ and use **Report**.
 
 So a report is not filed and forgotten — it starts a conversation, and Jenny
 answers there, where she has the files and the wiki skill. The audit file is the
-durable half: it survives the conversation, the linter checks it, and it is what
+durable half: it survives the conversation, and it is what
 lets her mark the thing as done afterwards.
 
 If the selected text can't be found exactly once in the page's source — because
@@ -135,7 +135,7 @@ silently.
 
 - [Notebooks](projects.md) — opening a wiki as a conversation: capture, what Jenny sees, and the write boundary.
 - [Notebook board](board.md) — the cards, drawers, reminders and proposals a notebook opens on.
-- [The gardener](gardener.md) — the pass that maintains a notebook's pages on its own.
+- [Memory and Dream](memory.md) — notes, and the pass that writes them into a notebook's pages when its conversation closes.
 - [Tour of the WebUI](webui-tour.md) — overall navigation: the home's pages, and the workshop's dock.
 - [Backup and restore](backup.md) — wiki content is part of your regular workspace backup.
 - [Phone app launcher](app-launcher.md) — the app drawer, and the Apps page it lives on.
