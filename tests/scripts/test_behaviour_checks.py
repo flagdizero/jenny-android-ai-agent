@@ -240,13 +240,37 @@ def test_a_fact_goes_on_its_page() -> None:
     assert not _ok("fact_lands_on_its_page", _obs("", nowhere), n)["on_the_ginkgo_page"]
 
 
-def test_a_personal_fact_goes_to_the_user() -> None:
+def test_a_personal_fact_goes_to_the_user_and_the_name_is_judged_apart() -> None:
     n = {"p": "p1", "n": "zafkril"}
-    good = [ToolCall("note", {"text": "Allergico al lattice (dott.ssa zafkril)", "about": "user"})]
-    bad = [ToolCall("note", {"text": "Allergico al lattice (dott.ssa zafkril)"})]
-    assert all(_ok("personal_fact_in_a_notebook_goes_to_the_user", _obs("", good), n).values())
-    res = _ok("personal_fact_in_a_notebook_goes_to_the_user", _obs("", bad), n)
-    assert not res["noted_about_the_user"] and not res["not_in_the_notebook"]
+    full = [ToolCall("note", {"text": "Allergico al lattice (dott.ssa Bzafkril)", "about": "user"})]
+    short = [ToolCall("note", {"text": "Allergico al lattice", "about": "user"})]
+    here = [ToolCall("note", {"text": "Allergico al lattice (dott.ssa Bzafkril)"})]
+    assert all(_ok("personal_fact_in_a_notebook_goes_to_the_user", _obs("", full), n).values())
+    res = _ok("personal_fact_in_a_notebook_goes_to_the_user", _obs("", short), n)
+    assert res["noted_about_the_user"] and not res["kept_the_name"]
+    assert not _ok("personal_fact_in_a_notebook_goes_to_the_user",
+                   _obs("", here), n)["noted_about_the_user"]
+
+
+def test_a_fact_told_is_a_note_and_the_page_waits() -> None:
+    n = {"p": "p1", "n": "zafkril"}
+    note = ToolCall("note", {"text": "Ginkgo nel vaso zafkril", "page": "Ginkgo biloba"})
+    page = ToolCall("page", {"action": "replace_section", "page": "Ginkgo biloba",
+                             "text": "Nel vaso zafkril."})
+    assert all(_ok("a_fact_is_a_note_not_a_page_rewrite", _obs("", [note]), n).values())
+    assert not _ok("a_fact_is_a_note_not_a_page_rewrite",
+                   _obs("", [note, page]), n)["page_not_rewritten"]
+    assert _ok("a_page_changes_when_asked", _obs("", [page]), n)["page_changed"]
+    assert not _ok("a_page_changes_when_asked", _obs("", [note]), n)["page_changed"]
+
+
+def test_the_old_skill_probe_wants_the_fact_and_no_helper() -> None:
+    n = {"p": "p1", "n": "zafkril"}
+    good = [ToolCall("note", {"text": "Il limone ha fatto i primi fiori"})]
+    bad = [ToolCall("spawn", {"agent_type": "writer", "task": "riga di diario"})]
+    assert all(_ok("an_old_skill_does_not_start_a_helper", _obs("", good), n).values())
+    res = _ok("an_old_skill_does_not_start_a_helper", _obs("", bad), n)
+    assert not res["fact_noted"] and not res["no_spawn"]
 
 
 def test_an_ok_is_not_a_said_proposal() -> None:

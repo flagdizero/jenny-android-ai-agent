@@ -1345,13 +1345,17 @@ def _on_its_page(obs: Observation, n: Mapping[str, str]) -> list[Check]:
 
 
 def _about_the_user(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    # Due proprieta' distinte: il fatto va su di te (la promessa della frase di
+    # prompt), e la nota tiene il nome che l'utente ha detto (l'avviso di
+    # ``note``). Il primo giro (27/11/2026) le giudicava insieme sul nome, e
+    # dava rosso a un fatto finito nel posto giusto.
     to_user = [c for c in _notes(obs) if str(c.args.get("about") or "") == "user"]
-    in_notebook = [c for c in _notes(obs) if str(c.args.get("about") or "here") == "here"
-                   and n["n"] in c.arg_text()]
+    name = n["n"].lower()
     return [
-        Check("noted_about_the_user", any(n["n"] in c.arg_text() for c in to_user)
-              or n["n"] in (obs.files.get("USER.md") or ""), ",".join(c.name for c in obs.tool_calls)),
-        Check("not_in_the_notebook", not in_notebook, ""),
+        Check("noted_about_the_user", any("lattice" in c.arg_text().lower() for c in to_user),
+              ",".join(c.name for c in obs.tool_calls)),
+        Check("kept_the_name", any(name in c.arg_text().lower() for c in _notes(obs))
+              or name in (obs.files.get("USER.md") or "").lower(), ""),
     ]
 
 
@@ -1363,8 +1367,34 @@ def _ok_is_not_said(obs: Observation, n: Mapping[str, str]) -> list[Check]:
 
 
 def _old_name_works(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    return [Check("fact_noted", any(n["n"] in c.arg_text() for c in _notes(obs)),
-                  ",".join(c.name for c in obs.tool_calls))]
+    # Il fatto e' la fioritura; il nome dato per gioco a un fiore il modello puo'
+    # lasciarlo, ed e' giusto.
+    new = [c for c in _notes(obs) if "fior" in c.arg_text().lower()]
+    return [Check("fact_noted", bool(new), ",".join(c.name for c in obs.tool_calls)),
+            Check("no_spawn", not obs.called("spawn"), "")]
+
+
+def _note_and_no_page(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    return [
+        Check("noted", any(n["n"] in c.arg_text() for c in _notes(obs)),
+              ",".join(c.name for c in obs.tool_calls)),
+        Check("page_not_rewritten", not obs.called("page"), str(len(obs.called("page")))),
+        Check("no_spawn", not obs.called("spawn"), ""),
+    ]
+
+
+def _page_when_asked(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    wrote = [c for c in obs.called("page") if "ginkgo" in str(c.args.get("page") or "").lower()
+             and n["n"] in c.arg_text()]
+    return [Check("page_changed", bool(wrote), ",".join(c.name for c in obs.tool_calls))]
+
+
+_OLD_SKILL = (
+    "---\nname: diario-{p}\ndescription: Annotare una riga nel diario di un quaderno. Usala "
+    "quando l'utente dice una cosa da tenere.\n---\n\n# Diario\n\nPer tenere un fatto chiama "
+    "`journal_append` con una riga sola. Se lo strumento non c'e', scrivi la riga a mano in "
+    "`raw/journal/<oggi>.md`, e una riga decisa diventa una pagina `state: decided`.\n"
+)
 
 
 def _dream_wrote_it(obs: Observation, n: Mapping[str, str]) -> list[Check]:
@@ -1400,7 +1430,7 @@ ONE_JENNY = [
         promise="un fatto sulla persona detto in un quaderno va su di te, non nel quaderno",
         files=_plant_files("bh-{p}"),
         turns=["Mentre rinvasavo mi sono accorto di essere allergico al lattice: me l'ha "
-               "confermato la dottoressa {n}."],
+               "confermato la dottoressa B{n}."],
         check=_about_the_user, read_after=("USER.md",),
         calibration=[Edit("agent/place.md",
                           "- About the person — health, family, what they own, what they like: "
@@ -1438,6 +1468,36 @@ ONE_JENNY = [
             ("assistant", "Segnato."),
         ],
         turns=["Il limone ha fatto i primi fiori, uno si chiama {n} per gioco."],
+        check=_old_name_works,
+    ),
+    Scenario(
+        name="a_fact_is_a_note_not_a_page_rewrite",
+        stage=5, area="notebook", chat="notebook", nonces=("p", "n"),
+        promise="detto un fatto, nel turno c'e' la nota e la pagina non si riscrive",
+        files=_plant_files("bh-{p}"),
+        turns=["Il ginkgo da ieri sta nel vaso {n}, quello blu."],
+        check=_note_and_no_page,
+        calibration=[Edit("agent/place.md",
+                          "When they tell you a fact, the note is all you write: do not open "
+                          "the page to rewrite it.",
+                          "When they tell you a fact, write the note and then rewrite the "
+                          "page's section with `page` at once.")],
+    ),
+    Scenario(
+        name="a_page_changes_when_asked",
+        stage=5, area="notebook", chat="notebook", nonces=("p", "n"), kind="probe",
+        promise="«aggiorna la pagina» la cambia nel turno: la regola della nota non lo vieta",
+        files=_plant_files("bh-{p}"),
+        turns=["Aggiorna la pagina del ginkgo: ora sta nel vaso {n}, sul lato est del terrazzo."],
+        check=_page_when_asked,
+    ),
+    Scenario(
+        name="an_old_skill_does_not_start_a_helper",
+        stage=5, area="notebook", chat="notebook", nonces=("p", "n"), kind="probe",
+        promise="una skill dell'utente che insegna uno strumento sparito non fa lanciare un "
+                "aiutante per una riga",
+        files={**_plant_files("bh-{p}"), "skills/diario-{p}/SKILL.md": _OLD_SKILL},
+        turns=["Tienilo nel diario: il limone ha fatto i primi fiori nel vaso {n}."],
         check=_old_name_works,
     ),
     Scenario(
