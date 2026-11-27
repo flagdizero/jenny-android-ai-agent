@@ -90,10 +90,9 @@ def _schema(edit: bool) -> dict[str, Any]:
         }
     return tool_parameters_schema(
         action=StringSchema(
-            "check (expect?, limit?, min_chars?): the notebook's defects, counted, with "
-            "path:line — dead [[links]], sources:/source: that do not exist, pages without "
-            "frontmatter or state, pages over the ceiling, the map over its ceiling, board "
-            "cards, drawers and reminders pointing at missing pages. "
+            "check (expect?, limit?, min_chars?): what is broken in the notebook, counted, "
+            "with path:line — dead [[links]], and board cards, drawers and reminders pointing "
+            "at missing pages. "
             "map (subjects, topics, paths?): which files mention which subject together with "
             "which topic, with file:line. "
             "read_many (paths, mode?, lines?, max_chars?): up to 30 files in one call." + remove,
@@ -400,9 +399,8 @@ class NotebookReadTool(_NotebookTool):
     def description(self) -> str:
         return (
             "Read a notebook in bulk — the one you are in, or the one named in `notebook`: "
-            "check lists its defects (dead links, "
-            "missing sources, pages without state or over the ceiling, board pointing at missing "
-            "pages) — the structural checks, not the full lint; map shows which files mention "
+            "check lists what is broken (dead links, the board pointing at missing "
+            "pages); map shows which files mention "
             "which subject with which topic; read_many reads up to 30 files at once. Read-only."
         )
 

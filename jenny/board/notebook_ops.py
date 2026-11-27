@@ -2,18 +2,16 @@
 
 La logica dello strumento ``notebook`` (``jenny/agent/tools/notebook.py``), che
 qui resta sottile. Nato dalla prova del 23/10/2026 sul telefono: l'editore dei
-quaderni ha fatto 39 ``read_file`` in 39 iterazioni per verificare un quaderno,
-e un analyst ha riscritto da zero, in ``python_exec``, i controlli che
-``lint_wiki.py`` fa già. Qui gli stessi controlli girano in una chiamata sola e
-rispondono in poche righe.
+quaderni ha fatto 39 ``read_file`` in 39 iterazioni per verificare un quaderno.
+Qui i controlli girano in una chiamata sola e rispondono in poche righe.
 
-**Non si importa** ``jenny/skills/llm-wiki/scripts/lint_wiki.py``: stampa su
-stdout, scrive ``.jenny/lint_journal.json``, su Android si carica dagli asset e
-non deve importare ``jenny``. Le due implementazioni degli stessi controlli le
-tiene insieme un test di parità su una wiki di prova
-(``tests/board/test_notebook_ops.py``), come già succede per ``MAP_MAX_CHARS``;
-le differenze volute sono elencate lì. ``check`` non è il lint intero: quel che
-lascia fuori lo dice in ogni risposta (:data:`NOT_CHECKED`).
+**Il controllo cerca quel che è rotto, non quel che è fuori forma.** Un link che
+non porta a niente, una scheda o un cassetto che nominano una pagina sparita, un
+promemoria il cui perché non c'è più. Fino al 27/11/2026 chiedeva anche a ogni
+pagina un'intestazione con ``state:`` e ``source:``, un tetto di lunghezza e, in
+un quaderno a cartelle, un riassunto per ogni fonte: erano le regole con cui una
+macchina in sottofondo sorvegliava se stessa, e una pagina scritta da Jenny nel
+turno (``tools/page.py``) nasceva già «in difetto».
 
 Tutto qui legge e basta: le scritture di ``remove_pages`` stanno nel tool, dove
 le vede l'inventario delle scritture
@@ -39,21 +37,13 @@ from jenny.security.workspace_policy import is_path_within
 from jenny.utils.helpers import clip
 from jenny.utils.wiki_paths import (
     FRONTMATTER_RE,
-    WIKI_INDEX_FILENAME,
     WIKI_MAP_MAX_CHARS,
     fold,
     is_research_layout,
     iter_wiki_pages,
     page_chars,
-    read_wiki_map,
 )
 
-# ── Le regole condivise con ``lint_wiki.py`` (copie: v. la docstring) ────────
-
-# Il vocabolario di ``state:``. Copia di ``lint_wiki.PAGE_STATES``.
-PAGE_STATES = frozenset({"open", "hypothesis", "decided", "done"})
-# Le cartelle del layout di ricerca e la sua regola: ``utils.wiki_paths``
-# (``RESEARCH_SUBDIRS``, ``is_research_layout``), copie di quelle del lint.
 _WIKILINK_RE = re.compile(r"\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]")
 _CODE_FENCE_RE = re.compile(
     r"^[ \t]*(`{3,}|~{3,})[^\n]*(?:\n.*?)?(?:^[ \t]*\1[ \t]*$|\Z)",
@@ -241,15 +231,7 @@ def wikilinks(text: str) -> list[tuple[int, str]]:
 # Le categorie, nell'ordine in cui si elencano, con il nome per i conteggi.
 CATEGORIES: dict[str, str] = {
     "dead_link": "dead wikilinks",
-    "missing_source": "sources: not in raw/",
-    "no_sources": "concept/entity pages without sources:",
-    "no_summary": "raw sources without a summary",
-    "dangling_source": "source: not found",
-    "no_frontmatter": "pages without frontmatter",
-    "no_state": "pages without a valid state",
-    "over_ceiling": "pages over the ceiling",
     "thin": "pages under min_chars",
-    "map_over": "map over its ceiling",
     "card_missing_page": "card pages that do not exist",
     "drawer_missing_source": "drawer sections citing missing pages",
     "reminder_dead_why": "reminders whose why is missing",
@@ -306,21 +288,13 @@ def check_notebook(root: Path, *, expect: Mapping[str, Any] | None = None,
     report.pages = len(injected)
     report.research = is_research_layout(wiki_dir)
     links = _Links(root)
-    raw_dir = root / "raw"
-    raw_stems = {f.stem for f in raw_dir.rglob("*") if f.is_file()} if raw_dir.is_dir() else set()
-    ceiling = PAGE_CEILING_CHARS
 
     for path in md_files:
         rel_wiki = path.relative_to(wiki_dir).as_posix()
         rel = _rel(root, path)
         try:
-            size_bytes = path.stat().st_size
-            # Un «.md» enorme non si carica per controllarlo: basta dire che
-            # sfonda il tetto (un byte vale almeno un carattere).
-            if size_bytes > _MAX_FILE_BYTES:
-                found.append(Defect("over_ceiling", rel, 0,
-                                    f"{size_bytes} bytes, far over the page ceiling of "
-                                    f"{ceiling}: too large to check — split it"))
+            # Un «.md» enorme non si carica per controllarlo.
+            if path.stat().st_size > _MAX_FILE_BYTES:
                 continue
             text = _read(path)
         except OSError:
@@ -330,95 +304,19 @@ def check_notebook(root: Path, *, expect: Mapping[str, Any] | None = None,
             if links.resolve(target) is None:
                 found.append(Defect("dead_link", rel, lineno, f"dead wikilink [[{target}]]"))
                 shown = True
-        fm, start = parse_frontmatter(text)
-        if fm is not None:
-            if isinstance(fm.get("sources"), (list, str)):
-                for src in _values(fm.get("sources")):
-                    if "<" in src and ">" in src:
-                        continue
-                    if Path(src).stem not in raw_stems:
-                        found.append(Defect("missing_source", rel,
-                                            _key_line(text, start, "sources", src),
-                                            f"sources: {src} — no such file in raw/"))
-                        shown = True
-            for src in _values(fm.get("source")):
-                if "://" in src or ("<" in src and ">" in src):
-                    continue
-                file_part = src.partition("#")[0].strip()
-                if file_part and not ((root / file_part).exists()
-                                      or (wiki_dir / file_part).exists()):
-                    found.append(Defect("dangling_source", rel,
-                                        _key_line(text, start, "source", src),
-                                        f"source: {src} — no such file"))
-                    shown = True
-        # Il passo 9a del lint: una pagina di concetto o di entità senza fonti.
-        first = Path(rel_wiki).parts[0] if Path(rel_wiki).parts else ""
-        if first in ("concepts", "entities") and path.stem != "index" \
-                and not _values((fm or {}).get("sources")):
-            found.append(Defect("no_sources", rel, 1, "no sources: — a concept or entity page "
-                                "names the raw/ files it comes from"))
-        if rel_wiki not in injected:
-            if shown:
-                _shown(path)
-            continue
-        # Ogni ``index.md`` è una mappa, non una pagina: niente stato da chiedere
-        # (la regola del lint). La misura invece vale anche per l'hub di una
-        # cartella, che entra nel prompt come le altre pagine.
-        if fm is None and path.stem != "index":
-            found.append(Defect("no_frontmatter", rel, 1, "no frontmatter"
-                                + ("" if report.research else " (so no state:)")))
-        elif fm is not None and not report.research and path.stem != "index":
-            state = str(fm.get("state", "")).strip()
-            if state.lower() not in PAGE_STATES:
-                found.append(Defect("no_state", rel, _key_line(text, start, "state"),
-                                    f"state: {state or '(missing)'} — one of "
-                                    f"{', '.join(sorted(PAGE_STATES))}"))
-                shown = True  # il valore citato è testo della pagina
-        size = page_chars(text)
-        if size > ceiling:
-            found.append(Defect("over_ceiling", rel, 0,
-                                f"{size} characters, over the page ceiling of {ceiling}: "
-                                "it is not injected at all — split it"))
-        elif min_chars and size < min_chars:
-            found.append(Defect("thin", rel, 0, f"only {size} characters (min_chars {min_chars})"))
+        if rel_wiki in injected and min_chars:
+            size = page_chars(text)
+            if size < min_chars:
+                found.append(Defect("thin", rel, 0,
+                                    f"only {size} characters (min_chars {min_chars})"))
         if shown:
             _shown(path)
-
-    if report.research and raw_dir.is_dir():
-        _check_summaries(root, report)
-
-    index = wiki_dir / WIKI_INDEX_FILENAME
-    if index.is_file():
-        size = len(read_wiki_map(root))
-        if size > MAP_TARGET_CHARS:
-            found.append(Defect("map_over", _rel(root, index), 0,
-                                f"the map is {size} characters, over {MAP_TARGET_CHARS}: "
-                                "past that it is injected cut"))
 
     _check_board(root, report, injected)
     if expect:
         _check_expect(root, expect, report)
     found.sort(key=lambda d: (list(CATEGORIES).index(d.kind), d.path, d.line, d.detail))
     return report
-
-
-def _check_summaries(root: Path, report: CheckReport) -> None:
-    """Il passo 11 del lint, solo nel layout di ricerca: ogni fonte testuale in
-    ``raw/articles``, ``raw/papers``, ``raw/notes`` ha il suo ``wiki/summaries/``.
-
-    In un quaderno piatto ``raw/notes`` sono appunti dell'utente, non documenti
-    da riassumere: lì il lint grida al lupo, e qui non si ripete.
-    """
-    summaries = root / "wiki" / "summaries"
-    stems = {p.stem for p in summaries.rglob("*.md")} if summaries.is_dir() else set()
-    for folder in ("articles", "papers", "notes"):
-        base = root / "raw" / folder
-        if not base.is_dir():
-            continue
-        for src in sorted(base.rglob("*.md")):
-            if src.is_file() and src.stem not in stems:
-                report.defects.append(Defect("no_summary", _rel(root, src), 0,
-                                             f"no wiki/summaries/{src.stem}.md"))
 
 
 def _check_board(root: Path, report: CheckReport, pages: set[str]) -> None:
@@ -526,11 +424,10 @@ def _check_expect(root: Path, expect: Mapping[str, Any], report: CheckReport) ->
                                                  "not in expect.files"))
 
 
-# Quel che il lint della skill controlla e ``check`` no: detto in ogni risposta,
-# perché un «No defects found» non passi per una wiki sana in tutto.
-NOT_CHECKED = ("Not checked here (the llm-wiki lint does): orphans and pages missing from the "
-               "map, duplicates, cross-links, log/ and audit/ shape, the journal, provenance of "
-               "decided pages, stale drawers.")
+# Quel che ``check`` non guarda: detto in ogni risposta, perché un «No defects
+# found» non passi per «il quaderno dice il vero».
+NOT_CHECKED = ("Not checked here: whether pages say true things, repeat each other, or sit on "
+               "the right card. This looks for what is broken, not for what is badly written.")
 
 
 def render_check(report: CheckReport, *, limit: int, max_chars: int) -> str:
