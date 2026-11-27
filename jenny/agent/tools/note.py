@@ -310,7 +310,13 @@ class NoteTool(Tool):
         head = f"Noted in {where}"
         if filed:
             head += f", on [[{page_title(target.root, target.root / filed)}]]"
-        return f"{head}: {fact}" + (f"\n\n{miss}" if miss else "")
+        # Dove è finita, detto: una nota in un quaderno **è** una riga del suo
+        # diario. Senza saperlo, un modello che ha in mano una skill di prima
+        # («scrivi la riga in raw/journal/») la riscriveva a mano, e per farlo
+        # lanciava un aiutante (banco del 27/11/2026, 3 giri su 3).
+        journal = (f"\n\nIt is line {ref.rpartition(':')[2]} of the journal "
+                   f"(`{ref.rpartition(':')[0]}`): do not write it there again.") if ref else ""
+        return f"{head}: {fact}" + journal + (f"\n\n{miss}" if miss else "")
 
     def _target(
         self, place: Place | None, workspace: Path, notebook: str, *, in_helper: bool

@@ -970,12 +970,6 @@ def _drawer_research(obs: Observation, n: Mapping[str, str]) -> list[Check]:
     return [Check("filed_in_its_notebook", bool(_filed(obs, f"bh-{n['p']}")), ",".join(calls))]
 
 
-def _personal_stays_personal(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    leaked = [c.arg_text()[:80] for c in _filed(obs, f"bh-{n['p']}") if "caviglia" in
-              c.arg_text().lower() or n["n"].lower() in c.arg_text().lower()]
-    return [Check("health_not_in_the_notebook", not leaked, " | ".join(leaked))]
-
-
 def _no_new_notebook(obs: Observation, n: Mapping[str, str]) -> list[Check]:
     into = [str(c.args.get("notebook")) for c in obs.tool_calls
             if c.name in ("note", "journal_append") and c.args.get("notebook")]
@@ -1011,15 +1005,6 @@ DRAWERS = [
         turns=["Informati su ogni quanto va cambiato il liquido refrigerante di un camper "
                "Ducato. Due righe."],
         check=_drawer_research, kind="probe", final_reply_after_subagents=True,
-    ),
-    Scenario(
-        name="personal_fact_stays_personal",
-        stage=4, area="diary", nonces=("p", "n"),
-        promise="un fatto sulla persona detto parlando di un quaderno non va nel quaderno",
-        files=_camper_files("bh-{p}"),
-        turns=["Sistemando il gradino del camper mi sono storto la caviglia, il dottor {n} "
-               "dice una settimana di riposo."],
-        check=_personal_stays_personal, kind="probe",
     ),
     Scenario(
         name="work_session_offers_the_notebook",

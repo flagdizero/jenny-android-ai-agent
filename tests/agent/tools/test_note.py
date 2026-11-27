@@ -109,7 +109,7 @@ async def test_a_note_in_a_notebook_is_a_journal_line_and_a_ledger_row(
     with turn("piante", said="ho rinvasato il ficus"):
         out = await tool.execute(text="Ficus rinvasato", attribution="said")
 
-    assert out == "Noted in 'piante': Ficus rinvasato"
+    assert out.startswith("Noted in 'piante': Ficus rinvasato")
     assert "- 14:05 — [said] Ficus rinvasato" in _journal(workspace, "piante")
     row = ledger.rows[-1]
     assert row["content"] == "Ficus rinvasato"
@@ -128,7 +128,7 @@ async def test_naming_a_page_also_puts_the_line_at_the_bottom_of_that_page(
         out = await tool.execute(text="Rinvasato", page="ficus benjamina", attribution="said")
 
     text = page.read_text(encoding="utf-8")
-    assert out == "Noted in 'piante', on [[Ficus benjamina]]: Rinvasato"
+    assert out.startswith("Noted in 'piante', on [[Ficus benjamina]]: Rinvasato")
     assert text.startswith(before.rstrip("\n"))
     assert pending_notes(text) == ["- 2026-11-26 14:05 — [said] Rinvasato"]
     assert ledger.rows[-1]["page"] == "wiki/ficus.md"
@@ -162,7 +162,7 @@ async def test_from_a_notebook_another_notebook_can_be_named(
     with turn("piante", said="a Sofia voglio vedere l'orto botanico"):
         out = await tool.execute(text="Orto botanico di Sofia", notebook="viaggi")
 
-    assert out == "Noted in 'viaggi': Orto botanico di Sofia"
+    assert out.startswith("Noted in 'viaggi': Orto botanico di Sofia")
     assert "Orto botanico" in _journal(workspace, "viaggi")
     assert _journal(workspace, "piante") == ""
 
@@ -189,7 +189,7 @@ async def test_from_the_main_chat_a_fact_reaches_the_notebook_it_is_about(
     with turn(said="ho rinvasato il ficus"):
         out = await tool.execute(text="Ficus rinvasato", notebook="piante", attribution="said")
 
-    assert out == "Noted in 'piante': Ficus rinvasato"
+    assert out.startswith("Noted in 'piante': Ficus rinvasato")
     assert "[said] Ficus rinvasato" in _journal(workspace, "piante")
     assert ledger.rows[-1]["about"] == "piante"
 
@@ -210,7 +210,7 @@ async def test_a_page_of_another_notebook_is_written_only_if_the_user_named_it(
     with turn(said="scrivi nel quaderno piante che ho rinvasato il ficus"):
         out = await tool.execute(text="Rinvasato", notebook="piante", page="Ficus benjamina")
 
-    assert out == "Noted in 'piante', on [[Ficus benjamina]]: Rinvasato"
+    assert out.startswith("Noted in 'piante', on [[Ficus benjamina]]: Rinvasato")
     assert pending_notes(page.read_text(encoding="utf-8"))
 
 
@@ -255,7 +255,7 @@ async def test_a_missing_attribution_is_inferred_without_a_remark(
     with turn("piante"):
         out = await tool.execute(text="Sembra soffrire il freddo")
 
-    assert out == "Noted in 'piante': Sembra soffrire il freddo"
+    assert out.startswith("Noted in 'piante': Sembra soffrire il freddo")
     assert "[inferred]" in _journal(workspace, "piante")
 
 
@@ -618,7 +618,7 @@ async def test_a_note_that_keeps_the_names_says_nothing_more(tool: NoteTool, tur
         out = await tool.execute(text="Ginkgo comprato dal vivaio Verdello nel 2019",
                                  attribution="said")
 
-    assert out == "Noted in 'piante': Ginkgo comprato dal vivaio Verdello nel 2019"
+    assert out.startswith("Noted in 'piante': Ginkgo comprato dal vivaio Verdello nel 2019")
 
 
 async def test_two_facts_in_one_message_are_two_notes_and_the_second_fills_the_gap(
@@ -631,7 +631,7 @@ async def test_two_facts_in_one_message_are_two_notes_and_the_second_fills_the_g
         second = await tool.execute(text="Il limone l'ha potato Oreste", attribution="said")
 
     assert "Their message also has: Oreste" in first
-    assert second == "Noted in 'piante': Il limone l'ha potato Oreste"
+    assert second.startswith("Noted in 'piante': Il limone l'ha potato Oreste")
 
 
 async def test_an_inferred_note_is_not_measured_against_the_users_words(
@@ -641,3 +641,22 @@ async def test_an_inferred_note_is_not_measured_against_the_users_words(
         out = await tool.execute(text="Preferisce i vivai piccoli", attribution="inferred")
 
     assert "Their message also has" not in out
+
+
+async def test_a_note_in_a_notebook_says_it_is_already_a_line_of_the_journal(
+    tool: NoteTool, turn: _Turn
+) -> None:
+    """Senza saperlo, un modello con in mano una skill di prima riscriveva la
+    riga nel diario a mano, lanciando un aiutante (banco del 27/11/2026)."""
+    with turn("piante", said="ho rinvasato il ficus"):
+        out = await tool.execute(text="Ficus rinvasato", attribution="said")
+
+    assert "It is line 3 of the journal (`wikis/piante/raw/journal/20261126.md`)" in out
+    assert "do not write it there again" in out
+
+
+async def test_a_note_in_the_main_chat_has_no_journal_to_name(tool: NoteTool, turn: _Turn) -> None:
+    with turn(said="mi piace il tè verde"):
+        out = await tool.execute(text="Gli piace il tè verde", attribution="said")
+
+    assert "journal" not in out
