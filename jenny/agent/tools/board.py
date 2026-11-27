@@ -51,13 +51,13 @@ _WRITES = (
     "add_card", "rename_card", "move_card", "remove_card", "restore_card", "move_pages",
     "remove_pages", "connect", "disconnect", "add_note", "add_reminder", "attach_reminder",
     "update_reminder", "close_reminder", "drop_reminder", "remove_section",
-    "set_skeleton", "answer_proposal", "write_drawer",
+    "set_skeleton", "write_drawer",
 )
 _ACTIONS = ("show", *_WRITES)
 # Quelle che toccano lo scheduler — fermano, riprendono o tolgono un cron, o
 # scrivono un promemoria, che è un job — vogliono il loop (v.
 # :mod:`jenny.board.edit`), quindi non passano da ``asyncio.to_thread``.
-_ON_THE_LOOP = ("remove_card", "restore_card", "remove_section", "answer_proposal",
+_ON_THE_LOOP = ("remove_card", "restore_card", "remove_section",
                 "add_reminder", "attach_reminder", "update_reminder", "close_reminder",
                 "drop_reminder")
 
@@ -87,7 +87,6 @@ _SECTION = ObjectSchema(
         "close_reminder (id): done, noted in the journal; drop_reminder (id). "
         "remove_section (card, id). "
         "set_skeleton (skeleton): the drawer sections, only while the board has no cards. "
-        "answer_proposal (id, answer): yes / no / later to a proposal in the envelope. "
         "write_drawer (card, brief, sections): rewrite a drawer from its pages.",
         enum=list(_ACTIONS),
     ),
@@ -104,9 +103,7 @@ _SECTION = ObjectSchema(
     why=StringSchema("The page that explains the reminder, relative to wiki/ (it must exist)."),
     clear_why=BooleanSchema(description="update_reminder: true removes the reminder's page."),
     id=StringSchema("attach_reminder / update_reminder / close_reminder / drop_reminder: the "
-                    "reminder id. remove_section: the section id. answer_proposal: the "
-                    "proposal id."),
-    answer=StringSchema("answer_proposal.", enum=list(edit.ANSWERS)),
+                    "reminder id. remove_section: the section id."),
     skeleton=ArraySchema(StringSchema("A section title.")),
     brief=StringSchema("write_drawer: one or two sentences — the state of this subject now."),
     sections=ArraySchema(_SECTION, description="write_drawer: the skeleton sections that "
@@ -155,7 +152,7 @@ class BoardTool(Tool):
     def description(self) -> str:
         return (
             "A notebook's board, changed exactly as the user asked: cards, which pages each "
-            "holds, threads, notes, reminders, drawers, the envelope. Every write counts as the "
+            "holds, threads, notes, reminders, drawers. Every write counts as the "
             "user's own. Start with action=show. When a card's pages change, the reply lists "
             "the drawers to rewrite: rewrite each with action=write_drawer, from its pages."
         )
@@ -253,15 +250,9 @@ class BoardTool(Tool):
                         f"now. It has no drawer until it gets pages (move_pages).{resumed}")
             redraw = await asyncio.to_thread(_redraw_if_stale, root, back["card"])
             return f"«{title}» is back on the board.{resumed}{redraw}"
-        if action == "remove_section":
-            if not await edit.remove_section(root, card, str(kw.get("id") or ""),
-                                             cron=self._cron):
-                return "No such section on that card: nothing changed."
-            return "Section removed."
-        done = await edit.respond_suggestion(root, str(kw.get("id") or ""),
-                                             str(kw.get("answer") or ""), cron=self._cron,
-                                             workspace=_workspace())
-        return f"Answered {kw.get('answer')} to «{done.get('subject') or done['kind']}»."
+        if not await edit.remove_section(root, card, str(kw.get("id") or ""), cron=self._cron):
+            return "No such section on that card: nothing changed."
+        return "Section removed."
 
     async def _reminder(self, root: Path, action: str, card: str, kw: dict[str, Any]) -> str:
         """I promemoria: job dello scheduler, scritti sul loop."""
@@ -466,10 +457,6 @@ def show(root: Path) -> str:
     if board["removedCards"]:
         lines += ["", "In the trash (restore_card):"]
         lines += [f"- `{r['card']['id']}` «{r['card']['title']}»" for r in board["removedCards"]]
-    if board["suggestions"]:
-        lines += ["", "In the envelope (answer_proposal):"]
-        lines += [f"- `{s['id']}` {s['kind']} «{s.get('subject') or ''}»: {s['text']}"
-                  for s in board["suggestions"]]
     return "\n".join(lines)
 
 

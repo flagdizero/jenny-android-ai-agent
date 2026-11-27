@@ -27,7 +27,7 @@ import { boot, tick, routes, sent, rpcAnswers, $ } from './boot.mjs';
 routes['/api/webui/apps'] = __APPS__;
 routes['/api/projects'] = { dir: 'wikis', projects: [{ name: 'soldi', modified: '2026-10-06' }] };
 routes['/api/board'] = { exists: true, cards: [{ id: 'conto', title: 'Conto', pos: { x: 1, y: 1 } }],
-  notes: [], connections: [], suggestions: [], since: [], offboard: 0, pages: 0 };
+  notes: [], connections: [], since: [], offboard: 0, pages: 0 };
 for (const m of ['board.card.add', 'board.section.add']) {
   rpcAnswers[m] = () => ({ ok: true });
 }

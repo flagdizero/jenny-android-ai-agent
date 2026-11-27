@@ -2101,16 +2101,13 @@
     "offboard": "not on the board",
     "empty": {
       "title": "The board is empty.",
-      "hint": "Tell me about something in this notebook, in the chat. Start from here:",
-      "example": "Let me tell you about something in this notebook: ",
-      "proposed": "I've prepared a board for you: it's in the envelope."
+      "hint": "I build the board when you ask me, in the chat. Start from here:",
+      "example": "Build the board of this notebook"
     },
     "since": {
       "row": "Since you last looked · {count} new",
       "title": "Since you last looked",
       "note": "Every line is written by code, not by the model: it tells what was actually done.",
-      "envelopeOne": "There is 1 proposal in the envelope.",
-      "envelopeMany": "There are {count} proposals in the envelope.",
       "kind": {
         "board_created": "The board was born, with {cards} cards.",
         "card_added": "{title} has a place on the board.",
@@ -2138,29 +2135,6 @@
       "alert": "problem",
       "auto": "something runs on its own"
     },
-    "envelope": {
-      "label": "Jenny's proposals: {count}",
-      "title": "Jenny's proposals",
-      "emptyTitle": "The envelope is empty",
-      "empty": "When the board should change shape, the proposal arrives here. Two at a time at most.",
-      "from": "Jenny",
-      "keep": "Leave it",
-      "putAway": "Put it away",
-      "later": "Later",
-      "no": "No",
-      "yes": "Yes",
-      "full": "The board is full: take something off first.",
-      "failed": "I couldn't do it.",
-      "kind": {
-        "initial_board": "I've prepared this notebook's board. Does it look right?",
-        "add_card": "Shall I make room on the board for {subject}?",
-        "remove_card": "Shall I put {subject} away? Its pages stay.",
-        "add_connection": "Shall I tie {subject} with a thread?",
-        "attach_page": "Shall I put this page in the {subject} drawer?",
-        "add_section": "Shall I put an app in the drawer of {subject}?",
-        "add_app_card": "Shall I make {subject} a card, with its value on the cover?"
-      }
-    },
     "search": {
       "title": "Search the notebook",
       "placeholder": "Search the notebook",
@@ -2170,7 +2144,7 @@
     "preview": {
       "notOnBoard": "This page isn't on the board: I use it for my own work. If you need it here, tell me.",
       "want": "I want it on the board",
-      "wanted": "I'll see to it on the next pass."
+      "wanted": "Added to the board."
     },
     "drawer": {
       "loading": "Looking…",

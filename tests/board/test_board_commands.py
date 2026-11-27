@@ -165,44 +165,6 @@ async def test_seen_marks_the_board_and_a_card(ctx, notebook: Path) -> None:
     assert {c["id"]: c["signal"] for c in view["cards"]}["acero"] is None
 
 
-async def test_accepting_a_card_places_it_in_a_free_spot(ctx, notebook: Path) -> None:
-    _seed(notebook)
-    mutate_board(notebook, lambda b: b["suggestions"].append({
-        "id": "sg-ginkgo", "kind": "add_card", "subject": "Ginkgo", "glyph": "plant",
-        "pages": ["ginkgo.md", "ginkgo-talea.md", "ginkgo-vaso.md"],
-        "text": "Gli faccio un posto?",
-    }), actor="jenny")
-    await dispatch_command(ctx, "board.suggestion.respond", {
-        "wiki": "piante", "id": "sg-ginkgo", "answer": "yes",
-    })
-    board = read_board(notebook)
-    ginkgo = model.card_by_id(board, "ginkgo")
-    assert ginkgo["pages"] == ["ginkgo.md", "ginkgo-talea.md", "ginkgo-vaso.md"]
-    assert ginkgo["pos"]["by"] == "jenny"
-    assert (ginkgo["pos"]["x"], ginkgo["pos"]["y"]) not in {(5, 6), (47, 4)}
-    assert board["suggestions"] == []
-    assert board["since"][-1]["kind"] == "card_added"
-
-
-async def test_a_no_is_remembered_and_later_is_deferred(ctx, notebook: Path) -> None:
-    _seed(notebook)
-
-    def add(board):
-        board["suggestions"] += [
-            {"id": "sg-a", "kind": "remove_card", "subject": "Monstera", "card": "monstera"},
-            {"id": "sg-b", "kind": "add_card", "subject": "Ginkgo", "pages": ["ginkgo.md"]},
-        ]
-
-    mutate_board(notebook, add, actor="jenny")
-    await dispatch_command(ctx, "board.suggestion.respond", {"wiki": "piante", "id": "sg-a",
-                                                            "answer": "no"})
-    await dispatch_command(ctx, "board.suggestion.respond", {"wiki": "piante", "id": "sg-b",
-                                                            "answer": "later"})
-    board = read_board(notebook)
-    assert board["declined"][0]["kind"] == "remove_card"
-    assert board["later"][0]["untilPass"] == model.LATER_PASSES
-    assert model.card_by_id(board, "monstera") is not None
-
 
 async def test_fix_files_a_board_audit_on_the_first_source(ctx, notebook: Path) -> None:
     _seed(notebook)
@@ -325,15 +287,24 @@ async def test_reminder_done_becomes_a_journal_fact(cron_ctx, cron, notebook: Pa
     assert "Done: Concime" in journal
 
 
-async def test_offboard_want_only_for_real_pages(ctx, notebook: Path) -> None:
+async def test_wanting_a_page_on_the_board_gives_it_a_card_at_once(ctx, notebook: Path) -> None:
+    """«Voglio vederla in bacheca»: la scheda nasce subito, col titolo della
+    pagina. Fino al 27/11/2026 era una richiesta che aspettava la passata dopo
+    e tornava come proposta nella busta."""
     _seed(notebook)
-    await dispatch_command(ctx, "board.offboard.want", {
+    cards_before = {c["id"] for c in read_board(notebook)["cards"]}
+
+    out = await dispatch_command(ctx, "board.offboard.want", {
         "wiki": "piante", "page": "dormienza.md", "from": "acero",
     })
-    assert read_board(notebook)["offboardWants"][0]["page"] == "dormienza.md"
+
+    board = read_board(notebook)
+    made = next(c for c in board["cards"] if c["id"] not in cards_before)
+    assert made["pages"] == ["dormienza.md"] and made["id"] == out["card"]["id"]
+    assert board["offboardWants"] == []
     # Il lettore manda il bersaglio del link com'e' scritto, senza ``.md``.
     await dispatch_command(ctx, "board.offboard.want", {"wiki": "piante", "page": "ginkgo"})
-    assert read_board(notebook)["offboardWants"][1]["page"] == "ginkgo.md"
+    assert any(c["pages"] == ["ginkgo.md"] for c in read_board(notebook)["cards"])
     with pytest.raises(CommandError) as exc:
         await dispatch_command(ctx, "board.offboard.want", {"wiki": "piante", "page": "../x"})
     assert exc.value.code == "not_found"
@@ -424,21 +395,6 @@ def test_a_new_thing_is_placed_near_where_the_user_looks() -> None:
     assert -320 <= x <= -40 and 140 <= y <= 360
     assert (x, y) != (-180.0, 250.0)
 
-
-async def test_an_accepted_card_lands_near_the_view(ctx, notebook) -> None:
-    _seed(notebook)
-
-    def propose(board):
-        board["suggestions"].append({"id": "sg-ginkgo", "kind": "add_card", "subject": "Ginkgo",
-                                     "pages": ["ginkgo.md"], "text": "?"})
-
-    mutate_board(notebook, propose)
-    await dispatch_command(ctx, "board.suggestion.respond", {
-        "wiki": "piante", "id": "sg-ginkgo", "answer": "yes", "near": {"x": 300, "y": -150}})
-    from jenny.board.store import read_board as _rb
-
-    card = next(c for c in _rb(notebook)["cards"] if c["title"] == "Ginkgo")
-    assert 250 <= card["pos"]["x"] <= 320 and -200 <= card["pos"]["y"] <= -130
 
 
 # ── L'agenda delle attese e il calendario di cura ────────────────────────────

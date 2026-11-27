@@ -207,41 +207,6 @@ def _research_archive(tmp_path: Path) -> tuple[Path, Path]:
 
 
 
-def test_the_absence_follows_the_first_board_through_its_answers(tmp_path) -> None:
-    from jenny.board.context_block import board_absence
-
-    root = _notebook(tmp_path)
-    assert board_absence(root) == "next_pass"
-
-    mutate_board(root, lambda b: b["suggestions"].append({"id": "s-1", "kind": "initial_board"}))
-    assert board_absence(root) == "proposed"
-
-    def decline(board):
-        board["suggestions"] = []
-        board["declined"].append({"kind": "initial_board", "at": "2026-10-05T17:00:00+02:00"})
-
-    mutate_board(root, decline)
-    assert board_absence(root) == "declined"
-
-    def postpone(board):
-        board["declined"] = []
-        board["later"].append({"kind": "initial_board", "untilPass": board["passes"] + 3})
-
-    mutate_board(root, postpone)
-    assert board_absence(root) == "later"
-
-    _cards(root, 1, brief="In vaso 14.")
-    assert board_absence(root) == ""
-
-
-def test_a_notebook_without_pages_waits_for_them(tmp_path) -> None:
-    from jenny.board.context_block import board_absence
-
-    root = tmp_path / "wikis" / "vuoto"
-    (root / "wiki").mkdir(parents=True)
-    (root / "wiki" / "index.md").write_text("# Vuoto\n")
-    assert board_absence(root) == "no_pages"
-
 
 def _place_text(tmp_path, root, *tools: str) -> str:
     from jenny.utils.prompt_templates import render_template
@@ -288,16 +253,6 @@ def test_who_changes_the_board_is_said_to_who_can(tmp_path) -> None:
     assert "notebook-editor`: spawn it" not in with_tool
     assert "Change the board" not in without
 
-
-def test_the_chat_knows_what_waits_in_the_envelope(tmp_path) -> None:
-    """Senza, a «accetta la proposta» Jenny la cercava con grep (09/10/2026)."""
-    root = _notebook(tmp_path)
-    _cards(root, 1, brief="In vaso 14.")
-    mutate_board(root, lambda b: b["suggestions"].append({
-        "id": "sg-x", "kind": "add_connection", "subject": "Ginkgo — Fico", "text": "Un filo?"}),
-        actor="jenny")
-    assert "In the envelope, waiting for the user: «Ginkgo — Fico» (add_connection)." in \
-        board_block(root)
 
 
 # ── Le foto del cassetto, le schede nominate per parola, le aggiunte recenti ──

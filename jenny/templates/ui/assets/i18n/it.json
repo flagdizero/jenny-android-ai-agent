@@ -2101,16 +2101,13 @@
     "offboard": "fuori bacheca",
     "empty": {
       "title": "La bacheca è vuota.",
-      "hint": "Raccontami di qualcosa di questo quaderno, in chat. Comincia da qui:",
-      "example": "Ti racconto una cosa di questo quaderno: ",
-      "proposed": "Ti ho preparato una bacheca: è nella busta."
+      "hint": "La bacheca la costruisco io quando me lo chiedi, in chat. Comincia da qui:",
+      "example": "Costruisci la bacheca di questo quaderno"
     },
     "since": {
       "row": "Dall'ultima volta · {count} novità",
       "title": "Dall'ultima volta",
       "note": "Ogni riga la scrive il codice, non il modello: racconta quello che è stato fatto davvero.",
-      "envelopeOne": "Nella busta c'è 1 proposta.",
-      "envelopeMany": "Nella busta ci sono {count} proposte.",
       "kind": {
         "board_created": "La bacheca è nata, con {cards} schede.",
         "card_added": "{title} ha un posto in bacheca.",
@@ -2138,29 +2135,6 @@
       "alert": "problema",
       "auto": "qualcosa gira da solo"
     },
-    "envelope": {
-      "label": "Proposte di Jenny: {count}",
-      "title": "Proposte di Jenny",
-      "emptyTitle": "La busta è vuota",
-      "empty": "Quando la bacheca dovrebbe cambiare forma, la proposta arriva qui. Al massimo due per volta.",
-      "from": "Jenny",
-      "keep": "Lascia stare",
-      "putAway": "Metti via",
-      "later": "Più avanti",
-      "no": "No",
-      "yes": "Sì",
-      "full": "La bacheca è piena: prima togli qualcosa.",
-      "failed": "Non sono riuscita a farlo.",
-      "kind": {
-        "initial_board": "Ho preparato la bacheca di questo quaderno. Va bene così?",
-        "add_card": "Faccio un posto in bacheca a {subject}?",
-        "remove_card": "Metto via {subject}? Le sue pagine restano.",
-        "add_connection": "Lego {subject} con un filo?",
-        "attach_page": "Metto questa pagina nel cassetto di {subject}?",
-        "add_section": "Metto un'app nel cassetto di {subject}?",
-        "add_app_card": "Faccio di {subject} una scheda, col suo valore in copertina?"
-      }
-    },
     "search": {
       "title": "Cerca nel quaderno",
       "placeholder": "Cerca nel quaderno",
@@ -2170,7 +2144,7 @@
     "preview": {
       "notOnBoard": "Questa pagina non è in bacheca: la uso io per lavorare. Se ti serve qui, dimmelo.",
       "want": "Voglio vederla in bacheca",
-      "wanted": "Ci penso alla prossima passata."
+      "wanted": "Aggiunta alla bacheca."
     },
     "drawer": {
       "loading": "Sto guardando…",

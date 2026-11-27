@@ -196,22 +196,6 @@ async def test_a_removed_card_goes_to_the_trash_and_its_cron_pauses(notebook: Pa
     assert cron.paused == {"j1": False}
 
 
-async def test_an_accepted_removal_is_a_trash_with_undo_too(notebook: Path) -> None:
-    """Fino al 09/10/2026 una proposta accettata cancellava la scheda per sempre
-    e lasciava girare i cron del suo cassetto."""
-    _seed(notebook)
-    mutate_board(notebook, lambda b: b["suggestions"].append({
-        "id": "sg-acero", "kind": "remove_card", "subject": "Acero", "card": "acero",
-        "text": "Ferma da tempo."}), actor=model.JENNY)
-    cron = _Cron()
-    await edit.respond_suggestion(notebook, "sg-acero", "yes", cron=cron)
-    board = read_board(notebook)
-    assert [r["card"]["id"] for r in board["removedCards"]] == ["acero"]
-    assert board["since"][-1]["kind"] == "card_removed"
-    assert cron.paused == {"j1": True}
-    await edit.restore_card(notebook, "acero", cron=cron)
-    assert model.card_by_id(read_board(notebook), "acero") is not None
-
 
 def test_a_users_thread_and_its_removal(notebook: Path) -> None:
     _seed(notebook)

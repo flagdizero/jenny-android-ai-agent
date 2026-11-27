@@ -758,7 +758,7 @@ assert.match(msg.content, /Rebuild the wiki/);
 def test_an_open_plan_locks_the_notebook_for_the_user() -> None:
     run_home(_HEAD + """
 routes['/api/board'] = { exists: true, cards: [], notes: [], postits: [], connections: [],
-  suggestions: [], since: [], offboard: 0, pages: 0, lastSeen: '', pageOwners: {}, full: false };
+  since: [], offboard: 0, pages: 0, lastSeen: '', pageOwners: {}, full: false };
 routes['/api/page'] = { wiki: 'orto', page: 'a.md', title: 'a', html: '<p>a</p>', raw: 'a' };
 rpcAnswers['board.seen'] = () => ({ ok: true });
 open = [{ id: 'p1', notebook: 'orto', status: 'proposed', title: 'x', done: 0, total: 3 }];
@@ -1023,7 +1023,7 @@ def test_a_failed_list_retries_and_releases_the_lock() -> None:
     run_home(_HEAD + """
 app.plan.retryDelay = 20;
 routes['/api/board'] = { exists: true, cards: [], notes: [], postits: [], connections: [],
-  suggestions: [], since: [], offboard: 0, pages: 0, lastSeen: '', pageOwners: {}, full: false };
+  since: [], offboard: 0, pages: 0, lastSeen: '', pageOwners: {}, full: false };
 rpcAnswers['board.seen'] = () => ({ ok: true });
 open = [{ id: 'p1', notebook: 'orto', status: 'running', title: 'x', done: 1, total: 3 }];
 frame({ event: 'plan_changed', notebook: 'orto', plan_id: 'p1' });
@@ -1175,7 +1175,7 @@ def test_the_drawer_is_read_only_while_a_plan_holds_the_notebook() -> None:
     run_home(_HEAD + """
 routes['/api/board'] = { exists: true, cards: [{ id: 'acero', title: 'Acero', glyph: '',
   pos: { x: 5, y: 6, by: 'user' }, pinned: false, pages: 1, signal: null }], notes: [], postits: [],
-  connections: [], suggestions: [], since: [], offboard: 0, pages: 1, lastSeen: '', pageOwners: {}, full: false };
+  connections: [], since: [], offboard: 0, pages: 1, lastSeen: '', pageOwners: {}, full: false };
 routes['/api/board/card'] = { id: 'acero', title: 'Acero', glyph: 'leaf',
   pages: [{ path: 'a.md', title: 'a' }], generated: '2026-10-04T04:12:00+02:00', brief: 'Fine.',
   sections: [{ title: 'Pot', text: 'Pot 20.', fresh: false,

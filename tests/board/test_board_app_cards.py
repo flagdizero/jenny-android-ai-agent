@@ -150,33 +150,6 @@ def test_jenny_cannot_change_a_card_app(notebook) -> None:
         mutate_board(notebook, lambda b: b["cards"][0].pop("app"), actor=model.JENNY)
 
 
-async def test_jenny_proposes_an_app_card_and_yes_places_it(ctx, notebook, waterbot) -> None:
-    _seed(notebook)
-    mutate_board(notebook, lambda b: b["suggestions"].append({
-        "id": "sg-wb", "kind": "add_app_card", "subject": "WaterBot", "app": "waterbot",
-        "params": {"sensor": "monstera"}, "card": "acero", "text": "Ne faccio una scheda?"}))
-    await dispatch_command(ctx, "board.suggestion.respond", {
-        "wiki": "piante", "id": "sg-wb", "answer": "yes", "near": {"x": 60, "y": 60}})
-    board = read_board(notebook)
-    card = next(c for c in board["cards"] if c.get("app"))
-    assert card["app"] == {"slug": "waterbot", "params": {"sensor": "monstera"}}
-    assert card["title"] == "WaterBot"
-    assert [{c["a"], c["b"]} for c in board["connections"]] == [{card["id"], "acero"}]
-
-
-async def test_an_old_section_proposal_becomes_an_app_card(ctx, notebook, waterbot) -> None:
-    _seed(notebook)
-    mutate_board(notebook, lambda b: b["suggestions"].append({
-        "id": "sg-old", "kind": "add_section", "subject": "Acero", "card": "acero",
-        "app": "waterbot", "params": {"sensor": "acerello"}, "text": "Metto il sensore?"}))
-    await dispatch_command(ctx, "board.suggestion.respond", {
-        "wiki": "piante", "id": "sg-old", "answer": "yes"})
-    board = read_board(notebook)
-    assert model.card_by_id(board, "acero")["userSections"] == []
-    card = next(c for c in board["cards"] if c.get("app"))
-    assert card["title"] == "WaterBot"
-    assert [{c["a"], c["b"]} for c in board["connections"]] == [{card["id"], "acero"}]
-
 
 def test_a_card_app_changing_state_is_journaled_once(notebook, waterbot) -> None:
     from jenny.board.clock import watch_app_sections

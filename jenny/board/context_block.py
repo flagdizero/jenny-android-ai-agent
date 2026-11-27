@@ -36,7 +36,6 @@ from jenny.board.store import read_board, read_card_summary
 from jenny.utils.helpers import clip
 from jenny.utils.wiki_paths import (
     WIKI_MAP_MAX_CHARS,
-    is_research_wiki,
     iter_wiki_pages,
     read_wiki_map,
 )
@@ -125,36 +124,6 @@ def open_questions(root: Path) -> str:
     return clip(joined, OPEN_MAX_CHARS)
 
 
-def board_absence(root: Path) -> str:
-    """Perche' il quaderno *root* non ha una bacheca da mostrare, o ``""`` se ce l'ha.
-
-    ``"research"`` (un archivio di ricerca: niente bacheca finche' non nasce un
-    diario), ``"no_pages"``, ``"proposed"``/``"declined"``/``"later"`` (v.
-    :func:`model.first_board_hold`), ``"next_pass"`` (niente la trattiene: la
-    propone il giardiniere).
-
-    **Esiste perche' senza bacheca il prompt taceva.** La sezione sulla bacheca
-    entrava solo con una bacheca con delle schede, quindi l'unica volta in cui
-    Jenny doveva spiegarne l'assenza era l'unica in cui non sapeva cosa fosse. Il
-    05/10 su un archivio di ricerca se n'e' inventata la causa — «manca il
-    frontmatter delle pagine» — e ha mandato due subagent a scriverlo su 33
-    pagine. Le domande sono quelle di ``BoardPass.reason``, nello stesso ordine,
-    e senza leggere i titoli delle pagine: si paga a ogni turno.
-    """
-    board = read_board(root)
-    if board is not None and board["cards"]:
-        return ""
-    if is_research_wiki(root):
-        return "research"
-    if not iter_wiki_pages(root / "wiki", titles=False):
-        return "no_pages"
-    if board is not None:
-        hold = model.first_board_hold(board)
-        if hold is not None:
-            return hold
-    return "next_pass"
-
-
 def notebook_line(root: Path, *, tz_name: Any = _FROM_CONFIG) -> str:
     """Le cose di tutto il quaderno, non legate a una scheda, in una riga per il prompt.
 
@@ -214,9 +183,6 @@ def board_block(
     pending = open_questions(root)
     if pending:
         footer = (footer + "\n" if footer else "") + f"Open in the map: {pending}"
-    waiting = _envelope(board)
-    if waiting:
-        footer = (footer + "\n" if footer else "") + waiting
     # Il muro tiene fino a 40 schede, il blocco resta di 2.000 caratteri: prima si
     # accorciano i riassunti, poi le schede che non ci stanno diventano «e altre N»
     # (il cassetto di una scheda entra comunque quando la si nomina). Il piede —
@@ -243,20 +209,6 @@ def board_block(
     if footer:
         out += "\n" + footer
     return out[:BOARD_BLOCK_MAX_CHARS]
-
-
-def _envelope(board: Mapping[str, Any]) -> str:
-    """Le proposte in busta, una riga: la chat le deve conoscere per rispondere.
-
-    Il 09/10/2026 sull'emulatore, a «accetta la proposta nella busta», Jenny ha
-    speso sette chiamate a cercarla — un ``grep`` su «envelope», il template del
-    giardiniere, ``board.json`` letto a mano — perché il blocco non la diceva.
-    Sono al più :data:`model.MAX_PENDING_SUGGESTIONS`, e cambiano solo a una
-    passata del giardiniere: il prefisso in cache non ne soffre.
-    """
-    items = [f"«{s.get('subject') or s['kind']}» ({s['kind']})"
-             for s in board.get("suggestions") or []]
-    return f"In the envelope, waiting for the user: {'; '.join(items)}." if items else ""
 
 
 def _auto_tag(root: Path, card: Mapping[str, Any], sched: _Scheduled) -> str:

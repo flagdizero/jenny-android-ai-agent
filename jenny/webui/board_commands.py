@@ -258,18 +258,6 @@ def _near(params: Mapping[str, Any]) -> tuple[float, float] | None:
             max(-model.WALL_MAX, min(model.WALL_MAX, float(y))))
 
 
-async def board_suggestion_respond(
-    ctx: CommandContext, params: Mapping[str, Any]
-) -> dict[str, Any]:
-    """Sì, no o più avanti a una proposta della busta: v.
-    :func:`jenny.board.edit.respond_suggestion`."""
-    root = _project(ctx, params)
-    sid = _card_id(params, "id")
-    await edit.respond_suggestion(root, sid, str(params.get("answer")), near=_near(params),
-                                        workspace=ctx.get_workspace_root(), cron=_cron(ctx))
-    return {"ok": True}
-
-
 async def board_connection_remove(
     ctx: CommandContext, params: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -280,7 +268,13 @@ async def board_connection_remove(
 
 
 async def board_offboard_want(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
-    """«Voglio vederla in bacheca»: una proposta al contrario, per la passata dopo."""
+    """«Voglio vederla in bacheca»: la pagina prende subito una scheda sua.
+
+    La scheda ha il titolo della pagina e nasce accanto a quella da cui si
+    arriva (``from``), o al centro della vista. Fino al 27/11/2026 era una
+    richiesta lasciata alla passata della bacheca, che rispondeva con una
+    proposta nella busta: due attese per una cosa che l'utente ha già deciso.
+    """
     root = _project(ctx, params)
     # Il lettore ha in mano il bersaglio del link com'e' scritto
     # (``[[dormienza]]``, senza ``.md``): si risolve come lo risolve
@@ -288,17 +282,17 @@ async def board_offboard_want(ctx: CommandContext, params: Mapping[str, Any]) ->
     page = await _resolve_page(root, params.get("page"))
     origin = params.get("from")
 
-    def apply(board: dict[str, Any]) -> bool | None:
-        if any(w.get("page") == page for w in board["offboardWants"]):
-            return False
-        board["offboardWants"].append({
-            "page": page, "from": origin if model.is_valid_id(origin) else "",
-            "at": model.now_iso(),
-        })
-        return None
+    def add() -> dict[str, Any]:
+        from jenny.board.view import wiki_titles
 
-    await asyncio.to_thread(mutate_board, root, apply)
-    return {"ok": True}
+        title = wiki_titles(root).get(page) or Path(page).stem
+        made, _redraw = edit.add_card(
+            root, title, pages=[page], near=_near(params),
+            near_card=origin if model.is_valid_id(origin) else None)
+        return made
+
+    made = await asyncio.to_thread(add)
+    return {"ok": True, "card": {"id": made["id"], "title": made["title"], "pos": made["pos"]}}
 
 
 async def board_preview(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
@@ -610,7 +604,6 @@ BOARD_COMMANDS = {
     "board.cron.remove": board_cron_remove,
     "board.seen": board_seen,
     "board.move": board_move,
-    "board.suggestion.respond": board_suggestion_respond,
     "board.connection.remove": board_connection_remove,
     "board.offboard.want": board_offboard_want,
     "board.preview": board_preview,

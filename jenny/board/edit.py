@@ -13,8 +13,8 @@ Jenny. Per questo il giardiniere, che scrive come ``jenny``, non può disfarlo
 
 Quasi tutte sono funzioni sincrone (I/O su disco, da chiamare fuori dal loop).
 Fanno eccezione quelle che fermano, riprendono o tolgono quel che una scheda fa
-da sé — :func:`remove_card`, :func:`restore_card`, :func:`remove_section`,
-:func:`respond_suggestion` — e quelle dei promemoria, che sono job dello
+da sé — :func:`remove_card`, :func:`restore_card`, :func:`remove_section` —
+e quelle dei promemoria, che sono job dello
 scheduler (:func:`add_reminder` e le sue sorelle): sono ``async``: il servizio cron riarma il suo
 timer sul loop, e chiamato da un thread solleva «no running event loop». Il
 09/10/2026, sull'emulatore, una «Togli» col dito vero ha messo in pausa il cron e
@@ -36,7 +36,7 @@ from loguru import logger
 
 from jenny.board import model, removed
 from jenny.board.clock import CLOCK_EVERY_MS
-from jenny.board.place import app_size, app_title, find_card, tie
+from jenny.board.place import find_card, tie
 from jenny.board.store import (
     board_dir,
     delete_card_summary,
@@ -909,168 +909,3 @@ def set_skeleton(root: Path, raw: Any) -> list[str]:
 
     mutate_board(root, apply)
     return skeleton
-
-
-# ── La busta ─────────────────────────────────────────────────────────────────
-
-
-def accept_suggestion(board: dict[str, Any], suggestion: Mapping[str, Any],
-                      notes: Iterable[Mapping[str, Any]],
-                      near: tuple[float, float] | None = None,
-                      workspace: Path | None = None) -> list[dict[str, Any]]:
-    """Dentro un *apply*: applica una proposta accettata. Il posto lo sceglie il codice.
-
-    Con *near* — il centro di dove l'utente sta guardando il muro — le schede
-    nuove nascono li' vicino, e non nello schermo dell'origine. Restituisce le
-    voci di cestino delle schede tolte (``remove_card``): chi la chiama, dopo
-    aver scritto, ferma quel che facevano da sé (:func:`_pause_trashed`).
-    """
-    kind = suggestion["kind"]
-    owners = model.page_owners(board)
-    # Anche gli id delle schede tolte: un Annulla non deve trovare il posto preso.
-    taken = {c["id"] for c in board["cards"]} | model.removed_card_ids(board)
-    stamp = model.now_iso()
-    trashed: list[dict[str, Any]] = []
-
-    def new_card(title: str, glyph: str, pages: list[str], wanted: str = "",
-                 size: str | None = None) -> dict[str, Any]:
-        # L'id proposto, se c'e' ed e' libero: la passata che propone la prima
-        # bacheca scrive gia' i cassetti con quegli id, e accettare non deve
-        # lasciarli orfani.
-        base = wanted if model.is_valid_id(wanted) else model.slugify(title)
-        card_id = model.unique_id(base, taken)
-        taken.add(card_id)
-        box = model.card_box({"size": size})
-        target = (near[0] - box[0] / 2, near[1] - box[1] / 2) if near is not None else None
-        x, y = model.free_slot(board, notes, box=box, near=target)
-        card = {
-            "id": card_id, "title": model.clean_text(title, model.MAX_TITLE) or card_id,
-            "titleBy": model.JENNY,
-            "pages": [p for p in pages if p not in owners],
-            "pos": {"x": x, "y": y, "by": model.JENNY},
-            "glyph": glyph, "userSections": [], "created": stamp,
-        }
-        if size:
-            card["size"] = size
-        owners.update({p: card_id for p in card["pages"]})
-        board["cards"].append(card)
-        return card
-
-    if kind == "initial_board":
-        if not board["skeleton"]:
-            board["skeleton"] = [
-                s for s in (model.clean_text(x, model.MAX_TITLE)
-                            for x in suggestion.get("skeleton") or []) if s
-            ][:model.MAX_SKELETON]
-        for spec in (suggestion.get("cards") or [])[:model.MAX_INITIAL_CARDS]:
-            if isinstance(spec, Mapping) and model.items_on_board(board, notes) < model.MAX_ITEMS:
-                new_card(str(spec.get("title") or ""), str(spec.get("glyph") or ""),
-                         [p for p in spec.get("pages") or [] if isinstance(p, str)],
-                         str(spec.get("id") or ""))
-        model.add_since(board, "board_created", cards=len(board["cards"]))
-    elif kind == "add_card":
-        if model.is_full(board, notes):
-            raise BoardEditError("conflict", "the board is full")
-        card = new_card(suggestion.get("subject") or "", str(suggestion.get("glyph") or ""),
-                        list(suggestion.get("pages") or []))
-        model.add_since(board, "card_added", card=card["id"], title=card["title"])
-    elif kind == "remove_card":
-        # Come la «Togli» dell'utente, perche' lo e': nel cestino, con l'Annulla.
-        # Fino al 09/10/2026 una proposta accettata cancellava la scheda per
-        # sempre e lasciava girare i cron del suo cassetto.
-        card = model.card_by_id(board, str(suggestion.get("card") or ""))
-        if card is not None:
-            trashed.append(_trash(board, card))
-            model.add_since(board, "card_removed", title=card["title"])
-    elif kind == "add_connection":
-        a, b = str(suggestion.get("a") or ""), str(suggestion.get("b") or "")
-        if (
-            model.card_by_id(board, a) and model.card_by_id(board, b)
-            and len(board["connections"]) < model.MAX_CONNECTIONS
-        ):
-            board["connections"].append({
-                "a": a, "b": b, "label": suggestion.get("label") or "", "by": model.JENNY,
-            })
-            model.add_since(board, "connection_added", a=a, b=b)
-    elif kind == "attach_page":
-        card = model.card_by_id(board, str(suggestion.get("card") or ""))
-        page = str(suggestion.get("page") or "")
-        if card is not None and page and page not in owners:
-            card["pages"].append(page)
-            model.add_since(board, "page_attached", card=card["id"], page=page)
-        board["offboardWants"] = [w for w in board["offboardWants"] if w.get("page") != page]
-    elif kind == "add_app_card":
-        if model.is_full(board, notes):
-            raise BoardEditError("conflict", "the board is full")
-        app = str(suggestion.get("app") or "")
-        if model.is_valid_id(app):
-            title = model.clean_text(suggestion.get("subject"), model.MAX_TITLE) or app
-            card = new_card(title, "", [], size=app_size(workspace, app))
-            card["titleBy"] = model.USER
-            card["app"] = {"slug": app, "params": dict(suggestion.get("params") or {})}
-            model.add_since(board, "card_added", card=card["id"], title=card["title"])
-            # L'app c'entra con una scheda: un filo, non un posto nel suo cassetto.
-            other = model.card_by_id(board, str(suggestion.get("card") or ""))
-            if other is not None and tie(board, card["id"], other["id"]):
-                model.add_since(board, "connection_added", a=card["id"], b=other["id"])
-    elif kind == "add_section":
-        # Una proposta di prima (un'app nel cassetto di una scheda): diventa
-        # la polaroid dell'app, legata a quella scheda.
-        if model.is_full(board, notes):
-            raise BoardEditError("conflict", "the board is full")
-        other = model.card_by_id(board, str(suggestion.get("card") or ""))
-        app = str(suggestion.get("app") or "")
-        if other is not None and model.is_valid_id(app):
-            card = new_card(app_title(workspace, app), "", [], size=app_size(workspace, app))
-            card["titleBy"] = model.USER
-            card["app"] = {"slug": app, "params": dict(suggestion.get("params") or {})}
-            model.add_since(board, "card_added", card=card["id"], title=card["title"])
-            if tie(board, card["id"], other["id"]):
-                model.add_since(board, "connection_added", a=card["id"], b=other["id"])
-    return trashed
-
-
-ANSWERS = ("yes", "no", "later")
-
-
-async def respond_suggestion(root: Path, sid: str, answer: str, *,
-                             near: tuple[float, float] | None = None,
-                             workspace: Path | None = None, cron: Any = None) -> dict[str, Any]:
-    """Sì, no o più avanti a una proposta della busta.
-
-    Un «no» si ricorda (per soggetto e tipo), e torna solo se il soggetto cresce
-    di molto; «più avanti» la rimanda di qualche passata. Restituisce la proposta.
-    """
-    if answer not in ANSWERS:
-        raise BoardEditError("bad_request", "answer must be yes, no or later")
-    trashed: list[dict[str, Any]] = []
-    answered: dict[str, Any] = {}
-
-    def respond() -> None:
-        notes = _notes(root)
-
-        def apply(board: dict[str, Any]) -> None:
-            suggestion = next((s for s in board["suggestions"] if s["id"] == sid), None)
-            if suggestion is None:
-                raise BoardEditError("not_found", "suggestion not found")
-            answered.update(suggestion)
-            if answer == "yes":
-                trashed.extend(accept_suggestion(board, suggestion, notes, near, workspace))
-            elif answer == "no":
-                board["declined"].append({
-                    "kind": suggestion["kind"], "subject": suggestion.get("subject", ""),
-                    "at": model.now_iso(), "pagesAtDecline": len(suggestion.get("pages") or []),
-                })
-            else:
-                board["later"].append({
-                    "kind": suggestion["kind"], "subject": suggestion.get("subject", ""),
-                    "untilPass": board["passes"] + model.LATER_PASSES,
-                })
-            board["suggestions"] = [s for s in board["suggestions"] if s["id"] != sid]
-
-        mutate_board(root, apply)
-
-    await asyncio.to_thread(respond)
-    for entry in trashed:
-        await _pause_trashed(root, entry["card"], cron)
-    return answered
