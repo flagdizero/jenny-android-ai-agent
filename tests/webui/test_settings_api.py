@@ -20,6 +20,24 @@ DYNAMIC_PROVIDER_NAME = "my-company-api"
 DYNAMIC_PROVIDER_API_BASE = "https://example.test/v1"
 
 
+@pytest.fixture(autouse=True)
+def _own_transcripts(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ogni test ha i suoi verbali della chat.
+
+    ``save_onboarding`` scrive il saluto nel verbale ``websocket:default``, e la
+    cartella dei dati di ``tests/conftest.py`` e' una per tutta la sessione di un
+    worker: senza questa fixture i saluti di questo file restavano nel verbale
+    comune, e il test del saluto leggeva i «ciao» lasciati da altri test (sulla
+    CI, 29/11/2026: ``assert 141 < 134``). Gli altri test dei verbali si isolano
+    allo stesso modo, spostando la cartella.
+    """
+    from jenny.webui import transcript_store
+
+    own = tmp_path / "transcripts"
+    own.mkdir()
+    monkeypatch.setattr(transcript_store, "_workspace", lambda: own)
+
+
 def _add_provider(config: Config, name: str, format: str = "openai_compat", **kwargs) -> Config:
     config.providers.providers.append(ProviderConfig(name=name, format=format, **kwargs))
     return config
