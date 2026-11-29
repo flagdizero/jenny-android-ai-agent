@@ -28,6 +28,8 @@ def test_jenny_is_in_the_flow_not_over_it() -> None:
     assert "position: relative" in rule
     assert "absolute" not in rule and "fixed" not in rule
     assert "padding-bottom: 165px" not in CSS
+    # Il passo non si restringe: altrimenti trabocca sopra di lei (provato su jenny_s22).
+    assert "flex-shrink: 0" in _rule(".onboarding-center")
 
 
 def test_the_heading_keeps_its_focus_without_the_white_box() -> None:

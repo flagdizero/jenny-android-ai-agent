@@ -6389,6 +6389,10 @@ dialog.image-lightbox::backdrop { background: transparent; }
      contenitore che scorre (v. `.onboarding-jenny`): con poco contenuto lei e'
      in piedi sul fondo, con molto segue l'ultima riga e non copre niente. */
   min-height: calc(100% - var(--onboarding-jenny-room));
+  /* Figlio di un contenitore flex che scorre: senza, il passo si restringe
+     all'altezza libera e il suo contenuto trabocca sopra la mini Jenny invece
+     di spingerla sotto. */
+  flex-shrink: 0;
 }
 
 .onboarding-center > :first-child { margin-top: auto; }
