@@ -1279,7 +1279,11 @@ class HomeApp {
         showToast(i18n.t('home.wikiRef.missing'), 'error');
         return;
       }
+      /* Aperta dalla chat sopra la bacheca: Indietro riporta li', con la chat
+         aperta, non alla bacheca da sola (v. `goBackOneRoom`). */
+      const fromChat = this.chatOver;
       await this.openPage(page.page, page.title || label);
+      this._chatReturn = fromChat && this.view === 'reader';
       return;
     }
     if (!(await this.memoryRoom.readPageByRef(target))) {
@@ -1836,8 +1840,10 @@ class HomeApp {
     }
     if (target === 'board') {
       const query = this.view === 'reader' ? this._searchReturn : null;
+      const toChat = this.view === 'reader' && this._chatReturn;
       this.openBoard().then(() => {
         if (query != null && this.view === 'board') this.board.openSearch(query);
+        else if (toChat && this.view === 'board') this.openChatOver();
       });
       return true;
     }
@@ -2060,6 +2066,7 @@ class HomeApp {
     if (view !== 'reader') {
       this._pageTrail = [];
       this._searchReturn = null;
+      this._chatReturn = false;
     }
     this.view = view;
     this.shell?.setAttribute('data-view', view);
