@@ -11,6 +11,29 @@ Releases before 1.0 are described only on their
 
 ### Added
 
+- **Every turn can be taken back.** A reply that changed something says so under it — "Done:
+  1 file, 1 reminder" — and a tap lists what changed, with **Back to before this turn**. Files go
+  back as they were, the reminders the turn created go away, and an Undo puts it all back.
+  What cannot be undone (a message sent, a search) is marked. Turns stay undoable for 14 days.
+- **Other Jennys.** Two Jennys of yours (a work phone and a personal one) pair once with a code
+  or a QR, then talk directly over Tailscale: ask the other one a question, ask her to do
+  something (allowed per Jenny: off, ask first, or free), or pass the chat to her and talk to
+  her from here until you say `/torna`. What she touched comes back as a list, with Undo.
+- **Jenny can use the other apps on your phone**: open them, tap, type, scroll. She asks once per
+  app and per turn (Ok, Always, No); a tap that could cost money always asks, and a password
+  field is always refused. A pill shows while she works, with Stop, and your touch pauses her.
+- **"What she remembers about you"**, a room in Settings with what Jenny keeps about you: correct a
+  sentence, remove it, pin it so it stays, put back one she let go. When you name something
+  she let go of, she finds its exact wording again in the archive.
+- **Reminders and Backup rooms in Settings**, and **Who answers** can add a provider, after
+  a test question that checks the key works. The first setup checks the key the same way.
+- **A page Jenny names in a reply is a link.** `[[Page title]]` opens the page — in the reader in
+  a notebook, from the memory room in the personal chat — and Back returns to the chat.
+- **An empty board shows the pages the notebook already has**, with a tap to read each one and
+  an example that asks Jenny for a board made from them.
+- **An app keeps its photos**: Jenny saves an image into the app and its screen shows it.
+- **The watch, a first step** (Play Store build): ask Jenny from the watch face and read the answer
+  there.
 - **Jenny can find the exact words of past chats.** When something isn't in her memory or her
   notes — a name you gave something three weeks ago, a number, a link — she searches your
   earlier conversations and says where it came from. From the personal chat she searches
@@ -31,6 +54,17 @@ Releases before 1.0 are described only on their
 
 ### Changed
 
+- **One Jenny instead of three workers.** The gardener, the board pass and the timed Dream are
+  gone, and with them the envelope of suggestions on the board. Jenny writes what you tell her
+  straight away, where it belongs, and says where; she tidies a place when its conversation goes
+  quiet, silently unless she needs you, and keeps the old text of every page she changed for 30
+  days. Her old notes (`MEMORY.md`) become pages, in the memory room. The first time after the
+  update she tells you, once, what changed.
+- **An app's screen talks only to Jenny.** An app that loaded pictures or pages straight from the
+  web shows them empty now: ask Jenny to save them into the app, and they stay on the phone. Data
+  from outside still arrives through the app's actions.
+- **In a notebook the field says "Write in the notebook"**, which fits on one line next to the
+  key for another Jenny; a long name or translation ends with an ellipsis instead of wrapping.
 - **Jenny keeps her state in a database on the phone**: reminders and automations,
   conversations, helpers, drafts, token counts and plans. Chats reopen several times faster.
   The first start after the update moves the old files over (they are kept aside for 30
@@ -59,6 +93,9 @@ Releases before 1.0 are described only on their
 
 ### Fixed
 
+- A turn that only created a reminder can be taken back too; the button was missing.
+- On first setup (Play Store build) the mini Jenny no longer covers "Restore from backup", and
+  the step title no longer shows a white box around it.
 - **A busy provider gets more time.** When the model's server answers that it is overloaded, Jenny
   now waits longer between her three tries — 4, 8 and 16 seconds, never less than what the server
   asks — instead of giving up within a few seconds. If it still fails, she says the trouble is on
