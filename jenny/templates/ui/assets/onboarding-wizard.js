@@ -139,7 +139,19 @@ export class OnboardingController {
       case 2: this._renderStep2(); break;
       case 3: this._renderStep3(); break;
     }
+    this._dockJenny();
     this._announceStep();
+  }
+
+  /* La mini Jenny sta in fondo al contenuto, nello stesso contenitore che
+     scorre: un passo piu' alto dello schermo (il Drive nella build play) la
+     spinge sotto invece di finirle sotto. Il ridisegno di un passo riscrive
+     `contentEl`, quindi va rimessa ogni volta; e' lo stesso elemento, e i suoi
+     gesti continuano. */
+  _dockJenny() {
+    if (this.jennyEl && this.contentEl && this.contentEl.lastElementChild !== this.jennyEl) {
+      this.contentEl.appendChild(this.jennyEl);
+    }
   }
 
   /* Un passo nuovo si dice: il fuoco va al suo titolo, cosi' un lettore di
@@ -805,7 +817,7 @@ export class OnboardingController {
     stack.append(rest, wave);
     squash.appendChild(stack);
     el.appendChild(squash);
-    view.appendChild(el);
+    (this.contentEl || view).appendChild(el);
     this.jennyEl = el;
     this.jennyImg = img;
     this._jennyMotions = new MotionChannels(el);

@@ -48,8 +48,11 @@ assert.equal(botName.get(), 'Ada');
 def test_the_home_field_invites_to_write_to_her_by_name() -> None:
     for locale in ("en", "it"):
         home = json.loads((ASSETS / "i18n" / f"{locale}.json").read_text(encoding="utf-8"))["home"]
-        for key in ("placeholder", "placeholderNotebook"):
-            assert "{name}" in home[key] and "Jenny" not in home[key], (locale, key)
+        assert "{name}" in home["placeholder"] and "Jenny" not in home["placeholder"], locale
+        # Nel quaderno la frase e' corta e non nomina nessuno: col tasto ⇄ «Scrivi
+        # a {name}, nel quaderno» andava a capo e restava tagliata (29/11/2026).
+        # Non nominare nessuno rispetta la regola: mai un nome che non e' il suo.
+        assert "Jenny" not in home["placeholderNotebook"], locale
     source = _read("home-app.js")
     texts = member(source, "_applyConversationTexts")
     assert "name: this._personalName" in texts

@@ -1351,7 +1351,7 @@
     "empty": "Non c'è ancora niente qui.\nComincia tu.",
     "emptyNotebook": "Questo quaderno c’è, la conversazione no.\nQuello che scrivi qui resta qui.",
     "placeholder": "Scrivi a {name}",
-    "placeholderNotebook": "Scrivi a {name}, nel quaderno",
+    "placeholderNotebook": "Scrivi nel quaderno",
     "send": "Manda",
     "wire": {
       "offline": "Filo interrotto, sto riprovando"
@@ -2067,6 +2067,9 @@
         "no_code_open": "Sull'altro telefono il codice non è più aperto.",
         "protocol": "L'altra Jenny non ha risposto come doveva."
       }
+    },
+    "wikiRef": {
+      "missing": "Questa pagina non c'è più."
     }
   },
   "workshop": {
@@ -2123,7 +2126,12 @@
     "empty": {
       "title": "La bacheca è vuota.",
       "hint": "La bacheca la costruisco io quando me lo chiedi, in chat. Comincia da qui:",
-      "example": "Costruisci la bacheca di questo quaderno"
+      "example": "Costruisci la bacheca di questo quaderno",
+      "pagesHint": "Il quaderno ha già {count} pagine. Toccane una per leggerla, o chiedimi di metterle sulla bacheca:",
+      "morePages": "e altre {count}: cercale con la lente",
+      "examplePages": "Costruisci la bacheca con le pagine che ci sono",
+      "pagesHintOne": "Il quaderno ha già una pagina. Toccala per leggerla, o chiedimi di metterla sulla bacheca:",
+      "morePagesOne": "e un'altra: cercala con la lente"
     },
     "since": {
       "row": "Dall'ultima volta · {count} novità",

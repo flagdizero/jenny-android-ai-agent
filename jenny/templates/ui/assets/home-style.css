@@ -1857,7 +1857,14 @@ button.home-wakes-act:active { background: var(--active); }
 }
 .home-attach:active { background: var(--active); }
 
-.home-input::placeholder { color: var(--text-faint); }
+/* Una riga sola: un nome lungo o una traduzione non vanno a capo nel campo, dove
+   la seconda riga restava tagliata a meta' (col tasto ⇄, 29/11/2026). */
+.home-input::placeholder {
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .home-send {
   flex: none;
@@ -4118,6 +4125,35 @@ button.home-wakes-act:active { background: var(--active); }
   cursor: pointer;
 }
 .home-board-empty-example:active { background: var(--active); }
+/* Le pagine di un quaderno senza bacheca (`HomeBoard._emptyPages`): righe da
+   toccare, come i risultati della lente; il tocco scurisce, non rimpicciolisce. */
+.home-board-empty-pages { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
+.home-board-empty-page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.home-board-empty-page i { color: var(--accent); font-size: 18px; flex: none; }
+.home-board-empty-page span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-board-empty-page:active { background: var(--active); }
+.home-board-empty-more {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+}
 
 /* ── Il foglio della bacheca ── */
 
@@ -7364,3 +7400,25 @@ div.home-memory-text { cursor: default; }
 .home-ask-app span { display: flex; flex-direction: column; gap: 2px; }
 .home-ask-app small { color: var(--text-muted); font-size: 12px; line-height: 1.35; }
 .home-ask-app:active { background: var(--hover); }
+
+/* Un rimando `[[pagina]]` in una risposta (`shared/wiki-refs.js`): un tasto che
+   si legge come un collegamento, dentro la frase. */
+.home-block .wiki-ref {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.home-block .wiki-ref:active { opacity: 0.6; }
+.home-block .wiki-ref:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
