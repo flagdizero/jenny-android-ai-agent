@@ -1351,7 +1351,7 @@
     "empty": "Nothing here yet.\nGo ahead.",
     "emptyNotebook": "The notebook is here, the conversation isn’t.\nWhat you write here stays here.",
     "placeholder": "Write to {name}",
-    "placeholderNotebook": "Write to {name}, in the notebook",
+    "placeholderNotebook": "Write in the notebook",
     "send": "Send",
     "wire": {
       "offline": "Connection lost, retrying"

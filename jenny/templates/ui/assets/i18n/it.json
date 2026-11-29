@@ -1351,7 +1351,7 @@
     "empty": "Non c'è ancora niente qui.\nComincia tu.",
     "emptyNotebook": "Questo quaderno c’è, la conversazione no.\nQuello che scrivi qui resta qui.",
     "placeholder": "Scrivi a {name}",
-    "placeholderNotebook": "Scrivi a {name}, nel quaderno",
+    "placeholderNotebook": "Scrivi nel quaderno",
     "send": "Manda",
     "wire": {
       "offline": "Filo interrotto, sto riprovando"
