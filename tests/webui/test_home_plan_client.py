@@ -976,9 +976,13 @@ rpcAnswers['plan.stop'] = () => {
 };
 action('stop').click();
 row('back').click();
-await tick(40);
+// Si aspetta la nota, non un tempo: fra il tocco e la nota ci sono la risposta
+// di `plan.stop` e la rilettura del piano (rosso sulla CI il 27/11/2026).
+await until(() => {
+  assert.equal(text(card().querySelector('.home-plan-note.is-error')), P.stopRollbackConflict);
+  return true;
+});
 assert.ok(card().classList.contains('is-stopped'));
-assert.equal(text(card().querySelector('.home-plan-note.is-error')), P.stopRollbackConflict);
 """)
 
 
@@ -1224,18 +1228,24 @@ rpcAnswers['plan.rollback_preview'] = () => {
 rpcAnswers['plan.rollback'] = (p) => (p.expect_end === 'P1' ? rpcFailed('conflict', 'changed') : { ok: true, report: { counts: { restored: 1 } } });
 await toNotebook();
 action('rollback').click();
-await tick(30);
-assert.match(text(sheet()), /2 files come back/);
+// Qui si aspettano gli effetti, non i tempi: dopo la conferma i giri sono tre
+// (il rifiuto di `plan.rollback`, il conto nuovo, il foglio che si riapre), e
+// 60 ms su un runner carico non bastavano (rosso sulla CI il 26/11/2026).
+await until(() => { assert.match(text(sheet()), /2 files come back/); return true; });
 row('confirm').click();
-await tick(60);
 // Il quaderno e' cambiato dopo il conto: si rifa' il conto e si rimostra.
+await until(() => {
+  assert.ok(sheet().open, 'il foglio torna coi numeri nuovi');
+  assert.match(text(sheet()), /1 file comes back/);
+  return true;
+});
 assert.ok(toasts().includes(P.error.conflict), toasts());
 assert.equal(previews, 2, 'un conto nuovo');
-assert.ok(sheet().open, 'il foglio torna coi numeri nuovi');
-assert.match(text(sheet()), /1 file comes back/);
 row('confirm').click();
-await tick(40);
-assert.equal(rpcs('plan.rollback').at(-1).params.expect_end, 'P2', 'si conferma il conto nuovo');
+await until(() => {
+  assert.equal(rpcs('plan.rollback').at(-1).params.expect_end, 'P2', 'si conferma il conto nuovo');
+  return true;
+});
 """)
 
 
