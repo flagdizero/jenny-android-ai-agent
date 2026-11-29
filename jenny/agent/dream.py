@@ -60,7 +60,7 @@ from jenny.agent.journal_cursor import (
     write_cursor,
 )
 from jenny.bus.events import WEBUI_TURN_METADATA_KEY
-from jenny.session.history_meta import INJECTED_EVENT_META
+from jenny.session.history_meta import INJECTED_EVENT_META, is_undone_row
 from jenny.session.keys import DREAM_SESSION_PREFIX
 from jenny.session.manager import CLOSED_UNTIL_METADATA_KEY, DIARY_HARVEST_METADATA_KEY
 from jenny.session.places import Place
@@ -258,12 +258,17 @@ def _exchange(messages: Sequence[dict[str, Any]]) -> tuple[tuple[str, str], ...]
     Solo quel che è stato scritto davvero: il rientro di un aiutante o il passo
     di un piano hanno ruolo ``user`` ma non sono parole dell'utente, e i
     risultati degli strumenti non entrano — sono contenuto letto, non detto.
+    Nemmeno le righe di un turno che l'utente ha annullato con «Torna a prima»
+    (``UNDONE_META``): rilette qui, il fatto tolto tornava in memoria alla
+    chiusura (29/11/2026).
     Il tetto toglie dalla testa: i messaggi recenti sono quelli che il turno
     può aver lasciato cadere.
     """
     rows: list[tuple[str, str]] = []
     total = 0
     for row in reversed(messages):
+        if is_undone_row(row):
+            continue
         role = row.get("role")
         if role == "user" and not row.get(INJECTED_EVENT_META):
             who, clip = "user", _USER_CLIP

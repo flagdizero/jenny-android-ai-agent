@@ -248,3 +248,28 @@ async def test_subagent_status_is_allowed_again_after_another_tool(tmp_path: Pat
     conversation = json.dumps(seen[-1], default=str)
     assert "Refused:" not in conversation
     assert conversation.count("Running subagents") == 2
+
+
+@pytest.mark.asyncio
+async def test_every_row_of_a_webui_turn_carries_its_turn_id(tmp_path: Path) -> None:
+    """«Torna a prima» ritrova le righe del turno nella conversazione dal loro
+    ``TURN_ID_META``: la domanda (salvata subito), il giro di tool e la risposta."""
+    from jenny.session.history_meta import TURN_ID_META
+    from jenny.session.keys import UNIFIED_SESSION_KEY
+
+    loop, _bus = _loop(tmp_path)
+    _probe(loop)
+    _script(loop, [
+        LLMResponse(content=None, tool_calls=[
+            ToolCallRequest(id="c1", name="context_probe", arguments={})]),
+        LLMResponse(content="fatto", tool_calls=[]),
+    ])
+
+    await loop._dispatch(InboundMessage(
+        channel="websocket", sender_id="u1", chat_id="default",
+        content="ricordami il basilico", metadata=_webui_metadata(),
+    ))
+
+    rows = loop.sessions.get_or_create(UNIFIED_SESSION_KEY).messages
+    assert [r["role"] for r in rows] == ["user", "assistant", "tool", "assistant"]
+    assert {r.get(TURN_ID_META) for r in rows} == {"client-turn-abc"}

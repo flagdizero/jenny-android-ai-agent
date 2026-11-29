@@ -1001,7 +1001,11 @@ class MemoryStore:
 
     @staticmethod
     def _format_messages(messages: list[dict]) -> str:
-        from jenny.session.history_meta import INJECTED_EVENT_META, PLAN_DRIVER_EVENTS
+        from jenny.session.history_meta import (
+            INJECTED_EVENT_META,
+            PLAN_DRIVER_EVENTS,
+            is_undone_row,
+        )
 
         lines = []
         for message in messages:
@@ -1011,6 +1015,10 @@ class MemoryStore:
             # l'utente: negli appunti (e da lì a Dream) sarebbe un «USER:» lungo
             # una pagina di istruzioni. Il lavoro del passo resta, nelle risposte.
             if message.get(INJECTED_EVENT_META) in PLAN_DRIVER_EVENTS:
+                continue
+            # Un turno che l'utente ha annullato con «Torna a prima» non diventa
+            # un appunto: il fatto tolto tornerebbe in memoria dal riassunto.
+            if is_undone_row(message):
                 continue
             tools = f" [tools: {', '.join(message['tools_used'])}]" if message.get("tools_used") else ""
             lines.append(
