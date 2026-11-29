@@ -11,7 +11,8 @@ casa, con l'id del turno del verbale (lo stesso ``turn_id`` dei frame).
   dell'altro.
 - ``turn.work {turn}`` → l'elenco intero, con il gettone dell'anteprima
   (``expect_end``) che ``turn.undo`` verifica. ``running`` dice che il turno
-  stesso sta ancora lavorando: allora niente gettone.
+  stesso sta ancora lavorando: allora niente gettone. Un turno che non ha scritto
+  file ma ha creato promemoria ha il gettone ``NO_FILES_TOKEN``.
 - ``turn.undo {turn, expect_end}`` → rimette i file come prima del turno
   (anche quelli dei suoi aiutanti) e toglie i promemoria che il turno ha
   creato. Rifiuta finche' il turno e' in corso (``running``) o un suo aiutante
@@ -41,6 +42,11 @@ from jenny.webui.commands import CommandContext, CommandError
 
 # Quanti turni si chiedono in una volta: una pagina di storia.
 MAX_TURNS = 120
+# Il gettone di un turno che non ha scritto file ma ha creato promemoria: non c'è
+# un registro da rivedere, ma la casa mostra «Torna a prima» solo con un gettone, e
+# fino al 29/11/2026 un turno fatto solo di promemoria restava senza. ``turn.undo``
+# lo accetta solo se nel frattempo non sono comparsi file.
+NO_FILES_TOKEN = "no-files"
 
 # Le note che non bastano da sole a fare una riga: cercare non cambia niente.
 # Sono i ``what`` che gli strumenti dichiarano in ``Tool.outside_undo``: ``web``
@@ -207,7 +213,10 @@ async def turn_work(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
             try:
                 report = undo_journals(root, journals_of(root, turn), undo_journal_key(turn),
                                        dry_run=True)
-                token = report.token if report is not None else None
+                if report is not None:
+                    token = report.token
+                elif any(i.get("kind") == "job" and i.get("undoable") for i in view["items"]):
+                    token = NO_FILES_TOKEN
             except Exception:  # noqa: BLE001 — senza anteprima si mostra l'elenco
                 logger.opt(exception=True).warning("Turn {}: undo preview failed", turn)
         return {"ok": True, **view, "expect_end": token}
@@ -314,8 +323,18 @@ async def turn_undo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
         # redo dopo la leggerebbe come «cambiato in mezzo» e non rimetterebbe
         # niente (trovato il 26/11/2026). Il turno qui è ``open``: quelle righe
         # non servono più a nessuno.
+        if token == NO_FILES_TOKEN:
+            # L'anteprima non aveva file: se adesso ce ne sono, è cambiato
+            # qualcosa dopo, ed è il caso del conflitto.
+            if undo_journals(root, journals_of(root, turn), undo_journal_key(turn),
+                             dry_run=True) is not None:
+                raise UndoConflictError("files appeared after the preview")
+            undo_token = None
+        else:
+            undo_token = token
         drop_journals(root, [undo_journal_key(turn), _redo_journal_key(turn)])
-        report = undo_journals(root, journals_of(root, turn), undo_journal_key(turn), token=token)
+        report = undo_journals(root, journals_of(root, turn), undo_journal_key(turn),
+                               token=undo_token)
         counts = report.outcomes() if report is not None else {}
         mark_state(root, turn, "undone")
         return {"restored": len(counts.get("restored", ())), "removed": len(counts.get("removed", ())),

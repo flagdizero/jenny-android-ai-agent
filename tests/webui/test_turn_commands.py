@@ -249,3 +249,45 @@ async def test_going_back_marks_the_turns_rows_and_undoing_it_unmarks_them(world
     await dispatch_command(world.ctx, "turn.redo", {"turn": TURN})
 
     assert world.rows == [("websocket:default", TURN, True), ("websocket:default", TURN, False)]
+
+
+async def test_a_turn_that_only_made_a_reminder_can_go_back(world) -> None:
+    # Un turno senza file non ha registro da rivedere, ma il suo promemoria si
+    # toglie: senza gettone la casa non mostrava «Torna a prima» (29/11/2026).
+    job_id = _do_a_turn(world, write=False, search=False)
+    work = await dispatch_command(world.ctx, "turn.work", {"turn": TURN})
+    assert [i["kind"] for i in work["items"]] == ["job"]
+    assert work["expect_end"]
+
+    out = await dispatch_command(world.ctx, "turn.undo", {"turn": TURN, "expect_end": work["expect_end"]})
+    assert out["jobs"] == 1 and out["restored"] == 0
+    assert world.cron.get_job(job_id) is None
+
+    again = await dispatch_command(world.ctx, "turn.redo", {"turn": TURN})
+    assert again["jobs"] == 1
+    assert world.cron.get_job(job_id) is not None
+
+
+async def test_a_turn_with_nothing_to_take_back_has_no_token(world) -> None:
+    _do_a_turn(world, write=False, job=False, search=False)
+    ref = turn_work.ref_for(world.root, TURN, session="websocket:default", chat="websocket:default")
+    with turn_work.bound(ref):
+        turn_work.note_tool(object.__new__(BrowserOpenTool), {"url": "https://example.com"})
+    work = await dispatch_command(world.ctx, "turn.work", {"turn": TURN})
+    assert work["items"] and not any(i.get("undoable") for i in work["items"])
+    assert work["expect_end"] is None
+
+
+async def test_a_file_written_after_a_reminder_only_preview_is_a_conflict(world) -> None:
+    job_id = _do_a_turn(world, write=False, search=False)
+    work = await dispatch_command(world.ctx, "turn.work", {"turn": TURN})
+    with bind_journal(journal_for(world.root, turn_work.turn_journal_key(TURN))):
+        path = world.root / "notes" / "a.md"
+        check_write(path)
+        path.write_text("after", encoding="utf-8")
+        settle_writes("write_file")
+    with pytest.raises(CommandError) as err:
+        await dispatch_command(world.ctx, "turn.undo", {"turn": TURN, "expect_end": work["expect_end"]})
+    assert err.value.code == "conflict"
+    assert world.cron.get_job(job_id) is not None
+    assert (world.root / "notes" / "a.md").read_text(encoding="utf-8") == "after"
