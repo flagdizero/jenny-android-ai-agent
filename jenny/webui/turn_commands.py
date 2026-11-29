@@ -20,6 +20,10 @@ casa, con l'id del turno del verbale (lo stesso ``turn_id`` dei frame).
   li aveva lasciati, e i promemoria tornano (``CronService.restore_job``, finche'
   la sua finestra e' aperta).
 
+Le righe del turno nella conversazione restano, segnate annullate
+(``history_meta.UNDONE_META``): Dream alla chiusura e il consolidatore non ne
+traggono memoria, e ``turn.redo`` toglie il segno.
+
 Ogni annulla e ogni ripristino lasciano una nota in inglese nella sessione,
 come fa il piano: senza, Jenny crederebbe che i file ci siano ancora.
 """
@@ -259,6 +263,25 @@ async def _turn_notes(ctx: CommandContext, turn: str, *, retracted: bool) -> int
         return 0
 
 
+def _turn_rows(ctx: CommandContext, session: str, turn: str, *, undone: bool) -> int:
+    """Segna (o smarca) come annullate le righe di *turn* nella conversazione.
+
+    Le righe restano — Jenny le vede, con la nota qui sotto — ma Dream alla
+    chiusura e il consolidatore le saltano: senza, il fatto annullato tornava in
+    memoria alla chiusura della conversazione. Senza agente non c'è sessione.
+    """
+    getter = getattr(ctx, "get_plan_driver", None)
+    try:
+        driver = getter() if getter else None
+        setter = getattr(getattr(driver, "host", None), "set_turn_undone", None)
+        if setter is None or not session:
+            return 0
+        return int(setter(session, turn, undone=undone))
+    except Exception:  # noqa: BLE001 — il ritorno dei file è già fatto
+        logger.opt(exception=True).warning("Conversation rows of turn {} not marked", turn)
+        return 0
+
+
 async def turn_undo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
     from jenny.agent.turn_work import (
         STATE_OPEN,
@@ -310,6 +333,7 @@ async def turn_undo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
             if job_id and cron.get_job(job_id) is not None and cron.remove_job(job_id) == "removed":
                 result["jobs"] += 1
     result["notes"] = await _turn_notes(ctx, turn, retracted=True)
+    _turn_rows(ctx, row["session"] if row else "", turn, undone=True)
     _note(ctx, row["session"] if row else "", (
         "The user went back to before one of your earlier turns: "
         f"{result['restored']} file(s) restored, {result['removed']} removed, "
@@ -345,6 +369,7 @@ async def turn_redo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
             if job_id and cron.get_job(job_id) is None and cron.restore_job(job_id) == "restored":
                 result["jobs"] += 1
     result["notes"] = await _turn_notes(ctx, turn, retracted=False)
+    _turn_rows(ctx, row["session"], turn, undone=False)
     _note(ctx, row["session"], (
         "The user undid going back: what that earlier turn of yours wrote is there again "
         f"({result['restored']} file(s) restored, {result['jobs']} reminder(s) back)."

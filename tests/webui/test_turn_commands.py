@@ -42,10 +42,15 @@ async def world(tmp_path: Path):
     cron._running = True
     notes: list[tuple[str, str]] = []
     ledger: list[tuple[str, bool]] = []
+    rows: list[tuple[str, str, bool]] = []
     helpers = SimpleNamespace(busy=False)
 
     def set_turn_notes(turn: str, *, retracted: bool) -> int:
         ledger.append((turn, retracted))
+        return 2
+
+    def set_turn_undone(session: str, turn: str, *, undone: bool) -> int:
+        rows.append((session, turn, undone))
         return 2
 
     ctx = SimpleNamespace(
@@ -54,10 +59,11 @@ async def world(tmp_path: Path):
         get_subagent_manager=lambda: SimpleNamespace(working_for_turn=lambda t: helpers.busy),
         get_plan_driver=lambda: SimpleNamespace(
             host=SimpleNamespace(append_note=lambda s, text: notes.append((s, text)),
-                                 set_turn_notes=set_turn_notes)),
+                                 set_turn_notes=set_turn_notes,
+                                 set_turn_undone=set_turn_undone)),
     )
     yield SimpleNamespace(root=root, cron=cron, ctx=ctx, notes=notes, helpers=helpers,
-                          ledger=ledger)
+                          ledger=ledger, rows=rows)
     cron.stop()
 
 
@@ -231,3 +237,15 @@ async def test_going_back_retracts_the_turns_notes_and_undoing_it_puts_them_back
 
     assert world.ledger == [(TURN, True), (TURN, False)]
     assert back["notes"] == 2 and again["notes"] == 2
+
+
+async def test_going_back_marks_the_turns_rows_and_undoing_it_unmarks_them(world) -> None:
+    """Le righe del turno restano nella conversazione, segnate: Dream alla
+    chiusura non le rilegge come fatti (``history_meta.UNDONE_META``). La
+    sessione è quella che la riga del turno ha preso quando è nata."""
+    _do_a_turn(world, search=False)
+
+    await dispatch_command(world.ctx, "turn.undo", {"turn": TURN})
+    await dispatch_command(world.ctx, "turn.redo", {"turn": TURN})
+
+    assert world.rows == [("websocket:default", TURN, True), ("websocket:default", TURN, False)]

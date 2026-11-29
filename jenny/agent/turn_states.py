@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
+from jenny.agent import turn_work
 from jenny.agent.tools.context import bind_turn_facts, reset_turn_facts
 from jenny.agent.tools.message import MessageTool
 from jenny.agent.tools.nothing_to_report import NothingToReportTool
@@ -149,6 +150,7 @@ class StateHandlersMixin:
             skip: int,
             *,
             turn_latency_ms: int | None = None,
+            turn: str | None = None,
         ) -> None: ...
         def _schedule_session_write(self, session_key: str, start) -> None: ...
 
@@ -275,14 +277,16 @@ class StateHandlersMixin:
         session_key: str,
         ephemeral: bool = False,
         clear_pending: bool = True,
+        turn: str | None = None,
     ) -> None:
         """Persistenza di fine turno condivisa da SAVE (FSM) e path di sistema.
 
         Scrive il turno, registra la latenza, applica file-cap + consolidazione
         (salvo turni effimeri), pulisce checkpoint (ed eventuale pending) e salva.
+        *turn* è l'id del filo del turno, che ogni riga scritta porta.
         """
         self._save_turn(
-            session, all_messages, save_skip, turn_latency_ms=turn_latency_ms,
+            session, all_messages, save_skip, turn_latency_ms=turn_latency_ms, turn=turn,
         )
         self._runtime_events().record_turn_latency(session_key, turn_latency_ms)
         if not ephemeral:
@@ -466,6 +470,7 @@ class StateHandlersMixin:
             turn_latency_ms=ctx.turn_latency_ms,
             session_key=ctx.session_key,
             ephemeral=ctx.ephemeral,
+            turn=turn_work.turn_id_of(ctx.msg.metadata),
         )
         return "ok"
 

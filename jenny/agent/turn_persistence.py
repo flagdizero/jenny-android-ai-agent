@@ -25,6 +25,7 @@ from jenny.session.history_meta import (
     SENT_CONTENT_META,
     SUBAGENT_RESULT_EVENT,
     SUBAGENT_TAINT_META,
+    TURN_ID_META,
     is_synthetic_history_row,
 )
 from jenny.utils.helpers import image_placeholder_text
@@ -187,8 +188,14 @@ class TurnPersistenceMixin:
         skip: int,
         *,
         turn_latency_ms: int | None = None,
+        turn: str | None = None,
     ) -> None:
-        """Save new-turn messages into session, truncating large tool results."""
+        """Save new-turn messages into session, truncating large tool results.
+
+        *turn* è l'id del filo del turno (``turn_work.turn_id_of``): ogni riga
+        lo porta (``TURN_ID_META``), così «Torna a prima» ritrova le righe del
+        turno nella conversazione.
+        """
         from datetime import datetime
 
         declared_tool_call_ids = {
@@ -243,6 +250,8 @@ class TurnPersistenceMixin:
                         continue
                     entry["content"] = filtered
             entry.setdefault("timestamp", datetime.now().isoformat())
+            if turn:
+                entry.setdefault(TURN_ID_META, turn)
             session.messages.append(entry)
             if role == "assistant":
                 last_assistant_idx = len(session.messages) - 1

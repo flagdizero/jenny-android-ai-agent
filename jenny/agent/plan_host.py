@@ -253,6 +253,24 @@ class LoopPlanHost:
         store = self._loop.context.memory
         return store.retract_turn(turn) if retracted else store.restore_turn(turn)
 
+    def set_turn_undone(self, session_key: str, turn: str, *, undone: bool) -> int:
+        """Segna (o smarca) come annullate le righe di *turn* nella conversazione.
+
+        Per ``turn.undo``/``turn.redo``: le righe restano dove sono, ma Dream e
+        il consolidatore non ne traggono più memoria (``UNDONE_META``). Quante
+        erano; 0 se la sessione non c'è.
+        """
+        from jenny.session.history_meta import mark_turn_undone
+
+        sessions = self._loop.sessions
+        if not session_key or sessions.read_session_metadata(session_key) is None:
+            return 0
+        session = sessions.get_or_create(session_key)
+        count = mark_turn_undone(session.messages, turn, undone=undone)
+        if count:
+            sessions.save(session)
+        return count
+
     def append_note(self, session_key: str, text: str) -> None:
         sessions = self._loop.sessions
         session = sessions.get_or_create(session_key)

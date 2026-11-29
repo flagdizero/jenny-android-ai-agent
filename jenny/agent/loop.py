@@ -114,6 +114,7 @@ from jenny.session.history_meta import (
     SUBAGENT_RESULT_EVENT,
     SUBAGENT_TAINT_META,
     TOOL_TAINT_META,
+    TURN_ID_META,
 )
 from jenny.session.keys import (
     CRON_SESSION_PREFIX,
@@ -846,6 +847,9 @@ class AgentLoop(
             if text_override is not None:
                 text = text_override
             extra.update(cron_extra)
+            if turn := turn_work.turn_id_of(msg.metadata):
+                # «Torna a prima» ritrova la riga da qui (``TURN_ID_META``).
+                extra.setdefault(TURN_ID_META, turn)
             session.add_message("user", text, **extra)
             self._mark_pending_user_turn(session)
             self.sessions.save(session)
@@ -2578,6 +2582,7 @@ class AgentLoop(
             session_key=key,
             ephemeral=False,
             clear_pending=False,
+            turn=turn_work.turn_id_of(msg.metadata),
         )
         if is_subagent:
             # Il resoconto e in storia e il turno che lo presenta e finito.

@@ -99,6 +99,21 @@ COMPACTED_META = "compacted"
 #: sapeva piu' cosa aveva letto).
 CHECKPOINT_META = "turn_checkpoint"
 
+#: L'id del filo del turno che ha scritto la riga (``webui_turn_id``, lo stesso
+#: di ``agent/turn_work.py``): lo mettono ``_persist_user_message_early`` e
+#: ``_save_turn``. Serve a ritrovare le righe di un turno quando l'utente torna
+#: a prima di lui (``turn.undo``).
+TURN_ID_META = "turn_id"
+
+#: Su ogni riga di un turno che l'utente ha annullato con «Torna a prima»: la
+#: riga resta nella conversazione (Jenny la vede, con la nota dell'annulla, e la
+#: cache del provider non si rompe), ma chi ne trae memoria la salta — Dream
+#: alla chiusura (``dream._exchange``) e gli appunti del consolidatore
+#: (``MemoryStore._format_messages``). Senza, il fatto annullato tornava in
+#: ``USER.md`` alla chiusura della conversazione (29/11/2026). ``turn.redo`` la
+#: toglie.
+UNDONE_META = "undone"
+
 #: Il turno con cui il driver di un piano a lista apre un passo
 #: (``jenny/plan/driver.py``): la lista, il passo e le regole, scritti dal
 #: codice. Come il rientro di un subagent, porta il ruolo ``user`` per il modello
@@ -161,3 +176,28 @@ def is_synthetic_history_row(message: Mapping[str, Any] | None) -> bool:
     if message.get(CRON_HISTORY_META) is True:
         return True
     return message.get(INJECTED_EVENT_META) in _INJECTED_EVENTS
+
+
+def is_undone_row(message: Mapping[str, Any] | None) -> bool:
+    """True per una riga di un turno che l'utente ha annullato (``UNDONE_META``)."""
+    return message is not None and message.get(UNDONE_META) is True
+
+
+def mark_turn_undone(messages: list[dict[str, Any]], turn: str, *, undone: bool) -> int:
+    """Segna (o smarca) le righe di *turn* in *messages*; quante sono.
+
+    Le righe si riconoscono dal loro ``TURN_ID_META``: una riga scritta prima che
+    il timbro esistesse non ne ha, e resta com'è.
+    """
+    if not turn:
+        return 0
+    count = 0
+    for message in messages:
+        if not isinstance(message, dict) or message.get(TURN_ID_META) != turn:
+            continue
+        if undone:
+            message[UNDONE_META] = True
+        else:
+            message.pop(UNDONE_META, None)
+        count += 1
+    return count

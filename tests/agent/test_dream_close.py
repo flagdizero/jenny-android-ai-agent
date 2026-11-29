@@ -547,3 +547,82 @@ async def test_the_pass_does_not_add_a_section(workspace: Path) -> None:
     result = _tool_results(requests)[0]
     assert "is not a section of that page" in result and "«Cure»" in result
     assert page.read_text(encoding="utf-8") == before
+
+
+# ── un turno annullato con «Torna a prima» ────────────────────────────────
+
+BASIL = "ogni lunedì alle 9 ricordami di innaffiare il basilico"
+DINNER = "ieri cena da 42 euro, Marta mi deve 21 euro"
+
+
+def _talk_in_turns(loop: AgentLoop, key: str, *turns: tuple[str, str, str]) -> None:
+    """Scambi con l'id del loro turno sulle righe, come li salva il loop."""
+    from jenny.session.history_meta import TURN_ID_META
+
+    session = loop.sessions.get_or_create(key)
+    for turn, asked, answered in turns:
+        session.add_message("user", asked, **{TURN_ID_META: turn})
+        session.add_message("assistant", answered, **{TURN_ID_META: turn})
+    loop.sessions.save(session)
+
+
+@pytest.mark.parametrize("where", ["main", "notebook"])
+async def test_a_turn_the_user_went_back_from_does_not_reach_the_close(
+    workspace: Path, where: str
+) -> None:
+    """«Torna a prima» toglie file e promemoria, e le righe del turno restano
+    nella conversazione: rilette alla chiusura, il fatto tolto tornava in
+    ``USER.md`` (29/11/2026). Il turno accanto, non annullato, arriva."""
+    from jenny.agent.plan_host import LoopPlanHost
+
+    loop, requests = _loop(workspace)
+    place = main_place(workspace) if where == "main" else notebook_place(workspace, "piante")
+    _talk_in_turns(loop, place.session_key,
+                   ("t-dinner", DINNER, "Segnato."),
+                   ("t-basil", BASIL, "Fatto: ogni lunedì alle 9."))
+
+    marked = LoopPlanHost(loop).set_turn_undone(place.session_key, "t-basil", undone=True)
+    await dream.run_dream(loop, place)
+
+    assert marked == 2
+    prompt = _prompt(requests)
+    assert f"User: {DINNER}" in prompt and "basilico" not in prompt
+    # La riga resta: Jenny la vede ancora, con la nota dell'annulla.
+    history = loop.sessions.get_or_create(place.session_key).get_history()
+    assert any(BASIL in str(m.get("content")) for m in history)
+
+
+async def test_a_close_with_only_an_undone_turn_has_nothing_to_read(workspace: Path) -> None:
+    from jenny.agent.plan_host import LoopPlanHost
+
+    loop, _ = _loop(workspace)
+    place = main_place(workspace)
+    _talk_in_turns(loop, place.session_key, ("t-basil", BASIL, "Fatto."))
+    host = LoopPlanHost(loop)
+
+    host.set_turn_undone(place.session_key, "t-basil", undone=True)
+    assert not dream.gather(loop, place).spoke
+
+    # «Annulla» dell'annulla: il turno torna, e torna anche per la chiusura.
+    host.set_turn_undone(place.session_key, "t-basil", undone=False)
+    assert ("user", BASIL) in dream.gather(loop, place).said
+
+
+async def test_the_summary_skips_an_undone_turn(workspace: Path) -> None:
+    """La compattazione che segue la chiusura riassume la conversazione negli
+    appunti: un turno annullato non ci entra, e un pezzo fatto solo di lui non
+    chiama il modello."""
+    from jenny.agent.memory import MemoryStore
+    from jenny.session.history_meta import TURN_ID_META, UNDONE_META
+
+    undone = {TURN_ID_META: "t-basil", UNDONE_META: True}
+    rows = [
+        {"role": "user", "content": DINNER, "timestamp": "2026-11-29T18:00"},
+        {"role": "user", "content": BASIL, "timestamp": "2026-11-29T18:01", **undone},
+        {"role": "assistant", "content": "Fatto.", "timestamp": "2026-11-29T18:01", **undone},
+    ]
+    assert MemoryStore._format_messages(rows) == f"[2026-11-29T18:00] USER: {DINNER}"
+
+    loop, requests = _loop(workspace)
+    summary = await loop.consolidator.archive(rows[1:], session_key=main_place(workspace).session_key)
+    assert summary == "(nothing)" and requests == []

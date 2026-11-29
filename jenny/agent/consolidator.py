@@ -662,6 +662,12 @@ class Consolidator:
         messages_to_summarize = summary_messages if summary_messages is not None else messages
         try:
             formatted = MemoryStore._format_messages(messages_to_summarize)
+            if not formatted.strip():
+                # Niente da riassumere — per esempio solo le righe di un turno
+                # annullato con «Torna a prima», che ``_format_messages`` salta:
+                # una chiamata col messaggio vuoto qualche provider la rifiuta, e
+                # chi riprova riproverebbe per sempre. «Niente» è un riassunto.
+                return "(nothing)"
             # Il blocco sta nel system e non in coda alla conversazione: è
             # istruzione, non materiale da riassumere, e in fondo al messaggio
             # utente si leggerebbe come l'ultima cosa detta nella chat.
