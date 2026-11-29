@@ -10,7 +10,6 @@ questo albero:
       raw/journal/         la cattura della conversazione, una pagina al giorno
       raw/research/        l'ingest: quel che arriva da fuori, verbatim
       log/                 una riga per operazione
-      audit/               il canale di correzione umana
 
 **Pagine piatte sotto ``wiki/``, e nessuna tassonomia obbligatoria.** Non
 esistono ``concepts/``, ``entities/``, ``summaries/``: erano la tassonomia del
@@ -67,14 +66,13 @@ PROJECT_DIRS: tuple[str, ...] = (
     JOURNAL_DIRNAME,
     "raw/research",
     "log",
-    "audit",
-    "audit/resolved",
 )
 
-# ``.gitkeep`` solo dove serve davvero: ``audit/`` e' l'unica coppia di cartelle
-# che nasce vuota e resta vuota a lungo. ``wiki/`` ha l'indice, ``log/`` la voce
-# di oggi, e ``raw/`` si riempie appena si lavora.
-_GITKEEP_DIRS: tuple[str, ...] = ("audit", "audit/resolved")
+# Fino al 29/11/2026 nasceva anche ``audit/`` (con ``audit/resolved``), per le
+# segnalazioni scritte su file. Nessuno le rilegge piu' — «Segnala» e' un
+# messaggio a Jenny nella chat del quaderno — e un quaderno nuovo non la crea.
+# Chi ce l'ha la tiene: e' riconosciuta come «non pagine» da chi legge un
+# quaderno (``agent/tools/notebook.py::_NOT_PAGES``).
 
 
 def _write_if_absent(root: Path, rel: str, content: str) -> bool:
@@ -223,10 +221,6 @@ def scaffold_project(
         if not d.is_dir():
             d.mkdir(parents=True, exist_ok=True)
             created.append(f"{rel}/")
-
-    for rel in _GITKEEP_DIRS:
-        if _write_if_absent(root, f"{rel}/.gitkeep", ""):
-            created.append(f"{rel}/.gitkeep")
 
     if _write_if_absent(root, WIKI_SCHEMA_FILENAME, _agents_md(
         title, seed, adopt_id or new_wiki_id(), quoted_seed

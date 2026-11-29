@@ -77,10 +77,12 @@ class TestAProjectIsBornComplete:
         result = await _create(ctx, name="palestra-schede", seed="Come si cresce su Palestra.")
 
         root = workspace / "wikis" / "palestra-schede"
-        for rel in ("AGENTS.md", "wiki/index.md", "audit/.gitkeep"):
+        for rel in ("AGENTS.md", "wiki/index.md"):
             assert (root / rel).is_file(), rel
-        for rel in ("wiki", "raw/journal", "raw/research", "log", "audit/resolved"):
+        for rel in ("wiki", "raw/journal", "raw/research", "log"):
             assert (root / rel).is_dir(), rel
+        # ``audit/`` non nasce piu': «Segnala» e' un messaggio, non un file.
+        assert not (root / "audit").exists()
         assert result["name"] == "palestra-schede"
         assert result["seeded"] is True
 
@@ -212,9 +214,9 @@ class TestAHalfDoneProjectCanBeFinished:
         result = await _create(ctx, name="morta-a-meta", seed="di cosa si tratta")
 
         root = workspace / "wikis" / "morta-a-meta"
-        for rel in ("AGENTS.md", "wiki/index.md", "audit/.gitkeep"):
+        for rel in ("AGENTS.md", "wiki/index.md"):
             assert (root / rel).is_file(), rel
-        for rel in ("raw/journal", "raw/research", "log", "audit/resolved"):
+        for rel in ("raw/journal", "raw/research", "log"):
             assert (root / rel).is_dir(), rel
         assert result["seeded"] is True
         schema = (root / "AGENTS.md").read_text("utf-8")

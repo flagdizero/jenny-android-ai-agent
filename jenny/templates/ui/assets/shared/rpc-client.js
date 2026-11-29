@@ -228,17 +228,6 @@ export const rpc = {
     return send('project.rename', { name, new_name: newName });
   },
 
-  /** Apre una segnalazione su un punto di una pagina di quaderno. Fra i
-   *  comandi per il commento, che e' testo libero (v.
-   *  `webui/commands.py::audit_create`). `author` e' la costante che
-   *  `/api/wiki/config` dichiarava per questo campo: l'audit lo scrive chi
-   *  legge, non lei. */
-  createAudit({ wiki, target, selStart, selEnd, comment }) {
-    return send('audit.create', {
-      wiki, target, sel_start: selStart, sel_end: selEnd, comment, author: 'me',
-    });
-  },
-
   /** Salva le pagine della casa: l'elenco intero e l'ordine di tutte, che deve
    *  nominare ogni pagina una volta sola, o il server lo rifiuta
    *  (`bad_request`). Torna `{ok, pages, order}` com'e' stato salvato: la

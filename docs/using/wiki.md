@@ -98,18 +98,19 @@ and use **Report**.
 
 1. Select a stretch of text in a page. A **Report** bar appears at the bottom.
 2. Tap it, and write what is wrong in your own words.
-3. Confirm. Two things happen at once: an audit file is written next to the
-   notebook's pages, anchored to the exact passage, and you land in that
-   notebook's chat with the message already sent.
+3. Confirm. You land in that notebook's chat with the message already sent: the
+   page, the passage you selected, and what you wrote.
 
 So a report is not filed and forgotten — it starts a conversation, and Jenny
-answers there, where she has the files and the wiki skill. The audit file is the
-durable half: it survives the conversation, and it is what
-lets her mark the thing as done afterwards.
+answers there, where she has the files and can fix the page in that turn.
 
 If the selected text can't be found exactly once in the page's source — because
 it spans formatting, or because that phrase appears twice — you are told, rather
-than the comment being anchored to a guess.
+than Jenny being sent a passage she would have to guess.
+
+Until 2.0.0 a report also wrote a file under the notebook's `audit/` folder. It
+no longer does: nothing read those files any more. The ones already in a
+notebook stay where they are.
 
 Audits carry no priority. There used to be a four-level severity picker, and it
 was removed: grading your own complaint is a triage step, and triage is

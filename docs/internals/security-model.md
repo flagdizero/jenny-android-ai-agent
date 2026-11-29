@@ -223,7 +223,7 @@ Every WebUI API call and the WebSocket handshake require a per-install secret (`
 
 Android hands this secret to the WebView as a **URL fragment** (`#bs=<secret>`), never as a query parameter — fragments aren't sent to the server and aren't logged the way query strings can be. The WebView's JavaScript reads the fragment locally and exchanges it once, over `/webui/bootstrap`, for the actual WebSocket URL.
 
-Operations that carry content — saving a workspace file, opening an audit with a note — run as
+Operations that carry content — saving a workspace file, saving a notebook page — run as
 **commands over the WebSocket** (`rpc` frames, see the [WebSocket protocol](../reference/websocket.md#commands-rpc)),
 because the HTTP surface cannot carry a request body at all. So do the workspace writes
 (`workspace.delete`, `workspace.rename`, `workspace.copy`), which do not belong on a surface of

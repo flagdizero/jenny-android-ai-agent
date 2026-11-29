@@ -22,8 +22,6 @@ workspace/wikis/greenhouse/
     journal/YYYYMMDD.md  the working journal — one file per day, append-only
     research/            what arrives from outside, copied in verbatim
   log/YYYYMMDD.md        one line per operation
-  audit/                 the human correction channel (see the Wiki page)
-    resolved/
 ```
 
 Once the notebook has a [board](./board.md), its files sit beside the rest (`raw/photos/` appears with the first photo added to a drawer):

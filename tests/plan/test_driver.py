@@ -1023,10 +1023,11 @@ async def test_the_step_turn_says_how_many_helpers_and_how_to_continue_one(
     assert "up to 5 helpers at once" in msg.content
     assert "continue the same helper with `subagent_send`" in msg.content
     assert "Never create `outputs/` in a notebook" in msg.content
-    # Il resoconto di un aiutante sta nella sua risposta: un file libero in audit/
-    # lint_wiki lo segnala (ogni audit/*.md vuole il frontmatter di una voce).
+    # Il resoconto di un aiutante sta nella sua risposta, non in un file. Fino al
+    # 29/11/2026 il passo indicava ``audit/`` come unico posto per un file
+    # chiesto: quelle voci non le rilegge piu' nessuno.
     assert "report goes in its final answer, not in a file" in msg.content
-    assert "audit entry in `audit/` with the audit frontmatter" in msg.content
+    assert "audit/" not in msg.content
     assert "notebook-editor helper's job (`notebook` action `remove_pages`)" in msg.content
 
 

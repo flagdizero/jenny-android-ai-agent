@@ -175,8 +175,6 @@ async def test_a_held_notebook_refuses_the_users_writes(
     for method, params in [
         ("page.write", {"wiki": "piante", "page": "index.md", "content": "x", "base": "# nuovo"}),
         ("board.card.add", {"wiki": "piante", "title": "Acero"}),
-        ("audit.create", {"wiki": "piante", "target": "index.md", "comment": "x",
-                          "sel_start": 0, "sel_end": 1}),
         ("project.rename", {"name": "piante", "new_name": "giardino"}),
         ("project.delete", {"name": "piante"}),
         ("workspace.write", {"path": "wikis/piante/wiki/x.md", "content": "x"}),
