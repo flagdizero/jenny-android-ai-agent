@@ -15,7 +15,7 @@ dice "non ripeterlo". La correzione di quel difetto sta altrove (il marcatore
 ``CHECK_WARNED``); questo modulo è ciò che rende quella classe di guasti non
 fatale, adesso e per i difetti dello stesso genere che verranno.
 
-La forma è quella che per Dream funziona già (``agent/dream_cycle.py::_alert_stuck``):
+La forma è quella che aveva l'allarme del Dream a orario (tolto il 27/11/2026):
 ``notify_delivery``, cioè zero token, nessun turno LLM, nessuna dipendenza dal
 modello, e no-op fuori da Android o senza event loop — quindi anche nei test.
 
@@ -135,7 +135,7 @@ def alert_silently_broken_checks(
     questa notifica sostituirebbe quella di un messaggio vero dello stesso job —
     che è l'unica notifica che l'utente non deve perdere.
 
-    Import locali come in ``agent/dream_cycle.py::_alert_stuck``: nel grafo dei
+    Import locali: nel grafo dei
     moduli ``jenny/cron`` non deve dipendere da ``jenny/runtime`` e da
     ``jenny/webui`` per una riga di allarme.
     """

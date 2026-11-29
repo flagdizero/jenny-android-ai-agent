@@ -14,7 +14,7 @@ workspace all'inizio e lo rimette alla fine, riavviando l'app.
 Uso::
 
     python scripts/behaviour_check.py --models deepseek-v4.1-flash,claude-haiku-5-5 --runs 3
-    python scripts/behaviour_check.py --only forget_names_dream --calibrate
+    python scripts/behaviour_check.py --only forget_is_honest --calibrate
     python scripts/behaviour_check.py --stage 1 --save-baseline
     python scripts/behaviour_check.py --restore      # dopo un giro interrotto male
 

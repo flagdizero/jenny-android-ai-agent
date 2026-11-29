@@ -81,6 +81,7 @@ import { HomeStaged } from './home-staged.js';
 import { HomePlan } from './home-plan.js';
 import { HomeLine } from './home-line.js';
 import { HomePeers, peersSummary } from './home-peers.js';
+import { HomeStore } from './home-store.js';
 import { sessionManager } from './shared/session-manager.js';
 import { chatIdOf, wsManager } from './shared/ws-manager.js';
 import { watchPairLinks } from './shared/peer-link.js';
@@ -135,6 +136,9 @@ const BACK_TO = {
   reminders: 'settings',
   /* «Cosa ricorda di te»: le voci di memoria (`home-memory.js`). */
   memory: 'settings',
+  /* «Bottega» (`home-store.js`): si apre dalla pagina App, o dalla chat con
+     «Guarda»; si torna da dove si e' venuti. */
+  store: 'chat',
 };
 
 /* Le stanze di un quaderno: da qui Jenny apre la chat **del quaderno**, da
@@ -195,7 +199,6 @@ class HomeApp {
     this.work = new WorkBubbles(this.chat.live, {
       chat: this.chat,
       currentKey: () => sessionManager.currentKey,
-      fetchWork: (sessionKey) => api.getWork({ sessionKey }),
       fetchSubagents: (sessionKey) => api.getSubagents({ sessionKey }),
       restartSubagent: (taskId, sessionKey) => api.restartSubagent(taskId, { sessionKey }),
       continueSubagent: (taskId, sessionKey) => api.continueSubagent(taskId, { sessionKey }),
@@ -221,7 +224,6 @@ class HomeApp {
       onItems: () => this.plan?.stagedChanged(),
       hidden: () => this.plan?.draftIds() || null,
     });
-    this.chat.claimsWork = (workId) => this.work.claims(workId);
     this.empty = document.getElementById('home-empty');
     this.emptyText = document.getElementById('home-empty-text');
     this.wire = document.getElementById('home-wire');
@@ -359,6 +361,25 @@ class HomeApp {
     });
     /* «Altre Jenny»: la stanza delle collegate, dalle Impostazioni e dal + del
        foglio «Con chi parli». «Parla» apre la linea e porta alla chat. */
+    /* «Bottega»: la vetrina e «Già tue», dalla porta della pagina App e dalla
+       scheda che Jenny mostra in chat. Installare e togliere sono RPC
+       `store.*` dell'utente (`jenny/webui/store_commands.py`). */
+    this.storeRoom = new HomeStore({
+      body: document.getElementById('home-store-body'),
+      sheet: document.getElementById('home-store-sheet'),
+      onOpenApp: (slug) => this.appsActions().openApp(slug),
+      onUseSkill: (phrase) => this.openChatOver({ prefill: phrase }),
+      onFlowNew: (template) => this.createNotebookWithFlow(template),
+      onFlowInto: (notebook, template) => this.placeFlow(notebook, template),
+      notebooks: async () => (await api.listProjects())?.projects || [],
+      onChange: () => this._paintStoreDoor(),
+    });
+    window.addEventListener('jenny:store-open', (event) => {
+      this.openStore({ item: event.detail?.id || null });
+    });
+    window.addEventListener('jenny:store-flow-new', (event) => {
+      if (event.detail?.template) this.createNotebookWithFlow(event.detail.template);
+    });
     this.peersRoom = new HomePeers({
       body: document.getElementById('home-peers-body'),
       sheet: document.getElementById('home-line-sheet'),
@@ -670,7 +691,6 @@ class HomeApp {
     sessionManager.addEventListener('chat:switch', () => {
       this.work.clear();
       this.work.loadSubagents();
-      this.work.loadWork();
     });
     /* Il piano e' del quaderno: la scheda si rilegge per quello nuovo, il tasto
        Piano torna spento, e la bacheca e il lettore si chiudono o si aprono. */
@@ -689,7 +709,6 @@ class HomeApp {
       this._readRunStatus(e.detail);
       this._readActivity(e.detail);
       this._readSubagents(e.detail);
-      this._readWork(e.detail);
       this._readBoardChanged(e.detail);
       this._readRuntimeModel(e.detail);
       this.staged.handleFrame(e.detail);
@@ -738,6 +757,7 @@ class HomeApp {
     };
     /* «Chiedi a Jenny un'app» in cima alla pagina App. */
     this._wireAskApp();
+    this._wireStoreDoor();
     /* «Apri Chi risponde» sotto un errore che si ripara li'. */
     this.chat.onOpenModel = () => this.openModelFromChat();
     /* «Ho fatto» sotto le risposte dei turni che hanno toccato qualcosa. */
@@ -871,6 +891,86 @@ class HomeApp {
     tile.addEventListener('click', () => {
       this.openChatOver({ prefill: i18n.t('home.askApp.example') });
     });
+  }
+
+  /* La porta della bottega, sotto «Chiedi a Jenny un'app»: una riga, e con
+     delle novita' le loro copertine in un mazzetto e i loro nomi. */
+  _wireStoreDoor() {
+    const door = document.getElementById('home-store-door');
+    if (!door || door.dataset.wired) return;
+    door.dataset.wired = '1';
+    door.addEventListener('click', () => this.openStore());
+    this.storeRoom.refresh().catch(() => {});
+  }
+
+  _paintStoreDoor() {
+    const title = document.getElementById('home-store-door-title');
+    const sub = document.getElementById('home-store-door-sub');
+    const badge = document.getElementById('home-store-door-new');
+    const covers = document.getElementById('home-store-door-covers');
+    if (title) title.textContent = i18n.t('home.store.title');
+    const fresh = (this.storeRoom?.items || []).filter((i) => i.state === 'available');
+    /* Con delle novita' la riga sotto dice i loro nomi: sono loro il motivo
+       per entrare. */
+    if (sub) {
+      sub.textContent = fresh.length
+        ? fresh.map((i) => i.title).join(' · ')
+        : i18n.t('home.store.doorSub');
+    }
+    if (badge) {
+      badge.hidden = !fresh.length;
+      badge.textContent = i18n.t('home.store.doorNew', { count: fresh.length });
+    }
+    if (!covers) return;
+    covers.replaceChildren();
+    const withCover = fresh.filter((i) => i.cover).slice(0, 3);
+    covers.hidden = !withCover.length;
+    for (const item of withCover) {
+      const art = document.createElement('span');
+      art.className = `home-store-door-art is-${item.kind}`;
+      const img = document.createElement('img');
+      img.src = item.cover;
+      img.alt = '';
+      img.draggable = false;
+      art.appendChild(img);
+      covers.appendChild(art);
+    }
+  }
+
+  /** «Bottega»; con *item*, dritta alla scheda di quel pezzo. */
+  openStore({ item = null } = {}) {
+    this._setView('store');
+    this.storeRoom.open({ item });
+  }
+
+  /** Un quaderno nuovo che nasce col flusso *template* gia' avviato: il nome e
+   *  la riga li chiede la stessa domanda di «Nuovo quaderno». Avviato, il
+   *  flusso apre lui la conversazione con la prima domanda. */
+  async createNotebookWithFlow(template) {
+    const name = await createProjectFlow({ t: tr, known: this.who.known });
+    if (!name) return;
+    this.who.invalidate();
+    try {
+      await rpc.flow('create', { notebook: name, template });
+      await rpc.flow('activate', { notebook: name });
+    } catch (err) {
+      console.warn('store: flow into a new notebook failed', err?.code || err);
+      showToast(i18n.t('home.store.failed'), 'error');
+    }
+    await this.openNotebook(name);
+    this.openChatOver({ key: projectKey(name) });
+  }
+
+  /** Il flusso *template* in un quaderno che c'e': arriva in bozza, e parte
+   *  quando tocchi Avvia sulla sua striscia. */
+  async placeFlow(notebook, template) {
+    try {
+      await rpc.flow('create', { notebook, template });
+    } catch (err) {
+      showToast(i18n.t(err?.code === 'conflict' ? 'home.store.hasFlow' : 'home.store.failed'), 'error');
+      return;
+    }
+    await this.openNotebook(notebook);
   }
 
   _paintAskApp() {
@@ -2041,6 +2141,7 @@ class HomeApp {
        intanto e' andata avanti per conto suo. */
     if (view !== 'updates') this.updatesRoom?.close();
     if (view !== 'peers') this.peersRoom?.close();
+    if (view !== 'store') this.storeRoom?.close();
     if (view !== 'memory') this.memoryRoom?.close();
     if (view !== 'model') this._modelFromChat = false;
 
@@ -2121,6 +2222,7 @@ class HomeApp {
     if (this.view === 'backup') this._setHeadTitle(i18n.t('home.backup.title'));
     if (this.view === 'reminders') this._setHeadTitle(i18n.t('home.reminders.title'));
     if (this.view === 'memory') this._setHeadTitle(i18n.t('home.memory.title'));
+    if (this.view === 'store') this._setHeadTitle(i18n.t('home.store.title'));
     if (this.view === 'peers') {
       this._setHeadTitle(this.peersRoom?.headName() || i18n.t('home.peers.title'));
     }
@@ -2144,6 +2246,8 @@ class HomeApp {
     /* La pagina di una collegata e' della stanza «Altre Jenny», non delle
        Impostazioni: «Altre Jenny › Lavoro». */
     if (this.view === 'peers' && this.peersRoom?.headName()) root = i18n.t('home.peers.title');
+    /* La bottega e' della pagina App, da cui si apre. */
+    if (this.view === 'store') root = i18n.t('home.strip.app');
     if (this.pathRootName) this.pathRootName.textContent = root;
     this._paintDot(this.pathRootDot, this.view === 'drawer' || this.view === 'reader' ? color : null);
     this._paintDot(this.headDot, this.view === 'board' ? color : null);
@@ -3026,12 +3130,6 @@ class HomeApp {
     this.work.ingestSubagents(msg);
   }
 
-  /* Lo stato di un lavoro lungo (giardiniere, Dream), se e' di questa chat. */
-  _readWork(msg) {
-    if (msg?.event !== 'work_status' || !this._frameIsHere(msg)) return;
-    this.work.ingestWork(msg);
-  }
-
   /* `board_changed`: una bacheca e' cambiata fuori dalla bacheca (l'editore
      lanciato dalla chat, la passata del giardiniere). Non e' di una
      conversazione: vale per chiunque abbia aperta quella bacheca. */
@@ -3126,7 +3224,6 @@ class HomeApp {
     /* Chi lavora si rilegge a ogni apertura, la prima compresa: le
        transizioni avvenute a socket chiuso non le ridice nessuno. */
     this.work.loadSubagents();
-    this.work.loadWork();
     this.staged?.refresh();
     this.plan?.refresh();
     this.plan?.refreshList();
@@ -3334,6 +3431,7 @@ class HomeApp {
     this.updatesRoom?.applyTranslations();
     this.backupRoom?.applyTranslations();
     this._paintAskApp();
+    this._paintStoreDoor();
     this.remindersRoom?.render();
     this.memoryRoom?.render();
     this.you?.sayMemory(this.memoryRoom?.value());

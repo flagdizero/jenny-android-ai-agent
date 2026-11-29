@@ -38,7 +38,6 @@ scrittura dei due file per lo strumento per voci e per le due funzioni qui sotto
 
 from __future__ import annotations
 
-import sqlite3
 import threading
 import time
 from dataclasses import dataclass
@@ -231,26 +230,6 @@ class MemoryLocks:
                 "UPDATE memory_locks SET displaced_by = '' WHERE source = ? AND entry_id = ?",
                 (source, entry_id),
             )
-
-
-def budget_exemptions(workspace: Path) -> dict[str, frozenset[str]]:
-    """Gli id col lucchetto per etichetta di budget (``USER.md``, ``MEMORY.md``).
-
-    Le voci col lucchetto non contano nel budget di Dream (``memory_budget``),
-    come già le regole dell'utente in ``SOUL.md``: sono parole dell'utente, non
-    di Dream, e contate una correzione lunga porterebbe il file oltre il tetto e
-    farebbe rifiutare ogni scrittura di Dream. Un database illeggibile esenta
-    niente, e lo dice nel log.
-    """
-    try:
-        rows = MemoryLocks(workspace).rows()
-    except (sqlite3.Error, OSError):
-        logger.opt(exception=True).warning("Memory locks unreadable: no budget exemption")
-        return {}
-    out: dict[str, set[str]] = {}
-    for row in rows:
-        out.setdefault(Path(row.source).name, set()).add(row.entry_id)
-    return {label: frozenset(ids) for label, ids in out.items()}
 
 
 def _read(path: Path) -> str:

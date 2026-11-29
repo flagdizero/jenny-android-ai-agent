@@ -5,13 +5,13 @@ Every control in the Settings screens, what it does, and its default value.
 Settings lives in two places:
 
 - The home's **Settings** page, for the everyday choices: the theme, **Who answers**, **Jenny**, **Updates** and **Backup**. At the bottom of that page a **Workshop** row ("watch, tune, repair") opens the second place.
-- The **workshop**, whose dock has four entries: **Console** and three drawers, **Brain**, **Hands** and **Memory**. Each drawer is a list of named groups, always open, and a few rows in them open a panel of their own when tapped (a provider, an SSH host, Telegram, Skills, Local history, the memory budgets).
+- The **workshop**, whose dock has four entries: **Console** and three drawers, **Brain**, **Hands** and **Memory**. Each drawer is a list of named groups, always open, and a few rows in them open a panel of their own when tapped (a provider, an SSH host, Telegram, Skills, Local history).
 
 There is no global Save button. Most controls save as soon as you change them and confirm with a toast. The theme and the mascot's size and visibility live entirely on the device and never touch `config.json`: those are called out below.
 
 ## How saving works
 
-In the workshop, text and number fields (the model parameters, the web search fields) save when the field reports a change, which on a phone means when you confirm or leave the field, and then after a **600 ms** debounce. They do not save on every keystroke. The Dream and gardener numbers save on the same change event, without the debounce. Toggles, segmented controls and the theme save on tap. A successful write shows **"Saved!"** (or a more specific toast). A failed write shows the error instead (the Location toggle only says "Couldn't save"), and toggles roll back to their previous state.
+In the workshop, text and number fields (the model parameters, the web search fields) save when the field reports a change, which on a phone means when you confirm or leave the field, and then after a **600 ms** debounce. They do not save on every keystroke. Toggles, segmented controls and the theme save on tap. A successful write shows **"Saved!"** (or a more specific toast). A failed write shows the error instead (the Location toggle only says "Couldn't save"), and toggles roll back to their previous state.
 
 On the home's **Jenny** page, **Her name** and **The rules you gave her** are different: each has its own **Save** button, which appears only when there is something new to save.
 
@@ -25,7 +25,6 @@ Most controls take effect the moment you use them. These ask you to confirm firs
 - **Deleting an SSH host.**
 - **Accepting a host key fingerprint**, in a dialog showing the fingerprint with Cancel and Accept.
 - **Replacing a host key that changed**, which asks **twice**: once in the side-by-side dialog showing the old and new fingerprints, and again in a plain confirmation. That is deliberate: a changed key is treated as a possible man-in-the-middle, not as an update.
-- **Setting the Dream review cadence below 12** (see [Memory](#memory)).
 
 **Renaming her needs no restart:** her name is read from `config.json` each time it is used, so the next turn and the next notification already carry the new one. The fields that do flip the backend's `requires_restart` flag (timezone, bot icon, `tool_hint_max_length`) have no control in either screen.
 
@@ -36,7 +35,7 @@ Most controls take effect the moment you use them. These ask you to confirm firs
 | **Theme** | A row of theme pills, each a three-colour swatch with the theme's short name. Tap one to switch instantly, with no confirmation. The full name sits beside **Theme** at the top of the card, and a one-line description under the row. See [Themes and mascot](../using/themes-mascot.md). | Synthwave '84 |
 | **Who answers** | Opens the page where you choose the model. The row shows the provider that answers now. | — |
 | **Jenny** (her name, if you renamed her) | Opens her page: name, mascot and rules (below). The page's title is her name too. The row shows how she is now, for example "small · floating". | — |
-| **What she remembers about you** | Opens the memory room: what Jenny knows about you and her notes, as sentences, to correct ("it changed" / "it wasn't true") or remove with Undo, the details a rewrite lost with **Put back**, and what was forgotten recently. See [Memory](../using/memory.md#what-she-remembers-about-you-the-room). The row shows how many things she knows about you. | — |
+| **What she remembers about you** | Opens the memory room: what Jenny knows about you, as sentences, to correct, pin (**Always keep it in hand**) or remove with Undo; the sentences that are only in the register, with **Put back in hand**; her own pages, by title; and what you removed recently. See [Memory](../using/memory.md#what-she-remembers-about-you-the-room). The row shows how many things she knows about you. | — |
 | **Reminders** | Opens the personal chat's reminders, in two groups: those you asked for and those Jenny set on her own. Each has a switch that pauses and resumes it and a trash button; removing one is immediate, and a few seconds of **Undo** put it back as it was. Notebook reminders stay on their boards, and system jobs are not listed. The row shows how many are on ("3 on"). | — |
 | **Updates** | Opens the update check and install page. The row shows the installed version, and the new one when an update is waiting. | — |
 | **Backup** | Opens export, restore and the local history — and, in the Play Store build, the copy on Google Drive. The row says when you last exported a file, or "never". In the Play Store build, with the Drive copy on, it says how the copy is going instead ("safe · today at 3:12 AM", "no copy for 4 days", "stopped: needs your permission"), and with it off, "only on this phone" until you export a file. When the last file is more than 30 days old and no automatic copy is on, the row turns amber and reads in days ("47 days ago"), and the room opens with a notice and **Make a file now**. | — |
@@ -145,7 +144,7 @@ The UI refuses to delete the last remaining provider ("Cannot delete the last pr
 
 The context window was 65,536 until 2.0. An install still at that value moves to 131,072 once, at the first start after the update, and the log says so; any other value you chose is left alone.
 
-**Reasoning Effort** applies to the helpers, Dream and the gardener. **Jenny's reasoning** is hers alone, in the chats you talk to her in: she hands the long thinking to helpers, so a low setting lets her answer sooner. *Same as helpers* makes her follow Reasoning Effort. When Reasoning Effort is empty, nobody's reasoning is set, and the second select is greyed out.
+**Reasoning Effort** applies to the helpers and to Dream. **Jenny's reasoning** is hers alone, in the chats you talk to her in: she hands the long thinking to helpers, so a low setting lets her answer sooner. *Same as helpers* makes her follow Reasoning Effort. When Reasoning Effort is empty, nobody's reasoning is set, and the second select is greyed out.
 
 Max Tokens is the ceiling for a single reply. On a reasoning model the thinking counts against that same budget, which is why the default is 32000 (as in OpenCode) rather than the 8192 and then 16384 of earlier versions: a turn that planned at length could spend the whole allowance before saying anything. What is sent is never more than a quarter of the context window, so a model with a small window keeps room for the prompt. Reasoning Effort defaults to `medium` instead of leaving the provider to decide, for the same reason: an unbridled reasoning model will happily spend the entire output budget thinking about an open-ended task.
 
@@ -159,7 +158,7 @@ You can still set these per-model instead of globally, by defining a [model pres
 
 ### Background activity
 
-Everything about Jenny surviving a screen that's been off for hours. The group ends with a line pointing out that Dream and the gardener live in **Memory**.
+Everything about Jenny surviving a screen that's been off for hours.
 
 | Control | Effect | Default |
 |---|---|---|
@@ -298,7 +297,7 @@ One row, **What she knows**, counts the skills that come with the app and the on
 
 ### When she acts on her own
 
-Your own scheduled jobs, with what each one did last time and when it runs next. Dream and the gardener are not listed here: their switches and schedules are in [Memory](#memory).
+Your own scheduled jobs, with what each one did last time and when it runs next. Dream is not listed here: it is not a job, it runs when a conversation goes quiet.
 
 | What it shows | Why |
 |---|---|
@@ -315,20 +314,7 @@ Your own jobs can be managed from there. An active job has **Pause** and **Delet
 
 ## Memory
 
-### How much she remembers
-
-The three files that go into every prompt, `MEMORY.md`, `USER.md` and `SOUL.md`, each with its size, a bar against its budget, and how many characters are left. **Change the budgets** opens a panel with the three caps (`memoryBudgetChars`, `userBudgetChars`, `soulBudgetChars`). Zero means measure and never refuse.
-
-### Dream
-
-- **Periodic consolidation** and **Every how many hours**: `agents.defaults.dream.enabled` and `intervalH`. The deadline survives a restart; a run missed while the app was down happens at the next tick.
-- **Review pass every N runs**: `reviewEveryRuns`. Setting it below **12** opens a confirmation dialog, and the dialog is the point: a forced back-to-back review pass has been measured removing real entries. The change is only sent after you confirm.
-- Under them, how many runs have passed since the last review, and two stall counters that appear only when they aren't zero.
-
-### Gardener
-
-- **Periodic pass**, **How often it looks (min)**, **Silence required in the notebook (min)**, **Gap between two passes on one notebook (h)**: the gardener's `enabled`, `intervalMin`, `idleMin` and `minHoursBetweenPasses`. A hint says that turning it off is not uninstalling it: `/gardener` inside a notebook still runs a pass by hand.
-- **Notebook history** → **Archive an idle notebook's chat**: `compactProjectsWhenIdle`. It takes effect from the next gateway start, which the group says on the spot.
+Until version 2.0.0 this drawer also held the memory budgets and the switches of two periodic workers, Dream and the gardener. Both are gone: nothing runs at fixed hours, so there is nothing to schedule here (see [The gardener](../using/gardener.md)). What Jenny knows about you is in the home, under **Settings → What she remembers about you**; Dream's three keys are config-only (see [Memory and Dream](../using/memory.md#configuration)).
 
 ### Local history
 
@@ -342,6 +328,7 @@ The file manager for the workspace, inside the group: folders open in place, and
 
 Settings intentionally does not expose everything the backend supports. The following exist and work, but have no control in either screen: they must be edited directly in `workspace/config.json` (see [Configuration](configuration.md) for the full reference):
 
+- `agents.defaults.dream.*`: whether Dream runs at a close, how many passes a place gets in a day, and the ceiling of what she keeps in hand about you
 - `agents.defaults.timezone`: has a working update endpoint but no field in the UI; empty string means "use the device's timezone"
 - `agents.defaults.bot_icon`: the emoji shown next to the bot's name; has a working update endpoint but no field in the UI
 - `agents.defaults.tool_hint_max_length`: has a working update endpoint but no field in the UI (default 40, range 20–500)

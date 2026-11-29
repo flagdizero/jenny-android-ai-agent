@@ -232,7 +232,6 @@ class GatewayHTTPHandler:
         log: Any = logger,
         on_settings_changed: Callable[[], None] | None = None,
         on_telegram_changed: Callable[[], None] | None = None,
-        on_jobs_changed: Callable[[str], None] | None = None,
     ) -> None:
         self.config = config
         self.session_manager = session_manager
@@ -274,7 +273,6 @@ class GatewayHTTPHandler:
             error_response=_http_error,
             on_settings_changed=on_settings_changed,
             on_telegram_changed=on_telegram_changed,
-            on_jobs_changed=on_jobs_changed,
         )
 
         from jenny.webui.skills_routes import SkillsRoutes
@@ -393,12 +391,6 @@ class GatewayHTTPHandler:
             get_workspace_root=lambda: self._get_workspace_root(),
             log=self._log,
         )
-
-        from jenny.webui.work_routes import WorkRoutes
-
-        # La bolla di lavoro della home (giardiniere, Dream): lo snapshot per
-        # chi si ricollega a lavoro iniziato.
-        self.work_routes = WorkRoutes(check_api_token=self.check_api_secret, log=self._log)
 
     def _resolve_subagent_manager(self) -> Any | None:
         if self._get_subagent_manager is None:
@@ -749,10 +741,6 @@ class GatewayHTTPHandler:
         place_response = await self.place_routes.dispatch(request, got)
         if place_response is not None:
             return place_response
-
-        work_response = await self.work_routes.dispatch(request, got)
-        if work_response is not None:
-            return work_response
 
         board_response = await self.board_routes.dispatch(request, got)
         if board_response is not None:

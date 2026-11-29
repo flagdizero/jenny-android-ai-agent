@@ -178,3 +178,38 @@ class TestDownloadFileTool:
         out = await _tool(tmp_path, handler).execute("https://x.example/loop")
         assert out.startswith("Error:")
         assert "redirect" in out
+
+
+class TestIntoAnAppsPhotos:
+    """Lo schermo di un'app parla solo col gateway: le sue foto si salvano nell'app."""
+
+    def _app(self, tmp_path: Path, slug: str = "wishlist") -> Path:
+        root = tmp_path / "apps" / slug
+        root.mkdir(parents=True)
+        (root / "app.json").write_text('{"name": "W", "description": "x"}')
+        return root
+
+    async def test_an_image_lands_in_the_apps_media(self, tmp_path):
+        app = self._app(tmp_path)
+        out = await _tool(tmp_path, lambda r: httpx.Response(200, content=_PNG)).execute(
+            "https://x.example/Acer%20palmatum.jpg", app="wishlist")
+        saved = list((app / "data" / "media").iterdir())
+        assert [p.name for p in saved] == ["Acer-palmatum.png"]  # l'estensione dice il vero tipo
+        assert saved[0].read_bytes() == _PNG
+        assert "jenny.media" in out and not (tmp_path / "downloads").exists()
+
+    async def test_only_images_go_into_an_app(self, tmp_path):
+        app = self._app(tmp_path)
+        out = await _tool(tmp_path, lambda r: httpx.Response(200, content=_PDF)).execute(
+            "https://x.example/doc.pdf", app="wishlist")
+        assert out.startswith("Error: not an image")
+        assert not (app / "data" / "media").exists()
+
+    async def test_an_app_that_does_not_exist_is_refused_before_the_network(self, tmp_path):
+        def handler(request):
+            raise AssertionError("no request should be made")
+
+        out = await _tool(tmp_path, handler).execute("https://x.example/a.png", app="nope")
+        assert out == "Error: no app called 'nope'"
+        out = await _tool(tmp_path, handler).execute("https://x.example/a.png", app="../etc")
+        assert out.startswith("Error: app must be the slug")

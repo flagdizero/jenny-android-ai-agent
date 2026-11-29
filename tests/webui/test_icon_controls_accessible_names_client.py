@@ -56,13 +56,11 @@ def test_each_workshop_row_labels_its_own_control() -> None:
 class Fake {{
 {member(SETTINGS, "_field")}
 {member(SETTINGS, "_select")}
-{member(SETTINGS, "_numberField")}
 }}
 const f = new Fake();
 root.innerHTML =
   f._field('Max results', 'number', 'ws_max', 5, '5') +
-  f._select('Reasoning', 'reasoning_effort', 'low', ['low', 'high']) +
-  f._numberField('MEMORY.md', 'memory_budget_chars', {{ value: 3000, min: 0 }});
+  f._select('Reasoning', 'reasoning_effort', 'low', ['low', 'high']);
 const rows = [...root.querySelectorAll('.settings-row')].map((row) => {{
   const label = row.querySelector('label.settings-label');
   const control = row.querySelector('input, select');
@@ -78,7 +76,6 @@ console.log(JSON.stringify({{ rows, unique: new Set(ids).size === ids.length }})
     assert result["rows"] == [
         {"label": "Max results", "bound": True, "id": "settings-ws_max"},
         {"label": "Reasoning", "bound": True, "id": "settings-reasoning_effort"},
-        {"label": "MEMORY.md", "bound": True, "id": "settings-worker-memory_budget_chars"},
     ], "una riga dell'officina ha un'etichetta che non nomina il suo controllo"
     assert result["unique"]
 

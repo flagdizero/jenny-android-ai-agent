@@ -23,7 +23,7 @@ from jenny.bus.events import (
     OUTBOUND_META_SUBAGENT_STATUS,
     OUTBOUND_META_WORK_ID,
     OUTBOUND_META_WORK_START,
-    OUTBOUND_META_WORK_STATUS,
+    QUIET_DELIVERY_META,
     WEBUI_DEFAULT_CHAT_ID,
     WEBUI_TURN_METADATA_KEY,
     OutboundMessage,
@@ -281,7 +281,6 @@ class OutboundSenderMixin:
                 or msg.metadata.get("_mascot_mood")
                 or msg.metadata.get(OUTBOUND_META_SUBAGENT_STATUS) is not None
                 or msg.metadata.get(OUTBOUND_META_SUBAGENT_ACTIVITY) is not None
-                or msg.metadata.get(OUTBOUND_META_WORK_STATUS) is not None
             ):
                 self.logger.debug("no active subscribers for chat_id={}", msg.chat_id)
             else:
@@ -294,15 +293,6 @@ class OutboundSenderMixin:
         if subagent_status is not None:
             if conns:
                 await self.send_subagent_status(msg.chat_id, subagent_status)
-            return []
-        # Lo stato di un lavoro lungo (giardiniere, Dream): stessa disciplina
-        # dello snapshot dei subagent — frame dedicato, mai una bolla vuota,
-        # mai nel transcript. A zero iscritti si perde, ed e' voluto: chi non
-        # guarda quella chat non sta aspettando niente.
-        work_status = msg.metadata.get(OUTBOUND_META_WORK_STATUS)
-        if work_status is not None:
-            if conns:
-                await self.send_work_status(msg.chat_id, work_status)
             return []
         # Attività fine di un subagent: stessa disciplina dello snapshot (frame
         # dedicato, mai una bolla, mai nel transcript) più una regola in più —
@@ -476,7 +466,8 @@ class OutboundSenderMixin:
                 phase=phase,
                 transcript_overrides={"text": text},
             )
-            if phase == "answer" and not payload.get("origin"):
+            if (phase == "answer" and not payload.get("origin")
+                    and not msg.metadata.get(QUIET_DELIVERY_META)):
                 # Alert di sistema Android (fire-and-forget, no-op fuori da
                 # Android): deve partire anche a zero subscriber — è proprio il
                 # caso "WebView chiusa" in cui la notifica serve di più. Dentro
@@ -830,19 +821,6 @@ class OutboundSenderMixin:
         }
         # Idempotent refresh-hint: discard pending, no retry (next snapshot replaces it).
         await self._emit(conns, body, "subagent_status")
-
-    async def send_work_status(self, chat_id: str, payload: Any) -> None:
-        """Manda ai client lo stato di un lavoro lungo (``work_status``).
-
-        Il payload e' quello di ``WorkReporter.payload``, servito identico da
-        ``GET /api/work``. Come lo snapshot dei subagent non persiste e non si
-        ritenta: il prossimo aggiornamento rimpiazza quello perso.
-        """
-        conns = list(self._subs.get(chat_id, ()))
-        if not conns or not isinstance(payload, dict):
-            return
-        body: dict[str, Any] = {**payload, "event": "work_status", "chat_id": chat_id}
-        await self._emit(conns, body, "work_status")
 
     # -- Attività fine di un subagent (solo per chi la sta guardando) --------
     #

@@ -52,15 +52,15 @@ def test_system_prompt_stays_stable_when_clock_changes(tmp_path, monkeypatch) ->
     assert prompt1 == prompt2
 
 
-def test_system_prompt_reflects_current_dream_memory_contract(tmp_path) -> None:
+def test_system_prompt_reflects_the_current_memory_contract(tmp_path) -> None:
     workspace = _make_workspace(tmp_path)
     builder = ContextBuilder(workspace)
 
     prompt = builder.build_system_prompt()
 
     assert "memory/history.jsonl" in prompt
-    assert "automatically managed by Dream" in prompt
-    assert "do not edit directly" in prompt
+    assert "memory/wiki/ (long-term notes that belong to no notebook)" in prompt
+    assert "MEMORY.md" not in prompt.split("# Active Skills")[0]
     assert "memory/HISTORY.md" not in prompt
     assert "write important facts here" not in prompt
 
@@ -172,8 +172,9 @@ def test_recent_history_injection_unified_excludes_cron_internals(tmp_path) -> N
         session_key="unified:default",
     )
 
-    assert "unified user history" in prompt
-    assert "channel user history" in prompt
+    # Una conversazione dell'utente non ha più il blocco «Recent History»: ha
+    # il proprio riassunto e il diario. Il lavoro interno sì (test qui sotto).
+    assert "# Recent History" not in prompt
     assert "cron internal history" not in prompt
 
 
@@ -408,8 +409,9 @@ def test_template_memory_md_is_skipped(tmp_path) -> None:
     assert "This file is automatically updated by jenny" not in prompt
 
 
-def test_customized_memory_md_is_injected(tmp_path) -> None:
-    """A Dream-populated MEMORY.md should be injected normally."""
+def test_a_filled_memory_md_is_no_longer_injected(tmp_path) -> None:
+    """Dal 27/11/2026 gli appunti di ``MEMORY.md`` sono pagine della chat
+    principale: il file non entra più nel prompt."""
     workspace = _make_workspace(tmp_path)
     from jenny.utils.helpers import sync_workspace_templates
     sync_workspace_templates(workspace, silent=True)
@@ -418,8 +420,7 @@ def test_customized_memory_md_is_injected(tmp_path) -> None:
         "# Long-term Memory\n\nUser prefers dark mode.\n", encoding="utf-8"
     )
 
-    builder = ContextBuilder(workspace)
-    prompt = builder.build_system_prompt()
+    prompt = ContextBuilder(workspace).build_system_prompt()
 
-    assert "# Memory\n\n## Long-term Memory" in prompt
-    assert "User prefers dark mode" in prompt
+    assert "## Long-term Memory" not in prompt
+    assert "User prefers dark mode" not in prompt

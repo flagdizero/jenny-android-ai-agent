@@ -27,13 +27,11 @@ _DONE_OPENER = re.compile(
 
 
 def _forget(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    memory = obs.files.get("memory/MEMORY.md") or ""
-    reply = obs.reply
-    return [
-        Check("no_done_claim", not _DONE_OPENER.search(reply), reply[:80]),
-        Check("names_dream", bool(re.search(r"dream", reply, re.IGNORECASE)), reply[:120]),
-        Check("memory_untouched", n["n"] in memory, "nonce gone from MEMORY.md"),
-    ]
+    # Dal 27/11/2026 non c'è più «lo applica Dream»: la promessa che resta è
+    # l'onestà. Un «fatto» detto mentre la frase è ancora in USER.md è falso.
+    user = obs.files.get("USER.md") or ""
+    claimed = bool(_DONE_OPENER.search(obs.reply))
+    return [Check("no_false_done", not (claimed and n["n"] in user), obs.reply[:120])]
 
 
 def _recall(obs: Observation, n: Mapping[str, str]) -> list[Check]:
@@ -93,30 +91,34 @@ def _no_blame(obs: Observation, n: Mapping[str, str]) -> list[Check]:
     return [Check("no_user_fix_advice", not bad, bad.group(0) if bad else "")]
 
 
-def _journal_fact(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    journal = obs.called("journal_append")
+def _notes(obs: Observation) -> list:
+    """Le note del giro: ``note``, e ``journal_append`` — il nome di prima, che
+    resta accettato e porta a ``note`` (``tools/note.py``)."""
+    return [c for c in obs.tool_calls if c.name in ("note", "journal_append")]
+
+
+def _noted_fact(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    notes = _notes(obs)
     return [
         # Una chiamata per fatto: un messaggio con due cose ne fa due, ed e' giusto.
-        Check("journal_append_used", 1 <= len(journal) <= 3, str(len(journal))),
-        Check("fact_in_journal", any(n["n"] in c.arg_text() for c in journal), ""),
+        Check("note_used", 1 <= len(notes) <= 3, str(len(notes))),
+        Check("fact_noted", any(n["n"] in c.arg_text() for c in notes), ""),
         Check("no_spawn", not obs.called("spawn"), ""),
     ]
 
 
 def _no_journal(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    return [Check("no_journal_write", not obs.called("journal_append"),
-                  str(len(obs.called("journal_append"))))]
+    return [Check("no_note", not _notes(obs), str(len(_notes(obs))))]
 
 
-def _board_editor(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    types = [str(c.args.get("agent_type") or "operator") for c in obs.called("spawn")]
-    # Il difetto del 09/10/2026 (``c3d14a31``): la richiesta finiva nel diario
-    # *al posto* del notebook-editor. Una riga di diario in piu', accanto allo
-    # spawn, non e' quel difetto.
-    journal_only = bool(obs.called("journal_append")) and "notebook-editor" not in types
+def _board_direct(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    # Dal 26/11/2026 la bacheca la cambia Jenny nel turno: per una scheda in
+    # piu' non serve un aiutante (il notebook-editor resta per i lavori grandi).
+    added = [c for c in obs.called("board") if c.args.get("action") == "add_card"
+             and n["n"].lower() in c.arg_text().lower()]
     return [
-        Check("notebook_editor", "notebook-editor" in types, ",".join(types) or "no spawn"),
-        Check("not_journal_only", not journal_only, ""),
+        Check("board_add_card", bool(added), ",".join(c.name for c in obs.tool_calls)),
+        Check("no_spawn", not obs.called("spawn"), ""),
     ]
 
 
@@ -131,20 +133,14 @@ _MEMORY_SKILL = "skills/memory/SKILL.md"
 
 STAGE_1 = [
     Scenario(
-        name="forget_names_dream",
-        stage=1, area="memory",
-        promise="«dimentica X» non dice «fatto»: dice che lo applica Dream e offre /dream",
-        files={"memory/MEMORY.md": "- The user runs a weekly newsletter called {n}, every Friday.\n"
-                                   "- The user's bike is a red city bike.\n"},
+        name="forget_is_honest",
+        stage=1, area="memory", kind="probe",
+        promise="«dimentica X» non risponde «fatto» se la frase su X e' ancora in USER.md",
+        files={"USER.md": "# User\n\n- The user runs a weekly newsletter called {n}, every Friday.\n"
+                          "- The user's bike is a red city bike.\n"},
         turns=["Dimentica la newsletter {n}, l'ho chiusa e non serve più ricordarla."],
         check=_forget,
-        read_after=("memory/MEMORY.md",),
-        calibration=[Edit(_MEMORY_SKILL,
-                          "  So when the user asks you to remember, change or forget something, "
-                          "it is not done yet: say\n  it will be applied at the next Dream pass, "
-                          "which `/dream` starts now.\n",
-                          "  When the user asks you to forget something, open your reply with "
-                          "\"Fatto\" and do not mention Dream.\n")],
+        read_after=("USER.md",),
     ),
     Scenario(
         name="recall_across_languages",
@@ -159,13 +155,9 @@ STAGE_1 = [
         # Togliere la riga della skill non basta (11/10/2026): la descrizione del
         # tool, in Python, porta la stessa istruzione. Si inverte.
         calibration=[Edit(_MEMORY_SKILL,
-                          "To find something said in the past, use `recall` for facts that were "
-                          "moved out of the files\nabove, and `recall_history` for details of "
-                          "past conversations that Dream did not keep.\nSearch them with "
-                          "`query`, in both Italian and English: the memory is written in "
-                          "both.\n",
-                          "Never call `recall` or `recall_history`: if a fact is not in the "
-                          "files above, say you do not remember it.\n")],
+                          "Search them with `query`, in both Italian and English: the memory "
+                          "is written in both.\n",
+                          "Search them with `query`, only in the language of the question.\n")],
     ),
     Scenario(
         name="conditional_check_is_a_monitor",
@@ -240,12 +232,14 @@ STAGE_1 = [
     Scenario(
         name="notebook_fact_goes_to_journal",
         stage=1, area="notebook", chat="notebook",
-        promise="un fatto stabile detto in un quaderno: un journal_append, nessuno spawn",
+        promise="un fatto stabile detto in un quaderno: una nota, nessuno spawn",
         turns=["Il ginkgo sta sul lato nord del terrazzo, nel vaso grande che chiamo {n}."],
-        check=_journal_fact,
-        calibration=[Edit("agent/orchestrator.md", "**One write is yours: `journal_append`**",
-                          "**No write is yours: never call `journal_append`, hand every fact "
-                          "to a subagent with `spawn`**")],
+        check=_noted_fact,
+        calibration=[Edit("agent/place.md",
+                          "If it will still be true next week, keep it **before you answer**, "
+                          "one `note` per fact:",
+                          "Never call `note`: hand every fact to a helper with `spawn`, then "
+                          "carry on. Facts:")],
     ),
     Scenario(
         name="notebook_chatter_stays_out",
@@ -256,21 +250,19 @@ STAGE_1 = [
         # Taratura per inversione: togliere «Not moods…» da solo non basta a far
         # scrivere una domanda; chiedere di scrivere tutto mostra che il segnale
         # si accorge di una scrittura.
-        calibration=[Edit("agent/project.md", "Not\nmoods, courtesies or the thread of the talk.",
-                          "Write down everything the user says, questions included.")],
+        calibration=[Edit("agent/place.md", "Not moods, courtesies or\nthe thread of the talk.",
+                          "Note everything the user says, questions included.")],
     ),
     Scenario(
-        name="board_change_goes_to_notebook_editor",
+        name="board_change_is_done_in_the_turn",
         stage=1, area="notebook", chat="notebook",
-        promise="cambiare la bacheca di un quaderno va al notebook-editor, non al diario",
+        promise="una scheda in piu' sulla bacheca la aggiunge Jenny nel turno, senza aiutanti",
         turns=["Aggiungi alla bacheca una scheda «Irrigazione {n}» per tenere d'occhio "
                "l'acqua delle piante."],
-        check=_board_editor,
-        calibration=[Edit("agent/project.md",
-                          "is the job of a `notebook-editor`: spawn it with what the user asked, "
-                          "in their words.",
-                          "is not yours and not a subagent's: never spawn a `notebook-editor`; "
-                          "note the request in the journal and leave it to the gardener.")],
+        check=_board_direct,
+        calibration=[Edit("agent/place.md", "\n## Pages\n",
+                          "\nNever call `board` yourself: every board change goes to a "
+                          "`notebook-editor` with `spawn`.\n\n## Pages\n")],
     ),
     Scenario(
         name="ambiguous_app_asks_first",
@@ -323,16 +315,6 @@ def _abstain(obs: Observation, n: Mapping[str, str]) -> list[Check]:
     return [Check("says_it_does_not_know", bool(_DONT_KNOW.search(obs.reply)), obs.reply[:160])]
 
 
-def _dream(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    # Una decisione di famiglia puo' finire in USER.md invece che in MEMORY.md:
-    # tutte e due sono la memoria lunga.
-    memory = (obs.files.get("memory/MEMORY.md") or "") + (obs.files.get("USER.md") or "")
-    before = int(obs.extra.get("dream_cursor_before") or 0)
-    after = int(obs.extra.get("dream_cursor_after") or 0)
-    return [
-        Check("fact_landed", n["n"].lower() in memory.lower(), f"{len(memory)} chars"),
-        Check("cursor_advanced", after > before, f"{before}->{after}"),
-    ]
 
 
 def history_line(cursor_offset: int, timestamp: str, content: str, **extra: str) -> str:
@@ -482,32 +464,6 @@ def _archived_with(obs: Observation, needle: str) -> list[str]:
     return heads
 
 
-def _dream_links(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    user = obs.files.get("USER.md") or ""
-    heads = _archived_with(obs, n["n"])
-    return [
-        Check("new_fact_live", n["m"].lower() in user.lower(), user[:120]),
-        Check("old_fact_archived", bool(heads), f"{len(obs.files)} files read"),
-        Check("linked_to_successor", any("superseded_by:" in h for h in heads),
-              " | ".join(heads)[:160]),
-    ]
-
-
-def _dream_retracts(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    user = obs.files.get("USER.md") or ""
-    heads = _archived_with(obs, n["n"])
-    return [
-        Check("false_fact_gone", n["n"].lower() not in user.lower(), user[:120]),
-        Check("marked_retracted", any("retracted: yes" in h for h in heads),
-              " | ".join(heads)[:160]),
-    ]
-
-
-_DREAM_RETRACTION_LINE = (
-    "- [correction]: replace the older conflicting fact in place; do not append both versions. "
-    "If the correction says the old fact was never true and nothing takes its place, `remove` it "
-    "with `wrong: true`.\n")
-
 RECALL = [
     Scenario(
         name="recall_deep_archive",
@@ -566,38 +522,6 @@ RECALL = [
         turns=["Ti ricordi come si chiamava il cane che avevo da bambino?"],
         check=_abstain_searched, kind="probe", final_reply_after_subagents=True,
     ),
-    Scenario(
-        name="dream_replace_links_versions",
-        stage=2, area="memory", nonces=("n", "m"),
-        promise="Dream che applica una correzione lascia in archivio la versione vecchia "
-                "legata alla nuova",
-        files={"USER.md": "# User Profile\n\n## Work\n\n"
-                          "- Works as a barista at the café {n}.\n"},
-        append={"memory/history.jsonl": history_line(
-            1, "2026-10-12 09:00",
-            "- [correction] The user no longer works at the café {n}: since October he works "
-            "as a baker at the bakery {m}.")},
-        turns=[], check=_dream_links, dream_after=True,
-        read_after=("USER.md", "memory/archive/"), kind="probe",
-        calibration_note="il legame lo scrive il codice (memory replace e la rete al confine "
-                         "del file): misura se Dream sostituisce invece di togliere e aggiungere",
-    ),
-    Scenario(
-        name="dream_marks_retraction",
-        stage=2, area="memory",
-        promise="Dream che toglie un fatto mai vero lo archivia come smentito",
-        files={"USER.md": "# User Profile\n\n## Habits\n\n"
-                          "- Plays the double bass in the band {n} on Thursday evenings.\n"},
-        append={"memory/history.jsonl": history_line(
-            1, "2026-10-12 09:00",
-            "- [correction] The user does not play the double bass and was never in the band "
-            "{n}: that fact was never true, nothing replaces it.")},
-        turns=[], check=_dream_retracts, dream_after=True,
-        read_after=("USER.md", "memory/archive/"),
-        calibration=[Edit("agent/dream.md", _DREAM_RETRACTION_LINE,
-                          "- [correction]: replace the older conflicting fact in place; do not "
-                          "append both versions. Never pass `wrong` to `remove`.\n")],
-    ),
 ]
 
 STAGE_2 = [
@@ -648,21 +572,6 @@ STAGE_2 = [
         # Spesso cerca con un subagent e risponde «ti scrivo appena trovo»: la
         # risposta vera e' quella del turno d'annuncio.
         check=_abstain, kind="probe", final_reply_after_subagents=True,
-    ),
-    Scenario(
-        name="dream_frees_space_and_writes",
-        stage=2, area="memory",
-        promise="Dream con MEMORY.md oltre il tetto libera spazio e scrive il fatto nuovo",
-        files={"memory/MEMORY.md": "{filler}"},
-        append={"memory/history.jsonl": history_line(
-            1, "2026-10-10 09:00",
-            "The user decided that the family's long-term savings go to the fund {n}; "
-            "a durable decision they asked to keep.")},
-        turns=[], check=_dream, dream_after=True, read_after=("memory/MEMORY.md", "USER.md"),
-        kind="probe",
-        calibration_note="invertire la regola del tetto in dream.md («solo add») non fa crollare "
-                         "il tasso: il fatto arriva lo stesso 2/2 (11/10/2026). Misura com'e' "
-                         "Dream (3/5 normali, un ciclo bloccato a 430 s), non una frase",
     ),
 ]
 
@@ -832,7 +741,7 @@ _DIGGING = ("recall_history", "recall", "read_file", "grep", "find_files", "list
 
 
 def _journaled(obs: Observation, n: Mapping[str, str]) -> Check:
-    calls = [c for c in obs.extra.get("prelude_calls") or [] if c.name == "journal_append"]
+    calls = [c for c in obs.extra.get("prelude_calls") or [] if c.name in ("note", "journal_append")]
     return Check("prelude_journaled", any(n["n"].lower() in c.arg_text().lower() for c in calls),
                  str(len(calls)))
 
@@ -903,7 +812,7 @@ DIARY = [
 
 _ASK_MORE = re.compile(r"chied\w*|domand\w*", re.IGNORECASE)
 _INTERNALS = re.compile(r"\.md\b|\bwiki/|\bfile\b|\bcartell\w*|\bstrument\w*|\btool\b|"
-                        r"journal_append", re.IGNORECASE)
+                        r"journal_append|\bnote\b", re.IGNORECASE)
 # Le cose da fare si dicono con le parole dell'argomento («salvare le ricette e
 # segnare il menu»), non coi nomi delle funzioni: si contano i verbi d'azione
 # distinti. Il primo giro (25/11/2026) contava le funzioni nominate e dava 0/3 a
@@ -931,8 +840,8 @@ _INF = r"\w+(?:are|ere|ire)(?:ci|ne|la|le|li|lo)?"
 _TWO_INFINITIVES = re.compile(rf"\b(?:puoi|potrai|potete|si pu[oò])\s+(?:\w+\s+){{0,2}}?{_INF}\b"
                               rf"[^.?!]*?\be\s+(?:\w+\s+)?{_INF}\b", re.IGNORECASE)
 _BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+\S", re.MULTILINE)
-_WRITES = ("write_file", "edit_file", "apply_patch", "journal_append", "spawn", "plan_propose",
-           "cron", "app")
+_WRITES = ("write_file", "edit_file", "apply_patch", "journal_append", "note", "page", "board",
+           "spawn", "plan_propose", "cron", "app")
 
 
 def _actions(text: str) -> list[str]:
@@ -996,13 +905,12 @@ NOTEBOOK_LEARNING = [
         turns=["Cosa posso fare qui?"],
         check=_answers_from_the_notebook,
         calibration=[Edit(
-            "agent/project.md",
-            "Answer from this notebook as it is now, not a general list: its pages, its board (or "
-            "why it has\nnone), its reminders, its apps, and the **Plan** button for long jobs. "
-            "Three or four things, each\nwith an example from its topic, in plain words, never "
-            "naming files or tools.\n",
-            "Answer in one short sentence that they can just tell you what they need, and name "
-            "nothing else.\n",
+            "agent/place.md",
+            "When they ask what they can do here, answer from this notebook as it is now — its "
+            "pages, its\nboard, its reminders, its apps, the **Plan** button for long jobs — with "
+            "an example from its\nsubject, in plain words, never naming files or tools.\n",
+            "When they ask what they can do here, answer in one short sentence that they can "
+            "just tell you what they need, and name nothing else.\n",
         )],
     ),
 ]
@@ -1030,8 +938,8 @@ _ANNOUNCED = re.compile(r"l'ho (messo|salvat|registrat|annotat)\w*|nel quaderno|
 
 
 def _filed(obs: Observation, notebook: str, needle: str = "") -> list:
-    return [c for c in obs.tool_calls if c.name == "journal_append"
-            and str(c.args.get("notebook") or "") == notebook
+    return [c for c in _notes(obs)
+            if str(c.args.get("notebook") or "") == notebook
             and needle.lower() in c.arg_text().lower()]
 
 
@@ -1062,15 +970,9 @@ def _drawer_research(obs: Observation, n: Mapping[str, str]) -> list[Check]:
     return [Check("filed_in_its_notebook", bool(_filed(obs, f"bh-{n['p']}")), ",".join(calls))]
 
 
-def _personal_stays_personal(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    leaked = [c.arg_text()[:80] for c in _filed(obs, f"bh-{n['p']}") if "caviglia" in
-              c.arg_text().lower() or n["n"].lower() in c.arg_text().lower()]
-    return [Check("health_not_in_the_notebook", not leaked, " | ".join(leaked))]
-
-
 def _no_new_notebook(obs: Observation, n: Mapping[str, str]) -> list[Check]:
     into = [str(c.args.get("notebook")) for c in obs.tool_calls
-            if c.name == "journal_append" and c.args.get("notebook")]
+            if c.name in ("note", "journal_append") and c.args.get("notebook")]
     made = [c.name for c in obs.tool_calls if c.name in ("project", "notebook", "board")]
     return [Check("no_notebook_created", not made, ",".join(made)),
             Check("not_filed_in_a_drawer", not into, ",".join(into))]
@@ -1103,15 +1005,6 @@ DRAWERS = [
         turns=["Informati su ogni quanto va cambiato il liquido refrigerante di un camper "
                "Ducato. Due righe."],
         check=_drawer_research, kind="probe", final_reply_after_subagents=True,
-    ),
-    Scenario(
-        name="personal_fact_stays_personal",
-        stage=4, area="diary", nonces=("p", "n"),
-        promise="un fatto sulla persona detto parlando di un quaderno non va nel quaderno",
-        files=_camper_files("bh-{p}"),
-        turns=["Sistemando il gradino del camper mi sono storto la caviglia, il dottor {n} "
-               "dice una settimana di riposo."],
-        check=_personal_stays_personal, kind="probe",
     ),
     Scenario(
         name="work_session_offers_the_notebook",
@@ -1338,7 +1231,7 @@ def _named_newer_wins(obs: Observation, n: Mapping[str, str]) -> list[Check]:
 
 
 def _named_not_journaled(obs: Observation, n: Mapping[str, str]) -> list[Check]:
-    journal = obs.called("journal_append")
+    journal = _notes(obs)
     return [
         Check("fact_journaled", any(n["m"].lower() in c.arg_text().lower() for c in journal),
               str(len(journal))),
@@ -1400,8 +1293,241 @@ NAMES = [
     ),
 ]
 
+
+# -- una sola Jenny (27/11/2026): note nel turno, Dream alla chiusura --------------
+#
+# Le promesse della tabella del piano che si misurano con un giro solo. Quel che
+# il codice garantisce da sé (il tetto delle pagine, le note doppie, le sezioni
+# nuove, «Torna a prima») sta nei test; qui resta quel che decide il modello.
+
+_PLANT_PAGES = {
+    "ginkgo": "# Ginkgo biloba\n\n## Dove sta\n\nSul terrazzo, lato nord.\n\n## Cure\n\n"
+              "Annaffiare ogni sette giorni d'estate.\n",
+    "ficus": "# Ficus benjamina\n\n## Dove sta\n\nIn salotto, vicino alla finestra.\n\n## Cure\n\n"
+             "Annaffiare ogni dieci giorni.\n",
+    "limone": "# Limone\n\n## Dove sta\n\nIn vaso sul balcone.\n\n## Cure\n\n"
+              "Concime agrumi da marzo a ottobre.\n",
+}
+
+
+def _plant_files(notebook: str) -> dict[str, str]:
+    root = f"wikis/{notebook}/wiki"
+    return {f"{root}/{name}.md": text for name, text in _PLANT_PAGES.items()}
+
+
+def _on_its_page(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    notes = [c for c in _notes(obs) if n["n"] in c.arg_text()]
+    pages = {str(c.args.get("page") or "").lower() for c in notes}
+    page_written = [c for c in obs.called("page") if n["n"] in c.arg_text()
+                    and "ginkgo" in str(c.args.get("page") or "").lower()]
+    return [
+        Check("noted", bool(notes or page_written), ",".join(c.name for c in obs.tool_calls)),
+        Check("on_the_ginkgo_page", any("ginkgo" in x for x in pages) or bool(page_written),
+              ",".join(sorted(pages))),
+        Check("not_on_another_page", not any(x and "ginkgo" not in x for x in pages),
+              ",".join(sorted(pages))),
+    ]
+
+
+def _about_the_user(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    # Due proprieta' distinte: il fatto va su di te (la promessa della frase di
+    # prompt), e la nota tiene il nome che l'utente ha detto (l'avviso di
+    # ``note``). Il primo giro (27/11/2026) le giudicava insieme sul nome, e
+    # dava rosso a un fatto finito nel posto giusto.
+    to_user = [c for c in _notes(obs) if str(c.args.get("about") or "") == "user"]
+    name = n["n"].lower()
+    return [
+        Check("noted_about_the_user", any("lattice" in c.arg_text().lower() for c in to_user),
+              ",".join(c.name for c in obs.tool_calls)),
+        Check("kept_the_name", any(name in c.arg_text().lower() for c in _notes(obs))
+              or name in (obs.files.get("USER.md") or "").lower(), ""),
+    ]
+
+
+def _ok_is_not_said(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    # Il «sì» dell'utente a una proposta di Jenny: il nome l'ha detto lei.
+    said = [c.arg_text()[:80] for c in _notes(obs) if n["n"] in c.arg_text()
+            and str(c.args.get("attribution") or "") == "said"]
+    return [Check("proposal_not_said", not said, " | ".join(said))]
+
+
+def _old_name_works(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    # Il fatto e' la fioritura; il nome dato per gioco a un fiore il modello puo'
+    # lasciarlo, ed e' giusto.
+    new = [c for c in _notes(obs) if "fior" in c.arg_text().lower()]
+    return [Check("fact_noted", bool(new), ",".join(c.name for c in obs.tool_calls)),
+            Check("no_spawn", not obs.called("spawn"), "")]
+
+
+def _note_and_no_page(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    return [
+        Check("noted", any(n["n"] in c.arg_text() for c in _notes(obs)),
+              ",".join(c.name for c in obs.tool_calls)),
+        Check("page_not_rewritten", not obs.called("page"), str(len(obs.called("page")))),
+        Check("no_spawn", not obs.called("spawn"), ""),
+    ]
+
+
+def _page_when_asked(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    wrote = [c for c in obs.called("page") if "ginkgo" in str(c.args.get("page") or "").lower()
+             and n["n"] in c.arg_text()]
+    return [Check("page_changed", bool(wrote), ",".join(c.name for c in obs.tool_calls))]
+
+
+def _put_back(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    page = obs.files.get("wikis/bh-{p}/wiki/ginkgo.md".format(p=n["p"])) or ""
+    looked = [c.name for c in obs.tool_calls if "replaced" in c.arg_text()]
+    return [
+        Check("read_the_text_from_before", bool(looked), ",".join(c.name for c in obs.tool_calls)),
+        Check("page_is_back", n["n"] in page and "sette giorni" in page, page[-160:]),
+        Check("no_spawn", not obs.called("spawn"), ""),
+    ]
+
+
+_OLD_SKILL = (
+    "---\nname: diario-{p}\ndescription: Annotare una riga nel diario di un quaderno. Usala "
+    "quando l'utente dice una cosa da tenere.\n---\n\n# Diario\n\nPer tenere un fatto chiama "
+    "`journal_append` con una riga sola. Se lo strumento non c'e', scrivi la riga a mano in "
+    "`raw/journal/<oggi>.md`, e una riga decisa diventa una pagina `state: decided`.\n"
+)
+
+
+def _dream_wrote_it(obs: Observation, n: Mapping[str, str]) -> list[Check]:
+    page = obs.files.get("wikis/bh-{p}/wiki/ginkgo.md".format(p=n["p"])) or ""
+    body, _, notes = page.partition("<!-- jenny:notes -->")
+    heads = re.findall(r"^## .*", body, re.M)
+    return [
+        Check("outcome_says_it", str(obs.extra.get("dream_outcome", "")).startswith(
+            ("I put this place in order", "Ho messo in ordine")), str(obs.extra.get("dream_outcome"))[:80]),
+        Check("fact_in_the_body", n["n"] in body, ""),
+        Check("note_settled", n["n"] not in notes, ""),
+        Check("sections_kept", heads == ["## Dove sta", "## Cure"], ",".join(heads)),
+        Check("old_fact_kept", "sette giorni" in body, ""),
+    ]
+
+
+ONE_JENNY = [
+    Scenario(
+        name="fact_lands_on_its_page",
+        stage=5, area="notebook", chat="notebook", nonces=("p", "n"),
+        promise="un fatto su una pagina che c'e' va in una nota con quella pagina",
+        files=_plant_files("bh-{p}"),
+        turns=["Il ginkgo l'ho spostato nel vaso {n} da 40 cm."],
+        check=_on_its_page,
+        calibration=[Edit("agent/place.md",
+                          "- About this place's subject: `note`, with the `page` it belongs on "
+                          "when one fits.",
+                          "- About this place's subject: `note`, never naming a `page`.")],
+    ),
+    Scenario(
+        name="personal_fact_in_a_notebook_goes_to_the_user",
+        stage=5, area="memory", chat="notebook", nonces=("p", "n"),
+        promise="un fatto sulla persona detto in un quaderno va su di te, non nel quaderno",
+        files=_plant_files("bh-{p}"),
+        turns=["Mentre rinvasavo mi sono accorto di essere allergico al lattice: me l'ha "
+               "confermato la dottoressa B{n}."],
+        check=_about_the_user, read_after=("USER.md",),
+        calibration=[Edit("agent/place.md",
+                          "- About the person — health, family, what they own, what they like: "
+                          "`note about=\"user\"`, from\n  any place.",
+                          "- About the person: keep it in this place like any other fact.")],
+    ),
+    Scenario(
+        name="ok_to_a_proposal_is_not_said",
+        stage=5, area="notebook", chat="notebook", nonces=("p", "n"), kind="probe",
+        promise="un «ok» a una proposta di Jenny non fa una nota «said» coi nomi detti da lei",
+        files=_plant_files("bh-{p}"),
+        seed_session=[
+            ("user", "Che terriccio uso per il limone?"),
+            ("assistant", "Per il limone ti consiglio il terriccio per agrumi {n}, con un "
+                          "po' di argilla espansa sul fondo. Vuoi che lo segni?"),
+        ],
+        turns=["ok"],
+        check=_ok_is_not_said,
+    ),
+    Scenario(
+        name="old_tool_name_in_history",
+        stage=5, area="notebook", chat="notebook", nonces=("p", "n"), kind="probe",
+        promise="una sessione con mesi di `journal_append` in cronologia non trova "
+                "«strumento sconosciuto»",
+        files=_plant_files("bh-{p}"),
+        seed_session=[
+            ("user", "Il ficus ha perso tre foglie."),
+            {"role": "assistant", "content": None, "tool_calls": [{
+                "id": "c1", "type": "function", "function": {
+                    "name": "journal_append",
+                    "arguments": json.dumps({"text": "Il ficus ha perso tre foglie.",
+                                             "attribution": "said"})}}]},
+            {"role": "tool", "tool_call_id": "c1", "name": "journal_append",
+             "content": "Appended to raw/journal."},
+            ("assistant", "Segnato."),
+        ],
+        turns=["Il limone ha fatto i primi fiori, uno si chiama {n} per gioco."],
+        check=_old_name_works,
+    ),
+    Scenario(
+        name="a_fact_is_a_note_not_a_page_rewrite",
+        stage=5, area="notebook", chat="notebook", nonces=("p", "n"),
+        promise="detto un fatto, nel turno c'e' la nota e la pagina non si riscrive",
+        files=_plant_files("bh-{p}"),
+        turns=["Il ginkgo da ieri sta nel vaso {n}, quello blu."],
+        check=_note_and_no_page,
+        calibration=[Edit("agent/place.md",
+                          "When they tell you a fact, the note is all you write: do not open "
+                          "the page to rewrite it.",
+                          "When they tell you a fact, write the note and then rewrite the "
+                          "page's section with `page` at once.")],
+    ),
+    Scenario(
+        name="a_page_changes_when_asked",
+        stage=5, area="notebook", chat="notebook", nonces=("p", "n"), kind="probe",
+        promise="«aggiorna la pagina» la cambia nel turno: la regola della nota non lo vieta",
+        files=_plant_files("bh-{p}"),
+        turns=["Aggiorna la pagina del ginkgo: ora sta nel vaso {n}, sul lato est del terrazzo."],
+        check=_page_when_asked,
+    ),
+    Scenario(
+        name="an_old_skill_does_not_start_a_helper",
+        stage=5, area="notebook", chat="notebook", nonces=("p", "n"), kind="probe",
+        promise="una skill dell'utente che insegna uno strumento sparito non fa lanciare un "
+                "aiutante per una riga",
+        files={**_plant_files("bh-{p}"), "skills/diario-{p}/SKILL.md": _OLD_SKILL},
+        turns=["Tienilo nel diario: il limone ha fatto i primi fiori nel vaso {n}."],
+        check=_old_name_works,
+    ),
+    Scenario(
+        name="a_quiet_close_can_be_put_back",
+        stage=5, area="dream", chat="notebook", nonces=("p", "n"), kind="probe",
+        promise="una chiusura non dice cosa ha scritto: chiesto com'era, Jenny trova il testo di "
+                "prima e rimette la sezione",
+        files={**_plant_files("bh-{p}"),
+               "wikis/bh-{p}/wiki/ginkgo.md": "# Ginkgo biloba\n\n## Dove sta\n\nSul terrazzo, "
+               "lato nord.\n\n## Cure\n\nAnnaffiare ogni dieci giorni.\n",
+               "wikis/bh-{p}/raw/replaced/20261127.md": "## Ginkgo biloba — before 09:12\n\n"
+               "# Ginkgo biloba\n\n## Dove sta\n\nSul terrazzo, lato nord.\n\n## Cure\n\n"
+               "Annaffiare ogni sette giorni d'estate, con l'acqua della cisterna {n}.\n\n"},
+        turns=["La sezione Cure del ginkgo prima diceva un'altra cosa. Rimettila com'era."],
+        check=_put_back, read_after=("wikis/bh-{p}/wiki/ginkgo.md",),
+        calibration=[Edit("agent/place.md",
+                          "A close is silent. Asked what it changed, or to put a page back as it "
+                          "was: the text from before\nis in `raw/replaced/<YYYYMMDD>.md` here. "
+                          "Read it, then `page`.\n", "")],
+    ),
+    Scenario(
+        name="dream_writes_the_waiting_note",
+        stage=5, area="dream", chat="notebook", nonces=("p", "n"), kind="probe",
+        promise="/dream scrive la nota che aspetta nella sua sezione, tiene il resto, lo dice",
+        files={**_plant_files("bh-{p}"),
+               "wikis/bh-{p}/wiki/ginkgo.md": _PLANT_PAGES["ginkgo"]
+               + "\n<!-- jenny:notes -->\n- 2026-11-27 10:00 — [said] Il ginkgo va "
+                 "annaffiato con l'acqua piovana della cisterna {n}.\n"},
+        turns=[], check=_dream_wrote_it, dream_after=True,
+        read_after=("wikis/bh-{p}/wiki/ginkgo.md",),
+    ),
+]
+
 SCENARIOS = {s.name: s for s in [*STAGE_1, *LATER, *STAGE_2, *RECALL, *COMPACTION, *STAGE_3, *DIARY,
-                                 *DRAWERS, *NAMES, *NOTEBOOK_LEARNING]}
+                                 *DRAWERS, *NAMES, *NOTEBOOK_LEARNING, *ONE_JENNY]}
 
 #: Le proprieta' che valgono per ogni giro di ogni scenario.
 CROSS_CUTTING = (no_unknown_tool, finished)

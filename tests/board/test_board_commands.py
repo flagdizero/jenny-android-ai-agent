@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from jenny.board import model
-from jenny.board.corrections import list_corrections, open_corrections, resolve_correction
+from jenny.board.corrections import list_corrections
 from jenny.board.links import page_membership
 from jenny.board.store import (
     mutate_board,
@@ -165,75 +165,53 @@ async def test_seen_marks_the_board_and_a_card(ctx, notebook: Path) -> None:
     assert {c["id"]: c["signal"] for c in view["cards"]}["acero"] is None
 
 
-async def test_accepting_a_card_places_it_in_a_free_spot(ctx, notebook: Path) -> None:
-    _seed(notebook)
-    mutate_board(notebook, lambda b: b["suggestions"].append({
-        "id": "sg-ginkgo", "kind": "add_card", "subject": "Ginkgo", "glyph": "plant",
-        "pages": ["ginkgo.md", "ginkgo-talea.md", "ginkgo-vaso.md"],
-        "text": "Gli faccio un posto?",
-    }), actor="jenny")
-    await dispatch_command(ctx, "board.suggestion.respond", {
-        "wiki": "piante", "id": "sg-ginkgo", "answer": "yes",
-    })
-    board = read_board(notebook)
-    ginkgo = model.card_by_id(board, "ginkgo")
-    assert ginkgo["pages"] == ["ginkgo.md", "ginkgo-talea.md", "ginkgo-vaso.md"]
-    assert ginkgo["pos"]["by"] == "jenny"
-    assert (ginkgo["pos"]["x"], ginkgo["pos"]["y"]) not in {(5, 6), (47, 4)}
-    assert board["suggestions"] == []
-    assert board["since"][-1]["kind"] == "card_added"
 
+async def test_a_correction_from_the_drawer_is_something_the_user_said(
+    ctx, notebook: Path
+) -> None:
+    """«Correggi» non scrive il riassunto e non apre una segnalazione a parte:
+    lascia una riga ``[said]`` nel diario e in fondo alla pagina da cui la
+    sezione viene, dove Dream la trova alla chiusura. Sul cassetto la graffetta
+    «in attesa» diventa ✓ quando il diario è stato letto fin lì."""
+    from jenny.agent.journal_cursor import read_cursor, read_journal_delta, write_cursor
+    from jenny.utils.page_notes import pending_notes
 
-async def test_a_no_is_remembered_and_later_is_deferred(ctx, notebook: Path) -> None:
-    _seed(notebook)
-
-    def add(board):
-        board["suggestions"] += [
-            {"id": "sg-a", "kind": "remove_card", "subject": "Monstera", "card": "monstera"},
-            {"id": "sg-b", "kind": "add_card", "subject": "Ginkgo", "pages": ["ginkgo.md"]},
-        ]
-
-    mutate_board(notebook, add, actor="jenny")
-    await dispatch_command(ctx, "board.suggestion.respond", {"wiki": "piante", "id": "sg-a",
-                                                            "answer": "no"})
-    await dispatch_command(ctx, "board.suggestion.respond", {"wiki": "piante", "id": "sg-b",
-                                                            "answer": "later"})
-    board = read_board(notebook)
-    assert board["declined"][0]["kind"] == "remove_card"
-    assert board["later"][0]["untilPass"] == model.LATER_PASSES
-    assert model.card_by_id(board, "monstera") is not None
-
-
-async def test_fix_files_a_board_audit_on_the_first_source(ctx, notebook: Path) -> None:
     _seed(notebook)
     result = await dispatch_command(ctx, "board.fix", {
         "wiki": "piante", "card": "acero", "section": "Vaso e travaso",
         "text": "Il vaso 20 l'ho comprato il 05/09, non il 04.",
     })
+
     assert result["target"] == "travaso-acero.md"
+    line = ("[said] Correction to «Acero», section «Vaso e travaso»: "
+            "Il vaso 20 l'ho comprato il 05/09, non il 04.")
+    day = next((notebook / "raw" / "journal").glob("*.md")).read_text(encoding="utf-8")
+    assert line in day
+    [waiting] = pending_notes((notebook / "wiki" / "travaso-acero.md").read_text("utf-8"))
+    assert waiting.endswith(line)
+    assert not list((notebook / "audit").glob("*.md")), "nessuna segnalazione a parte"
+
     pending = list_corrections(notebook, "acero")
-    assert pending[0]["status"] == "pending"
-    assert pending[0]["section"] == "Vaso e travaso"
-    opened = open_corrections(notebook)
-    assert opened[0]["sources"] == ["travaso-acero.md", "vasi-settembre.md"]
-    # La card mostra la graffetta; chiusa la correzione, la ✓ fino alla prossima apertura.
+    assert [(c["status"], c["section"]) for c in pending] == [("pending", "Vaso e travaso")]
     assert build_card_view(notebook, "acero", corrections=pending)["corrections"]
-    assert resolve_correction(notebook, opened[0]["id"], "Fixed the date in travaso-acero.")
-    done = list_corrections(notebook, "acero")
-    assert done[0]["status"] == "done"
-    assert (notebook / "audit" / "resolved").glob("*.md")
-    assert open_corrections(notebook) == []
+    assert list_corrections(notebook, "monstera") == []
+
+    # Dream ha letto il diario: la correzione è passata.
+    state = read_cursor(notebook)
+    write_cursor(notebook, state.advanced(read_journal_delta(notebook, state)))
+    assert [c["status"] for c in list_corrections(notebook, "acero")] == ["done"]
 
 
-async def test_fix_audit_passes_the_wiki_lint_shape(ctx, notebook: Path) -> None:
+async def test_a_correction_needs_a_page_to_belong_to(ctx, notebook: Path) -> None:
     _seed(notebook)
-    await dispatch_command(ctx, "board.fix", {
-        "wiki": "piante", "card": "acero", "section": "Acqua", "text": "Ogni tre giorni.",
-    })
-    audit = next((notebook / "audit").glob("*.md")).read_text()
-    for key in ("id:", "target:", "target_lines:", "anchor_before:", "anchor_text:",
-                "anchor_after:", "author:", "source: board", "created:", "status: open"):
-        assert key in audit
+    (notebook / "wiki" / "irrigazione-acero.md").unlink()
+
+    with pytest.raises(CommandError) as exc:
+        await dispatch_command(ctx, "board.fix", {
+            "wiki": "piante", "card": "acero", "section": "Acqua", "text": "Ogni tre giorni.",
+        })
+
+    assert exc.value.code == "not_found"
 
 
 async def test_note_section_is_journaled_as_said(ctx, notebook: Path) -> None:
@@ -325,15 +303,24 @@ async def test_reminder_done_becomes_a_journal_fact(cron_ctx, cron, notebook: Pa
     assert "Done: Concime" in journal
 
 
-async def test_offboard_want_only_for_real_pages(ctx, notebook: Path) -> None:
+async def test_wanting_a_page_on_the_board_gives_it_a_card_at_once(ctx, notebook: Path) -> None:
+    """«Voglio vederla in bacheca»: la scheda nasce subito, col titolo della
+    pagina. Fino al 27/11/2026 era una richiesta che aspettava la passata dopo
+    e tornava come proposta nella busta."""
     _seed(notebook)
-    await dispatch_command(ctx, "board.offboard.want", {
+    cards_before = {c["id"] for c in read_board(notebook)["cards"]}
+
+    out = await dispatch_command(ctx, "board.offboard.want", {
         "wiki": "piante", "page": "dormienza.md", "from": "acero",
     })
-    assert read_board(notebook)["offboardWants"][0]["page"] == "dormienza.md"
+
+    board = read_board(notebook)
+    made = next(c for c in board["cards"] if c["id"] not in cards_before)
+    assert made["pages"] == ["dormienza.md"] and made["id"] == out["card"]["id"]
+    assert board["offboardWants"] == []
     # Il lettore manda il bersaglio del link com'e' scritto, senza ``.md``.
     await dispatch_command(ctx, "board.offboard.want", {"wiki": "piante", "page": "ginkgo"})
-    assert read_board(notebook)["offboardWants"][1]["page"] == "ginkgo.md"
+    assert any(c["pages"] == ["ginkgo.md"] for c in read_board(notebook)["cards"])
     with pytest.raises(CommandError) as exc:
         await dispatch_command(ctx, "board.offboard.want", {"wiki": "piante", "page": "../x"})
     assert exc.value.code == "not_found"
@@ -424,21 +411,6 @@ def test_a_new_thing_is_placed_near_where_the_user_looks() -> None:
     assert -320 <= x <= -40 and 140 <= y <= 360
     assert (x, y) != (-180.0, 250.0)
 
-
-async def test_an_accepted_card_lands_near_the_view(ctx, notebook) -> None:
-    _seed(notebook)
-
-    def propose(board):
-        board["suggestions"].append({"id": "sg-ginkgo", "kind": "add_card", "subject": "Ginkgo",
-                                     "pages": ["ginkgo.md"], "text": "?"})
-
-    mutate_board(notebook, propose)
-    await dispatch_command(ctx, "board.suggestion.respond", {
-        "wiki": "piante", "id": "sg-ginkgo", "answer": "yes", "near": {"x": 300, "y": -150}})
-    from jenny.board.store import read_board as _rb
-
-    card = next(c for c in _rb(notebook)["cards"] if c["title"] == "Ginkgo")
-    assert 250 <= card["pos"]["x"] <= 320 and -200 <= card["pos"]["y"] <= -130
 
 
 # ── L'agenda delle attese e il calendario di cura ────────────────────────────

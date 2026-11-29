@@ -282,7 +282,6 @@ def build_board_view(
             "galleries": [],
             "autoLabels": [],
             "connections": [],
-            "suggestions": [],
             "since": [],
             "offboard": len(titles),
             "pages": len(titles),
@@ -413,10 +412,6 @@ def build_board_view(
         "autoRows": model.AUTO_ROWS,
         "connections": [
             c for c in board["connections"] if c["a"] in on_board and c["b"] in on_board
-        ],
-        "suggestions": [
-            {k: s.get(k) for k in ("id", "kind", "subject", "text")}
-            for s in board["suggestions"]
         ],
         "since": since,
         "offboard": len(offboard),

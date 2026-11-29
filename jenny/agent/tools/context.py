@@ -90,6 +90,92 @@ def current_turn_id() -> str | None:
     return _CURRENT_TURN_ID.get()
 
 
+# ── Chi ha aperto il turno, e con quali parole ───────────────────────────────
+#
+# Due domande che uno strumento di scrittura deve poter fare e che il contesto
+# della richiesta non sa dire: «questo turno l'ha aperto l'utente?» e «l'utente
+# l'ha scritto lui?». Senza, «detto da te» era una dichiarazione del modello
+# (``journal_append attribution=said``), e il 24/08 ha certificato come scelta
+# dell'utente l'opzione di una domanda di Jenny. Qui la risposta è del codice.
+
+USER_ORIGIN = "user"
+INTERNAL_ORIGIN = "internal"
+
+
+@dataclass
+class TurnFacts:
+    """L'origine del turno in corso e le parole dell'utente che contiene.
+
+    ``origin`` è ``"user"`` solo per un turno aperto da un messaggio
+    dell'utente in una sua conversazione; un promemoria che scatta, il passo di
+    un piano, il rientro di un aiutante, Dream sono ``"internal"``. ``user_texts``
+    sono il messaggio che ha aperto il turno e quelli arrivati mentre girava;
+    ``before`` è lo scambio appena precedente (l'ultimo messaggio dell'utente e
+    la risposta), per un «sì, mettilo lì» che risponde a una proposta.
+    """
+
+    origin: str = INTERNAL_ORIGIN
+    user_texts: list[str] = field(default_factory=list)
+    before: tuple[str, ...] = ()
+    # Il turno è lavoro di un passo di un piano che l'utente ha approvato: non
+    # sono parole sue, ma il piano dice già dove si lavora.
+    plan_step: bool = False
+    # Falso quando le parole dell'utente sono di una conversazione già chiusa
+    # (un passaggio di Dream): bastano a dire «l'ha detto lui», non a fare quel
+    # che solo l'utente presente decide — cambiare una voce che ha corretto a
+    # mano, scrivere in un altro quaderno.
+    live: bool = True
+    # Le parole di ogni nota presa in questo turno, piegate (``anchors.words``),
+    # e i nomi e numeri dell'utente di cui si è già detto «non stanno in nessuna
+    # nota»: ``tools/note.py`` li usa per dirlo una volta sola.
+    noted_words: set[str] = field(default_factory=set)
+    told_missing: set[str] = field(default_factory=set)
+
+    @property
+    def by_user(self) -> bool:
+        return self.origin == USER_ORIGIN
+
+    def add_user_text(self, text: str) -> None:
+        if text and self.by_user:
+            self.user_texts.append(text)
+
+    def said(self) -> str:
+        """Le parole dell'utente in questo turno, in un testo solo."""
+        return "\n".join(self.user_texts)
+
+    def exchange(self) -> str:
+        """Le parole di questo turno e dello scambio appena precedente."""
+        return "\n".join((*self.before, *self.user_texts))
+
+
+_CURRENT_TURN_FACTS: ContextVar[TurnFacts | None] = ContextVar(
+    "jenny_tool_turn_facts",
+    default=None,
+)
+
+
+def bind_turn_facts(facts: TurnFacts) -> Token[TurnFacts | None]:
+    return _CURRENT_TURN_FACTS.set(facts)
+
+
+def reset_turn_facts(token: Token[TurnFacts | None]) -> None:
+    _CURRENT_TURN_FACTS.reset(token)
+
+
+def turn_facts_bound() -> bool:
+    """Se questo turno ha già i suoi fatti legati (v. ``agent.turn_origin``)."""
+    return _CURRENT_TURN_FACTS.get() is not None
+
+
+def current_turn_facts() -> TurnFacts:
+    """I fatti del turno in corso. Fuori da un turno: origine interna, nessuna parola.
+
+    Il default è il lato prudente: chi non sa di chi è il turno non può
+    scrivere «detto da te».
+    """
+    return _CURRENT_TURN_FACTS.get() or TurnFacts()
+
+
 @dataclass
 class ToolContext:
     config: Any

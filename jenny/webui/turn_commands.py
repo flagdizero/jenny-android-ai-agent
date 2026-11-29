@@ -211,15 +211,52 @@ async def turn_work(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
     return await asyncio.to_thread(read)
 
 
+def _conversation_of(ctx: CommandContext, session: str) -> str:
+    """La conversazione a cui dire di un annulla: quella del posto.
+
+    Un passaggio di Dream gira in una sessione sua (``dream:<posto>:<timbro>``),
+    che nessuno rilegge: la nota deve arrivare a Jenny nella chat di quel posto.
+    """
+    from jenny.session.keys import DREAM_SESSION_PREFIX
+    from jenny.session.places import place_of_session
+
+    if not session.startswith(DREAM_SESSION_PREFIX):
+        return session
+    try:
+        place = place_of_session(_root(ctx), session)
+    except Exception:  # noqa: BLE001
+        place = None
+    return place.session_key if place is not None else session
+
+
 def _note(ctx: CommandContext, session: str, text: str) -> None:
     getter = getattr(ctx, "get_plan_driver", None)
     try:
         driver = getter() if getter else None
         host = getattr(driver, "host", None)
         if host is not None and session:
-            host.append_note(session, text)
+            host.append_note(_conversation_of(ctx, session), text)
     except Exception:  # noqa: BLE001 — la nota non deve far fallire il gesto
         logger.opt(exception=True).warning("Turn note for {} not written", session)
+
+
+async def _turn_notes(ctx: CommandContext, turn: str, *, retracted: bool) -> int:
+    """Ritira o rimette le righe del registro scritte da *turn*; quante erano.
+
+    Una nota presa in un turno è un file (la pagina, ``USER.md``) **e** una riga
+    del registro: i file li rimette l'annulla, la riga si ritira qui. Senza
+    agente non c'è registro da toccare.
+    """
+    getter = getattr(ctx, "get_plan_driver", None)
+    try:
+        driver = getter() if getter else None
+        setter = getattr(getattr(driver, "host", None), "set_turn_notes", None)
+        if setter is None:
+            return 0
+        return int(await asyncio.to_thread(setter, turn, retracted=retracted))
+    except Exception:  # noqa: BLE001 — il ritorno dei file è già fatto, e si dice
+        logger.opt(exception=True).warning("Ledger rows of turn {} not updated", turn)
+        return 0
 
 
 async def turn_undo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
@@ -272,6 +309,7 @@ async def turn_undo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
             job_id = str(job.get("id") or "")
             if job_id and cron.get_job(job_id) is not None and cron.remove_job(job_id) == "removed":
                 result["jobs"] += 1
+    result["notes"] = await _turn_notes(ctx, turn, retracted=True)
     _note(ctx, row["session"] if row else "", (
         "The user went back to before one of your earlier turns: "
         f"{result['restored']} file(s) restored, {result['removed']} removed, "
@@ -306,6 +344,7 @@ async def turn_redo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
             job_id = str(job.get("id") or "")
             if job_id and cron.get_job(job_id) is None and cron.restore_job(job_id) == "restored":
                 result["jobs"] += 1
+    result["notes"] = await _turn_notes(ctx, turn, retracted=False)
     _note(ctx, row["session"], (
         "The user undid going back: what that earlier turn of yours wrote is there again "
         f"({result['restored']} file(s) restored, {result['jobs']} reminder(s) back)."

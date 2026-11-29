@@ -22,10 +22,8 @@ import pytest
 from websockets.http11 import Headers
 from websockets.http11 import Request as WsRequest
 
-from jenny.agent import wiki_provenance
 from jenny.webui import media_api
 from jenny.webui.apps_routes import AppsRoutes
-from jenny.webui.wiki import create_audit
 
 _resolve_real = pathlib.Path.resolve
 
@@ -38,58 +36,6 @@ def loop_di_symlink(monkeypatch: pytest.MonkeyPatch) -> None:
         return _resolve_real(self, strict=strict)
 
     monkeypatch.setattr(pathlib.Path, "resolve", _resolve)
-
-
-def _project(tmp_path: Path) -> tuple[Path, Path]:
-    root = (tmp_path / "wikis" / "progetto").resolve()
-    pages = root / "wiki"
-    pages.mkdir(parents=True)
-    return root, pages
-
-
-def test_a_journal_source_through_a_loop_is_unresolved(tmp_path: Path) -> None:
-    root, _ = _project(tmp_path)
-    outcome = wiki_provenance._journal_line_provenance(root, "raw/ciclo.md#13:55")
-    assert outcome == wiki_provenance._UNRESOLVED
-
-
-def test_a_document_source_through_a_loop_is_not_a_document(tmp_path: Path) -> None:
-    root, _ = _project(tmp_path)
-    assert wiki_provenance._names_a_document(root, "raw/ciclo.md") is False
-
-
-def test_the_provenance_guards_let_a_loop_through_to_the_write(tmp_path: Path) -> None:
-    """I ganci non decidono niente su un percorso che non si risolve: la
-    scrittura prosegue e il filesystem dira' il suo."""
-    root, pages = _project(tmp_path)
-    assert wiki_provenance._provenance_guard(root, pages)(pages / "ciclo.md", "x") is None
-    assert wiki_provenance.wiki_page_provenance_guard()(pages / "ciclo.md", "x") is None
-
-
-def test_an_audit_on_a_loop_is_not_found(tmp_path: Path) -> None:
-    root, _ = _project(tmp_path)
-    with pytest.raises(FileNotFoundError):
-        create_audit(root, "ciclo.md", "", 0, 0, "nota", "u")
-
-
-async def test_the_audit_command_refuses_a_loop(tmp_path: Path, monkeypatch) -> None:
-    """Era la route ``/api/audit/create`` (403); dal 26/09/2026 e' il comando
-    ``audit.create``, e il loop resta un rifiuto, non un errore interno."""
-    from jenny.webui import commands
-    from jenny.webui.commands import CommandContext, CommandError, dispatch_command
-
-    root, pages = _project(tmp_path)
-    (pages / "index.md").write_text("# indice\n", encoding="utf-8")
-    monkeypatch.setattr(commands, "_require_wiki_enabled", lambda **_kw: None)
-    monkeypatch.setattr(commands, "_wikis_dir", lambda _ctx: root.parent)
-    ctx = CommandContext(
-        get_workspace_root=lambda: tmp_path,
-        invalidate_session=lambda _key: None,
-        busy_session_keys=lambda: (),
-    )
-    with pytest.raises(CommandError) as exc:
-        await dispatch_command(ctx, "audit.create", {"wiki": "progetto", "target": "ciclo.md"})
-    assert exc.value.code == "forbidden"
 
 
 def test_a_static_file_through_a_loop_is_403(tmp_path: Path) -> None:

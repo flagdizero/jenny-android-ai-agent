@@ -86,7 +86,6 @@ class PromptMixin:
         from jenny.agent.context import ContextBuilder
         from jenny.agent.skills import SkillsLoader
         from jenny.config.paths import get_output_path
-        from jenny.utils.wiki_paths import is_wiki_root
 
         time_ctx = ContextBuilder._build_runtime_context(None, None)
         root = workspace or self.workspace
@@ -95,10 +94,17 @@ class PromptMixin:
         bound_scope = (
             workspace_scope if workspace_scope is not None else current_workspace_scope()
         )
+        # Le skill stanno nell'installazione, non nella cartella del posto: con
+        # ``root`` un aiutante lanciato in un quaderno cercava ``<quaderno>/skills``,
+        # che non esiste, e riceveva un elenco vuoto. (Lo stesso errore, per
+        # Jenny, è corretto in ``ContextBuilder``.)
         skills_summary = SkillsLoader(
-            root,
+            self.workspace,
             disabled_skills=self.disabled_skills,
         ).build_skills_summary()
+        builder = ContextBuilder(self.workspace)
+        place = builder._turn_place(root, None)
+        notebook = place if place is not None and place.is_notebook else None
         return render_template(
             "agent/subagent_system.md",
             has=ContextBuilder._tool_predicate(tool_names),
@@ -110,47 +116,29 @@ class PromptMixin:
             # ``create=False``: qui il prompt la nomina soltanto, la directory
             # la crea ``sync_workspace_templates`` una volta per avvio.
             output_dir=str(get_output_path(root)),
-            # Un subagent lanciato dentro un progetto riceve la radice del
-            # progetto, e il paragrafo qui sopra gli dava le regole del
-            # workspace applicate a una cartella che non e' il workspace: e'
-            # cosi' che il 21/08 il file di prova e' finito in
-            # ``wikis/<nome>/output/``, cartella che nello scaffold non esiste
-            # nemmeno. La domanda si fa sulla cartella perche' qui la chiave di
-            # sessione non arriva; ``agent/project.md`` e' lo stesso file che
-            # legge l'agente principale, incluso e non ricopiato.
-            project=is_wiki_root(root),
-            project_path=str(root.resolve()),
-            # La pianta della cartella gli serve — e' dove scrive. La politica di
-            # cattura no: non ha un utente che gli dica fatti stabili, e quel che
-            # scoprisse va in ``raw/research/`` e in una pagina, non nel diario.
+            # Un aiutante lanciato su un quaderno riceve la cartella del quaderno,
+            # e le regole del workspace (``output/``, i documenti alla radice) lì
+            # sono false: è così che il 21/08 un file di prova è finito in
+            # ``wikis/<nome>/output/``. Il posto si riconosce dalla cartella,
+            # perché qui la chiave di sessione non arriva; ``agent/place.md`` è lo
+            # stesso file che legge l'agente principale, incluso e non ricopiato.
+            #
+            # Fuori da un quaderno un aiutante resta con le regole del workspace:
+            # lavora per la chat principale, ma non ha una conversazione da cui
+            # tenere note né una bacheca da guardare.
+            project=notebook is not None,
+            # Tenere quel che l'utente dice non è cosa sua: non ha un utente, e
+            # quel che scopre va in ``raw/research/`` e in una pagina.
             capture=False,
-            # Il paragrafo sulla ricerca durante un piano e' per chi lancia
-            # aiutanti: un subagent non ne lancia (``has('spawn')`` e' falso), e
-            # qui la chiave di sessione non arriva. Falso, e dichiarato: il
-            # test «ogni variabile e' alimentata» lo pretende.
+            # Il paragrafo sulla ricerca durante un piano è per chi lancia
+            # aiutanti: un aiutante non ne lancia (``has('spawn')`` è falso).
+            # Falso, e dichiarato: il test «ogni variabile è alimentata» lo pretende.
             plan_running=False,
-            # **T3.9 — la mappa e le pagine, o niente sezione.** Fino a qui le
-            # due sezioni di ``agent/project.md`` si rendevano vuote, e in
-            # silenzio: Jinja valuta falso un ``{% if %}`` su una variabile
-            # assente. Il costo non era teorico — il subagent e' l'attore che
-            # scrive le pagine e cura la mappa, e lo faceva senza averle davanti.
-            #
-            # **I lettori sono quelli del prompt principale, non una copia.** Un
-            # ``ContextBuilder`` costruito qui e' l'unica strada: questa classe
-            # non ne riceve uno (``AgentLoop`` tiene il suo e non lo passa al
-            # manager), e i due lettori sono metodi suoi. Costruirlo costa un
-            # ``MemoryStore`` e uno ``SkillsLoader`` — nessuna lettura, un
-            # ``mkdir(exist_ok=True)`` su ``memory/`` che esiste gia' — cioe'
-            # meno di quel che costa lo ``SkillsLoader`` che questo metodo
-            # istanzia qualche riga piu' su. La radice passata e' quella
-            # dell'installazione, come in produzione: la cartella del progetto e'
-            # l'**argomento** dei lettori, non lo stato del builder.
-            #
-            # Senza guardia su ``project``: fuori da una wiki i due lettori non
-            # trovano ne' ``wiki/index.md`` ne' pagine e tornano vuoti, e il
-            # template la sezione non la rende comunque. Una guardia in piu' qui
-            # sarebbe un secondo posto in cui sbagliare la stessa domanda.
-            **ContextBuilder(self.workspace)._project_block_vars(root),
+            # Le variabili del blocco del posto, dagli stessi lettori del prompt
+            # principale e non da una copia (``ContextBuilder._place_block_vars``).
+            # Senza una conversazione non c'è niente da tenere fermo: si legge
+            # dal disco.
+            **(builder._place_block_vars(notebook) if notebook is not None else {}),
             # **L'esecuzione eredita lo scope, la conoscenza no.** Visto sul
             # telefono il 22/08: in sola lettura l'agente principale sapeva di
             # non poter scrivere, ha delegato, e il subagent ha pianificato e

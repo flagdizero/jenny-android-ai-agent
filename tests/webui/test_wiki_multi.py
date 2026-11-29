@@ -10,7 +10,6 @@ from jenny.utils.wiki_paths import discover_wikis, resolve_wikilink
 from jenny.webui.wiki import (
     _split_wikilink,
     build_graph_from_pages,
-    create_audit,
     create_renderer,
     read_pages,
 )
@@ -266,89 +265,6 @@ class TestCreateRenderer:
         assert result.raw_markdown == raw
 
 
-# ── Audit ───────────────────────────────────────────────────────────────────
-#
-# **Si scrivono e non si rileggono**, dal 22/09/2026. Le rotte che li elencavano
-# e il comando che li chiudeva sono usciti con lo stesso giro: dal telefono una
-# segnalazione si apre e basta, e chi la legge e' Jenny — con i suoi strumenti
-# file e ``llm-wiki/scripts/audit_review.py``, che ha il suo analizzatore. Quindi
-# qui si guarda **il disco**, che e' l'unica cosa che entrambe le parti vedono.
-
-
-def _audit_files(wiki_root: Path) -> list[Path]:
-    """I file di audit aperti, dal disco. Niente ``load_audits``: non c'e' piu'."""
-    return sorted((wiki_root / "audit").glob("*.md"))
-
-
-class TestAudit:
-    def test_create_audit_writes_one_anchored_file(self, wikis_dir: Path):
-        wiki_root = _make_wiki(wikis_dir, "main", {"index.md": "# Home\ncontent here"})
-        result = create_audit(
-            wiki_root=wiki_root,
-            target="index.md",
-            raw_markdown="# Home\ncontent here",
-            sel_start=7,
-            sel_end=14,
-            comment="typo",
-            author="test",
-        )
-        assert "id" in result
-        assert result["filename"]
-        # Il path che torna e' **relativo alla radice della wiki**: mai assoluto,
-        # o esporrebbe il layout del filesystem dell'host.
-        assert not result["path"].startswith("/")
-        assert result["path"].startswith("audit/")
-
-        written = _audit_files(wiki_root)
-        assert len(written) == 1
-        text = written[0].read_text(encoding="utf-8")
-        # L'ancora e' il punto di tutto: senza, il commento parla della pagina e
-        # non del punto, che e' quel che gli audit esistono per fare.
-        assert "anchor_text: content" in text
-        assert "target: index.md" in text
-        assert "status: open" in text
-        assert "typo" in text
-
-    def test_create_audit_missing_target(self, wikis_dir: Path):
-        wiki_root = _make_wiki(wikis_dir, "main", {"index.md": "# Home"})
-        with pytest.raises(FileNotFoundError):
-            create_audit(
-                wiki_root=wiki_root,
-                target="nonexistent.md",
-                raw_markdown="# Home",
-                sel_start=0,
-                sel_end=5,
-                comment="c",
-                author="test",
-            )
-
-    def test_failed_write_leaves_no_half_written_audit(
-        self, wikis_dir: Path, monkeypatch: pytest.MonkeyPatch
-    ):
-        """Una scrittura fallita non deve lasciare un audit troncato sul disco.
-
-        Un audit a meta' occuperebbe il suo id restando illeggibile: il rename
-        finale dell'helper atomico rende il file visibile solo completo.
-        """
-        wiki_root = _make_wiki(wikis_dir, "main", {"index.md": "# Home\ncontent here"})
-
-        def boom(*_args, **_kwargs):
-            raise OSError("no space left on device")
-
-        monkeypatch.setattr("jenny.webui.wiki.atomic_write", boom)
-        with pytest.raises(OSError):
-            create_audit(
-                wiki_root=wiki_root,
-                target="index.md",
-                raw_markdown="# Home\ncontent here",
-                sel_start=8,
-                sel_end=15,
-                comment="typo",
-                author="test",
-            )
-        assert _audit_files(wiki_root) == []
-
-
 # ── Wikilink Resolution ─────────────────────────────────────────────────
 
 
@@ -459,37 +375,6 @@ class TestSplitWikilink:
 
     def test_no_separator(self):
         assert _split_wikilink("target") == ("target", None)
-
-
-# ── La gravita', misurata assente ──────────────────────────────────────────
-
-
-class TestNoSeverity:
-    """Tolta dal formato il 22/09/2026, e va misurata **assente**.
-
-    Erano quattro livelli che chi segnalava sceglieva prima di scrivere — un
-    campo da coda di smistamento in un posto dove chi segnala e chi corregge
-    sono la stessa persona. Toglierla dalla tendina non bastava: sarebbe rimasta
-    una riga fissa in ogni file futuro, piu' il codice che la valida e la ordina
-    avendo un valore solo.
-    """
-
-    def test_the_written_file_carries_no_severity(self, wikis_dir: Path):
-        wiki_root = _make_wiki(wikis_dir, "main", {"index.md": "# Home\ncontent here"})
-        created = create_audit(
-            wiki_root=wiki_root,
-            target="index.md",
-            raw_markdown="# Home\ncontent here",
-            sel_start=8,
-            sel_end=15,
-            comment="typo",
-            author="test",
-        )
-        text = (wiki_root / created["path"]).read_text(encoding="utf-8")
-        assert "severity" not in text
-        # …e il resto del frontmatter c'e' ancora: il taglio e' uno solo.
-        for key in ("id:", "target:", "anchor_text:", "author:", "status:"):
-            assert key in text, key
 
 
 # ── Frontmatter allowlist (/api/page privacy) ───────────────────────────────

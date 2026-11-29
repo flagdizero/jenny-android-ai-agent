@@ -9,7 +9,7 @@ perso; e il file d'archivio è l'**unica copia rimasta** del fatto nell'istante 
 cui ``remove`` lo toglie dal file caldo.
 
     jenny/agent/memory_archive.py        archive_entry
-    jenny/agent/gardener_state.py        write_state
+    jenny/agent/journal_cursor.py        write_cursor
     jenny/agent/tools/memory_entries.py  MemoryEntryTool._commit
 
 Tutti e tre sopravvivevano alla sostituzione con ``Path.write_text``: la proprietà
@@ -25,7 +25,7 @@ la sorgente non ha alcun effetto e l'assert fallirebbe su codice corretto. È an
 la convenzione del resto della suite.
 
 Complementare a ``tests/agent/tools/test_own_state_atomic_write.py`` (T1.5), che
-copre il *review pass* — SOUL.md / USER.md / MEMORY.md riscritti con
+copre gli strumenti di file — SOUL.md / USER.md / MEMORY.md riscritti con
 ``edit_file`` e ``apply_patch``. Nessuna sovrapposizione: quello guarda i tool
 file dal binding di ``filesystem.py``, questo guarda i tre siti che scrivono per
 conto proprio. Restano due moduli perché stanno su due livelli diversi del
@@ -39,11 +39,11 @@ from pathlib import Path
 
 import pytest
 
-from jenny.agent.gardener_state import (
-    GardenerState,
-    gardener_state_file,
-    read_state,
-    write_state,
+from jenny.agent.journal_cursor import (
+    JournalCursor,
+    journal_cursor_file,
+    read_cursor,
+    write_cursor,
 )
 from jenny.agent.memory_archive import ArchivedEntry, archive_entry
 from jenny.agent.tools.memory_entries import MemoryEntryTool
@@ -125,7 +125,7 @@ class TestArchiveEntry:
 
 
 # --------------------------------------------------------------------------- #
-# jenny/agent/gardener_state.py :: write_state
+# jenny/agent/journal_cursor.py :: write_cursor
 # --------------------------------------------------------------------------- #
 
 
@@ -138,46 +138,46 @@ def project(tmp_path) -> Path:
     return tmp_path
 
 
-_STATE = GardenerState(
+_STATE = JournalCursor(
     cursor={"wiki/raw/journal/20260822.md": 1},
     last_run_at="2026-08-22T10:00:00",
     witness={"wiki/raw/journal/20260822.md": "0123456789abcdef"},
 )
 
 
-class TestWriteState:
-    """Il cursore del giardiniere: troncato vale perso, cioè rilettura da capo."""
+class TestWriteCursor:
+    """Il cursore del diario: troncato vale perso, cioè rilettura da capo."""
 
     def test_the_cursor_goes_through_atomic_write(self, project, monkeypatch):
-        spy = _spy_on(monkeypatch, "jenny.agent.gardener_state", passthrough=True)
+        spy = _spy_on(monkeypatch, "jenny.agent.journal_cursor", passthrough=True)
 
-        write_state(project, _STATE)
+        write_cursor(project, _STATE)
 
-        path = gardener_state_file(project)
+        path = journal_cursor_file(project)
         assert path.resolve() in spy.paths()
         assert spy.content_for(path) == path.read_text(encoding="utf-8")
-        assert read_state(project).cursor == _STATE.cursor
+        assert read_cursor(project).cursor == _STATE.cursor
 
     def test_nothing_lands_if_atomic_write_does_not_happen(self, project, monkeypatch):
-        spy = _spy_on(monkeypatch, "jenny.agent.gardener_state", passthrough=False)
+        spy = _spy_on(monkeypatch, "jenny.agent.journal_cursor", passthrough=False)
 
-        write_state(project, _STATE)
+        write_cursor(project, _STATE)
 
         assert len(spy.calls) == 1
-        path = gardener_state_file(project)
+        path = journal_cursor_file(project)
         assert not path.exists(), f"{path} scritto fuori da atomic_write"
 
     def test_a_previous_cursor_is_not_touched_outside_atomic_write(
         self, project, monkeypatch
     ):
         """Il caso vero: sovrascrivere. Un troncamento in posto è cursore perso."""
-        path = gardener_state_file(project)
+        path = journal_cursor_file(project)
         path.parent.mkdir(parents=True, exist_ok=True)
         before = '{"version": 2, "cursor": {}, "last_run_at": null, "witness": {}}'
         path.write_text(before, encoding="utf-8")
 
-        _spy_on(monkeypatch, "jenny.agent.gardener_state", passthrough=False)
-        write_state(project, _STATE)
+        _spy_on(monkeypatch, "jenny.agent.journal_cursor", passthrough=False)
+        write_cursor(project, _STATE)
 
         assert path.read_text(encoding="utf-8") == before
 

@@ -56,6 +56,11 @@ from jenny.utils.path import atomic_write
 # «Dimenticato di recente»: quanto indietro, e quante righe al massimo.
 RECENT_DAYS = 28
 RECENT_MAX = 50
+# «Solo nel registro»: quante righe la stanza mostra al massimo.
+SHELVED_MAX = 200
+# «I suoi appunti»: quante pagine la stanza elenca, e quanto di una ne mostra.
+OWN_PAGES_MAX = 100
+OWN_PAGE_MAX_CHARS = 20_000
 # Il testo di una voce che la stanza accetta: una frase, non un documento.
 MAX_ENTRY_CHARS = 1_000
 
@@ -133,8 +138,6 @@ def list_memory(workspace: Path, *, today: date | None = None) -> dict[str, Any]
     voce com'era. ``unsorted`` e' quante frasi di ``USER.md`` non hanno ancora
     un tema (``agent/memory_themes.py``): chi chiama decide se farle ordinare.
     """
-    from jenny.agent.dream_cycle import cycle_in_flight
-
     workspace = Path(workspace)
     today = today or date.today()
     locks = MemoryLocks(workspace)
@@ -146,7 +149,10 @@ def list_memory(workspace: Path, *, today: date | None = None) -> dict[str, Any]
 
     files = []
     unsorted = 0
-    for f in _files(workspace):
+    # Solo ``USER.md``: gli appunti di ``memory/MEMORY.md`` sono pagine della chat
+    # principale dal 27/11/2026 (``db_migration/memory_page.py``), e la stanza
+    # ne mostra i titoli (``pages``).
+    for f in (f for f in _files(workspace) if f.key == "user"):
         locked = locks.locked_ids(f.rel)
         themed = f.rel == THEMED_SOURCE
         rows = []
@@ -164,11 +170,75 @@ def list_memory(workspace: Path, *, today: date | None = None) -> dict[str, Any]
         files.append({"file": f.key, "entries": rows})
     return {
         "ok": True,
-        "dreaming": cycle_in_flight(),
         "files": files,
         "unsorted": unsorted,
         "recent": _recent(archived, today),
+        "shelved": _shelved(archived, {e.id for rows in entries.values() for e in rows}),
+        "pages": own_pages(workspace),
     }
+
+
+def own_pages(workspace: Path) -> list[dict[str, str]]:
+    """«I suoi appunti»: le pagine della chat principale, per titolo.
+
+    Le più recenti prima, come le ha in mano lei (``ContextBuilder._page_index``).
+    """
+    from jenny.session.places import main_place
+    from jenny.utils.wiki_paths import iter_wiki_pages
+
+    pages_dir = main_place(workspace).pages_dir
+    if not pages_dir.is_dir():
+        return []
+    rows: list[tuple[float, dict[str, str]]] = []
+    for rel, title in iter_wiki_pages(pages_dir):
+        try:
+            changed = (pages_dir / rel).stat().st_mtime
+        except OSError:
+            continue
+        rows.append((changed, {"path": rel, "title": title or rel}))
+    rows.sort(key=lambda row: row[0], reverse=True)
+    return [row for _, row in rows[:OWN_PAGES_MAX]]
+
+
+def read_own_page(workspace: Path, rel: str) -> dict[str, Any]:
+    """Il testo di una pagina della chat principale, per leggerla nella stanza.
+
+    Solo dentro ``memory/wiki/``: un percorso che esce è rifiutato, non
+    normalizzato. Si legge e basta — una pagina la cambia Jenny, quando glielo
+    si chiede in chat.
+    """
+    from jenny.session.places import main_place
+    from jenny.utils.wiki_paths import iter_wiki_pages
+
+    pages_dir = main_place(workspace).pages_dir
+    known = dict(iter_wiki_pages(pages_dir)) if pages_dir.is_dir() else {}
+    if rel not in known:
+        raise MemoryEditError("not_found", "no such page")
+    try:
+        text = (pages_dir / rel).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise MemoryEditError("not_found", "that page could not be read") from exc
+    clipped = len(text) > OWN_PAGE_MAX_CHARS
+    return {"ok": True, "path": rel, "title": known[rel] or rel,
+            "text": text[:OWN_PAGE_MAX_CHARS], "clipped": clipped}
+
+
+def _shelved(archived: list[ArchivedEntry], live: set[str]) -> list[dict[str, Any]]:
+    """«Solo nel registro»: le frasi vere che non stanno più in mano.
+
+    Le più recenti prima. Una che è tornata viva (rimessa a mano, o ridetta) non
+    compare: è di nuovo fra le frasi di sopra.
+    """
+    files = {rel: key for key, rel in MEMORY_TARGETS.items()}
+    rows = [
+        {"kind": "shelved", "id": entry.id, "text": plain(entry.text),
+         "date": entry.demoted, "file": files[entry.source], "heading": entry.heading}
+        for entry in archived
+        if entry.shelved and not entry.forgotten and not entry.retracted
+        and not entry.superseded_by and entry.source in files and entry.id not in live
+    ]
+    rows.sort(key=lambda row: row["date"], reverse=True)
+    return rows[:SHELVED_MAX]
 
 
 def _recent(archived: list[ArchivedEntry], today: date) -> list[dict[str, Any]]:
@@ -319,6 +389,89 @@ def restore(workspace: Path, wanted: str, *, lock: bool = True) -> dict[str, Any
         if live is not None and lock:
             MemoryLocks(workspace).lock(f.rel, live)
     return {"ok": True, "id": live.id if live else archived.id, "file": key}
+
+
+def pin(workspace: Path, file_key: str, wanted: str, *, pinned: bool = True) -> dict[str, Any]:
+    """«Fissa» una frase, o la libera: una frase fissata non esce mai dalla mano.
+
+    È il lucchetto delle voci corrette a mano (``agent/memory_locks.py``), messo
+    senza correggere: lo stesso segno, perché vuol dire la stessa cosa — questa
+    l'ha scelta l'utente, e nessun passaggio la sposta o la riscrive.
+    """
+    workspace = Path(workspace)
+    f = _file(workspace, file_key)
+    with ENTRIES_LOCK:
+        entry = _find(_read(f.path), wanted)
+        if entry is None:
+            raise MemoryEditError("conflict", "that entry changed in the meantime")
+        locks = MemoryLocks(workspace)
+        if pinned:
+            locks.lock(f.rel, entry)
+        else:
+            locks.unlock(f.rel, entry.id)
+    return {"ok": True, "id": entry.id, "pinned": pinned}
+
+
+def in_hand_chars(text: str) -> int:
+    """Quanto pesa un file di voci in mano: i caratteri delle sue frasi."""
+    return sum(len(plain(e.text)) for e in parse_entries(text))
+
+
+def shelve_over_budget(workspace: Path, budget_chars: int) -> list[dict[str, Any]]:
+    """Porta ``USER.md`` sotto *budget_chars* spostando frasi «solo nel registro».
+
+    Quel che Jenny sa di te sta in mano a ogni turno, e ha un tetto: oltre, le
+    scritture riescono lo stesso, e alla chiusura di una conversazione le frasi
+    in più escono dalla mano — non dalla memoria. Vanno in archivio col segno
+    ``shelved``: tornano da sole quando nomini qualcosa che contengono
+    (``agent/facts.py``), e la stanza le rimette in mano con un tocco.
+
+    **Chi esce, lo decide il codice, e per una ragione sola: deve poter tornare.**
+    Una frase senza nomi né numeri («non mangia funghi») non ha niente che la
+    richiami: fuori dalla mano sarebbe persa, quindi non esce mai. Fra le altre
+    escono prima quelle con più nomi e numeri — sono i dettagli, e sono le più
+    facili da richiamare. Una frase fissata non esce.
+
+    Se le frasi che possono uscire non bastano il file resta sopra il tetto: è
+    il caso in cui l'utente vuole in mano più di quanto il tetto preveda, e lo
+    decide lui (fissando, o alzando il tetto).
+    """
+    from jenny.agent import anchors
+
+    if budget_chars <= 0:
+        return []
+    workspace = Path(workspace)
+    f = _file(workspace, "user")
+    moved: list[dict[str, Any]] = []
+    with ENTRIES_LOCK:
+        current = _read(f.path)
+        size = in_hand_chars(current)
+        if size <= budget_chars:
+            return []
+        entries = parse_entries(current)
+        locked = MemoryLocks(workspace).locked_ids(f.rel)
+        vocab = anchors.Vocabulary.from_texts([current])
+        scored = sorted(
+            ((len(anchors.extract(e.text, vocab)), len(plain(e.text)), e) for e in entries
+             if e.id not in locked),
+            key=lambda item: (item[0], item[1]), reverse=True,
+        )
+        updated = current
+        for count, chars, entry in scored:
+            if size <= budget_chars or not count:
+                break
+            after, why, _gone = remove_entry(updated, entry.id)
+            if why:
+                continue
+            archive_entry(_memory_dir(workspace), ArchivedEntry(
+                id=entry.id, text=entry.text, source=f.rel, heading=entry.heading, shelved=True,
+            ))
+            updated = after
+            size -= chars
+            moved.append({"id": entry.id, "text": plain(entry.text)})
+        if moved:
+            atomic_write(f.path, updated)
+    return moved
 
 
 def archive_hand_edit(workspace: Path, path: Path, new_text: str) -> None:

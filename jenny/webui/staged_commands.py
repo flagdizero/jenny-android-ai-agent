@@ -29,7 +29,15 @@ def _diff(root: Any, meta: dict[str, Any], content: bytes) -> tuple[str, bool]:
         before = []
     except (OSError, UnicodeDecodeError):
         before = ["(the current file is not readable text)\n"]
-    after = content.decode("utf-8", "replace").splitlines(keepends=True)
+    after_text = content.decode("utf-8", "replace")
+    if isinstance(meta.get("op"), dict):
+        # Una bozza-operazione (``staged_writes.apply_op``): il «dopo» è il file
+        # di adesso con l'operazione applicata, cioè quel che «Installa» scriverà.
+        from jenny.agent.staged_writes import apply_op
+
+        applied = apply_op("".join(before), meta["op"])
+        after_text = "".join(before) if applied is None else applied
+    after = after_text.splitlines(keepends=True)
     text = "".join(difflib.unified_diff(
         before, after, fromfile=meta["target"], tofile=meta["target"] + " (draft)",
     ))

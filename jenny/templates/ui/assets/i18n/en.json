@@ -61,10 +61,7 @@
       "title": "Print the saved history"
     },
     "dream": {
-      "title": "Consolidate memory now"
-    },
-    "gardener": {
-      "title": "Turn the journal into pages"
+      "title": "Put this place in order now"
     },
     "skill": {
       "title": "List the enabled skills"
@@ -159,44 +156,6 @@
   "settings": {
     "saved": "Saved!",
     "webSearch": "Web Search",
-    "memory": {
-      "unavailable": "The memory settings could not be read. Reopen this screen; if it stays like this, check config.json.",
-      "dreamEnabled": "Periodic consolidation",
-      "dreamInterval": "Every how many hours",
-      "reviewCadence": "Review pass every N runs",
-      "reviewHint": "A review pass does not add: it makes things smaller. Below {floor} runs two passes meet, and the second prunes what the first already removed — that needs an explicit confirmation.",
-      "reviewConfirm": "A cadence of {runs} runs is below the floor of {floor}. Measured on the phone: two consecutive passes took USER.md from 3,524 characters to 1,626 — 31% of it on the second pass alone — and a forced pass removed five real entries: two open questions, a plan, a biographical detail and one insight. Every entry that leaves is archived under memory/archive/ first, so nothing is lost: what it still costs is tokens, on every run, unattended. Set it anyway?",
-      "sinceReview": "{runs} runs since the last review pass.",
-      "sinceReviewOne": "1 run since the last review pass.",
-      "stuckRuns": "{runs} runs in a row with writes attempted and none landing.",
-      "stuckRunsOne": "1 run with writes attempted and none landing.",
-      "nothingNewRuns": "{runs} runs in a row with nothing to consolidate.",
-      "nothingNewRunsOne": "1 run with nothing to consolidate.",
-      "budgetsHint": "How large each of the three files that go into every prompt may grow. Zero means measure and never refuse. A file at its budget is not a fault, but it is the first thing to check when Dream reports it consolidated nothing.",
-      "ofBudget": "{chars} characters of {budget}",
-      "measuredOnly": "{chars} characters, no budget enforced",
-      "notYetWritten": "not written yet",
-      "unmeasured": "cannot be measured right now",
-      "changeBudgets": "Change the budgets",
-      "headroom": "{left} characters left before the budget.",
-      "headroomOver": "{over} characters over budget: Dream writes are refused."
-    },
-    "workers": {
-      "unavailable": "The periodic worker settings could not be read. Reopen this screen; if it stays like this, check config.json.",
-      "gardener": "Gardener",
-      "gardenerEnabled": "Periodic pass",
-      "gardenerOffHint": "Turning it off is not uninstalling it: /gardener inside a notebook still runs a pass by hand.",
-      "gardenerInterval": "How often it looks (min)",
-      "gardenerIdle": "Silence required in the notebook (min)",
-      "gardenerDistance": "Gap between two passes on one notebook (h)",
-      "gardenerNumbersHint": "A tick that finds no new journal lines spends no tokens, so looking often is cheap: what decides is the silence. The gardener works on cold material — going in while you are talking would promote half of a conversation and rewrite the map while you read it. The gap is the measured degradation of Dream written as a number: a second close pass on one subject reworks what the first wrote instead of adding to it.",
-      "compact": "Notebook history",
-      "compactEnabled": "Archive an idle notebook's chat",
-      "compactHint": "Off, a notebook can sit for three weeks and pick up where it was. On, its conversation is compacted like the personal one: Jenny then has in context what was written in the pages, not what was said. The transcript you read is untouched.",
-      "compactRestart": "This one takes effect from the next gateway start.",
-      "savedRestart": "Saved. Takes effect from the next start.",
-      "notAWholeNumber": "That needs a whole number."
-    },
     "system": "System",
     "configRecoveredBackup": "Settings were restored from the last good backup: config.json could not be read at startup.",
     "configRecoveredDefaults": "config.json could not be read and there was no usable backup, so Jenny started on defaults — your API key needs setting up again. The unreadable file was kept aside:",
@@ -767,7 +726,7 @@
       "agents": "The working conventions of this workspace: project preferences and the ways of doing things that keep coming back. Sections show up as you agree them with Jenny; a heading with nothing under it does not belong here.\n\nNot here: facts about you (USER.md), personality and behaviour rules (SOUL.md), project context (memory/MEMORY.md), procedures with concrete steps and output formats (Skills, in Settings → Workshop → Hands).",
       "user": "What Jenny knows about you: identity, language, communication style, habits and interests. It fills in as she learns, so there is nothing to pre-write.\n\nNot here: project context (memory/MEMORY.md), behaviour rules (SOUL.md), repeatable procedures (Skills). Nor the time, the timezone or where you are: the runtime measures those on its own every turn, while a copy written here has nobody to refresh it and is out of date the moment it is saved.",
       "soul": "Who Jenny is and how she behaves: her character, the way she talks, what she does and what she will never do. Plus the standing rules you have given her — how to address you, what to steer clear of, where to tread carefully.\n\nDream, the consolidation pass that runs after conversations, is what maintains it: a correction you make in passing ends up here. You can read it and fix it, but you rarely need to write here by hand.\n\nNot here: facts about you (USER.md), working conventions (AGENTS.md), repeatable procedures (Skills). Nor how the app itself behaves: what a tool accepts, what the sandbox refuses, where a limit sits — that is the same on every install, and the system prompt already tells her.",
-      "memory": "Long-term memory: what has to survive from one session to the next — project context, useful facts, notes worth keeping.\n\nDream, the consolidation pass that runs after conversations, is what maintains it. You can read it and correct it, but you rarely need to write here by hand.\n\nNot here: facts about you (USER.md), working conventions (AGENTS.md), repeatable procedures (Skills)."
+      "memory": "Until version 2.0.0, Jenny's own notes: one file, read at every message.\n\nNobody reads it any more. Her notes are now pages — one per subject — in memory/wiki, and you find them in the home under Settings → What she remembers about you → Her notes. This file was copied there section by section and left here as it was: you can delete it.\n\nNot here: facts about you (USER.md), working conventions (AGENTS.md), repeatable procedures (Skills)."
     },
     "deleteProjectConfirm": "Delete the notebook “{name}” for good? Its pages, board, reminders and conversation go with it, and it can't be undone.",
     "deleteProjectConfirmWithChat": "Delete the notebook “{name}” for good? Its pages, board, reminders and conversation ({count} messages) go with it, and it can't be undone.",
@@ -923,7 +882,7 @@
     "retentionYear": "1 year",
     "retentionForever": "Forever",
     "retentionDays": "{days} days",
-    "snapshotDesc": "Jenny snapshots the workspace by herself — when you stop typing, before each Dream pass, at shutdown. It's there to put back something deleted by mistake. It lives on this phone: the backup you carry away is made in Settings › Backup.",
+    "snapshotDesc": "Jenny snapshots the workspace by herself — when you stop typing, once a day, at shutdown. It's there to put back something deleted by mistake. It lives on this phone: the backup you carry away is made in Settings › Backup.",
     "snapshotSummary": "{count} snapshots · oldest {when}",
     "snapshotSummaryEmpty": "no snapshots yet"
   },
@@ -1399,19 +1358,12 @@
     },
     "work": {
       "title": {
-        "gardener": "Tidying the notebook",
-        "gardenerAuto": "Tidying the notebook on my own",
-        "dream": "Sorting my memories",
         "helperOne": "I sent a mini-me: {label}",
         "helperUnnamed": "A mini-me is on it",
         "helpersMany": "{count} mini-mes at work"
       },
       "phase": {
-        "start": "Getting started",
-        "pages": "Writing the pages",
-        "board": "Setting up the board",
-        "review": "Rereading my memories",
-        "memory": "Updating my memory"
+        "start": "Getting started"
       },
       "doing": {
         "think": "Thinking",
@@ -1423,13 +1375,8 @@
         "delegate": "Calling a mini-me",
         "busy": "Working"
       },
-      "writesOne": "1 written",
-      "writesMany": "{count} written",
       "slow": "Taking longer than usual",
       "retry": "The model isn't answering, retrying ({attempt} of {of})",
-      "autoNote": "If you write to me now I'll stop, and pick it up later.",
-      "done": "Done",
-      "failed": "I couldn't finish",
       "helperFailed": "My mini-me got stuck: {label}",
       "helperFailedUnnamed": "My mini-me got stuck",
       "helperInterrupted": "My mini-me was interrupted: {label}",
@@ -1483,29 +1430,13 @@
         "keptOther": "{count} left as they are: {files}",
         "keptOtherOne": "1 left as it is: {files}"
       },
-      "result": {
-        "pagesOne": "1 page updated.",
-        "pagesMany": "{count} pages updated.",
-        "boardProposed": "I've set up a board for you: it's in the envelope.",
-        "research": "This notebook is a study archive: the board comes once it has a journal.",
-        "nothing": "Nothing new to tidy.",
-        "alreadyRunning": "I'm already on it: one pass at a time.",
-        "dreamAdvanced": "I've sorted my memories.",
-        "dreamNothing": "Nothing new to remember.",
-        "dreamHeld": "I found nothing to add."
-      },
       "why": {
         "helperStoppedKept": "What she did is still there: {count} files changed.",
-        "model": "The model didn't answer. What I had already written stays.",
-        "notAProject": "There's no notebook to tidy here.",
-        "error": "Something went wrong.",
         "helperBudget": "She ran out of breath before the end.",
         "helperError": "She tripped on an error.",
         "helperRestart": "The app restarted under her: what she did is saved, and she can pick up from there.",
         "helperProvider": "The model stopped answering for a while; what she had done is saved."
       },
-      "openBoard": "Open the board",
-      "retryAction": "Try again",
       "inProgress": "In progress",
       "step": "Step {at} of {of}",
       "time": {
@@ -1741,13 +1672,11 @@
       "title": "What's wrong here",
       "placeholder": "What's wrong, and why.",
       "send": "Send",
-      "failed": "I couldn't report it.",
       "needComment": "Write what's wrong.",
       "empty": "Pick the piece of text to report first.",
       "notFound": "I can't find this piece in the original text: try picking one without bold or links inside.",
       "ambiguous": "This text appears more than once on the page: pick a longer piece so I know which one you mean.",
-      "msgHead": "In “{page}”, where it says “{quote}”:",
-      "msgRef": "report"
+      "msgHead": "In “{page}”, where it says “{quote}”:"
     },
     "pages": {
       "appGone": "The app “{name}” is gone.",
@@ -1898,7 +1827,6 @@
       "nothingYet": "nothing yet",
       "loading": "Reading…",
       "unavailable": "I can't read the memory right now.",
-      "dreaming": "{name} is tidying her memory: the page updates by itself.",
       "aboutYou": "About you",
       "herNotes": "Her notes",
       "emptyUser": "{name} hasn't written anything about you yet. Tell her something in the chat: she writes it here herself.",
@@ -1912,7 +1840,7 @@
       "failed": "That didn't work, try again.",
       "foot": "Tell her a new fact in the chat: {name} writes it here herself.",
       "hint": "Tap a sentence to correct or remove it.",
-      "notesHint": "What {name} notes down to work with you.",
+      "notesHint": "The pages {name} keeps for herself: what belongs to no notebook. Tap a title to read it.",
       "removedByYou": "Removed by you",
       "removedHint": "They stay here for four weeks.",
       "save": "Save",
@@ -1930,7 +1858,15 @@
         "plans": "Goals",
         "answers": "How to answer you",
         "other": "Other"
-      }
+      },
+      "pin": "Always keep it in hand",
+      "unpin": "Stop always keeping it in hand",
+      "pinned": "I'll always keep it in hand",
+      "unpinned": "Done",
+      "onlyInRegister": "Only in the register",
+      "shelvedHint": "They are true, but there was no room left among what {name} keeps in hand at every message. She finds them when you name something they hold.",
+      "putBackInHand": "Put back in hand",
+      "pageSub": "One of {name}'s pages: to change it, ask her in the chat."
     },
     "did": {
       "label": "Done: {what}",
@@ -2131,6 +2067,101 @@
         "no_code_open": "The code is no longer open on the other phone.",
         "protocol": "The other Jenny didn't answer as expected."
       }
+    },
+    "store": {
+      "title": "Shop",
+      "doorSub": "ready apps, skills and flows",
+      "doorNew": "{count} new",
+      "unavailable": "The shop is not answering. Try again in a moment.",
+      "take": "To get",
+      "mine": "Yours · {count}",
+      "search": "Search the shop…",
+      "searchMine": "Search yours…",
+      "emptyTake": "Nothing to show here.",
+      "emptyMine": "You have nothing of this kind yet.",
+      "askTitle": "Not what you are looking for?",
+      "askSub": "Ask Jenny: she makes it and it ends up with yours.",
+      "askExample": "I would like an app that…",
+      "kind": {
+        "all": "All",
+        "app": "Apps",
+        "skill": "Skills",
+        "flow": "Flows"
+      },
+      "gesture": {
+        "app": "they open",
+        "skill": "Jenny learns them",
+        "flow": "for a notebook"
+      },
+      "state": {
+        "installed": "Installed",
+        "update": "Update",
+        "free": "Free"
+      },
+      "origin": {
+        "jenny": "made by Jenny",
+        "file": "from a file",
+        "fileUnreviewed": "from a file · not reviewed",
+        "bottega": "from the shop",
+        "changed": "changed by you",
+        "off": "off"
+      },
+      "phases": "{count} phases",
+      "preview": "What it is like, in three lines",
+      "fact": {
+        "say": "You use it with words, in the chat",
+        "hosts": "It talks to these sites",
+        "code": "It contains code",
+        "codeSub": "we read it before putting it here"
+      },
+      "install": "Install",
+      "installPrice": "Install · {price}",
+      "update": "Update",
+      "use": {
+        "app": "Open",
+        "skill": "Use it now",
+        "flow": "Use it in a notebook"
+      },
+      "under": "Remove it whenever you like: it goes to the trash, with Undo.",
+      "underPaid": "You pay once. Then it is yours, like the others.",
+      "close": "Close",
+      "failed": "That did not work. Try again.",
+      "installed": "“{name}” is with yours.",
+      "updated": "“{name}” is up to date.",
+      "where": {
+        "title": "Which notebook?",
+        "sub": "A flow lives in a notebook, one per notebook.",
+        "new": "New notebook",
+        "newSub": "born with the flow, already started"
+      },
+      "later": "Later",
+      "more": "More about {name}",
+      "menu": {
+        "open": "Open",
+        "use": "Use it now",
+        "on": "Turn back on",
+        "onSub": "Jenny uses it again",
+        "off": "Turn off",
+        "offSub": "it stays with yours, Jenny does not use it",
+        "export": "Export as a file",
+        "exportSub": "the machinery, without your data",
+        "remove": "Remove",
+        "removeSub": "goes to the trash, with Undo"
+      },
+      "removed": "“{name}” is in the trash",
+      "undo": "Undo",
+      "hasFlow": "That notebook already has a flow.",
+      "card": {
+        "look": "Look",
+        "installed": "Installed · where do I put it?",
+        "installedOther": "Installed"
+      },
+      "one": {
+        "app": "App",
+        "skill": "Skill",
+        "flow": "Flow"
+      },
+      "quoted": "“{text}”"
     }
   },
   "workshop": {
@@ -2144,14 +2175,8 @@
     "groups": {
       "whoThinks": "Who thinks",
       "parameters": "Parameters",
-      "howMuchItRemembers": "How much she remembers",
-      "dream": "Dream — who fills those three files",
-      "gardener": "Gardener — who fills the notebooks",
       "file": "The real files",
       "skill": "Skills"
-    },
-    "link": {
-      "dreamInMemory": "Who fills the memory — Dream and the gardener — lives next to what it fills, in Memory."
     },
     "file": {
       "desc": "Her working folder, all of it: folders open right here. Service files are never listed."
@@ -2192,16 +2217,13 @@
     "offboard": "not on the board",
     "empty": {
       "title": "The board is empty.",
-      "hint": "Tell me about something in this notebook, in the chat. Start from here:",
-      "example": "Let me tell you about something in this notebook: ",
-      "proposed": "I've prepared a board for you: it's in the envelope."
+      "hint": "I build the board when you ask me, in the chat. Start from here:",
+      "example": "Build the board of this notebook"
     },
     "since": {
       "row": "Since you last looked · {count} new",
       "title": "Since you last looked",
       "note": "Every line is written by code, not by the model: it tells what was actually done.",
-      "envelopeOne": "There is 1 proposal in the envelope.",
-      "envelopeMany": "There are {count} proposals in the envelope.",
       "kind": {
         "board_created": "The board was born, with {cards} cards.",
         "card_added": "{title} has a place on the board.",
@@ -2229,29 +2251,6 @@
       "alert": "problem",
       "auto": "something runs on its own"
     },
-    "envelope": {
-      "label": "Jenny's proposals: {count}",
-      "title": "Jenny's proposals",
-      "emptyTitle": "The envelope is empty",
-      "empty": "When the board should change shape, the proposal arrives here. Two at a time at most.",
-      "from": "Jenny",
-      "keep": "Leave it",
-      "putAway": "Put it away",
-      "later": "Later",
-      "no": "No",
-      "yes": "Yes",
-      "full": "The board is full: take something off first.",
-      "failed": "I couldn't do it.",
-      "kind": {
-        "initial_board": "I've prepared this notebook's board. Does it look right?",
-        "add_card": "Shall I make room on the board for {subject}?",
-        "remove_card": "Shall I put {subject} away? Its pages stay.",
-        "add_connection": "Shall I tie {subject} with a thread?",
-        "attach_page": "Shall I put this page in the {subject} drawer?",
-        "add_section": "Shall I put an app in the drawer of {subject}?",
-        "add_app_card": "Shall I make {subject} a card, with its value on the cover?"
-      }
-    },
     "search": {
       "title": "Search the notebook",
       "placeholder": "Search the notebook",
@@ -2261,7 +2260,7 @@
     "preview": {
       "notOnBoard": "This page isn't on the board: I use it for my own work. If you need it here, tell me.",
       "want": "I want it on the board",
-      "wanted": "I'll see to it on the next pass."
+      "wanted": "Added to the board."
     },
     "drawer": {
       "loading": "Looking…",
@@ -2275,10 +2274,10 @@
       "foot": "Jenny writes the summary from the wiki. To change it, correct it: the correction goes to the right page and comes back here.",
       "fix": "Correct",
       "fixLabel": "Correction",
-      "fixTarget": "Goes as a report on “{page}”.",
+      "fixTarget": "I write it into “{page}” when this conversation closes.",
       "fixSend": "Send to Jenny",
-      "fixPending": "Your correction · report on “{page}”, I'm working it in",
-      "fixDone": "Applied to the wiki",
+      "fixPending": "Your correction · I write it into “{page}” at the close",
+      "fixDone": "Written into the page",
       "fixFailed": "I couldn't send the correction.",
       "threadRemove": "Remove the thread to {card}",
       "threadRemoveConfirm": "Remove the thread to {card}? Jenny will not propose it again.",

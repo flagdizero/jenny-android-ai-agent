@@ -1,4 +1,4 @@
-"""Wiki backend logic — renderer, tree, graph, audit.
+"""Wiki backend logic — renderer, tree, graph.
 
 Provides the Python-native replacement for the Node/Express wiki server.
 Supports multi-wiki: each wiki lives under workspace/wikis/{name}/wiki/.
@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 try:
@@ -22,8 +21,6 @@ from markdown import Markdown
 from markdown.extensions import Extension
 from markdown.preprocessors import Preprocessor
 
-from jenny.security.workspace_policy import is_path_within
-from jenny.utils.path import atomic_write
 from jenny.utils.wiki_paths import extract_title as _extract_title
 from jenny.utils.wiki_paths import (
     resolve_wikilink,
@@ -32,13 +29,6 @@ from jenny.utils.wiki_paths import (
     wiki_page_files,
 )
 from jenny.utils.wiki_paths import strip_frontmatter as _strip_frontmatter
-from jenny.webui.audit import (
-    AuditEntry,
-    compute_anchor,
-    filename_for,
-    make_id,
-    to_markdown,
-)
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -379,54 +369,3 @@ def create_renderer(
         )
 
     return render
-
-
-# ── Audit helpers ───────────────────────────────────────────────────────────
-
-
-def create_audit(
-    wiki_root: Path,
-    target: str,
-    raw_markdown: str,
-    sel_start: int,
-    sel_end: int,
-    comment: str,
-    author: str,
-) -> dict[str, Any]:
-    """Create a new audit entry under wiki_root / audit/."""
-    pages_dir = wiki_root / "wiki"
-    # Il percorso grezzo: lo risolve ``is_path_within``, che tratta anche un loop
-    # di symlink (``RuntimeError`` su Python 3.11) come fuori.
-    target_full = pages_dir / target
-    if not is_path_within(target_full, pages_dir):
-        raise FileNotFoundError(f"target file not found: {target}")
-    if not target_full.is_file():
-        raise FileNotFoundError(f"target file not found: {target}")
-
-    anchor = compute_anchor(raw_markdown, sel_start, sel_end)
-    audit_id = make_id()
-    slug = " ".join(comment.strip().split()[:5])
-    filename = filename_for(audit_id, slug)
-    audit_dir = wiki_root / "audit"
-    audit_dir.mkdir(parents=True, exist_ok=True)
-    out_path = audit_dir / filename
-
-    entry = AuditEntry(
-        id=audit_id,
-        target=target,
-        target_lines=anchor.target_lines,
-        anchor_before=anchor.anchor_before,
-        anchor_text=anchor.anchor_text,
-        anchor_after=anchor.anchor_after,
-        author=author or "anonymous",
-        source="web-viewer",
-        created=datetime.now().isoformat(),
-        status="open",
-        body=f"# Comment\n\n{comment.strip()}\n\n# Resolution\n\n<!-- filled in when the audit is processed -->\n",
-    )
-    atomic_write(out_path, to_markdown(entry))
-    return {
-        "id": audit_id,
-        "filename": filename,
-        "path": out_path.relative_to(wiki_root).as_posix(),
-    }

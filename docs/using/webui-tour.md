@@ -33,7 +33,7 @@ The **Jenny** page is the chat, kept deliberately plain: your messages, her answ
 
 <p align="center"><img src="../img/notebooks.png" alt="The Notebooks page: a bento of notebook covers, the one with the most pages the biggest" width="300"></p>
 
-Tap a notebook in **Notebooks** and it opens on its [board](board.md), under the header row **← Notebooks › name**: a card per subject, sticky notes for reminders, threads between cards, and an envelope with Jenny's proposals; a lens in the header searches the whole notebook and a list icon shows the cards as a list. Tapping a card opens its drawer, a short summary with links to the wiki pages it was written from. Tapping a page opens it in a reader, where **Edit** opens a plain text editor with **Save** and **Cancel** at the bottom, and selecting a piece of text offers **Report**, which sends Jenny that passage with your note on what is wrong. The notebook's chat is behind Jenny: tap her on the board, a drawer or a page and its conversation comes up over it, with the board still visible beneath; tap her again or press Back to go back to the board. See [Notebook board](board.md) and [Wiki](wiki.md).
+Tap a notebook in **Notebooks** and it opens on its [board](board.md), under the header row **← Notebooks › name**: a card per subject, sticky notes for reminders and threads between cards; a lens in the header searches the whole notebook and a list icon shows the cards as a list. Tapping a card opens its drawer, a short summary with links to the wiki pages it was written from. Tapping a page opens it in a reader, where **Edit** opens a plain text editor with **Save** and **Cancel** at the bottom, and selecting a piece of text offers **Report**, which sends Jenny that passage with your note on what is wrong. The notebook's chat is behind Jenny: tap her on the board, a drawer or a page and its conversation comes up over it, with the board still visible beneath; tap her again or press Back to go back to the board. See [Notebook board](board.md) and [Wiki](wiki.md).
 
 ### Settings
 
@@ -61,7 +61,7 @@ The `updates.enabled` setting in `config.json` switches off only the periodic ch
 
 Jenny is also set up as an Android launcher (see [Set it as your launcher](../start/launcher-setup.md)), so back never closes the app. One press undoes one thing, from the top:
 
-1. an open dialog (a confirmation, the backup passphrase), an open sheet (the one a long press opens, or the board's: *since you last looked*, the envelope, search, a page preview, *Add a section*), an enlarged image, the chat opened over the page by tapping Jenny, a mini-app opened from the drawer — which first goes back inside itself if it has its own screens — the page-ordering mode, a search typed in the drawer, the Report sheet;
+1. an open dialog (a confirmation, the backup passphrase), an open sheet (the one a long press opens, or the board's: *since you last looked*, search, a page preview, *Add a section*), an enlarged image, the chat opened over the page by tapping Jenny, a mini-app opened from the drawer — which first goes back inside itself if it has its own screens — the page-ordering mode, a search typed in the drawer, the Report sheet;
 2. then the rooms, one per press: the page reader goes back to the drawer it was opened from (or to the board, if you opened the page from search), a drawer goes back to the board, the board goes back to the notebook's chat, a room opened from Settings goes back to Settings;
 3. then, on the Notebooks page with a notebook open, back closes the notebook and returns to the list of notebooks;
 4. then, from any page other than the chat, back returns to the chat, wherever it sits in the row.
@@ -83,7 +83,7 @@ A row of four icons, each with its name under it, pinned to the bottom of the sc
 | ✿ | **Console** | The conversation with Jenny, with everything under it on show: thoughts, tool calls, timings. See [Chat basics](chat.md). |
 | brain | **Brain** | Which brands exist, which model she thinks with (each brand holds its models, and a tap on one switches to it), the generation parameters, what the phone lets her do while the screen is off, and the app version with the token usage. |
 | hand | **Hands** | What she can do and with which permissions — web search, location, SSH, Telegram, your other devices and other Jennys, skills — and the jobs that start by themselves. |
-| database | **Memory** | What she remembers: the three memory files and their caps, Dream that fills them, the gardener that fills the notebooks, the workspace files, the local snapshot history. |
+| database | **Memory** | The local snapshot history and the workspace files. |
 
 The first-run wizard is not part of the workshop: it is a page of its own that both the home and the workshop send you to while no provider is configured, and it has no dock to wander off through. See [First run](../start/first-run.md).
 

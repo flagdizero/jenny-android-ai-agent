@@ -48,10 +48,6 @@ MAX_BASELINE = 3000
 #: Le voci al massimo nella lista per il modello; il totale si dice a parte.
 MAX_LISTED = 60
 
-#: Le categorie di ``check_notebook`` che non si chiedono di riparare: un
-#: riassunto mancante di una fonte non è lavoro che il piano ha chiesto.
-_NOT_REPAIRED = frozenset({"no_summary"})
-
 _GAP = re.compile(
     r"\bquer(?:y|ies)\s+(?:da\s+fare|to\s+run|to\s+try|still\s+to|ancora)"
     r"|\b(?:resta|restano)\s+da\s+cercare"
@@ -82,14 +78,7 @@ AUDIT_CATEGORIES: dict[str, str] = {
 #: Cosa fare, per categoria: lo legge il modello sotto la lista.
 REPAIR_HINTS: dict[str, str] = {
     "dead_link": "point the link to the page that exists, or remove it",
-    "missing_source": "fix `sources:` to name a file that is in raw/, or remove the entry",
-    "dangling_source": "fix `source:` to a file that exists",
-    "no_sources": "add `sources:` with the raw/ files the page comes from",
-    "no_frontmatter": "add the frontmatter",
-    "no_state": "set a valid `state:`",
-    "over_ceiling": "split the page",
     "thin": "fill the page",
-    "map_over": "shorten the map",
     "card_missing_page": "update the card's pages (board tool)",
     "drawer_missing_source": "update the drawer section's sources (board tool)",
     "reminder_dead_why": "point the reminder's why to the page that exists now (board tool)",
@@ -135,7 +124,6 @@ class Audit:
     cards: int = 0
     open_reminders: int = 0
     not_documented: int = 0
-    no_summary: int = 0
     removed_dirs: int = 0
     notes: list[str] = field(default_factory=list)
 
@@ -217,9 +205,6 @@ def _all_findings(root: Path, expect: Mapping[str, Any] | None) -> tuple[list[Fi
     audit.notes.extend(report.notes)
     found: list[Finding] = []
     for d in report.defects:
-        if d.kind in _NOT_REPAIRED:
-            audit.no_summary += 1
-            continue
         found.append(Finding(d.kind, d.path, d.line, d.detail))
     nd = re.compile(r"non documentat|not documented", re.IGNORECASE)
     for rel, text in _wiki_pages(root):
@@ -328,6 +313,4 @@ def summary_line(audit: Audit) -> str:
         extra.append(f"{audit.preexisting} defect(s) were there before the plan")
     if audit.not_documented:
         extra.append(f"{audit.not_documented} \"not documented\"")
-    if audit.no_summary:
-        extra.append(f"{audit.no_summary} raw source(s) without a summary")
     return head + (" (" + "; ".join(extra) + ")" if extra else "") + "."

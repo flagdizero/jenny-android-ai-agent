@@ -172,10 +172,10 @@ Snapshots are an automatic, content-addressed version history of your workspace.
 | Change + quiet period | The workspace is scanned every 5 minutes; if something changed, a snapshot is taken after 10 minutes without further changes |
 | Daily safety net | If no snapshot has been taken in the last 24 hours, one is taken regardless |
 | App shutdown | Every time the app closes |
-| Before memory consolidation | Right before each Dream run |
-| Before a gardener pass | Right before each [gardener](gardener.md) pass on a notebook (tagged `pre_gardener`, shown as *before the gardener*) |
 | Before export / before restore | Automatically, as described above (`pre-export`, `pre-restore`) |
 | Manual | Tap **Create snapshot now** in the workshop's **Memory → Local history** panel |
+
+Until version 2.0.0 a snapshot was also taken before each run of the timed Dream and of the gardener (older snapshots can still carry the tags *pre-consolidation* and *before the gardener*). Those jobs are gone; what Dream changes when a conversation closes is undone from its message in the chat, like any turn, for 14 days.
 
 If nothing changed since the last snapshot, no new one is created — you get a **"No changes since the last snapshot"** toast instead of a duplicate entry.
 

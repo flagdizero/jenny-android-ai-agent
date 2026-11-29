@@ -26,17 +26,11 @@ _PILLS = "- Alle 9 ricordami le gocce."
 
 
 def _config(tmp_path, **flags):
-    """Un ``Config`` finto con i tre interruttori ai percorsi veri."""
-    on = {"dream": True, "gardener": True, "updates": True, **flags}
+    """Un ``Config`` finto con l'interruttore al percorso vero."""
+    on = {"updates": True, **flags}
     return SimpleNamespace(
         workspace_path=tmp_path,
-        agents=SimpleNamespace(
-            defaults=SimpleNamespace(
-                timezone="Europe/Rome",
-                dream=SimpleNamespace(enabled=on["dream"]),
-                gardener=SimpleNamespace(enabled=on["gardener"]),
-            )
-        ),
+        agents=SimpleNamespace(defaults=SimpleNamespace(timezone="Europe/Rome")),
         updates=SimpleNamespace(enabled=on["updates"]),
     )
 
@@ -90,23 +84,19 @@ def test_a_disabled_job_is_listed_not_hidden(cron, tmp_path):
 
 # ── §5.8: armato e inerte ───────────────────────────────────────────────────
 
-@pytest.mark.parametrize(
-    ("job_id", "flag"),
-    [("dream", "dream"), ("gardener", "gardener"), ("update_check", "updates")],
-)
-def test_a_worker_switched_off_in_config_is_inert_not_healthy(cron, tmp_path, job_id, flag):
+def test_a_worker_switched_off_in_config_is_inert_not_healthy(cron, tmp_path):
     """Il job resta armato nello store e il gestore esce con ``return None``.
 
     Cioe' registra ``ok`` senza fare niente: qui e' l'unico posto in cui la
     differenza puo' diventare visibile.
     """
-    cron.register_system_job(_system(job_id))
-    job = cron.get_job(job_id)
+    cron.register_system_job(_system("update_check"))
+    job = cron.get_job("update_check")
     job.state.last_status = "ok"
     cron.persist_job_state()
 
-    payload = webui_cron_payload(cron, config=_config(tmp_path, **{flag: False}))
-    row = next(j for j in payload["jobs"] if j["id"] == job_id)
+    payload = webui_cron_payload(cron, config=_config(tmp_path, updates=False))
+    row = next(j for j in payload["jobs"] if j["id"] == "update_check")
 
     assert row["enabled"] is True, "nello store e' ancora armato: e' il punto"
     assert row["last_status"] == "ok", "e continua a registrare ok"
@@ -115,11 +105,11 @@ def test_a_worker_switched_off_in_config_is_inert_not_healthy(cron, tmp_path, jo
 
 
 def test_a_worker_switched_on_is_active(cron, tmp_path):
-    cron.register_system_job(_system("gardener"))
+    cron.register_system_job(_system("update_check"))
 
     payload = webui_cron_payload(cron, config=_config(tmp_path))
 
-    assert next(j for j in payload["jobs"] if j["id"] == "gardener")["effective"] == "active"
+    assert next(j for j in payload["jobs"] if j["id"] == "update_check")["effective"] == "active"
     assert payload["counts"]["inert"] == 0
 
 
@@ -129,8 +119,8 @@ def test_an_unresolvable_flag_path_does_not_invent_inert(cron, tmp_path):
     Un pannello che dichiara "inerte" perche' non ha trovato un attributo mente
     con piu' sicurezza di uno che non dice niente.
     """
-    cron.register_system_job(_system("dream"))
-    broken = SimpleNamespace(workspace_path=tmp_path)  # nessun ``agents``
+    cron.register_system_job(_system("update_check"))
+    broken = SimpleNamespace(workspace_path=tmp_path)  # nessun ``updates``
 
     row = webui_cron_payload(cron, config=broken)["jobs"][0]
 
@@ -140,13 +130,13 @@ def test_an_unresolvable_flag_path_does_not_invent_inert(cron, tmp_path):
 # ── identita', vocabolario, fusi ────────────────────────────────────────────
 
 def test_a_system_job_presents_itself_and_cannot_be_removed(cron, tmp_path):
-    cron.register_system_job(_system("gardener"))
+    cron.register_system_job(_system("update_check"))
 
     row = webui_cron_payload(cron, config=_config(tmp_path))["jobs"][0]
 
     assert row["kind"] == "system"
     assert row["protected"] is True
-    assert row["purpose"] and "Gardener" in row["purpose"]
+    assert row["purpose"] and "Update check" in row["purpose"]
     assert row["message"] is None and row["message_preview"] is None
 
 

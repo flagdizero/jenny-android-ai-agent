@@ -22,7 +22,7 @@ class ToolRegistry:
     def __init__(self):
         self._tools: dict[str, Tool] = {}
         self._cached_definitions: list[dict[str, Any]] | None = None
-        # Facoltativo: alcuni builder (es. ``MemoryStore.build_dream_tools``)
+        # Facoltativo: alcuni builder (es. ``dream.build_tools``)
         # creano un ``FileStates`` per-run e lo condividono tra i tool del
         # registry; esporlo qui permette al chiamante di ispezionare l'attività
         # di scrittura del run senza cambiare la firma del builder.
@@ -60,6 +60,19 @@ class ToolRegistry:
     def get(self, name: str) -> Tool | None:
         """Get a tool by name."""
         return self._tools.get(name)
+
+    def _by_alias(self, name: str) -> Tool | None:
+        """Lo strumento che si lasciava chiamare *name* (``Tool.aliases``), se c'è.
+
+        Solo per **eseguire** una chiamata col nome vecchio: la lista che il
+        modello riceve e i suggerimenti non li conoscono. Uno strumento
+        registrato con quel nome vince sempre, quindi qui si arriva solo quando
+        non c'è.
+        """
+        for tool in self._tools.values():
+            if name in getattr(tool, "aliases", ()):
+                return tool
+        return None
 
     @staticmethod
     def _lookup_key(name: str) -> str:
@@ -125,7 +138,7 @@ class ToolRegistry:
         fallisce: il tentativo conta comunque come "qualcosa e girato in mezzo").
         """
         self.exec_seq += 1
-        tool = self._tools.get(name)
+        tool = self._tools.get(name) or self._by_alias(str(name))
         if not tool:
             suggestion = self._suggest_name(str(name))
             hint = f" Did you mean '{suggestion}'? Tool names must match exactly." if suggestion else ""

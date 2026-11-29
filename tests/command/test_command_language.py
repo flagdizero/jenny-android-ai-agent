@@ -11,12 +11,8 @@ import time
 
 import pytest
 
-from jenny.agent.gardener import GardenerOutcome
-from jenny.command.builtin import (
-    _format_dream_no_input_message,
-    _format_gardener_outcome,
-    build_help_text,
-)
+from jenny.agent.dream import Outcome, describe
+from jenny.command.builtin import build_help_text
 from jenny.command.scope import refusal_for_line
 from jenny.command.specs import BUILTIN_COMMAND_SPECS
 from jenny.runtime import user_text
@@ -49,10 +45,10 @@ def test_help_speaks_italian(italian) -> None:
 
 
 def test_a_scope_refusal_speaks_italian(italian) -> None:
-    text = refusal_for_line("/dream", "project:viaggio")
+    text = refusal_for_line("/tidy", "unified:default")
     assert text is not None
     assert "quaderno" in text
-    assert say("cmd.scope_note.dream", "it") in text
+    assert "notebook" not in text
 
 
 def test_status_speaks_italian(italian) -> None:
@@ -66,40 +62,21 @@ def test_status_speaks_italian(italian) -> None:
     assert "Session:" not in text
 
 
-def test_dream_without_input_speaks_italian(italian) -> None:
-    assert _format_dream_no_input_message().startswith("Dream non ha ancora")
-
-
-_GARDENER_OUTCOMES = [
-    GardenerOutcome(status=status, elapsed=1.0, lines=3, writes=2, detail="x")
-    for status in (
-        "skipped_no_delta", "written", "nothing_to_promote", "partial_write",
-        "commit_failed", "aborted_user_active", "already_running", "no_write",
-        "incomplete", "failed",
-    )
-] + [
-    GardenerOutcome(status="written", map_pass=True, map_before=9000, map_after=3000),
-    GardenerOutcome(status="written", map_pass=True, map_before=9000, map_after=8000),
-    GardenerOutcome(status="no_write", map_pass=True, map_before=9000, map_after=9000),
-    GardenerOutcome(status="written", lines=3, writes=2, board="done"),
-    GardenerOutcome(status="skipped_no_delta", board="incomplete"),
-    GardenerOutcome(status="written", lines=3, writes=2, board="failed"),
+_DREAM_OUTCOMES = [
+    Outcome("nothing"),
+    Outcome("done"),
+    Outcome("done", pages=("Ginkgo",), notes=1),
+    Outcome("done", pages=("Ginkgo", "Fico"), notes=3, lost={"Ginkgo": ("12 litri",)}),
+    Outcome("held", "a plan holds this notebook"),
+    Outcome("yielded", pages=("Ginkgo",)),
+    Outcome("failed", "provider down"),
 ]
 
 
-@pytest.mark.parametrize("outcome", _GARDENER_OUTCOMES)
-def test_every_gardener_outcome_speaks_italian(italian, outcome) -> None:
-    text = _format_gardener_outcome("serra", outcome)
-    assert any(word in text for word in ("giardiniere", "diario", "Niente")), text
-    for english in ("journal", "The gardener", "board", "pass "):
+@pytest.mark.parametrize("outcome", _DREAM_OUTCOMES)
+def test_every_dream_outcome_speaks_italian(italian, outcome) -> None:
+    text = describe(outcome)
+    assert any(word in text for word in ("ordine", "quieto", "pagin", "not")), text
+    for english in ("pages", "page updated", "kept", "order", "Nothing", "Not now", "stopped",
+                    "could not"):
         assert english not in text, (outcome, text)
-
-
-@pytest.mark.parametrize(
-    "absence", ["research", "no_pages", "proposed", "declined", "later", "next_pass"],
-)
-def test_every_missing_board_reason_speaks_italian(italian, absence) -> None:
-    outcome = GardenerOutcome(status="skipped_no_delta")
-    text = _format_gardener_outcome("serra", outcome, absence=absence)
-    assert "bacheca" in text
-    assert "board" not in text

@@ -120,7 +120,8 @@ async def test_an_idle_compaction_keeps_the_state_for_the_prompt(consolidator):
     await consolidator.compact_idle_session(UNIFIED_SESSION_KEY, max_suffix=8)
 
     meta = consolidator.sessions.get_or_create(UNIFIED_SESSION_KEY).metadata["_last_summary"]
-    assert meta["text"] == FACTS
+    # Datato, come ogni pezzo: i riassunti si accumulano in ogni posto.
+    assert meta["text"].endswith("]\n" + FACTS)
     assert meta["working_state"] == STATE
     assert meta["working_state_at"]
 

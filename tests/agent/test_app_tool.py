@@ -199,7 +199,7 @@ async def test_a_credential_in_the_code_is_refused(personal: Path) -> None:
     assert "credential" in out
 
 
-async def test_from_a_notebook_jenny_places_but_does_not_delete(notebook_chat) -> None:
+async def test_from_a_notebook_jenny_places_and_can_delete(notebook_chat) -> None:
     ws, root = notebook_chat
     tool = AppTool()
     await tool.execute(action="draft", slug="waterbot", files={
@@ -217,8 +217,10 @@ async def test_from_a_notebook_jenny_places_but_does_not_delete(notebook_chat) -
     assert card["pos"]["by"] == "user" and card["appBy"] == "jenny-on-request"
     acerello = next(c for c in board["cards"] if c["title"] == "Acerello")
     assert [{c["a"], c["b"]} for c in board["connections"]] == [{card["id"], acerello["id"]}]
+    # Dal 26/11/2026 il cestino si raggiunge anche da un quaderno, come dalla
+    # chat principale: stesse capacità ovunque. L'app si rimette dal cestino.
     out = await tool.execute(action="trash", slug="waterbot")
-    assert "Not from a notebook" in out
+    assert "Not from a notebook" not in out
 
 
 async def test_only_user_conversations_write_apps(ws: Path) -> None:

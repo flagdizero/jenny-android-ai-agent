@@ -10,7 +10,6 @@ questo albero:
       raw/journal/         la cattura della conversazione, una pagina al giorno
       raw/research/        l'ingest: quel che arriva da fuori, verbatim
       log/                 una riga per operazione
-      audit/               il canale di correzione umana
 
 **Pagine piatte sotto ``wiki/``, e nessuna tassonomia obbligatoria.** Non
 esistono ``concepts/``, ``entities/``, ``summaries/``: erano la tassonomia del
@@ -21,17 +20,13 @@ quando un gruppo di pagine se le guadagna. I ``[[link]]`` restano nudi:
 ``utils/wiki_paths.py::resolve_wikilink`` risolve per stem in tutto ``wiki/``, quindi
 spostare una pagina in una sottocartella non rompe niente.
 
-**Non e' lo scaffolder della skill, e non lo sostituisce.**
-``skills/llm-wiki/scripts/scaffold.py`` costruisce l'altro formato — la
-biblioteca di ricerca, con ``raw/papers`` e le cinque operazioni — vive nel
-checkout che l'utente puo' modificare, e resta la strada per creare una wiki di
-ricerca (si chiede a Jenny). Questo vive nel package, ha i suoi test nel repo, ed
-e' quel che il picker della UI usa. Due formati nel mondo, confine netto, nessun
-file conteso: la differenza fra i due la dice la **struttura su disco**, e nessun
-consumatore ha bisogno di un'etichetta per leggerla.
+**Dal 27/11/2026 e' l'unico scaffolder.** La skill ``llm-wiki`` ne aveva uno
+suo (``scaffold.py``) per l'altro formato — la biblioteca di ricerca, con
+``raw/papers`` — ed e' stato tolto: un quaderno nasce da qui, e una biblioteca
+di ricerca la riconosce la **struttura su disco** (``wiki_paths.is_research_wiki``),
+non chi l'ha creata.
 
-**La riga dell'utente entra alla nascita, quotata.** Lo scaffolder della skill
-scrive un segnaposto che il chiamante sostituisce dopo; qui il seme e' un
+**La riga dell'utente entra alla nascita, quotata.** Il seme e' un
 argomento, quindi non esiste la finestra in cui il file contiene un placeholder
 al posto di un dato. Quotato perche' finisce *dentro* la frontmatter: un due
 punti nel testo libero rende il blocco YAML non parsabile, e allora si perde
@@ -63,29 +58,21 @@ from jenny.utils.wiki_paths import (
 # scaffold morisse a metà, meglio che il pezzo già scritto sia visibile al
 # picker che invisibile.
 #
-# **Questa è la definizione unica della forma di un progetto**, e ha una copia
-# fuori dal pacchetto: ``jenny/skills/llm-wiki/scripts/scaffold.py`` la ripete
-# come ``_COMMON_DIRS`` perche' quello e' un checkout modificabile dall'utente e
-# non puo' importare ``jenny`` (stessa ragione della regola di slug copiata in
-# ``lint_wiki.py``). A tenerle allineate non c'e' la buona volontà: c'e'
-# ``tests/skills/llm_wiki/test_scaffold_topup.py::
-# test_the_two_scaffolders_cannot_diverge``, che importa questa tupla e la
-# confronta — la prossima divergenza è un test rosso, non un difetto silenzioso
-# scoperto sul telefono (era: i due scaffolder disaccordavano sul diario, cioè
-# sull'unica cartella che il ramo chiama universale).
+# **Questa è la definizione unica della forma di un progetto.** Fino al
+# 27/11/2026 ne esisteva una copia nello script ``scaffold.py`` della skill, e un
+# test le teneva uguali: lo script non c'è più, e un quaderno nasce solo da qui.
 PROJECT_DIRS: tuple[str, ...] = (
     "wiki",
     JOURNAL_DIRNAME,
     "raw/research",
     "log",
-    "audit",
-    "audit/resolved",
 )
 
-# ``.gitkeep`` solo dove serve davvero: ``audit/`` e' l'unica coppia di cartelle
-# che nasce vuota e resta vuota a lungo. ``wiki/`` ha l'indice, ``log/`` la voce
-# di oggi, e ``raw/`` si riempie appena si lavora.
-_GITKEEP_DIRS: tuple[str, ...] = ("audit", "audit/resolved")
+# Fino al 29/11/2026 nasceva anche ``audit/`` (con ``audit/resolved``), per le
+# segnalazioni scritte su file. Nessuno le rilegge piu' — «Segnala» e' un
+# messaggio a Jenny nella chat del quaderno — e un quaderno nuovo non la crea.
+# Chi ce l'ha la tiene: e' riconosciuta come «non pagine» da chi legge un
+# quaderno (``agent/tools/notebook.py::_NOT_PAGES``).
 
 
 def _write_if_absent(root: Path, rel: str, content: str) -> bool:
@@ -234,10 +221,6 @@ def scaffold_project(
         if not d.is_dir():
             d.mkdir(parents=True, exist_ok=True)
             created.append(f"{rel}/")
-
-    for rel in _GITKEEP_DIRS:
-        if _write_if_absent(root, f"{rel}/.gitkeep", ""):
-            created.append(f"{rel}/.gitkeep")
 
     if _write_if_absent(root, WIKI_SCHEMA_FILENAME, _agents_md(
         title, seed, adopt_id or new_wiki_id(), quoted_seed

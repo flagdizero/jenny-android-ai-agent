@@ -1,19 +1,23 @@
-"""Il tool ``board``: l'editore dei quaderni cambia la bacheca come l'ha chiesto l'utente.
+"""Il tool ``board``: la bacheca di un quaderno cambiata come l'ha chiesto l'utente.
 
-Esiste solo per il subagent ``notebook-editor`` (scope ``notebook``): né la
-chat né ``operator`` lo ereditano. Dal 09/10/2026 un quaderno si cambia tutto
-su richiesta — pagine, mappa e bacheca — e lo cambia l'editore che Jenny lancia
-dalla chat del quaderno. Il giardiniere resta l'altra metà, e non si toccano:
-lui lavora di sua iniziativa, propone e basta (``jenny/agent/board_tools.py``).
+Ce l'hanno Jenny (scope ``core`` e ``orchestrator``) e l'editore dei quaderni
+(scope ``notebook``). Fino al 26/11/2026 era solo dell'editore: per spostare una
+scheda serviva un aiutante. Gli altri aiutanti non lo ereditano. Dal 09/10/2026
+un quaderno si cambia tutto su richiesta — pagine, mappa e bacheca. Fino
+al 27/11/2026 c'era un'altra metà, la passata del giardiniere, che lavorava di
+sua iniziativa e proponeva: non c'è più, e Dream della bacheca ha solo
+``show`` e ``write_drawer`` (``jenny/agent/dream.py``).
 
 Ogni scrittura passa da :mod:`jenny.board.edit`, la stessa strada
-dell'interfaccia, e vale come dell'utente: il giardiniere non può disfarla
+dell'interfaccia, e vale come dell'utente
 (:func:`jenny.board.model.ownership_violations`). Il cassetto di una scheda le
-cui pagine cambiano lo riscrive l'editore stesso, con le regole della passata
-(:mod:`jenny.board.drawers`).
+cui pagine cambiano lo riscrive chi le ha cambiate, con le regole di
+:mod:`jenny.board.drawers`.
 
-Lavora per la conversazione del quaderno da cui è partito l'editore, mai per un
-cron o per il giardiniere, e mai in un turno di sola lettura.
+Lavora sul quaderno del turno (``security.workspace_access.current_place``), o
+su uno nominato dall'utente (``notebook=``). Un promemoria che scatta la legge e
+non la cambia — una scrittura qui vale come dell'utente, e lì l'utente non c'è —
+e così un turno di sola lettura.
 """
 
 from __future__ import annotations
@@ -23,7 +27,8 @@ from pathlib import Path
 from typing import Any
 
 from jenny.agent.tools.base import Tool, tool_parameters
-from jenny.agent.tools.context import current_request_session_key
+from jenny.agent.tools.context import current_request_context
+from jenny.agent.tools.place_files import place_for
 from jenny.agent.tools.schema import (
     ArraySchema,
     BooleanSchema,
@@ -40,23 +45,20 @@ from jenny.board.cron_link import (
 )
 from jenny.board.drawers import DrawerError, as_list, page_text, pages_fingerprint, write_drawer
 from jenny.board.store import read_board, read_card_summary
-from jenny.security.workspace_access import (
-    READONLY_TOOL_REFUSAL,
-    current_notebook_root,
-    current_turn_is_readonly,
-)
+from jenny.cron.session_turns import is_cron_turn
+from jenny.security.workspace_access import READONLY_TOOL_REFUSAL, current_turn_is_readonly
 
 _WRITES = (
     "add_card", "rename_card", "move_card", "remove_card", "restore_card", "move_pages",
     "remove_pages", "connect", "disconnect", "add_note", "add_reminder", "attach_reminder",
     "update_reminder", "close_reminder", "drop_reminder", "remove_section",
-    "set_skeleton", "answer_proposal", "write_drawer",
+    "set_skeleton", "write_drawer",
 )
 _ACTIONS = ("show", *_WRITES)
 # Quelle che toccano lo scheduler — fermano, riprendono o tolgono un cron, o
 # scrivono un promemoria, che è un job — vogliono il loop (v.
 # :mod:`jenny.board.edit`), quindi non passano da ``asyncio.to_thread``.
-_ON_THE_LOOP = ("remove_card", "restore_card", "remove_section", "answer_proposal",
+_ON_THE_LOOP = ("remove_card", "restore_card", "remove_section",
                 "add_reminder", "attach_reminder", "update_reminder", "close_reminder",
                 "drop_reminder")
 
@@ -73,69 +75,64 @@ _SECTION = ObjectSchema(
 @tool_parameters(tool_parameters_schema(
     action=StringSchema(
         "show: the board as the user sees it — read it first. "
-        "add_card (title, pages?, glyph?, near?): a new card; pages already on another card "
-        "move to it. rename_card (card, title). move_card (card, near): put it next to another "
-        "card. remove_card (card): into the trash, restorable; for a drawer with no card, "
-        "deletes it. restore_card (card). "
-        "move_pages (pages, card): onto that card, from another card or from off the board. "
-        "remove_pages (pages, card?): off that card, or off every card when card is empty; "
-        "also for pages that no longer exist. The files stay in the wiki (to delete them, "
-        "`notebook action=remove_pages`). "
-        "connect (card, other, label?) / disconnect (card, other): a thread. "
-        "add_note (card, text). add_reminder (card?, text, date, precision?, why?): tie it to "
-        "the card it is about, or leave card empty for the whole notebook — you decide; it "
-        "rings once, on its date, in this notebook's chat, and then it is gone. "
-        "attach_reminder (card?, id): put an existing reminder on that card (empty: the "
-        "whole notebook); a reminder sits on one card only, so this moves it (and gives it a "
-        "new id). update_reminder (id, text?, date?, precision?, why?, clear_why?): correct a "
-        "reminder; why is the wiki page that explains it, clear_why=true removes it. "
-        "close_reminder (id): done, noted in the journal. drop_reminder (id): remove it. "
+        "Cards: add_card (title, pages?, glyph?, near?); rename_card (card, title); "
+        "move_card (card, near); remove_card (card) to the trash, restore_card (card) back. "
+        "Pages: move_pages (pages, card) onto a card; remove_pages (pages, card?) off that "
+        "card, or off every card — the files stay in the wiki. "
+        "Threads: connect (card, other, label?), disconnect (card, other). "
+        "add_note (card, text). "
+        "Reminders: add_reminder (card?, text, date, precision?, why?) rings once, on its "
+        "date, in the notebook's chat — tie it to the card it is about, or leave card empty "
+        "for the whole notebook; attach_reminder (card?, id) moves one to another card (it "
+        "gets a new id); update_reminder (id, text?, date?, precision?, why?, clear_why?); "
+        "close_reminder (id): done, noted in the journal; drop_reminder (id). "
         "remove_section (card, id). "
         "set_skeleton (skeleton): the drawer sections, only while the board has no cards. "
-        "answer_proposal (id, answer): yes / no / later to a proposal in the envelope. "
         "write_drawer (card, brief, sections): rewrite a drawer from its pages.",
         enum=list(_ACTIONS),
     ),
-    card=StringSchema("A card's id or title. For move_pages, the card the pages go to."),
+    card=StringSchema("A card's id or title."),
     other=StringSchema("connect / disconnect: the other card."),
     near=StringSchema("add_card / move_card: the card to put it next to."),
-    title=StringSchema("add_card / rename_card: the card's name, in the user's words."),
-    glyph=StringSchema("add_card: an icon name, e.g. leaf, tree, trees, flower, book, coin."),
-    pages=ArraySchema(StringSchema("A page path relative to wiki/, as `show` lists it."),
-                      description="add_card / move_pages / remove_pages: the pages."),
+    title=StringSchema("The card's name, in the user's words."),
+    glyph=StringSchema("add_card: an icon name, e.g. leaf, tree, flower, book, coin."),
+    pages=ArraySchema(StringSchema("A page path relative to wiki/, as `show` lists it.")),
     label=StringSchema("connect: why the two belong together, in a few words."),
-    text=StringSchema("add_note / add_reminder / update_reminder: the text, in the user's "
-                      "language."),
-    date=StringSchema("add_reminder / update_reminder: YYYY-MM-DD. For 'in March', the first "
-                      "of the month."),
-    precision=StringSchema("add_reminder / update_reminder: `day`, or `month` for 'in March'.",
-                           enum=["day", "month"]),
-    why=StringSchema("add_reminder / update_reminder: the page that explains the reminder, "
-                     "relative to wiki/ (it must exist). Omitted or empty: unchanged."),
+    text=StringSchema("A note's or a reminder's text, in the user's language."),
+    date=StringSchema("A reminder's day, YYYY-MM-DD. For 'in March', the first of the month."),
+    precision=StringSchema("`day`, or `month` for 'in March'.", enum=["day", "month"]),
+    why=StringSchema("The page that explains the reminder, relative to wiki/ (it must exist)."),
     clear_why=BooleanSchema(description="update_reminder: true removes the reminder's page."),
-    id=StringSchema("attach_reminder / close_reminder / drop_reminder / update_reminder: the "
-                    "reminder id. "
-                    "remove_section: the section id. answer_proposal: the proposal id."),
-    answer=StringSchema("answer_proposal.", enum=list(edit.ANSWERS)),
-    skeleton=ArraySchema(StringSchema("A section title."),
-                         description="set_skeleton: the drawer sections, in order."),
+    id=StringSchema("attach_reminder / update_reminder / close_reminder / drop_reminder: the "
+                    "reminder id. remove_section: the section id."),
+    skeleton=ArraySchema(StringSchema("A section title.")),
     brief=StringSchema("write_drawer: one or two sentences — the state of this subject now."),
     sections=ArraySchema(_SECTION, description="write_drawer: the skeleton sections that "
                                                "have material in the card's pages."),
+    notebook=StringSchema("Another notebook's board, by name — to change it, only when the "
+                          "user named it. Empty: the notebook you are in."),
     required=["action"],
 ))
 class BoardTool(Tool):
     """La bacheca di un quaderno, cambiata come l'ha chiesto l'utente."""
 
-    _scopes = {"notebook"}
+    # ``notebook`` per l'editore dei quaderni, che lo carica accanto a
+    # ``subagent``: per questo qui ``subagent`` non c'è (due classi con lo stesso
+    # nome in un registro sono un errore all'avvio).
+    _scopes = {"notebook", "core", "orchestrator"}
 
     def __init__(self, origin_session_key: str | None = None, cron: Any = None,
-                 timezone: str | None = None) -> None:
-        # La conversazione per cui si lavora: dentro il giro dell'editore la
-        # sessione di richiesta e' la sua, non quella del quaderno.
+                 timezone: str | None = None, workspace: str | Path | None = None,
+                 actions: tuple[str, ...] | None = None) -> None:
+        # Tenuto per chi lo passava: il quaderno ora viene dal posto del turno,
+        # che un aiutante eredita da chi lo lancia.
         self._origin = origin_session_key
         self._cron = cron
         self._timezone = timezone
+        self._workspace = Path(workspace) if workspace else None
+        # Le azioni che questa istanza concede; ``None`` = tutte. Chi monta una
+        # cassetta stretta (un passaggio interno) ne passa poche.
+        self._actions = actions
 
     @classmethod
     def enabled(cls, ctx: Any) -> bool:
@@ -145,7 +142,8 @@ class BoardTool(Tool):
     def create(cls, ctx: Any) -> Tool:
         return cls(origin_session_key=getattr(ctx, "origin_session_key", None),
                    cron=getattr(ctx, "cron_service", None),
-                   timezone=getattr(ctx, "timezone", None))
+                   timezone=getattr(ctx, "timezone", None),
+                   workspace=getattr(ctx, "workspace", None))
 
     @property
     def name(self) -> str:
@@ -154,29 +152,32 @@ class BoardTool(Tool):
     @property
     def description(self) -> str:
         return (
-            "Change this notebook's board exactly as the user asked: cards, which pages each "
-            "holds, threads, notes, reminders, drawers, the envelope. Every write counts as the "
+            "A notebook's board, changed exactly as the user asked: cards, which pages each "
+            "holds, threads, notes, reminders, drawers. Every write counts as the "
             "user's own. Start with action=show. When a card's pages change, the reply lists "
             "the drawers to rewrite: rewrite each with action=write_drawer, from its pages."
         )
 
-    def _root(self) -> Path | None:
-        from jenny.session.keys import is_project_session_key
-
-        key = self._origin or current_request_session_key() or ""
-        return current_notebook_root() if is_project_session_key(key) else None
-
-    async def execute(self, action: str = "", **kw: Any) -> str:
-        root = self._root()
-        if root is None:
-            return ("Not from here: a board is changed only for a notebook's chat. "
-                    "Nothing was written.")
-        if action not in _ACTIONS:
-            return f"Unknown action: use {', '.join(_ACTIONS)}."
+    async def execute(self, action: str = "", notebook: str = "", **kw: Any) -> str:
+        allowed = _ACTIONS if self._actions is None else self._actions
+        if action not in allowed:
+            return f"Unknown action: use {', '.join(allowed)}."
+        place, refusal = place_for(notebook, workspace=self._workspace, writes=action != "show")
+        if refusal:
+            return refusal
+        if place is None or not place.is_notebook:
+            return ("Not from here: the main chat has no board. Name the notebook whose "
+                    "board you mean in `notebook`. Nothing was done.")
+        root = place.root
         if action == "show":
             return await asyncio.to_thread(show, root)
         if current_turn_is_readonly():
             return READONLY_TOOL_REFUSAL
+        request = current_request_context()
+        if request is not None and is_cron_turn(request.metadata):
+            return ("Not now: a reminder that fires reads the board and does not change it — "
+                    "a change here counts as the user's own, and the user is not in this "
+                    "turn. Say what you would change, and they can ask for it.")
         try:
             if action in _ON_THE_LOOP:
                 out = await self._write_on_the_loop(root, action, kw)
@@ -250,15 +251,9 @@ class BoardTool(Tool):
                         f"now. It has no drawer until it gets pages (move_pages).{resumed}")
             redraw = await asyncio.to_thread(_redraw_if_stale, root, back["card"])
             return f"«{title}» is back on the board.{resumed}{redraw}"
-        if action == "remove_section":
-            if not await edit.remove_section(root, card, str(kw.get("id") or ""),
-                                             cron=self._cron):
-                return "No such section on that card: nothing changed."
-            return "Section removed."
-        done = await edit.respond_suggestion(root, str(kw.get("id") or ""),
-                                             str(kw.get("answer") or ""), cron=self._cron,
-                                             workspace=_workspace())
-        return f"Answered {kw.get('answer')} to «{done.get('subject') or done['kind']}»."
+        if not await edit.remove_section(root, card, str(kw.get("id") or ""), cron=self._cron):
+            return "No such section on that card: nothing changed."
+        return "Section removed."
 
     async def _reminder(self, root: Path, action: str, card: str, kw: dict[str, Any]) -> str:
         """I promemoria: job dello scheduler, scritti sul loop."""
@@ -463,10 +458,6 @@ def show(root: Path) -> str:
     if board["removedCards"]:
         lines += ["", "In the trash (restore_card):"]
         lines += [f"- `{r['card']['id']}` «{r['card']['title']}»" for r in board["removedCards"]]
-    if board["suggestions"]:
-        lines += ["", "In the envelope (answer_proposal):"]
-        lines += [f"- `{s['id']}` {s['kind']} «{s.get('subject') or ''}»: {s['text']}"
-                  for s in board["suggestions"]]
     return "\n".join(lines)
 
 

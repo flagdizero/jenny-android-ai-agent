@@ -23,11 +23,11 @@ Start here if you just want to install and use the app.
 | [Tour of the WebUI](using/webui-tour.md) | The home's swipeable pages (Apps, Jenny, Notebooks, Settings), the workshop's four-tab dock (Console, Brain, Hands, Memory), Android back-button behavior, and the session info popover. |
 | [Chat basics](using/chat.md) | Sending messages, streaming replies, tool call pills, the reasoning block, the changed-files pill, and inline file previews. |
 | [Files and attachments](using/attachments.md) | Sending images, files, and camera captures from chat; the exact size limits and what the model actually gets to see. |
-| [Memory and Dream](using/memory.md) | How session history, idle compaction, and the two-phase Dream consolidation build Jenny's long-term memory — and how the list of your wikis reaches every prompt. |
+| [Memory and Dream](using/memory.md) | How Jenny remembers: notes written in the turn, Dream that writes them into pages when a conversation goes quiet, what she keeps in hand about you — and how the list of your wikis reaches every prompt. |
 | [Notebooks](using/projects.md) | Notebook conversations: a chat bound to one folder that remembers by writing pages, and passes only facts about you on to Jenny's personal memory — the scope chip, the Writes/Read-only switch, capture, and what Jenny sees on every turn. |
-| [Notebook board](using/board.md) | The board a notebook opens on: a card per subject, drawers written from the wiki, corrections, your own sections, Jenny's proposals in the envelope, and reminders — scheduler jobs that ring in the notebook's chat. |
+| [Notebook board](using/board.md) | The board a notebook opens on: a card per subject, drawers written from the wiki, corrections, your own sections, and reminders — scheduler jobs that ring in the notebook's chat. |
 | [Plans](using/plans.md) | A big job in a notebook, or in the personal chat, as a list of steps: planning read-only, approving, the steps the app runs one at a time, pausing, stopping, and going back to before the plan. |
-| [The gardener](using/gardener.md) | The background pass that turns a notebook's journal lines into pages, keeps its map true and its board current: when it runs, what it refuses to touch, and how to turn it off. |
+| [The gardener](using/gardener.md) | Gone since 2.0.0, with the timed Dream and the board's envelope: what replaced each of them, and what happens when you update. |
 | [Scheduling and proactivity](using/scheduling.md) | One-time and recurring jobs (reminders and monitors, conditions on an app's value) and subagents — and what silently breaks when the app is killed. |
 | [Helpers: stop, undo, continue](using/helpers.md) | Jenny's mini-mes in the chat: stopping one, putting back the files it changed, and letting it continue after a restart or a provider failure. |
 | [Mini-apps (Jenny Apps)](using/mini-apps.md) | Chat-authored mini web apps backed by native tools, how they differ from skills, and their sandboxing limits. |
@@ -67,7 +67,7 @@ For readers who want to understand how Jenny works internally or contribute code
 |---|---|
 | [Architecture](internals/architecture.md) | The system's components and how a message flows from the WebUI through the agent loop to the LLM and back. |
 | [Core concepts](internals/concepts.md) | Core vocabulary: sessions, turns, tools, channels, and the workspace. |
-| [The agent turn](internals/agent-turn.md) | What happens inside one agent turn, and the three memory layers (transcript, model context, Dream) users conflate. |
+| [The agent turn](internals/agent-turn.md) | What happens inside one agent turn, and the three memory layers (transcript, model context, long-term memory) users conflate. |
 | [Security model](internals/security-model.md) | The four security boundaries, from the Android app sandbox down to the `python_exec` guardrails. |
 | [Privacy](internals/privacy.md) | What data leaves the device, who it goes to, and what stays local. |
 | [WebSocket protocol](reference/websocket.md) | The WebSocket wire protocol used between the WebUI and the gateway, for anyone building their own client. |

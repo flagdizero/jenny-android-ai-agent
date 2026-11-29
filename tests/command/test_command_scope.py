@@ -19,7 +19,7 @@ from jenny.bus.events import InboundMessage
 from jenny.command.builtin import build_help_text, register_builtin_commands
 from jenny.command.router import CommandContext, CommandRouter
 from jenny.command.scope import available, refusal, spec_for_line, visible_specs
-from jenny.command.specs import BUILTIN_COMMAND_SPECS
+from jenny.command.specs import BUILTIN_COMMAND_SPECS, BuiltinCommandSpec
 from jenny.session.keys import UNIFIED_SESSION_KEY
 
 _PROJECT = "project:palestra"
@@ -43,28 +43,56 @@ def _spec(command: str):
     return spec
 
 
+def _probe(scope: str, *, scope_note: str = "") -> BuiltinCommandSpec:
+    """Un comando di prova con lo scope voluto.
+
+    Nella tabella vera nessun comando e' ``personal``, e i due ``project`` non
+    passano dal router: la regola e il cancello restano, e si provano con questo.
+    """
+    return BuiltinCommandSpec(
+        "/probe", "Probe", "A probe.", "square", scope=scope, scope_note=scope_note)
+
+
+@pytest.fixture()
+def gated(router, monkeypatch):
+    """Monta ``/probe`` con lo scope voluto: nella tabella e nel router. L'handler
+    non deve partire mai."""
+    from jenny.command import scope as scope_module
+
+    def mount(scope: str) -> None:
+        async def _never(_ctx):
+            raise AssertionError("il cancello doveva fermarlo")
+
+        monkeypatch.setattr(
+            scope_module, "BUILTIN_COMMAND_SPECS", (*BUILTIN_COMMAND_SPECS, _probe(scope)))
+        router.exact("/probe", _never)
+        router.prefix("/probe ", _never)
+
+    return mount
+
+
 # ── La regola ───────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("command", ["/new", "/stop", "/status", "/history", "/help"])
+@pytest.mark.parametrize(
+    "command", ["/new", "/stop", "/status", "/history", "/help", "/model", "/skill", "/dream"])
 def test_a_command_about_this_conversation_works_in_both(command: str) -> None:
     assert available(_spec(command), UNIFIED_SESSION_KEY)
     assert available(_spec(command), _PROJECT)
 
 
-@pytest.mark.parametrize("command", ["/dream", "/model", "/skill"])
-def test_a_command_about_the_person_or_the_install_stops_at_a_project(command: str) -> None:
-    """*Chi sei viaggia, dove altro lavori no*: la riga di confine dei prompt.
-
-    ``/dream`` consolida ``MEMORY.md``, che una sessione di progetto per
-    costruzione non alimenta; ``/model`` e
-    ``/skill`` sono stato dell'installazione.
+def test_a_command_about_the_person_or_the_install_stops_at_a_project() -> None:
+    """Lo scope ``personal`` resta nella regola, ma nessun comando della tabella
+    lo porta: ``/model`` e ``/skill`` — stato dell'installazione — dal 26/11/2026
+    si danno da ogni posto, e ``/dream`` mette in ordine il posto della
+    conversazione in cui lo si manda. Stesse capacità ovunque.
     """
-    assert available(_spec(command), UNIFIED_SESSION_KEY)
-    assert not available(_spec(command), _PROJECT)
+    assert available(_probe("personal"), UNIFIED_SESSION_KEY)
+    assert not available(_probe("personal"), _PROJECT)
+    assert not [spec.command for spec in BUILTIN_COMMAND_SPECS if spec.scope == "personal"]
 
 
-@pytest.mark.parametrize("command", ["/gardener", "/tidy", "/init"])
+@pytest.mark.parametrize("command", ["/tidy", "/init"])
 def test_a_command_about_this_project_needs_one(command: str) -> None:
     assert available(_spec(command), _PROJECT)
     assert not available(_spec(command), UNIFIED_SESSION_KEY)
@@ -81,18 +109,16 @@ def test_an_internal_key_is_not_refused_anything() -> None:
         assert available(spec, "cron:job-42") or spec.scope == "project"
 
 
-def test_the_two_scopes_are_not_one_inside_the_other() -> None:
-    """Entrare in un progetto **toglie** voci, non solo ne aggiunge.
-
-    Era il difetto: la superficie di progetto era un sovrainsieme di quella
-    personale — dentro `wikis/foo` venivano offerti anche i comandi della memoria
-    personale, che li' non hanno soggetto.
+def test_a_notebook_adds_its_own_commands_and_hides_none() -> None:
+    """Stesse capacità ovunque: entrare in un quaderno aggiunge i comandi che
+    agiscono su quel quaderno, e non toglie nessuno di quelli della chat
+    principale — ognuno di loro ha un soggetto anche lì.
     """
     personal = {spec.command for spec in visible_specs(UNIFIED_SESSION_KEY)}
     project = {spec.command for spec in visible_specs(_PROJECT)}
 
-    assert personal - project == {"/dream", "/model", "/skill"}
-    assert project - personal == {"/gardener", "/tidy", "/init"}
+    assert personal - project == set()
+    assert project - personal == {"/tidy", "/init"}
 
 
 def test_an_unknown_scope_is_not_reachable_from_the_table() -> None:
@@ -128,39 +154,49 @@ def test_a_project_command_outside_says_how_to_get_in() -> None:
 
 
 def test_a_personal_command_inside_a_project_says_where_to_send_it() -> None:
-    text = refusal(_spec("/dream"))
+    text = refusal(_probe("personal"))
 
     assert "personal chat" in text
     assert "chip" not in text
 
 
-def test_the_refusal_carries_the_note_of_that_command() -> None:
+def test_the_refusal_carries_the_note_of_that_command(monkeypatch) -> None:
     """La riga che dice *cosa* fa il comando: senza, «qui no» resta senza perche'."""
-    assert "personal memory" in refusal(_spec("/dream"))
-    assert "Settings" in refusal(_spec("/gardener"))
+    from jenny.command import scope as scope_module
+
+    monkeypatch.setattr(scope_module, "say", lambda key, **_kwargs: key)
+
+    assert refusal(_probe("personal", scope_note="What it does.")) == (
+        "cmd.refusal.personal\n\ncmd.scope_note.probe")
+    assert refusal(_probe("personal")) == "cmd.refusal.personal"
 
 
 # ── Il cancello nel dispatch ────────────────────────────────────────────────
 
 
-async def test_a_personal_command_in_a_project_is_refused_not_run(router) -> None:
-    out = await router.dispatch(_ctx("/dream", _PROJECT))
+async def test_a_personal_command_in_a_project_is_refused_not_run(router, gated) -> None:
+    gated("personal")
+
+    out = await router.dispatch(_ctx("/probe", _PROJECT))
 
     assert out is not None
     assert "personal chat" in out.content
 
 
-async def test_a_project_command_outside_is_refused_not_run(router) -> None:
-    out = await router.dispatch(_ctx("/gardener", UNIFIED_SESSION_KEY))
+async def test_a_project_command_outside_is_refused_not_run(router, gated) -> None:
+    gated("project")
+
+    out = await router.dispatch(_ctx("/probe", UNIFIED_SESSION_KEY))
 
     assert out is not None
     assert "not a notebook" in out.content
 
 
-async def test_the_prefix_tier_is_gated_before_the_arguments_are_prepared(router) -> None:
+async def test_the_prefix_tier_is_gated_before_the_arguments_are_prepared(router, gated) -> None:
     """Un rifiuto non deve lasciare il contesto mezzo preparato per un handler
     che non verra' chiamato."""
-    ctx = _ctx("/dream budget", _PROJECT)
+    gated("personal")
+    ctx = _ctx("/probe budget", _PROJECT)
 
     out = await router.dispatch(ctx)
 
@@ -205,6 +241,18 @@ async def test_an_any_command_runs_in_a_project(router, monkeypatch) -> None:
     assert called == ["/probe"]
 
 
+@pytest.mark.parametrize("key", [UNIFIED_SESSION_KEY, _PROJECT])
+async def test_the_retired_gardener_command_says_so_instead_of_reaching_the_model(
+    router, key: str
+) -> None:
+    from jenny.runtime.user_text import say
+
+    out = await router.dispatch(_ctx("/gardener", key))
+
+    assert out is not None and out.content == say("cmd.gardener.gone")
+    assert "/dream" in out.content
+
+
 def test_a_command_outside_its_scope_is_still_dispatchable(router) -> None:
     """**Deve** essere intercettato: se non fosse un comando, la riga passerebbe
     al modello come messaggio — il modo peggiore di dire "qui no"."""
@@ -219,7 +267,7 @@ def test_help_lists_what_this_conversation_can_do() -> None:
     inside = build_help_text(_PROJECT)
     outside = build_help_text(UNIFIED_SESSION_KEY)
 
-    assert "/tidy" in inside and "/dream" not in inside
+    assert "/tidy" in inside and "/dream" in inside
     assert "/dream" in outside and "/tidy" not in outside
 
 

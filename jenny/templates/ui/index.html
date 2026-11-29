@@ -167,6 +167,18 @@
           <span><b id="home-ask-app-title"></b><small id="home-ask-app-example"></small></span>
           <i class="ti ti-chevron-right" aria-hidden="true"></i>
         </button>
+        <!-- La porta della bottega: app, skill e flussi pronti, e le novita'
+             con le loro copertine in un mazzetto. La riempie `home-store.js` tramite
+             `home-app.js::_paintStoreDoor`; senza novita' resta una riga. -->
+        <button class="home-store-door" id="home-store-door" type="button">
+          <span class="home-store-door-top">
+            <span class="home-store-door-covers" id="home-store-door-covers" hidden></span>
+            <i class="ti ti-building-store" aria-hidden="true"></i>
+            <span><b id="home-store-door-title"></b><small id="home-store-door-sub"></small></span>
+            <span class="home-store-door-new" id="home-store-door-new" hidden></span>
+            <i class="ti ti-chevron-right" aria-hidden="true"></i>
+          </span>
+        </button>
         <div class="launcher-head">
           <span class="launcher-title" id="launcher-title" data-i18n="launcher.recent">Più usate</span>
         </div>
@@ -703,6 +715,11 @@
     <div class="home-you-scroll" id="home-reminders-body"></div>
   </section>
 
+  <!-- «Bottega»: la vetrina e «Già tue». La riempie `home-store.js`. -->
+  <section class="home-store-room" id="home-store-room">
+    <div class="home-you-scroll" id="home-store-body"></div>
+  </section>
+
   <section class="home-peers-room" id="home-peers-room">
     <div class="home-you-scroll" id="home-peers-body"></div>
   </section>
@@ -821,6 +838,11 @@
 
 <!-- Correggere una voce di «Cosa ricorda di te» (`home-memory.js`). -->
 <dialog class="oc-sheet home-plan-sheet home-memory-sheet" id="home-memory-sheet">
+  <div class="oc-sheet-inner home-plan-sheet-inner"></div>
+</dialog>
+
+<!-- La scheda di un pezzo della bottega (`home-store.js`): la forma dei fogli del piano. -->
+<dialog class="oc-sheet home-plan-sheet home-store-sheet" id="home-store-sheet">
   <div class="oc-sheet-inner home-plan-sheet-inner"></div>
 </dialog>
 

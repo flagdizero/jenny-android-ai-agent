@@ -407,8 +407,7 @@ export class HomeBoard {
     const free = (data.postits || []).some((p) => !p.card)
       || (data.autoLabels || []).some((l) => !l.card);
     if (!data.cards.length && !free) {
-      this._empty(data.suggestions.length ? 'board.empty.proposed' : 'board.empty.title');
-      this._drawEnvelope();
+      this._empty('board.empty.title');
       return;
     }
     this.emptyEl.hidden = true;
@@ -439,7 +438,6 @@ export class HomeBoard {
     for (const card of data.cards) {
       this.wall.appendChild(card.slip ? this._slip(card) : this._polaroid(card));
     }
-    this._drawEnvelope();
     /* I fili sopra le schede, e niente `z-index` (la casa ne ha uno solo, quello
        di Jenny): li mette sopra l'ordine nel DOM. */
     this.wall.appendChild(this.threads);
@@ -478,7 +476,7 @@ export class HomeBoard {
   _bindZoom() {
     if (this._zoom) return;
     const { d3 } = window;
-    const onItem = (e) => e.target?.closest?.('.home-board-item, .home-board-envelope');
+    const onItem = (e) => e.target?.closest?.('.home-board-item');
     this._sel = d3.select(this.canvas);
     this._zoom = d3.zoom()
       .scaleExtent(ZOOM_EXTENT)
@@ -663,8 +661,7 @@ export class HomeBoard {
       x1 = Math.max(x1, (r.right - box.left - v.x) / v.k);
       y1 = Math.max(y1, (r.bottom - box.top - v.y) / v.k);
     }
-    const env = this.canvas.querySelector('.home-board-envelope')?.getBoundingClientRect();
-    const bottom = env?.height ? Math.max(FIT_PAD, box.bottom - env.top + FIT_PAD / 2) : FIT_PAD;
+    const bottom = FIT_PAD;
     const w = box.width - 2 * FIT_PAD;
     const h = Math.max(1, box.height - FIT_PAD - bottom);
     const k = Math.max(ZOOM_EXTENT[0], Math.min(FIT_MAX_K, w / (x1 - x0), h / (y1 - y0)));
@@ -699,7 +696,6 @@ export class HomeBoard {
     for (const el of [...this.wall.children]) {
       if (el !== this.threads) el.remove();
     }
-    this.canvas.querySelector('.home-board-envelope')?.remove();
     if (this._cardBar) this._cardBar.hidden = true;
     if (this.threads) this.threads.innerHTML = '';
     if (this.listEl) {
@@ -736,7 +732,7 @@ export class HomeBoard {
   _sinceCount() {
     const data = this.data;
     if (!data) return 0;
-    return data.since.length + (data.suggestions.length ? 1 : 0);
+    return data.since.length;
   }
 
   _drawSince() {
@@ -760,10 +756,6 @@ export class HomeBoard {
     const data = this.data;
     if (!data) return;
     const rows = data.since.map(sinceText);
-    if (data.suggestions.length) {
-      rows.push(i18n.t(data.suggestions.length === 1 ? 'board.since.envelopeOne'
-        : 'board.since.envelopeMany', { count: data.suggestions.length }));
-    }
     const body = document.createElement('div');
     const list = document.createElement('ul');
     list.className = 'home-board-since-list';
@@ -1156,20 +1148,6 @@ export class HomeBoard {
     return (h % 7) - 3;
   }
 
-  _drawEnvelope() {
-    const count = this.data?.suggestions?.length || 0;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `home-board-envelope${count ? '' : ' is-empty'}`;
-    btn.setAttribute('aria-label', i18n.t('board.envelope.label', { count }));
-    const badge = document.createElement('span');
-    badge.className = 'home-board-envelope-count';
-    badge.textContent = String(count);
-    btn.appendChild(badge);
-    btn.addEventListener('click', () => this.openEnvelope());
-    this.canvas.appendChild(btn);
-  }
-
   _drawList() {
     this.canvas.hidden = true;
     this.listEl.hidden = false;
@@ -1213,12 +1191,6 @@ export class HomeBoard {
       this.listEl.appendChild(row);
     }
     this._drawListNotebook();
-    const envelope = document.createElement('button');
-    envelope.type = 'button';
-    envelope.className = 'home-board-list-row home-board-list-envelope';
-    envelope.textContent = i18n.t('board.envelope.label', { count: this.data.suggestions.length });
-    envelope.addEventListener('click', () => this.openEnvelope());
-    this.listEl.appendChild(envelope);
   }
 
   /** La riga di tutto il quaderno nell'elenco: il suo promemoria più vicino e
@@ -1935,71 +1907,6 @@ export class HomeBoard {
     await this.load(this.notebook);
   }
 
-  /* ── La busta ── */
-
-  openEnvelope() {
-    const suggestions = this.data?.suggestions || [];
-    const body = document.createElement('div');
-    body.className = 'home-board-proposals';
-    if (!suggestions.length) {
-      const p = document.createElement('p');
-      p.className = 'home-board-muted';
-      p.textContent = i18n.t('board.envelope.empty');
-      body.appendChild(p);
-      this.sheet.open(i18n.t('board.envelope.emptyTitle'), body);
-      return;
-    }
-    for (const s of suggestions) body.appendChild(this._proposal(s));
-    this.sheet.open(i18n.t('board.envelope.title'), body);
-  }
-
-  _proposal(s) {
-    const box = document.createElement('div');
-    box.className = 'home-board-proposal';
-    const who = document.createElement('span');
-    who.className = 'home-board-proposal-who';
-    who.textContent = i18n.t('board.envelope.from');
-    const text = document.createElement('p');
-    text.textContent = s.text || i18n.t(`board.envelope.kind.${s.kind}`, { subject: s.subject });
-    const actions = document.createElement('div');
-    actions.className = 'home-board-actions';
-    /* «Togliere» ha le sue parole: il no a una scheda da mettere via e' un
-       «lasciala», non un rifiuto. L'ultimo bottone e' quello che fa. */
-    const answers = s.kind === 'remove_card'
-      ? [['no', 'board.envelope.keep'], ['yes', 'board.envelope.putAway']]
-      : [['later', 'board.envelope.later'], ['no', 'board.envelope.no'], ['yes', 'board.envelope.yes']];
-    answers.forEach(([answer, key], i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `home-board-btn${i === answers.length - 1 ? ' is-primary' : ''}`;
-      b.textContent = i18n.t(key);
-      b.addEventListener('click', () => this._respond(s, answer, box));
-      actions.appendChild(b);
-    });
-    box.append(who, text, actions);
-    return box;
-  }
-
-  async _respond(s, answer, box) {
-    box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    try {
-      await rpc.board('suggestion.respond', this.notebook, { id: s.id, answer, near: this.viewCenter() });
-    } catch (err) {
-      console.warn('home.board: respond failed', err);
-      writeFailedToast(err, err?.code === 'conflict' ? 'board.envelope.full' : 'board.envelope.failed');
-      box.querySelectorAll('button').forEach((b) => { b.disabled = false; });
-      return;
-    }
-    box.remove();
-    if (!this.sheet.body?.querySelector('.home-board-proposal')) this.sheet.close();
-    await this.load(this.notebook);
-    /* Una scheda appena accettata compare con un piccolo salto: e' nuova, e
-       deve farsi trovare. */
-    if (answer === 'yes') {
-      this.canvas.querySelector('.home-board-card:last-of-type')?.classList.add('is-appearing');
-    }
-  }
-
   /* ── La ricerca: l'unica porta verso tutto ── */
 
   /** *query*: si torna a una ricerca gia' fatta (da una pagina aperta fra i
@@ -2146,13 +2053,18 @@ export class HomeBoard {
     want.addEventListener('click', async () => {
       want.disabled = true;
       try {
-        await rpc.board('offboard.want', this.notebook, { page: path, from: from || undefined });
+        /* La scheda nasce subito, col titolo della pagina, accanto a quella
+           da cui arrivi: fino al 27/11/2026 era una richiesta lasciata alla
+           passata dopo, e una risposta nella busta. */
+        await rpc.board('offboard.want', this.notebook,
+          { page: path, from: from || undefined, near: this.viewCenter() });
         this.sheet.close();
         showToast(i18n.t('board.preview.wanted'), 'success');
+        await this.load(this.notebook);
       } catch (err) {
         console.warn('home.board: want failed', err);
         want.disabled = false;
-        writeFailedToast(err, 'board.envelope.failed');
+        writeFailedToast(err, err?.code === 'conflict' ? 'board.card.full' : 'board.card.failed');
       }
     });
     actions.append(close, want);

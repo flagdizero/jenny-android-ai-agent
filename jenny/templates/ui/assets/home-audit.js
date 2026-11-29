@@ -1,53 +1,49 @@
-/** La casa — «Segnala»: un riscontro ancorato a un punto della pagina.
+/** La casa — «Segnala»: dire a Jenny «questa frase qui e' sbagliata».
  *
  *  **Non e' un doppione di «Modifica»**, e la differenza e' il verbo:
  *
  *    - Modifica  = *lo aggiusto io adesso*. Un refuso, una riga storta.
- *    - Segnala   = *e' sbagliato nel merito, aggiustalo tu* — e resta scritto
- *                  dove il linter lo vede, ancorato al punto esatto.
+ *    - Segnala   = *e' sbagliato nel merito, aggiustalo tu*.
  *
- *  Il giro degli audit e' vivo da entrambi i lati tranne uno: Jenny li legge a
- *  inizio passata (`scripts/audit_review.py`), il linter li controlla
- *  (`scripts/lint_wiki.py`), ogni quaderno ha le sue cartelle. Dal 21/09/2026,
- *  quando la selezione del testo e' uscita dal lettore, mancava solo il modo di
- *  metterci qualcosa: il canale c'era ed era muto.
+ *  Una segnalazione e' un messaggio nella chat del quaderno, con la pagina e
+ *  la frase scelta: e' quello che Jenny legge e su cui lavora nel turno. Qui
+ *  si sceglie la frase e si scrive il commento; in chat lo porta la casa
+ *  (`onFiled`).
+ *
+ *  Fino al 29/11/2026 ogni segnalazione scriveva anche un file in `audit/`
+ *  (comando `audit.create`), che una passata a orario rileggeva e chiudeva. La
+ *  passata e' stata tolta il 27/11/2026, e da allora quei file restavano aperti
+ *  senza che nessuno li leggesse: il file e il comando sono usciti, il gesto
+ *  resta. I file gia' scritti in un quaderno restano dove sono.
  *
  *  **Niente gravita'.** Il formato aveva quattro livelli — info/suggest/warn/
- *  error — che chi segnalava sceglieva prima di scrivere. Sono usciti dal
- *  formato il 22/09/2026 (v. la docstring di `webui/audit.py::AuditEntry`):
- *  erano un campo da coda di smistamento, e qui chi segnala e chi corregge sono
- *  la stessa persona. Un menu' che chiede di dare un voto alla propria
- *  lamentela e' la cosa piu' innaturale che ci fosse in questa schermata.
- *
- *  **Il server fa quasi tutto da solo.** Il comando `audit.create` si rilegge il
- *  markdown dal disco e calcola le tre ancore (`anchor_before`/`anchor_text`/
- *  `anchor_after`). Il vecchio client gli mandava anche `rawMarkdown` e la
- *  rotta lo ignorava: qui non si manda.
+ *  error — che chi segnalava sceglieva prima di scrivere. Sono usciti il
+ *  22/09/2026: erano un campo da coda di smistamento, e qui chi segnala e chi
+ *  corregge sono la stessa persona. Un menu' che chiede di dare un voto alla
+ *  propria lamentela e' la cosa piu' innaturale che ci fosse in questa
+ *  schermata.
  */
 
-import { rpc } from './shared/rpc-client.js';
 import { showToast } from './shared/utils.js';
 import { i18n } from './shared/i18n.js';
 import { selectionInside, onSelectionChange } from './shared/selection.js';
 
-/** Tetto sul commento. Nacque come limite di trasporto — il commento viaggiava
- *  nella query di una GET, dove `websockets` ammette 8192 byte per riga — e dal
- *  26/09/2026 viaggia sul WebSocket (`audit.create`), che quel tetto non ce
- *  l'ha. Resta per l'altra ragione: oltre non e' piu' un riscontro ancorato a
- *  una frase, e' una pagina — e quella si scrive. */
+/** Tetto sul commento. Nacque come limite di trasporto, quando il commento
+ *  viaggiava nella query di una GET. Resta per l'altra ragione: oltre non e'
+ *  piu' un riscontro su una frase, e' una pagina — e quella si scrive. */
 const MAX_COMMENT = 500;
 
-/** Da un testo selezionato ai due offset nel **markdown sorgente**.
+/** Dove sta il testo scelto nel **markdown sorgente** della pagina.
  *
- *  `selStart`/`selEnd` sono posizioni nel `.md`, ma la selezione avviene nel
- *  reso. Qui non serve ricostruire la mappa fra i due — il sorgente e' gia' in
- *  mano (`/api/page` manda `raw`) — basta ritrovarci dentro il testo scelto.
+ *  La selezione avviene nel reso, ma a Jenny la frase arriva citata, e lei la
+ *  cerca nel `.md`: il sorgente e' gia' in mano (`/api/page` manda `raw`), e
+ *  basta ritrovarci dentro il testo scelto.
  *
  *  **Con un controllo di unicita'.** Se quel testo compare piu' di una volta
- *  l'ancora e' ambigua, e allora si dice invece di ancorare alla cieca: un
- *  commento attaccato al punto sbagliato e' peggio di un commento non scritto,
- *  perche' nessuno dei due lati se ne accorge. Era gia' la scelta del vecchio
- *  codice dell'officina.
+ *  la citazione e' ambigua, e allora lo si dice invece di mandarla alla cieca:
+ *  un commento attaccato al punto sbagliato e' peggio di un commento non
+ *  scritto, perche' nessuno dei due lati se ne accorge. Era gia' la scelta del
+ *  vecchio codice dell'officina.
  *
  *  @returns `{ok: true, start, end}` | `{ok: false, reason: 'empty'|'notFound'|'ambiguous'}`
  */
@@ -61,37 +57,33 @@ export function offsetsIn(raw, selected) {
   return { ok: true, start: first, end: first + needle.length };
 }
 
-/** Il messaggio che la casa manda in chat dopo aver segnalato.
+/** Il messaggio che la casa manda in chat per una segnalazione.
  *
  *  Tre pezzi, e ognuno serve a una cosa sola:
  *
  *    - il **titolo**, perche' lei sappia quale pagina senza aprire il file;
  *    - la **citazione**, perche' la rivedi tu nella tua cronologia — ed e' il
  *      modo in cui un umano dice «questa frase qui»;
- *    - **l'id**, perche' e' l'unica cosa che le permette di *chiudere* la
- *      segnalazione quando ha finito. Senza, corregge e il file resta aperto
- *      per sempre. E' l'unico pezzo di vocabolario del file che passa, e passa
- *      fra parentesi.
+ *    - il **commento**, cioe' cosa c'e' che non va.
  *
  *  I segnaposto li riempie `i18n.t`, che sostituisce con una funzione: un
  *  `.replace(string, text)` interpreta `$$`, `$&` e `$'` dentro il testo, e
  *  una formula citata (`$$E = mc^2$$`) arrivava a Jenny storpiata. Una passata
  *  sola, anche: un titolo che contiene «{quote}» resta com'e'.
  */
-export function reportMessage({ title, quote, comment, id }) {
+export function reportMessage({ title, quote, comment }) {
   const head = i18n.t('home.audit.msgHead', {
     page: String(title || ''),
     quote: String(quote || '').trim(),
   });
-  const tail = id ? `\n(${i18n.t('home.audit.msgRef')} ${id})` : '';
-  return `${head}\n${String(comment || '').trim()}${tail}`;
+  return `${head}\n${String(comment || '').trim()}`;
 }
 
 export class HomeAudit {
   constructor(reader) {
     this.reader = reader;
     /** Chi porta la segnalazione in chat. Sta fuori perche' questa classe non
-     *  sa niente di stanze ne' di sessioni: sa solo che e' stata depositata. */
+     *  sa niente di stanze ne' di sessioni: sa solo che c'e' qualcosa da dire. */
     this.onFiled = null;
     this.barEl = document.getElementById('home-sel-bar');
     this.openBtn = document.getElementById('home-sel-report');
@@ -132,9 +124,9 @@ export class HomeAudit {
 
   /** Apre il foglio sul testo scelto.
    *
-   *  L'ancora si controlla **qui**, non solo all'invio: un testo scelto a
-   *  cavallo di un grassetto, o ripetuto nella pagina, non si puo' ancorare,
-   *  e scoprirlo dopo aver scritto il commento vuol dire buttarlo via. Lo si
+   *  Il testo si controlla **qui**, non solo all'invio: scelto a cavallo di
+   *  un grassetto, o ripetuto nella pagina, Jenny non saprebbe ritrovarlo, e
+   *  scoprirlo dopo aver scritto il commento vuol dire buttarlo via. Lo si
    *  dice subito, e il foglio non si apre. */
   open() {
     const selected = String(document.getSelection() || '');
@@ -155,50 +147,27 @@ export class HomeAudit {
     this.commentEl?.focus();
   }
 
-  /* Un secondo tocco su Invia mentre il primo sta andando non fa niente: ogni
-     invio crea un file, e due tocchi facevano due segnalazioni uguali — e due
-     messaggi in chat. */
-  async send() {
-    if (this._sending) return;
-    this._sending = true;
-    try {
-      await this._send();
-    } finally {
-      this._sending = false;
-    }
-  }
-
-  async _send() {
+  /** Chiude il foglio e passa la segnalazione alla chat. Il foglio si chiude
+   *  prima: un secondo tocco su Invia non trova piu' niente da mandare. */
+  send() {
+    if (!this.dialog?.open) return;
     const comment = (this.commentEl?.value || '').trim();
     if (!comment) {
       showToast(i18n.t('home.audit.needComment'), 'info');
       return;
     }
+    /* La pagina puo' essere cambiata sotto il foglio aperto (una rilettura
+       dopo un turno di Jenny): si ricontrolla che la frase ci sia ancora. */
     const spot = offsetsIn(this.reader?.raw, this._selected);
     if (!spot.ok) {
       showToast(i18n.t(`home.audit.${spot.reason}`), 'error');
       return;
     }
-    let created;
-    try {
-      created = await rpc.createAudit({
-        wiki: this.reader.notebook,
-        target: this.reader.path,
-        selStart: spot.start,
-        selEnd: spot.end,
-        comment,
-      });
-    } catch (err) {
-      console.warn('home.audit: report not filed', err);
-      showToast(i18n.t('home.audit.failed'), 'error');
-      return;
-    }
-    this.dialog?.close();
+    this.dialog.close();
     this.onFiled?.({
       title: this.reader.title || this.reader.path,
       quote: this._selected,
       comment,
-      id: created?.id || '',
     });
   }
 }

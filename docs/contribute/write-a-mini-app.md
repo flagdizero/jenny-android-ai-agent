@@ -42,7 +42,7 @@ workspace/apps/.drafts/<slug>/   # the app tool's workbench (invisible to scan_a
 workspace/apps/.trash/<slug>-<UTC>/   # deleted apps, data included
 ```
 
-Only `app/` is web-served: `GET /apps/<slug>/<rel>` maps to `apps/<slug>/app/<rel>`. `app.json`, `AGENT.md`, and everything under `data/` are never reachable by URL — the only way to touch app data from outside is through a declared action.
+Only `app/` is web-served: `GET /apps/<slug>/<rel>` maps to `apps/<slug>/app/<rel>`. The one exception is `GET /apps/<slug>/_media/<name>`, which serves an image from `data/media/` (jpg, png, webp, gif, at most 8 MB) so the screen can show the app's photos; the SDK builds its address with `jenny.media(name)`, and `download_file` with `app=<slug>` saves a photo there. The screen's Content-Security-Policy allows only the gateway (`'self'`, plus `data:` and `blob:`): an image or a `fetch` to any other host is blocked, so data from outside comes through an `http` action. `app.json`, `AGENT.md`, and everything under `data/` are never reachable by URL — the only way to touch app data from outside is through a declared action.
 
 Apps live under `workspace/apps/`, never `workspace/ui/` — the latter is bundled UI content, re-extracted from the installed package on every gateway startup (`jenny/utils/helpers.py`); anything you put there is overwritten on the next launch.
 

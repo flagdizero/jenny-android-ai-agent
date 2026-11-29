@@ -57,7 +57,7 @@ export const FAMILY_BY_TOOL = {
   grep: 'search', find_files: 'search', web_search: 'search',
   // Scrive: lascia un segno.
   write_file: 'write', edit_file: 'write', apply_patch: 'write',
-  journal_append: 'write',
+  journal_append: 'write', note: 'write', page: 'write',
   // Esce: qualcosa fuori da questo telefono.
   web_fetch: 'out', browser_open: 'out', browser_read: 'out', browser_do: 'out',
   browser_close: 'out', browser_snapshot: 'out', download_file: 'out',

@@ -145,20 +145,6 @@ def test_redraw_follows_the_stored_fingerprint(notebook: Path) -> None:
     assert edit.remove_pages(notebook, ["ginkgo.md"])[1] == ["nuove"]
 
 
-def test_a_page_taken_off_is_not_put_back_by_the_gardener(notebook: Path) -> None:
-    """Una pagina vera tolta da ogni scheda è un orfano; il giardiniere assegna gli
-    orfani *nuovi* alla scheda a cui appartengono chiaramente — quella da cui
-    l'utente l'ha appena tolta. Per lui deve essere un orfano già visto."""
-    from jenny.agent.board_pass import BoardPass
-
-    _seed(notebook)
-    (notebook / "wiki" / "dormienza.md").unlink()
-    edit.remove_pages(notebook, ["ginkgo.md", "dormienza.md"], "nuove")
-    board = read_board(notebook)
-    assert board["orphansSeen"] == ["ginkgo.md"], "un riferimento morto non è un orfano"
-    assert "ginkgo.md" in BoardPass(notebook, notebook.parents[1]).orphans()
-    assert "ginkgo.md" not in BoardPass(notebook, notebook.parents[1]).new_orphans()
-
 
 def test_removing_a_real_page_redraws_or_empties_the_drawer(notebook: Path) -> None:
     _seed(notebook)
@@ -209,22 +195,6 @@ async def test_a_removed_card_goes_to_the_trash_and_its_cron_pauses(notebook: Pa
     assert model.card_by_id(read_board(notebook), "acero") is not None
     assert cron.paused == {"j1": False}
 
-
-async def test_an_accepted_removal_is_a_trash_with_undo_too(notebook: Path) -> None:
-    """Fino al 09/10/2026 una proposta accettata cancellava la scheda per sempre
-    e lasciava girare i cron del suo cassetto."""
-    _seed(notebook)
-    mutate_board(notebook, lambda b: b["suggestions"].append({
-        "id": "sg-acero", "kind": "remove_card", "subject": "Acero", "card": "acero",
-        "text": "Ferma da tempo."}), actor=model.JENNY)
-    cron = _Cron()
-    await edit.respond_suggestion(notebook, "sg-acero", "yes", cron=cron)
-    board = read_board(notebook)
-    assert [r["card"]["id"] for r in board["removedCards"]] == ["acero"]
-    assert board["since"][-1]["kind"] == "card_removed"
-    assert cron.paused == {"j1": True}
-    await edit.restore_card(notebook, "acero", cron=cron)
-    assert model.card_by_id(read_board(notebook), "acero") is not None
 
 
 def test_a_users_thread_and_its_removal(notebook: Path) -> None:

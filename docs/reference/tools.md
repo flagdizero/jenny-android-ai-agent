@@ -10,9 +10,9 @@ There is no fixed tool count. What Jenny actually has available in a given conve
 - **The runtime platform** — `web_search`, `web_fetch` and `get_location` only register when an Android context is available (they are backed by Android-only bridges: a hidden WebView and the location bridge). On any other platform they simply do not exist. `ui_view` registers whenever a WebUI query service is present rather than on a platform check, and `download_file` has no platform gate at all.
 - **Installed Jenny Apps** — every action of every app under `workspace/apps/` is reached through a single tool, `use_app`, present while at least one app has an action and re-synced every turn.
 
-- **The agent's scope** — the main agent loads either the `orchestrator` scope (default, see `agents.defaults.orchestratorMode`) or the historical `core` scope; a subagent loads the `subagent` scope, narrowed further by its agent type. The four SSH tools sit in a scope of their own, `remote`, which **no** agent loads by default — only the `sysadmin` subagent type asks for it. Two more scopes work the same way: `apps` (the `app-builder`'s face of `app`) and `notebook` (the `notebook-editor`'s `board` and its face of `notebook`). The same install therefore exposes different tools to the orchestrator, to a `sysadmin` subagent, and to every other subagent.
+- **The agent's scope** — the main agent loads either the `orchestrator` scope (default, see `agents.defaults.orchestratorMode`) or the historical `core` scope; a subagent loads the `subagent` scope, narrowed further by its agent type. The four SSH tools sit in a scope of their own, `remote`, which **no** agent loads by default — only the `sysadmin` subagent type asks for it. Two more scopes work the same way: `apps` (the `app-builder`'s face of `app`) and `notebook` (what the `notebook-editor` adds to the `subagent` scope: `board`, `page`, and its face of `notebook`). The same install therefore exposes different tools to the orchestrator, to a `sysadmin` subagent, and to every other subagent.
 
-A conversation agent can draw on **55** named built-in tools: 54 registered through the standard loader (57 classes: a few names have one class per scope — `app` has three, see [The `app` tool and who writes apps](#the-app-tool-and-who-writes-apps), and [`notebook`](#notebook) two) (`jenny/agent/tools/loader.py`, which imports 29 modules — `self.py` among them, with an empty `TOOLS` list) plus `my`, which is registered by hand in `jenny/agent/loop.py` because it needs a live reference to the running agent loop. Two more tool classes are built outside the loader too, so the loader's module list is not a complete inventory of the tool surface: `memory` (`MemoryEntryTool` in `memory_entries.py`), which needs the memory store and is given only to Dream's own runs (see [The internal registry: Dream](#the-internal-registry-dream)), and `use_app` (`UseAppTool` in `app_actions.py`), the one tool every Jenny App action runs through, re-synced every turn and present while at least one app has an action. No single agent sees all 53 at once — see the scope note above. If you ask Jenny to list its tools, expect the number to vary between installs.
+A conversation agent can draw on **58** named built-in tools: 57 registered through the standard loader (60 classes: two names have one class per scope — `app` has three, see [The `app` tool and who writes apps](#the-app-tool-and-who-writes-apps), and [`notebook`](#notebook) two) (`jenny/agent/tools/loader.py`, which imports 31 modules — `self.py` among them, with an empty `TOOLS` list) plus `my`, which is registered by hand in `jenny/agent/loop.py` because it needs a live reference to the running agent loop. One more is built outside the loader too, so the loader's module list is not a complete inventory of the tool surface: `use_app` (`UseAppTool` in `app_actions.py`), the one tool every Jenny App action runs through, re-synced every turn and present while at least one app has an action. No single agent sees all of them at once — see the scope note above. If you ask Jenny to list its tools, expect the number to vary between installs.
 
 Below, tools are grouped into eleven categories. Each entry gives the exact tool name the model calls, what it does for you in practice, the parameters worth knowing, hard numeric limits, the config toggle that controls it, and any gotcha worth knowing before you rely on it.
 
@@ -140,7 +140,7 @@ Config: `tools.file.enable` (default `true`).
 
 Runs Python code **in-process**, inside the same Chaquopy interpreter the whole gateway runs on. There is no shell and no subprocess — Android doesn't give the app one, and the tool doesn't try to fake it.
 
-- Call with `code="..."` for inline expressions/statements, or `function="name"` with `args`/`kwargs` to call one of the ~30 registered helper functions (`read_file`, `write_file`, `append_file`, `list_dir`, `file_exists`, `read_json`/`write_json`, `find_files`, `grep_files`, `http_get`/`http_post`, `json_parse`/`json_dump`, `regex_match`/`regex_replace`, path helpers, `get_env`/`list_env`, `platform_info`, `now_iso`/`timestamp`, `md5`/`sha256`, base64/URL encode-decode, and `wiki_scaffold`/`wiki_lint`/`wiki_audit` for the Wiki feature).
+- Call with `code="..."` for inline expressions/statements, or `function="name"` with `args`/`kwargs` to call one of the ~30 registered helper functions (`read_file`, `write_file`, `append_file`, `list_dir`, `file_exists`, `read_json`/`write_json`, `find_files`, `grep_files`, `http_get`/`http_post`, `json_parse`/`json_dump`, `regex_match`/`regex_replace`, path helpers, `get_env`/`list_env`, `platform_info`, `now_iso`/`timestamp`, `md5`/`sha256`, and base64/URL encode-decode).
 - **`http_get`/`http_post` are the only way to make an HTTP request from `python_exec`.** Raw `httpx` and `urllib` are deliberately left off the default module allowlist for exactly this reason — importing them would bypass the SSRF check that the helper functions enforce.
 - Default timeout is 60 seconds (max 600); output is capped at `tools.pythonExec.maxOutputChars` characters (10,000 by default, and the tool description states the configured value). A single call can ask for a different cap with `max_output_chars`, from 1,000 up to 50,000.
 - Two more optional parameters: `working_dir`, the directory the run resolves relative paths against (it must be inside the workspace and never widens the boundary; it is also put at the head of `sys.path`, so a skill's own scripts can be imported), and `timeout`, in seconds, per call (1–600).
@@ -427,37 +427,37 @@ Schedules everything Jenny does later. Actions: `add`, `list`, `remove`, `pause`
   - The mode is fixed at creation: to change it, remove the job and create it again.
 - `remove`, `pause` and `resume` need a `job_id` from `list`.
 - `list` also shows a job the user paused from the workshop (Hands), marked as paused since a given time, so Jenny does not recreate it; a one-time job that already fired is gone.
-- System-managed jobs show up in `list` for transparency but are **protected** — removal is refused with an explanation, not silently ignored. `list` prints the purpose of each next to it: `dream` (memory consolidation), the [gardener](../using/gardener.md), the notebook clock (`reminders`) and the update check. Each is registered only if its own config enables it — `agents.defaults.dream.enabled`, `agents.defaults.gardener.enabled`, `wiki.enabled`, `updates.enabled` — so a disabled one is absent from `list` rather than present and idle.
+- System-managed jobs show up in `list` for transparency but are **protected** — removal is refused with an explanation, not silently ignored. `list` prints the purpose of each next to it: the notebook clock (`reminders`) and the update check, plus the jobs of what is switched on (the link to other Jennys, the copy on Drive). Each is registered only if its own config enables it — `wiki.enabled`, `updates.enabled` — so a disabled one is absent from `list` rather than present and idle. Dream is not in this list: it is not a job, it runs when a conversation closes.
 - Jobs cannot be created from inside another cron job's own execution (no self-scheduling chains), with one exception: a one-time `zone` ending within 7 days, so a morning job can arm the day's places.
 - In a notebook conversation, `list` and `remove` see only that notebook's jobs. `cron` is closed on a read-only turn, wherever that turn happens.
 
 Config: no direct user toggle; the default timezone comes from the device/config, not a tool setting.
 
-Gotcha: seeing `dream`, `gardener` and `reminders` in the list is expected, not a sign of something wrong — they are Jenny's own periodic jobs, meant to be visible but not removable. To stop one, turn it off in config; there is no way to delete it from the job list.
+Gotcha: seeing `reminders` and `update_check` in the list is expected, not a sign of something wrong — they are Jenny's own periodic jobs, meant to be visible but not removable. To stop one, turn it off in config; there is no way to delete it from the job list.
 
 ### spawn
 
 Starts a subagent to work a task in the background and reports the result back into the chat when it finishes.
 
-- Parameters: `task` (required), `label` (display name), `agent_type` (which kind of subagent — see below), `app` (for an `app-builder`: the slug of the app it works on), `quick` (mark a short job), `steps` (1–60: how many model calls the subagent may make; without it the type's default applies, and it never goes past the type's cap), `temperature` (0.0–2.0, optional override).
+- Parameters: `task` (required), `label` (display name), `agent_type` (which kind of subagent — see below), `notebook` (the notebook the helper works in, by name, when it is not the place you are in), `app` (for an `app-builder`: the slug of the app it works on), `quick` (mark a short job), `steps` (1–60: how many model calls the subagent may make; without it the type's default applies, and it never goes past the type's cap), `temperature` (0.0–2.0, optional override).
 - **Concurrency defaults to 3** (`agents.defaults.maxConcurrentSubagents`), and **one slot is always kept free for short jobs**: an ordinary `spawn` may occupy at most `maxConcurrentSubagents - 1` slots. Past that the call is rejected outright with "concurrency limit reached" — there is no queue. A `quick=true` spawn may use the reserved slot.
-- A subagent only gets tools scoped `subagent`: file tools (including `apply_patch`), search, `python_exec` (plus its session tools `write_stdin`/`list_exec_sessions`), the web tools and the five `browser_*` tools, `download_file`, `get_location`, `journal_append`, introspection, and logs. It explicitly does **not** get `spawn` (no subagents spawning subagents), `cron`, `message`, `my`, or `ui_view`.
+- A subagent only gets tools scoped `subagent`: file tools (including `apply_patch`), search, `python_exec` (plus its session tools `write_stdin`/`list_exec_sessions`), the web tools and the five `browser_*` tools, `download_file`, `get_location`, `note`, introspection, and logs. It explicitly does **not** get `spawn` (no subagents spawning subagents), `cron`, `message`, `my`, or `ui_view`.
 - The **agent type** narrows that scope further, and comes with its own role prompt plus sampling defaults:
 
 | `agent_type` | Tools | Temp. | Max iterations | Notes |
 |---|---|---|---|---|
 | `researcher` | `web_search`, `web_fetch`, `browser_open`, `browser_snapshot`, `browser_do`, `browser_read`, `browser_close`, `read_file`, `list_dir`, `write_file` | 0.2 | 60 (25 unless `steps` says otherwise) | Gathers material online, including pages that need clicks or a cookie banner dismissed (the browser tools exist only on Android). **No code execution** — it is the type most exposed to untrusted pages. |
-| `writer` | `read_file`, `list_dir`, `write_file`, `apply_patch` | 0.5 | 40 | Docs and synthesis outside a notebook. **No network at all.** The highest temperature of all, because prose is the one output where variety helps. Refused in a notebook's chat, where the `notebook-editor` writes. |
+| `writer` | `read_file`, `list_dir`, `write_file`, `apply_patch` | 0.5 | 40 | Docs and synthesis. **No network at all.** The highest temperature of all, because prose is the one output where variety helps. |
 | `coder` | filesystem, `find_files`, `grep`, `apply_patch`, `python_exec`, `write_stdin`, `list_exec_sessions`, `get_recent_logs` | 0.1 | 120 | Writes and changes code. No web tools: `python_exec` reaches public sites only through its `http_get`/`http_post`. The longest leash, because a build/test loop legitimately takes many steps. |
 | `analyst` | `python_exec`, `read_file`, `list_dir`, `write_file` | 0.1 | 60 | Computation, data, charts. No web tools; the same `python_exec` network as `coder`. |
 | `sysadmin` | `ssh_hosts`, `ssh_exec`, `ssh_job`, `ssh_transfer`, `read_file`, `list_dir`, `write_file` | 0.0 | 60 | The only type that can touch a remote machine — and in exchange the only one with **neither web access nor `python_exec`**. |
 | `app-builder` | `app` (its builder face: `draft`, `edit`, `set`, `show`, `run`), `read_file`, `list_dir`, `grep` | 0.1 | 40 | Writes and tests a new version of one of your apps; the main agent publishes it. No web, no `python_exec`: its code runs only as the app's reader, tested on the app's real data. Spawned only from a conversation with you. |
-| `notebook-editor` | `board`, `notebook`, `read_file`, `write_file`, `edit_file`, `list_dir`, `apply_patch`, `grep` | 0.2 | 60 | Changes a notebook as you asked — its pages, the map and the board, drawers included. Its board writes count as yours, so the gardener cannot undo them. Reads and checks the notebook in bulk with `notebook`, and deletes pages with it only when asked. No web, no `python_exec`. Spawned only from a notebook's chat. |
+| `notebook-editor` | `board`, `notebook`, `read_file`, `write_file`, `edit_file`, `list_dir`, `apply_patch`, `grep` | 0.2 | 60 | The big jobs on a notebook: rewriting, merging or reorganising several pages, the map and the board, drawers included. Its board writes count as yours. Reads and checks the notebook in bulk with `notebook`, and deletes pages with it only when asked. No web, no `python_exec`. From the main chat it is spawned *on* a notebook with `notebook=<name>`. |
 | `operator` | the whole `subagent` scope | manager default | manager default | Default, and the fallback for what fits none of the above. It declares no sampling defaults of its own. |
 
 Both columns are *defaults*, not ceilings you can't move: a `temperature` passed to `spawn` overrides the type's. The iteration count is different — the effective cap is `min(type cap, agents.defaults.maxToolIterations)`, where that setting defaults to **200**. So the type's number is what you normally get, and lowering `maxToolIterations` lowers every type at once (setting it to 30 caps even `coder` at 30); raising it above 200 never lifts a type past its own number.
 
-`sysadmin`, `app-builder` and `notebook-editor` load a second scope (`subagent` + `remote`, `subagent` + `apps`, `subagent` + `notebook`). The SSH tools, the app builder's `app` and the editor's `board` and `notebook` (its face with `remove_pages`) are kept out of the `subagent` scope precisely so that `operator` — which means "everything in that scope" — cannot inherit a remote shell, a way to write apps or a way to reshape a board by accident; granting them takes naming their scope explicitly.
+`sysadmin`, `app-builder` and `notebook-editor` load a second scope (`subagent` + `remote`, `subagent` + `apps`, `subagent` + `notebook`). The SSH tools, the app builder's `app` and the editor's `board`, `page` and `notebook` (its face with `remove_pages`) are kept out of the `subagent` scope precisely so that `operator` — which means "everything in that scope" — cannot inherit a remote shell, a way to write apps or a way to reshape a board by accident; granting them takes naming their scope explicitly.
 
 **A type can also declare tools it cannot work without.** Seven of the eight do:
 
@@ -545,7 +545,7 @@ The tool Jenny uses to check — and, if allowed, change — its own runtime sta
 
 Config: `tools.my.enable` (default `true`), `tools.my.allowSet` (default `false`).
 
-Gotcha: the scratchpad is **not** long-term memory — it's wiped on every app restart. If you want Jenny to remember something across restarts, that's what Dream/MEMORY.md is for, not this tool's scratchpad.
+Gotcha: the scratchpad is **not** long-term memory — it's wiped on every app restart. If you want Jenny to remember something across restarts, that's what a `note` is for, not this tool's scratchpad.
 
 ### get_source
 
@@ -631,20 +631,20 @@ Gotcha: because the tool count depends on what's installed, don't expect a stabl
 
 ---
 
-## 9. Memory recall, journal and board
+## 9. Memory recall, notes, pages and board
 
 ### recall
 
-Searches long-term memory for facts that were **removed from the active files and moved to the archive** — what Dream distilled away rather than what it kept.
+Searches long-term memory for facts that are **no longer in the active files**: older wordings of a sentence about you, sentences that left Jenny's hand for lack of room, and what you removed.
 
 - `query`: words to search for, matched inside words regardless of accents and case, and weighted so that a rare word counts more than a common one. Jenny passes them in both Italian and English, because the archive is written in both. No match is reported as "nothing matched these words", never as "never said".
 - Without `query` it lists the archive, one line per fact, newest first, in pages of about 12,000 characters (`page`, from 1). A fact rewritten several times is one line, its newest archived wording with the number of earlier ones; a fact marked `RETRACTED` was removed because you said it was never true.
-- `ids` opens facts in full, with every earlier wording and, when it still exists, the current wording in `USER.md` or `MEMORY.md`.
+- `ids` opens facts in full, with every earlier wording and, when it still exists, the current wording in `USER.md`.
 - Scope `core` + `orchestrator`: it is the agent you talk to that has it, not a subagent.
 
 ### recall_history
 
-Searches the notes taken on the personal conversation: one entry per stretch that was compacted, written before Dream chose what to keep. They are summaries, not the exact words said.
+Searches the register: every note Jenny took, and one entry per stretch of conversation that was compacted. They are summaries, not the exact words said.
 
 - Reads `memory/history.jsonl` and the older entries moved to `memory/history-archive/`.
 - `query` searches every note and returns only the notes that match, grouped by entry; without it, the index comes one line per entry, newest first, in pages (`page`). Then call it again with the cursors you want expanded.
@@ -662,42 +662,58 @@ Searches the exact words of past chats: what you wrote and what Jenny answered, 
 - The words live in a search index (`index.sqlite`, SQLite FTS5) next to the state, rebuilt from the chats whenever it is missing or behind; it is not in the backup or in snapshots.
 - Scope `core` + `orchestrator`.
 
-### journal_append
+### note
 
-Appends one line to a notebook's working journal (`raw/journal/<today>.md`) — the notebook of the conversation, or, from the personal chat, the one named in `notebook` — and leaves a short copy of it in the [diary](../using/memory.md#the-diary-what-happened-in-your-notebooks).
+Keeps one fact, the moment it is said: one line, added by code, that never rewrites anything. It replaced `journal_append`; a call under the old name is still accepted and lands here, because sessions hold months of calls to imitate.
 
-- Meant for the moment something is said that will still be true next week — a constraint, a decision, a preference, a name, a date, something done.
-- `notebook` (personal chat only) files the fact into that notebook without you opening it: the notebooks are Jenny's drawers. A name that is not an existing notebook is refused with the list of the ones that exist — the tool never creates a notebook. Without `notebook`, from the personal chat the line goes to Jenny's own diary only. Inside a notebook, only that notebook's journal can be written, and a subagent cannot fill the drawers from outside them.
-- Parameters: `text` (required, one short line, at most 500 characters — a longer one is refused as page material; the timestamp and the leading dash are added for you) and `attribution`, `said` when you stated the fact yourself or `inferred` when Jenny concluded it (default `inferred`). Only a `said` line can later become a decided page.
-- The only tool in this group a subagent also gets (`core`, `orchestrator`, `subagent`), and it has no config toggle: it is always registered.
+- `text` (required): one short line. A longer one is refused as page material.
+- `about`: `here` (default) keeps it in the place of the conversation — the notebook's journal of the day, the register and the [diary](../using/memory.md#the-diary-what-happened-in-your-notebooks); `user` keeps a fact about you in `USER.md`, from any chat; `rules` adds a line to the place's `AGENTS.md`.
+- `page`: the page the fact belongs on. The line also appears at the bottom of that page, among the notes that wait to be written into it. An unknown page is refused with the nearest titles.
+- `notebook`: files the fact as being about another notebook. That notebook reads it from the register, and Dream writes it into its pages at its next close. It goes straight into that notebook's journal and pages only when you named the notebook in the turn or in the exchange just before. A name that is not an existing notebook is refused with the list of the ones that exist.
+- `attribution`: `said` when you stated the fact yourself, `inferred` when Jenny concluded it. `said` holds only in a turn you opened and only if the names and numbers of the line are in your message; otherwise the code writes `inferred` and says so.
+- `replaces` (with `about="user"`): the sentence this one corrects. The old wording goes to `memory/archive/`.
+- In a turn that has read something from the web, a note `about="user"` or `about="rules"` becomes a draft you approve, unless its names and numbers are in your own message.
+- Scopes `core`, `orchestrator`, `subagent`. A helper keeps notes only in the place it works in. It has no config toggle: it is always registered.
+
+### page
+
+Changes a page, named by its title, without ever rewriting it whole.
+
+- `replace_section` rewrites the body of one section. `settles` takes the numbers of the waiting notes the new text has taken in, and removes them from the bottom of the page. The reply lists the names and numbers the new text dropped and the links it broke: a warning, never a refusal.
+- `create` adds a page, in a notebook under a card you name.
+- `split` moves some sections, word for word, into a new page and leaves a link where they were: the code moves the text.
+- `notebook` names another notebook, with the same rule as `note`.
+- Refused in a read-only turn, and in a notebook a plan holds.
+- Scopes `core`, `orchestrator`, `notebook`.
 
 ### suggest_notebook
 
 Offers to continue the conversation in one of your notebooks: a button «Open the notebook …» appears under the reply, and you decide with a tap.
 
-- Meant for the moment a personal-chat conversation has become work on one notebook's subject — several exchanges, a plan to lay out — and never for a passing fact (that is `journal_append` with `notebook`). Offered once: if you stay, Jenny goes on where you are.
+- Meant for the moment a personal-chat conversation has become work on one notebook's subject — several exchanges, a plan to lay out — and never for a passing fact (that is `note` with `notebook`). Offered once: if you stay, Jenny goes on where you are.
 - Parameters: `notebook` (an existing notebook; any other name is refused with the list) and `context`, one line on what you were working on. That line is written to the [diary](../using/memory.md#the-diary-what-happened-in-your-notebooks) as being about the notebook, so in the notebook's chat Jenny knows where you came from.
 - Only in the personal chat in the app: not listed in a notebook or in silent turns; from Telegram or a notification reply it is listed (the chat is the same) and answers that a notebook opens only in the app. Scope `core` + `orchestrator`; not for subagents.
 
 ### board
 
-Changes a notebook's board as you asked: cards (add, rename, move next to another, put away, restore), which pages each card holds, threads, notes, reminders, the skeleton of a board that has no cards yet, answers to the envelope's proposals, and the drawers. `show` gives the board as you see it, with the ids to act on.
+Changes a notebook's board as you asked: cards (add, rename, move next to another, put away, restore), which pages each card holds, threads, notes, reminders, the skeleton of a board that has no cards yet, and the drawers. `show` gives the board as you see it, with the ids to act on.
 
-- Scope `notebook` only: the [`notebook-editor`](#spawn) has it, and nobody else — not the agent you talk to, not `operator`.
+- The agent you talk to has it, and so does the [`notebook-editor`](#spawn). It acts on the notebook of the conversation, or on the one named in `notebook`; the main chat has no board of its own.
 - `update_reminder` corrects an open reminder's text and date, and `why`: the wiki page that explains it, which must exist (`clear_why: true` removes it; an empty `why` changes nothing). `remove_pages` takes pages off cards and leaves the files; deleting them is [`notebook`](#notebook)'s `remove_pages`.
-- Every write goes through the same code as the board's own buttons and counts as yours, so the gardener cannot undo it. Giving a card a page that another card holds moves the page; the reply then lists the drawers to rewrite, and `write_drawer` rewrites one with the gardener's rules (skeleton sections only, citing the card's own pages).
-- Works only for the notebook's chat it was spawned from, and never in a read-only turn. Each write redraws the board if it is open.
+- Every write goes through the same code as the board's own buttons and counts as yours. Giving a card a page that another card holds moves the page; the reply then lists the drawers to rewrite, and `write_drawer` rewrites one (skeleton sections only, two short sentences each, citing the card's own pages).
+- Never in a read-only turn, and never in a turn a reminder started: a change counts as yours, and you are not in that turn. Each write redraws the board if it is open.
+- Scopes `core`, `orchestrator`, `notebook`.
 
 ### notebook
 
 Reads and checks a notebook in bulk, from its chat, so that verifying fifty pages is one call instead of fifty.
 
-- `check` lists the notebook's defects, counted, each with `path:line`: dead `[[links]]`, `sources:`/`source:` that point at no file, pages without frontmatter or a valid `state:`, pages over the injection ceiling (and, with `min_chars`, under a threshold), the map over its ceiling, cards listing pages that do not exist, drawer sections citing missing pages, and open reminders whose `why` page is gone. `expect` (`{"folders": "wiki/concepts/*", "files": ["index", "soil"]}`) also lists the files missing or extra in each folder. In a research notebook it also lists concept/entity pages without `sources:` and raw sources without a summary. It writes nothing, and on the checks they share it finds what the wiki skill's `lint_wiki.py` finds (a test keeps the two together); it is not the full lint, and each answer ends naming the checks it leaves out (orphans, pages missing from the map, duplicates, log/ and audit/ shape, the journal…).
+- `check` lists what is **broken**, counted, each with `path:line`: dead `[[links]]`, cards listing pages that do not exist, drawer sections citing missing pages, and open reminders whose `why` page is gone. `expect` (`{"folders": "wiki/concepts/*", "files": ["index", "soil"]}`) also lists the files missing or extra in each folder, and `min_chars` the pages under a threshold: both are for a [plan](../using/plans.md)'s own check. It writes nothing. It does not judge how pages are written: no header is required, there is no size cap, and each answer ends saying so.
 - `map` takes `subjects` (`{name, aliases}`) and `topics` (`{name, keywords}`) and answers with a table — how many files mention each subject together with each topic — and, per cell, up to three `file:line` with a snippet. It searches `wiki/` and `raw/` unless given `paths`, ignoring accents and case, and never reads `.jenny/`.
 - `read_many` reads up to 30 files in one call (`mode`: `frontmatter`, `head` with `lines`, or `full`), splits the answer's budget among them, and says which were cut and where to resume. The files count as read, so editing them right after does not warn.
 - `remove_pages` (only the `notebook-editor`, never in a read-only turn) deletes pages under `wiki/` — never `wiki/index.md` — after the same checks a file write passes. It first appends each page's path, first lines and the `reason` to `raw/removed/<date>.md`, then deletes the files, takes them off the board, clears the `why` of the reminders that pointed at them, and answers with the cards touched, the drawers to rewrite, the reminders cleared and the links left pointing nowhere.
-- Two faces with one name: the agent you talk to (scopes `core` and `orchestrator`) has the three reads; the `notebook-editor` (scope `notebook`) has the reads and `remove_pages`. An answer stays under 12,000 characters for the first and 14,000 for the second, below the size at which a tool result is moved to a file.
-- In a planning turn its reads count as having looked at the notebook. Outside a notebook's chat it is not offered to the agent you talk to at all (if called anyway, it answers with an error and reads nothing).
+- Two faces with one name: the agent you talk to (scopes `core` and `orchestrator`) has the three reads, on the notebook of the conversation or on the one named in `notebook`; the `notebook-editor` (scope `notebook`) has the reads and `remove_pages`. An answer stays under 12,000 characters for the first and 14,000 for the second, below the size at which a tool result is moved to a file.
+- In a planning turn its reads count as having looked at the notebook.
 
 ---
 
@@ -770,19 +786,16 @@ Marks a file of the workspace to go with the answer this Jenny is giving another
 
 ## The internal registry: Dream
 
-Dream does not use the tool loader or any scope above. It builds its own small registry by hand, with the write side narrowed to an explicit list of files, so that a run cannot touch anything it wasn't meant to. (The [gardener](../using/gardener.md) does the same inside one project — see its page.) Nothing here is reachable from a chat turn, and none of it appears in a tool list the model shows you.
+Dream does not use any scope above. For each pass it builds its own small, closed registry (`jenny/agent/dream.py::build_tools`), so that a pass cannot do anything it wasn't meant to. None of it appears in a tool list the model shows you.
 
-**Dream** (`jenny/agent/memory.py::build_dream_tools`) gets five tools on a batch from the personal chat:
-
-| Tool | What it can touch |
+| Tool | What it can do in a pass |
 |---|---|
-| `read_file` | The whole workspace, read-only |
-| `edit_file` | `skills/`, plus exactly `memory/MEMORY.md`, `SOUL.md`, `USER.md` |
-| `apply_patch` | Same as `edit_file` |
-| `write_file` | Same as `edit_file` |
-| `memory` | One entry at a time in `USER.md` and `memory/MEMORY.md` |
+| `read_file`, `list_dir`, `grep` | Read the workspace |
+| `note` | Keep a fact that was said and nobody kept — in the place of the pass only |
+| `page` | Rewrite one section of a page that has waiting notes, or create a page a note asks for. Never `split`. At most five pages in one pass |
+| `board` | `show` and `write_drawer` only, and only when the place has a board with cards |
 
-On a batch of project (notebook) entries the three whole-file writers are removed: the run keeps `read_file` and `memory`, and `memory` can target `USER.md` only.
+There is no `spawn`, no `python_exec`, no web tool, no `message`, and no file tool that writes. The three writing tools pass a second check before each call: if you have started writing in that chat again, the call is refused and the pass ends; a `notebook` argument naming another place is refused; so is a page no note waits on.
 
 ## Toggle → where it lives
 

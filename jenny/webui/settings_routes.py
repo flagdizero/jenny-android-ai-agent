@@ -45,12 +45,6 @@ from jenny.webui.ssh_api import (
     ssh_settings_payload,
     update_ssh_settings,
 )
-from jenny.webui.worker_settings import (
-    GARDENER_REARM_KEYS,
-    MEMORY_REARM_KEYS,
-    update_memory_settings,
-    update_worker_settings,
-)
 
 
 async def _enrich_floating(payload: dict) -> None:
@@ -89,7 +83,6 @@ class WebUISettingsRouter:
         error_response: Callable[[int, str | None], Response],
         on_settings_changed: Callable[[], None] | None = None,
         on_telegram_changed: Callable[[], None] | None = None,
-        on_jobs_changed: Callable[[str], None] | None = None,
     ) -> None:
         self.bus = bus
         self.logger = logger
@@ -101,10 +94,9 @@ class WebUISettingsRouter:
         self._on_telegram_changed = on_telegram_changed
         # Secondo gancio, e non un allargamento del primo:
         # ``on_settings_changed`` ricostruisce provider e modello, questo ri-arma
-        # un job del cron. Chi cambia l'intervallo del giardiniere non deve far
+        # un job del cron. Chi cambia la pianificazione di un job non deve far
         # ricostruire il provider, e chi cambia il modello non deve far ripartire
         # gli orologi.
-        self._on_jobs_changed = on_jobs_changed
 
     async def dispatch(self, request: WsRequest, path: str) -> Response | None:
         if path == "/api/settings":
@@ -113,10 +105,6 @@ class WebUISettingsRouter:
             return await self._handle_settings_update(request)
         if path == "/api/settings/provider/delete":
             return await self._handle_settings_provider_delete(request)
-        if path == "/api/settings/memory/update":
-            return await self._handle_settings_memory_update(request)
-        if path == "/api/settings/workers/update":
-            return await self._handle_settings_workers_update(request)
         if path == "/api/settings/web-search/update":
             return await self._handle_settings_web_search_update(request)
         if path == "/api/settings/location/update":
@@ -180,8 +168,6 @@ class WebUISettingsRouter:
     def _fire_settings_changed(self) -> None:
         self._fire(self._on_settings_changed, "on_settings_changed")
 
-    def _fire_jobs_changed(self, worker: str) -> None:
-        self._fire(self._on_jobs_changed, "on_jobs_changed", worker)
 
     async def _handle_settings(self, request: WsRequest) -> Response:
         if not self._authorized(request):
@@ -225,30 +211,6 @@ class WebUISettingsRouter:
             update_agent_settings,
             "settings update",
             on_success=lambda query, payload: self._fire_settings_changed(),
-        )
-
-    async def _handle_settings_memory_update(self, request: WsRequest) -> Response:
-        """Le manopole di Dream e i tetti della memoria lunga."""
-        def after(query: QueryParams, payload: dict[str, Any]) -> None:
-            # Presenza della chiave e non cambio del valore: v. il commento su
-            # ``MEMORY_REARM_KEYS``. Ri-armare a pianificazione identica non
-            # sposta la prossima scadenza; perdersi una transizione di
-            # ``enabled`` sì.
-            if any(key in query for key in MEMORY_REARM_KEYS):
-                self._fire_jobs_changed("dream")
-
-        return await self._handle_mutation(
-            request, update_memory_settings, "memory settings update", on_success=after,
-        )
-
-    async def _handle_settings_workers_update(self, request: WsRequest) -> Response:
-        """Il giardiniere e la compattazione delle chat di progetto."""
-        def after(query: QueryParams, payload: dict[str, Any]) -> None:
-            if any(key in query for key in GARDENER_REARM_KEYS):
-                self._fire_jobs_changed("gardener")
-
-        return await self._handle_mutation(
-            request, update_worker_settings, "worker settings update", on_success=after,
         )
 
     async def _handle_settings_provider_delete(self, request: WsRequest) -> Response:

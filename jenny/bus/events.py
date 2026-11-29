@@ -27,13 +27,6 @@ OUTBOUND_META_SUBAGENT_STATUS = "_subagent_status"
 # rete di sicurezza che ``OUTBOUND_META_SUBAGENT_STATUS`` fornisce allo snapshot.
 OUTBOUND_META_SUBAGENT_ACTIVITY = "_subagent_activity"
 
-# Stato di un lavoro lungo che qualcuno aspetta in una chat: una passata del
-# giardiniere, un ciclo di Dream lanciato a mano. Il valore è il payload di
-# ``jenny/runtime/work_status.py::WorkReporter.payload``, identico a quello
-# servito da ``GET /api/work``: una sola forma, due trasporti, come lo snapshot
-# dei subagent qui sopra. La home lo rende come la bolla di lavoro.
-OUTBOUND_META_WORK_STATUS = "_work_status"
-
 # Su un messaggio di testo: l'id del lavoro di cui quel testo è il resoconto. La
 # home, che quel lavoro lo mostra già come bolla, non lo disegna una seconda
 # volta; l'officina, che la bolla non ce l'ha, lo legge come prima.
@@ -61,6 +54,12 @@ WEBSOCKET_CHANNEL = "websocket"
 # pacchetti sotto la WebUI, e sono fatti del filo quanto ``WEBSOCKET_CHANNEL``.
 WEBUI_TURN_METADATA_KEY = "webui_turn_id"
 WEBUI_MESSAGE_SOURCE_METADATA_KEY = "_webui_message_source"
+
+# Un messaggio che Jenny lascia nella chat senza chiamare nessuno: niente
+# notifica Android e niente copia su Telegram. Lo si legge quando si apre
+# quella chat (``ChannelDeliverer.say_in_chat``): è così che un passaggio di
+# Dream dice cosa ha messo in ordine.
+QUIET_DELIVERY_META = "_quiet_delivery"
 
 # Chat id della vista canonica WebUI: la conversazione unificata è renderizzata
 # in questo thread qualunque sia il canale d'origine del turno.
@@ -99,7 +98,7 @@ COORDINATION_FLAGS = (
     "_turn_end", "_file_edit_events", "_goal_status",
     "_runtime_model_updated", "_app_data_changed", "_board_changed",
     "_apps_list_changed", "_staged_changed", "_plan_changed", "_user_echo",
-    "_subagent_status", "_subagent_activity", "_work_status",
+    "_subagent_status", "_subagent_activity",
 )
 
 

@@ -30,12 +30,9 @@ CONTAINER = Path(__file__).resolve().parents[2] / "jenny" / "runtime" / "contain
 
 
 def _registered_system_job_ids() -> set[str]:
-    """Gli ``id`` letterali passati a ``register_system_job(CronJob(id=...))``,
-    più i lavoratori che il container registra con ``refresh_system_job``."""
-    from jenny.runtime.cron_dispatch import SYSTEM_WORKERS
-
+    """Gli ``id`` letterali passati a ``register_system_job(CronJob(id=...))``."""
     tree = ast.parse(CONTAINER.read_text(encoding="utf-8"))
-    found: set[str] = set(SYSTEM_WORKERS)
+    found: set[str] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -61,7 +58,7 @@ def test_the_ast_reader_actually_finds_something() -> None:
     di falso negativo che questo repo ha gia' pagato altrove (un fixture che
     costruiva il prompt senza la cassetta).
     """
-    assert len(_registered_system_job_ids()) >= 4
+    assert len(_registered_system_job_ids()) >= 3
 
 
 def test_every_registered_system_job_can_present_itself() -> None:
@@ -84,7 +81,7 @@ def test_the_table_has_no_rows_for_jobs_nobody_registers() -> None:
     registered = _registered_system_job_ids()
     stale = sorted(set(SYSTEM_JOB_PURPOSES) - registered)
     assert not stale, f"righe in SYSTEM_JOB_PURPOSES per job non registrati: {stale}"
-    overlap = sorted({"atlas", "heartbeat"} & set(SYSTEM_JOB_PURPOSES))
+    overlap = sorted({"atlas", "heartbeat", "dream", "gardener"} & set(SYSTEM_JOB_PURPOSES))
     assert not overlap, f"job ritirati con una riga di presentazione: {overlap}"
 
 

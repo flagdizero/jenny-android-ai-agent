@@ -1,0 +1,549 @@
+"""Dream alla chiusura: un passaggio su un posto, visibile e annullabile.
+
+Il passaggio gira davvero — un ``AgentLoop`` vero, col suo scope, il suo
+registro di annullamento e i suoi strumenti — e al posto del modello c'è un
+copione di chiamate. Quel che si prova è il confine che il codice mette intorno
+al modello: cosa gli arriva, cosa può toccare, dove finisce quel che scrive, e
+che i segnalibri avanzano solo su quel che è stato letto.
+
+Dati inventati: un quaderno «piante» con un ficus.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+
+from jenny.agent import dream, turn_work
+from jenny.agent.journal_cursor import read_cursor, read_journal_delta
+from jenny.agent.loop import AgentLoop
+from jenny.bus.queue import MessageBus
+from jenny.config import paths as paths_mod
+from jenny.providers.base import LLMResponse, ToolCallRequest
+from jenny.runtime.context import get_runtime_context
+from jenny.session.manager import CLOSED_UNTIL_METADATA_KEY
+from jenny.session.places import main_place, notebook_place
+from jenny.utils.helpers import sync_workspace_templates
+from jenny.utils.page_notes import NOTES_MARKER, pending_notes
+
+FICUS = """# Ficus benjamina
+
+Sta in salotto, vicino alla finestra a est.
+
+## Cure
+
+Annaffiare ogni dieci giorni. Concime azotato a marzo, comprato da Verdello.
+"""
+
+SAID = "Ieri ho rinvasato il ficus nel vaso da 30 cm, con terriccio nuovo."
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> Iterator[Path]:
+    previous = get_runtime_context().workspace_dir
+    root = tmp_path / "workspace"
+    root.mkdir()
+    paths_mod.set_workspace_dir(str(root))
+    sync_workspace_templates(root, silent=True)
+    pages = root / "wikis" / "piante" / "wiki"
+    pages.mkdir(parents=True)
+    (pages / "ficus.md").write_text(FICUS, encoding="utf-8")
+    try:
+        yield root
+    finally:
+        dream._IN_FLIGHT.clear()
+        dream._FAILURES.clear()
+        dream._RECENT_PASSES.clear()
+        paths_mod.set_workspace_dir(str(previous) if previous else "")
+
+
+def _call(name: str, **arguments: Any) -> LLMResponse:
+    return LLMResponse(
+        content=None,
+        tool_calls=[ToolCallRequest(id=f"c{id(arguments)}", name=name, arguments=arguments)],
+    )
+
+
+def _loop(workspace: Path, *script: LLMResponse) -> tuple[AgentLoop, list[dict[str, Any]]]:
+    """Un loop vero il cui modello recita *script*, poi dice ``DONE``."""
+    requests: list[dict[str, Any]] = []
+    left = list(script)
+
+    async def chat(**kwargs: Any) -> LLMResponse:
+        requests.append({**kwargs, "messages": list(kwargs["messages"])})
+        return left.pop(0) if left else LLMResponse(content="DONE", tool_calls=[])
+
+    provider = MagicMock()
+    provider.get_default_model.return_value = "test-model"
+    provider.generation.max_tokens = 1024
+    provider.chat_with_retry = chat
+    provider.chat_stream_with_retry = chat
+    loop = AgentLoop(bus=MessageBus(), provider=provider, workspace=workspace, model="test-model")
+    return loop, requests
+
+
+def _talk(loop: AgentLoop, key: str, *exchange: tuple[str, str]) -> None:
+    session = loop.sessions.get_or_create(key)
+    for role, text in exchange:
+        session.add_message(role, text)
+    loop.sessions.save(session)
+
+
+def _note_on_ficus(workspace: Path, *notes: str) -> Path:
+    page = workspace / "wikis" / "piante" / "wiki" / "ficus.md"
+    block = "\n".join([NOTES_MARKER, *notes])
+    page.write_text(f"{FICUS}\n{block}\n", encoding="utf-8")
+    return page
+
+
+def _prompt(requests: list[dict[str, Any]]) -> str:
+    """Il messaggio con cui il passaggio è partito: quel che il modello legge."""
+    return next(m["content"] for m in reversed(requests[0]["messages"])
+                if m.get("role") == "user")
+
+
+def _tool_results(requests: list[dict[str, Any]]) -> list[str]:
+    return [m["content"] for m in requests[-1]["messages"] if m.get("role") == "tool"]
+
+
+# ── il passaggio ───────────────────────────────────────────────────────────
+
+
+async def test_a_waiting_note_is_written_into_its_page_and_the_bookmarks_advance(
+    workspace: Path,
+) -> None:
+    page = _note_on_ficus(workspace, "- 2026-11-26 18:02 — [said] Rinvasato nel vaso da 30 cm")
+    loop, requests = _loop(workspace, _call(
+        "page", action="replace_section", page="Ficus benjamina", heading="Cure",
+        text="Annaffiare ogni dieci giorni. Concime azotato a marzo, comprato da Verdello. "
+             "Rinvasato nel vaso da 30 cm il 25/11/2026.",
+        settles=[1]))
+    _talk(loop, "project:piante", ("user", SAID), ("assistant", "Segnato."))
+    place = notebook_place(workspace, "piante")
+    said: list[Any] = []
+
+    async def say(where: Any, outcome: Any) -> None:
+        said.append((where.id, outcome))
+
+    outcome = await dream.run_dream(loop, place, say=say)
+
+    assert outcome.status == "done" and outcome.pages == ("Ficus benjamina",)
+    text = page.read_text(encoding="utf-8")
+    assert "Rinvasato nel vaso da 30 cm il 25/11/2026." in text and not pending_notes(text)
+    # Il prompt porta le parole dell'utente e la nota in attesa, numerata.
+    prompt = _prompt(requests)
+    assert f"User: {SAID}" in prompt and "1. [said] Rinvasato nel vaso da 30 cm" in prompt
+    # Fin dove ha letto: nella sessione, e non rilegge.
+    session = loop.sessions.get_or_create("project:piante")
+    assert session.metadata[CLOSED_UNTIL_METADATA_KEY] == 2
+    assert dream.due(loop, place) is False
+    # Un riordino senza perdite non scrive in chat; il lavoro resta disfacibile,
+    # e il testo di prima è dove Jenny lo ritrova. Chi ha chiesto `/dream` legge tutto.
+    assert said == []
+    assert turn_work.read_row(workspace, outcome.turn) is not None
+    kept = next((place.root / "raw" / "replaced").glob("*.md")).read_text(encoding="utf-8")
+    assert "## Ficus benjamina — before" in kept and "[said] Rinvasato nel vaso da 30 cm" in kept
+    assert "[[Ficus benjamina]]" in dream.describe(outcome)
+    assert dream.describe(outcome, asked=False) == ""
+
+
+async def test_the_pass_can_be_taken_back_like_any_turn(workspace: Path) -> None:
+    """«Torna a prima» del passaggio rimette la pagina com'era, nota compresa."""
+    from jenny.agent.write_journal import journal_for, undo_set
+
+    page = _note_on_ficus(workspace, "- 2026-11-26 18:02 — [said] Rinvasato nel vaso da 30 cm")
+    before = page.read_text(encoding="utf-8")
+    loop, _ = _loop(workspace, _call(
+        "page", action="replace_section", page="Ficus benjamina", heading="Cure",
+        text="Annaffiare ogni dieci giorni. Concime azotato a marzo, comprato da Verdello. "
+             "Rinvasato nel vaso da 30 cm.", settles=[1]))
+    _talk(loop, "project:piante", ("user", SAID))
+
+    outcome = await dream.run_dream(loop, notebook_place(workspace, "piante"))
+    assert page.read_text(encoding="utf-8") != before
+
+    undo_set([journal_for(workspace, turn_work.turn_journal_key(outcome.turn))])
+
+    assert page.read_text(encoding="utf-8") == before
+
+
+async def test_the_pass_knows_where_it_is(workspace: Path) -> None:
+    """Il posto sta nella chiave della sessione del passaggio: da lì vengono lo
+    scope, e nel prompt il blocco del posto come in una sua conversazione."""
+    loop, requests = _loop(workspace)
+    _talk(loop, "project:piante", ("user", SAID))
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    system = requests[0]["messages"][0]["content"]
+    assert "You are in the notebook **piante**" in system
+    assert "- Ficus benjamina (`ficus.md`)" in system
+
+
+async def test_the_toolbox_is_closed(workspace: Path) -> None:
+    """Niente aiutanti, web, codice o strumenti che scrivono file: la cascata
+    del 25/11 (venti aiutanti da dodici messaggi) qui non ha una strada."""
+    loop, requests = _loop(workspace)
+    _talk(loop, "project:piante", ("user", SAID))
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    offered = {d.get("function", d).get("name") for d in requests[0]["tools"]}
+    assert offered == {"read_file", "list_dir", "grep", "note", "page"}
+
+
+async def test_what_the_user_said_is_kept_as_said_and_does_not_start_another_pass(
+    workspace: Path,
+) -> None:
+    """Dream gira dopo, ma lavora sulle parole dell'utente: la riga è «detta da
+    te». E la riga che scrive lui non deve far ripartire un passaggio a vuoto."""
+    loop, _ = _loop(workspace, _call(
+        "note", text="Ficus rinvasato nel vaso da 30 cm", attribution="said",
+        page="Ficus benjamina"))
+    _talk(loop, "project:piante", ("user", SAID), ("assistant", "Bene!"))
+    place = notebook_place(workspace, "piante")
+
+    outcome = await dream.run_dream(loop, place)
+
+    journal = next((workspace / "wikis" / "piante" / "raw" / "journal").glob("*.md"))
+    assert "[said] Ficus rinvasato nel vaso da 30 cm" in journal.read_text(encoding="utf-8")
+    assert outcome.notes == 1
+    rows = [e for e in loop.context.memory.read_unprocessed_history(0)
+            if e.get("turn") == outcome.turn]
+    assert len(rows) == 1 and rows[0]["kind"] == "said"
+    # Il cursore è passato anche sopra la riga scritta dal passaggio stesso.
+    assert read_journal_delta(place.root, read_cursor(place.root)).is_empty
+    # La nota aspetta in fondo alla pagina, ma non c'è una riga nuova a chiamare.
+    assert dream.due(loop, place) is False
+
+
+async def test_nothing_new_costs_no_model_call(workspace: Path) -> None:
+    loop, requests = _loop(workspace)
+    _talk(loop, "project:piante", ("user", "ok grazie"), ("assistant", "Figurati."))
+
+    outcome = await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    assert outcome.status == "nothing" and outcome.closed and not requests
+
+
+async def test_it_yields_when_the_user_comes_back(workspace: Path) -> None:
+    """Il segno non avanza: quel che non ha finito lo rilegge alla chiusura dopo."""
+    page = _note_on_ficus(workspace, "- 2026-11-26 18:02 — [said] Rinvasato nel vaso da 30 cm")
+    loop, requests = _loop(workspace, _call(
+        "page", action="replace_section", page="Ficus benjamina", heading="Cure",
+        text="Tutto riscritto.", settles=[1]))
+    _talk(loop, "project:piante", ("user", SAID))
+    place = notebook_place(workspace, "piante")
+    before = page.read_text(encoding="utf-8")
+    calls = {"n": 0}
+
+    def active() -> tuple[str, ...]:
+        calls["n"] += 1
+        # Libero alla partenza, occupato quando arriva la prima scrittura.
+        return () if calls["n"] == 1 else ("project:piante",)
+
+    loop.active_session_keys = active  # type: ignore[method-assign]
+
+    outcome = await dream.run_dream(loop, place)
+
+    assert outcome.status == "yielded" and not outcome.closed
+    assert page.read_text(encoding="utf-8") == before
+    assert "The user is writing here again" in _tool_results(requests)[0]
+    session = loop.sessions.get_or_create("project:piante")
+    assert CLOSED_UNTIL_METADATA_KEY not in session.metadata
+
+
+async def test_a_page_no_note_asks_about_is_not_rewritten(workspace: Path) -> None:
+    """Il difetto del 25/11 era questo: 33 pagine ritoccate senza che nessuna
+    nota lo chiedesse."""
+    loop, requests = _loop(workspace, _call(
+        "page", action="replace_section", page="Ficus benjamina", heading="Cure",
+        text="Riscritta meglio."))
+    _talk(loop, "project:piante", ("user", SAID))
+    page = workspace / "wikis" / "piante" / "wiki" / "ficus.md"
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    assert page.read_text(encoding="utf-8") == FICUS
+    assert "No note waits on that page" in _tool_results(requests)[0]
+
+
+async def test_the_pass_stays_in_its_place(workspace: Path) -> None:
+    (workspace / "wikis" / "orto" / "wiki").mkdir(parents=True)
+    loop, requests = _loop(workspace, _call(
+        "note", text="Pomodori trapiantati", notebook="orto", attribution="said"))
+    _talk(loop, "project:piante", ("user", "Nel quaderno orto segna che ho trapiantato i pomodori."))
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    assert "works only in the place it was started for" in _tool_results(requests)[0]
+    assert not (workspace / "wikis" / "orto" / "raw").exists()
+
+
+async def test_a_dropped_name_is_told_and_the_old_text_is_kept(workspace: Path) -> None:
+    _note_on_ficus(workspace, "- 2026-11-26 18:02 — [said] Rinvasato nel vaso da 30 cm")
+    loop, _ = _loop(workspace, _call(
+        "page", action="replace_section", page="Ficus benjamina", heading="Cure",
+        text="Annaffiare ogni dieci giorni. Rinvasato nel vaso da 30 cm.", settles=[1]))
+    _talk(loop, "project:piante", ("user", SAID))
+    place = notebook_place(workspace, "piante")
+    said: list[Any] = []
+
+    async def say(where: Any, outcome: Any) -> None:
+        said.append((where.id, outcome))
+
+    outcome = await dream.run_dream(loop, place, say=say)
+
+    assert outcome.lost == {"Ficus benjamina": ("Verdello",)}
+    kept = next((place.root / "raw" / "replaced").glob("*.md")).read_text(encoding="utf-8")
+    assert "comprato da Verdello" in kept
+    # È il caso in cui serve l'utente: detto nella chat del posto, col turno da
+    # disfare, e solo la perdita — non il conto delle pagine.
+    assert said == [("nb:piante", outcome)] and said[0][1].turn == outcome.turn
+    told = dream.describe(outcome, asked=False)
+    assert "Verdello" in told and "page updated" not in told and "pagin" not in told
+    assert "Verdello" in dream.describe(outcome)
+
+
+def test_the_text_from_before_is_kept_for_a_month(workspace: Path) -> None:
+    place = notebook_place(workspace, "piante")
+    folder = place.root / "raw" / "replaced"
+    folder.mkdir(parents=True)
+    old = datetime.now() - timedelta(days=dream.REPLACED_KEPT_DAYS + 1)
+    (folder / f"{old:%Y%m%d}.md").write_text("## Ficus — before 10:00\n\nvecchio\n", "utf-8")
+    (folder / "appunti.md").write_text("miei\n", "utf-8")
+
+    dream._keep_replaced(place, "Ficus benjamina", "testo di prima")
+
+    assert sorted(p.name for p in folder.iterdir()) == sorted(
+        ["appunti.md", f"{datetime.now():%Y%m%d}.md"])
+
+
+async def test_it_stands_back_while_a_helper_works_there(workspace: Path) -> None:
+    loop, requests = _loop(workspace)
+    _talk(loop, "project:piante", ("user", SAID))
+    loop.subagents.active_origin_session_keys = lambda: ("project:piante",)  # type: ignore[method-assign]
+
+    outcome = await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    assert outcome.status == "held" and not outcome.closed and not requests
+
+
+async def test_the_daily_cap_holds_a_place_that_keeps_restarting(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(dream, "_settings", lambda: (True, 1))
+    loop, requests = _loop(workspace)
+    place = notebook_place(workspace, "piante")
+    _talk(loop, "project:piante", ("user", SAID))
+    assert (await dream.run_dream(loop, place)).status == "done"
+    _talk(loop, "project:piante", ("user", "E oggi gli ho dato il concime azotato di marzo."))
+
+    outcome = await dream.run_dream(loop, place)
+
+    assert outcome.status == "held" and len(requests) == 1
+    # Chiesto a mano non conta sul tetto.
+    assert (await dream.run_dream(loop, place, manual=True)).status == "done"
+
+
+async def test_a_backlog_is_worked_off_a_few_places_an_hour_and_one_at_a_time(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Il primo avvio su un telefono con molti quaderni trova un arretrato in
+    ognuno: senza un tetto partirebbero tutti al primo giro. Il passaggio
+    chiesto a mano non conta e non aspetta."""
+    monkeypatch.setattr(dream, "MAX_PASSES_PER_HOUR", 2)
+    loop, requests = _loop(workspace)
+    names = ["piante", "orto", "casa", "auto"]
+    for name in names:
+        (workspace / "wikis" / name / "wiki").mkdir(parents=True, exist_ok=True)
+        _talk(loop, f"project:{name}", ("user", SAID))
+
+    outcomes = [(await dream.run_dream(loop, notebook_place(workspace, name))).status
+                for name in names]
+
+    assert outcomes == ["done", "done", "held", "held"] and len(requests) == 2
+    assert (await dream.run_dream(loop, notebook_place(workspace, "casa"), manual=True)
+            ).status == "done"
+    # Mentre un posto è in lavorazione, un altro aspetta il suo turno.
+    dream._RECENT_PASSES.clear()
+    dream._IN_FLIGHT.add("nb:orto")
+    held = await dream.run_dream(loop, notebook_place(workspace, "auto"))
+    assert (held.status, held.detail) == ("held", "another place is being put in order")
+
+
+async def test_three_failures_in_a_row_are_told_once(workspace: Path) -> None:
+    loop, _ = _loop(workspace)
+
+    async def broken(**_kwargs: Any) -> LLMResponse:
+        raise RuntimeError("provider down")
+
+    loop.process_direct = broken  # type: ignore[method-assign]
+    _talk(loop, "project:piante", ("user", SAID))
+    place = notebook_place(workspace, "piante")
+    told: list[str] = []
+
+    async def say(_where: Any, outcome: Any) -> None:
+        told.append(outcome.status)
+
+    for _ in range(4):
+        assert (await dream.run_dream(loop, place, manual=False, say=say)).status == "failed"
+
+    assert told == ["failed"]
+
+
+# ── la chat principale ───────────────────────────────────────────────────
+
+
+async def test_the_main_chat_reads_its_notes_from_the_ledger(workspace: Path) -> None:
+    loop, requests = _loop(workspace)
+    memory = loop.context.memory
+    memory.append_history("Il dentista è il dottor Bassi", session_key="unified:default",
+                          kind="said")
+    memory.append_history("Nota di un quaderno", session_key="project:piante", kind="said",
+                          about="piante")
+    memory.append_history("Non mangia funghi", session_key="unified:default", kind="said",
+                          ref="USER.md")
+    place = main_place(workspace)
+
+    outcome = await dream.run_dream(loop, place)
+
+    prompt = _prompt(requests)
+    assert "Il dentista è il dottor Bassi" in prompt and "Nota di un quaderno" not in prompt
+    # Un fatto su di te sta già in ``USER.md``: non è una nota da sistemare.
+    assert "Non mangia funghi" not in prompt
+    assert outcome.status == "done"
+    assert memory.get_last_dream_cursor() == memory.current_history_cursor()
+    assert dream.due(loop, place) is False
+
+
+async def test_a_summary_written_after_the_switch_is_not_read_again(workspace: Path) -> None:
+    """Il riassunto di una conversazione che Dream ha già letto prima che si
+    compattasse non è materia nuova. Quelli rimasti dal Dream a orario sì, una
+    volta."""
+    loop, requests = _loop(workspace)
+    memory = loop.context.memory
+    memory.append_history("[durable] Arretrato del vecchio Dream", session_key="unified:default")
+    place = main_place(workspace)
+    await dream.run_dream(loop, place)
+    assert "Arretrato del vecchio Dream" in _prompt(requests)
+
+    memory.append_history("[durable] Riassunto di oggi", session_key="unified:default")
+    outcome = await dream.run_dream(loop, place)
+
+    assert outcome.status == "nothing" and len(requests) == 1
+    assert dream.due(loop, place) is False
+
+
+# ── quel che sa di te, in mano ───────────────────────────────────────────
+
+
+async def test_the_close_moves_what_does_not_fit_in_hand_without_a_message(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Senza chiamare il modello: chi esce lo decide il codice
+    (``memory_service.shelve_over_budget``). Non lo dice nella chat del posto
+    che si è chiuso per primo: le frasi uscite si leggono nella pagina Memoria."""
+    (workspace / "USER.md").write_text(
+        "# User\n\n- Name: Alex Doe\n- Does not eat mushrooms\n"
+        "- The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025\n",
+        encoding="utf-8")
+    monkeypatch.setattr(dream, "_in_hand_budget", lambda: 40)
+    loop, requests = _loop(workspace)
+    told: list[Any] = []
+
+    async def say(_where: Any, outcome: Any) -> None:
+        told.append(outcome)
+
+    outcome = await dream.run_dream(loop, notebook_place(workspace, "piante"), say=say)
+
+    assert not requests and outcome.status == "nothing"
+    assert outcome.shelved == (
+        "The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025",)
+    assert told == []
+    assert "Calidus K24" in dream.describe(outcome)
+    assert "Does not eat mushrooms" in (workspace / "USER.md").read_text(encoding="utf-8")
+
+
+# ── /new ────────────────────────────────────────────────────────────────────
+
+
+async def test_new_closes_the_conversation_before_throwing_it_away(workspace: Path) -> None:
+    loop, requests = _loop(workspace, _call(
+        "note", text="Ficus rinvasato nel vaso da 30 cm", attribution="said"))
+    _talk(loop, "project:piante", ("user", SAID), ("assistant", "Bene!"))
+
+    material = loop.dream_material("project:piante")
+    session = loop.sessions.get_or_create("project:piante")
+    session.clear()
+    loop.sessions.save(session)
+    await loop.close_with(material)
+
+    assert f"User: {SAID}" in _prompt(requests)
+    journal = next((workspace / "wikis" / "piante" / "raw" / "journal").glob("*.md"))
+    assert "[said] Ficus rinvasato" in journal.read_text(encoding="utf-8")
+
+
+def test_new_has_nothing_to_close_after_small_talk(workspace: Path) -> None:
+    loop, _ = _loop(workspace)
+    _talk(loop, "project:piante", ("user", "ciao"), ("assistant", "Ciao!"))
+
+    assert loop.dream_material("project:piante") is None
+
+
+# ── le parole ───────────────────────────────────────────────────────────────
+
+
+def test_the_message_is_built_by_code() -> None:
+    done = dream.Outcome("done", pages=("Ficus", "Orchidea"), notes=1, tell="Serve una pagina.")
+    text = dream.describe(done)
+
+    assert "[[Ficus]], [[Orchidea]]" in text and text.endswith("Serve una pagina.")
+    assert dream.describe(dream.Outcome("done")) == dream.describe(dream.Outcome("nothing"))
+    # Da solo dice solo quel per cui serve l'utente.
+    assert dream.describe(done, asked=False) == "Serve una pagina."
+    assert dream.Outcome("done", pages=("Ficus",), notes=2, shelved=("x",)).needs_the_user is False
+    assert dream.Outcome("failed").needs_the_user and dream.describe(
+        dream.Outcome("failed"), asked=False) == dream.describe(dream.Outcome("failed"))
+
+
+async def test_a_fact_the_turn_already_noted_is_not_noted_again(workspace: Path) -> None:
+    """Sui dati del Titan (27/11/2026) il fatto detto nel turno, già notato da
+    Jenny, il passaggio lo rinotava: il diario lo aveva due volte."""
+    journal = workspace / "wikis" / "piante" / "raw" / "journal"
+    journal.mkdir(parents=True)
+    (journal / "20261127.md").write_text(
+        "# 2026-11-27\n\n- 12:16 — [said] Il ficus sta nel vaso Zorbanit42 da 30 cm.\n",
+        encoding="utf-8")
+    loop, requests = _loop(workspace, _call(
+        "note", text="Il ficus è nel vaso Zorbanit42 da 30 cm.", attribution="said"))
+    _talk(loop, "project:piante", ("user", "Il ficus sta nel vaso Zorbanit42 da 30 cm."))
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    assert "already noted" in _tool_results(requests)[0]
+    lines = (journal / "20261127.md").read_text(encoding="utf-8")
+    assert lines.count("Zorbanit42") == 1
+    assert "already among the notes listed here" in _prompt(requests)
+
+
+async def test_the_pass_does_not_add_a_section(workspace: Path) -> None:
+    """Sui dati del Titan un passaggio ha aggiunto «In pratica», un riassunto di
+    fatti già nella pagina. Il passaggio riscrive solo sezioni che ci sono."""
+    page = _note_on_ficus(workspace, "- 2026-11-26 18:02 — [said] Rinvasato nel vaso da 30 cm")
+    before = page.read_text(encoding="utf-8")
+    loop, requests = _loop(workspace, _call(
+        "page", action="replace_section", page="Ficus benjamina", heading="In pratica",
+        text="Rinvasato nel vaso da 30 cm.", settles=[1]))
+    _talk(loop, "project:piante", ("user", SAID))
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    result = _tool_results(requests)[0]
+    assert "is not a section of that page" in result and "«Cure»" in result
+    assert page.read_text(encoding="utf-8") == before

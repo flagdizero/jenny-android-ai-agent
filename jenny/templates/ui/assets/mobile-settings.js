@@ -58,11 +58,10 @@ const KEEP_AWAKE_CHOICES = ['off', 'turns', 'always'];
  */
 /* Quali lavori periodici appartengono a Mani.
  *
- * «Programmazione» non era una famiglia: i quattro lavori di sistema finiscono
- * in tre posti diversi. `dream` e `gardener` riempiono la memoria e stanno
- * accanto a quel che riempiono (Memoria, passo 2); `update_check` e'
- * dell'app, e il suo giro e' in casa. Qui resta cio' che Jenny fa **per te**
- * quando non glielo stai chiedendo: i tuoi promemoria e i tuoi controlli.
+ * «Programmazione» non e' una famiglia: i lavori di sistema non stanno qui —
+ * `update_check` e' dell'app, e il suo giro e' in casa. Qui resta cio' che
+ * Jenny fa **per te** quando non glielo stai chiedendo: i tuoi promemoria e i
+ * tuoi controlli.
  *
  * Il payload porta gia' `kind: system|user` per riga, quindi e' un filtro e
  * non un giro di codice nuovo. */
@@ -101,7 +100,7 @@ export const DRAWERS = {
      quanti file ci sono, e una cartella piena sotterrerebbe qualunque cosa le
      stia sotto. In fondo non c'e' niente da sotterrare. */
   memory: {
-    sections: ['howMuchItRemembers', 'dream', 'workers', 'backup', 'file'],
+    sections: ['backup', 'file'],
   },
 };
 
@@ -399,9 +398,6 @@ export class SettingsController {
       skill: () => this._group('skill', i18n.t('workshop.groups.skill'), this._renderSkill()),
       scheduling: () => this._group('scheduling', i18n.t('cron.byHerself'), this._renderScheduling()),
       // Memoria
-      howMuchItRemembers: () => this._group('howMuchItRemembers', i18n.t('workshop.groups.howMuchItRemembers'), this._renderHowMuchItRemembers(d)),
-      dream: () => this._group('dream', i18n.t('workshop.groups.dream'), this._renderDream(d)),
-      workers: () => this._group('workers', i18n.t('workshop.groups.gardener'), this._renderWorkers(d)),
       file: () => this._group('file', i18n.t('workshop.groups.file'), this._renderFile()),
       backup: () => this._group('backup', i18n.t('backup.snapshotHistory'), this._renderBackup()),
     };
@@ -508,7 +504,7 @@ export class SettingsController {
 
   // ── Attività in background (doze) ──────────────────────────────────
 
-  /* Sezione a sé, non annidata sotto Telegram: il doze differisce cron, Dream
+  /* Sezione a sé, non annidata sotto Telegram: il doze differisce cron
      e promemoria esattamente come rallenta il long-poll, ma
      finché la richiesta viveva solo nella card di pairing chi Telegram non lo
      usa non se la vedeva chiedere mai.
@@ -523,13 +519,7 @@ export class SettingsController {
       ? `<div id="settings-battery-card"></div><div class="settings-divider"></div>`
       : '';
     return this._group('battery', i18n.t('settings.battery.title'),
-      `${card}${this._renderKeepAwake(d)}<div id="settings-power-diagnostics"></div>`
-      /* La riga che chiude il cassetto, come nella tavola: chi riempie la
-         memoria non sta qui, sta accanto a quel che riempie. Senza, un
-         cassetto che si chiama «Cervello» sembra il posto dove cercare
-         Dream — ed e' esattamente l'errore che il giro dei cassetti ha
-         fatto una volta. */
-      + `<p class="settings-link">${i18n.t('workshop.link.dreamInMemory')}</p>`,
+      `${card}${this._renderKeepAwake(d)}<div id="settings-power-diagnostics"></div>`,
     );
   }
 
@@ -1497,339 +1487,6 @@ export class SettingsController {
     if (!has) native.requestLocationPermission();
   }
 
-  // ── Memoria e lavoratori periodici ─────────────────────────────────
-  //
-  // Dream e il giardiniere sono i due job di sistema. Le loro manopole
-  // stavano dentro due slash command (`/dream budget`, `/gardener settings`);
-  // prima ancora si editava `config.json` a mano, che è l'incidente da cui
-  // quei comandi erano nati. Un comando è un verbo; una
-  // preferenza che sopravvive al turno sta qui, con le altre diciotto.
-  //
-  // Due sezioni e non una né tre, sullo stesso confine che il resto del codice
-  // traccia già: la memoria personale da una parte, wiki e progetti dall'altra.
-
-  /* Una riga con un interruttore. Non è in `_field` perché quel helper fa un
-     input di testo; qui la label e il toggle stanno sulla stessa riga, come in
-     `_renderLocation`. */
-  _toggleRow(label, id, checked) {
-    return `<div class="settings-field settings-toggle-row">
-      <label class="settings-label">${label}</label>
-      <label class="toggle-switch">
-        <input type="checkbox" id="${id}" ${checked ? 'checked' : ''}>
-        <span class="toggle-slider"></span>
-      </label>
-    </div>`;
-  }
-
-  /* Un numero col suo range **dal server**. `min`/`max` non sono scritti qui:
-     arrivano dallo schema Python nel payload, così la tastiera numerica e il
-     rifiuto del server non possono raccontare due limiti diversi. */
-  _numberField(label, key, spec) {
-    const min = spec?.min ?? '';
-    const max = spec?.max ?? '';
-    return `<div class="settings-row">
-      <label class="settings-label" for="settings-worker-${key}">${label}</label>
-      <input type="number" class="settings-input" id="settings-worker-${key}" data-worker-key="${key}"
-        value="${escapeHtml(String(spec?.value ?? ''))}"
-        ${min === '' ? '' : `min="${min}"`} ${max === '' ? '' : `max="${max}"`}>
-    </div>`;
-  }
-
-  _hint(text) {
-    return `<p class="settings-hint">${text}</p>`;
-  }
-
-  /* La riga della pianificazione, **solo se quel lavoratore è accesso**.
-     `describe_schedule()` descrive lo schedule anche a lavoratore spento, ed è
-     giusto lato server (è la pianificazione che verrebbe armata). In interfaccia
-     però, sotto un interruttore su OFF, «ogni 30min» si legge come se stesse
-     ancora girando — visto sul telefono il 31/08/2026. Spento la riga tace: a
-     dire cosa resta possibile c'è già l'aiuto sotto. */
-  _scheduleText(enabled, schedule) {
-    return enabled ? (schedule || '') : '';
-  }
-
-  /* «Memoria» teneva insieme **cosa** ricorda e **chi** gliela riempie. La
-     tavola le separa, e l'ordine si rovescia: prima i tre file con le loro
-     barre — la risposta a «quanto ricorda», che e' la domanda per cui si apre
-     questo cassetto — e solo dopo le manopole di Dream, che e' il macchinario.
-
-     Le due funzioni tornano la stessa frase quando il payload non c'e': il
-     gruppo che non si puo' misurare lo dice al posto suo, invece di lasciare
-     una scheda vuota che sembra un guasto della pagina. */
-
-  /** I tre file e i loro tetti: la risposta a «quanto ricorda». */
-  _renderHowMuchItRemembers(d) {
-    const m = d.memory;
-    if (!m) return `<div class="settings-empty">${i18n.t('settings.memory.unavailable')}</div>`;
-    return `
-      ${this._hint(i18n.t('settings.memory.budgetsHint'))}
-      ${this._measureCap(m, 'MEMORY.md', 'memory_budget_chars')}
-      ${this._measureCap(m, 'USER.md', 'user_budget_chars')}
-      ${this._measureCap(m, 'SOUL.md', 'soul_budget_chars')}
-      <button class="settings-btn-add" data-summary="caps" type="button">
-        <i class="ti ti-adjustments" aria-hidden="true"></i> ${i18n.t('settings.memory.changeBudgets')}
-      </button>`;
-  }
-
-  /** Un file: quanto misura, la barra, e **quanto ne resta**.
-   *
-   *  In sola lettura. Il campo per cambiare il tetto stava qui accanto alla
-   *  misura, e la tavola lo toglie: «quanto ricorda» e' una domanda con una
-   *  risposta da leggere, e cambiarla e' un'altra cosa — dietro «Cambia i
-   *  tetti».
-   *
-   *  La riga che resta e' quella che il cassetto non aveva: **i caratteri che
-   *  mancano al tetto**. «2.090 su 3.000» va letto e sottratto; «restano 910»
-   *  e' la risposta. Sopra il tetto la frase cambia del tutto, perche' cambia
-   *  la conseguenza: Dream smette di scrivere.
-   */
-  _measureCap(m, label, key) {
-    const { measured, rest, pct, beyond } = this._capState(m, label, key);
-    return `<div class="settings-budget">
-      <div class="settings-row">
-        <span class="settings-label">${escapeHtml(label)}</span>
-        <span class="settings-summary-value" data-measure-value="${label}">${escapeHtml(measured)}</span>
-      </div>
-      <div class="settings-meter${beyond ? ' is-over' : ''}" data-meter="${label}">
-        <span style="width:${pct}%"></span>
-      </div>
-      <div class="settings-budget-measure" data-measure="${label}">${escapeHtml(rest)}</div>
-    </div>`;
-  }
-
-  /** Quel che si dice di un tetto — la misura, quanto ne resta, la barra —
-   *  calcolato in un posto solo.
-   *
-   *  Lo leggono il disegno (`_measureCap`) e il ridisegno dopo un
-   *  salvataggio (`_repaintWorkerDerived`). Quando i conti erano due, il
-   *  secondo scriveva la misura nella riga di «quanto resta»: dopo un
-   *  salvataggio la misura compariva due volte e «restano N» spariva. */
-  _capState(m, label, key) {
-    const cap = m[key]?.value || 0;
-    const file = (m.files || []).find(f => f.label === label);
-    const chars = file && file.readable !== false && file.exists ? file.chars : null;
-    const pct = cap > 0 && chars != null ? Math.min(100, Math.round((chars / cap) * 100)) : 0;
-    const beyond = cap > 0 && chars != null && chars > cap;
-    const rest = beyond
-      ? i18n.t('settings.memory.headroomOver', { over: chars - cap })
-      : (cap > 0 && chars != null ? i18n.t('settings.memory.headroom', { left: cap - chars }) : '');
-    return { measured: this._budgetMeasure(m, label, key), rest, pct, beyond };
-  }
-
-  /** Il pannello dei tetti: i tre campi, con il loro range dal server. */
-  _openCaps() {
-    const m = this.data?.memory;
-    const body = document.getElementById('drawer-caps-body');
-    if (!m || !body) return;
-    body.innerHTML = `
-      ${this._hint(i18n.t('settings.memory.budgetsHint'))}
-      ${this._numberField('MEMORY.md', 'memory_budget_chars', m.memory_budget_chars)}
-      ${this._numberField('USER.md', 'user_budget_chars', m.user_budget_chars)}
-      ${this._numberField('SOUL.md', 'soul_budget_chars', m.soul_budget_chars)}`;
-    this._wireCaps();
-  }
-
-  /** I tre campi dentro il pannello. Stesso `change` del resto — su una
-   *  tastiera mobile `input` salverebbe a ogni cifra. */
-  _wireCaps() {
-    document.querySelectorAll('#drawer-caps-body [data-worker-key]').forEach(el => {
-      el.addEventListener('change', async () => {
-        try {
-          await this._saveWorkerParams('memory', { [el.dataset.workerKey]: el.value });
-          showToast(i18n.t('settings.saved'));
-          this.loadSettings();
-        } catch (e) { showToast(e.message, 'error'); }
-      });
-    });
-  }
-
-  /** Dream: chi riempie quei tre file, e ogni quanto. */
-  _renderDream(d) {
-    const m = d.memory;
-    if (!m) return `<div class="settings-empty">${i18n.t('settings.memory.unavailable')}</div>`;
-    return `
-      ${this._toggleRow(i18n.t('settings.memory.dreamEnabled'), 'dream-enabled-toggle', m.enabled)}
-      ${this._hint(`<span id="dream-schedule">${escapeHtml(this._scheduleText(m.enabled, m.schedule))}</span>`)}
-      ${this._numberField(i18n.t('settings.memory.dreamInterval'), 'dream_interval_h', m.interval_h)}
-      ${this._numberField(i18n.t('settings.memory.reviewCadence'), 'review_every_runs', m.review_every_runs)}
-      ${this._hint(i18n.t('settings.memory.reviewHint', { floor: m.review_floor }))}
-      ${this._renderReviewState(m.review_state)}`;
-  }
-
-  /* La misura accanto al nome del file. In un metodo suo perché passa da
-     `_capState`, che serve sia il disegno sia il ridisegno. */
-  _budgetMeasure(m, label, key) {
-    const budget = m[key]?.value || 0;
-    const file = (m.files || []).find(f => f.label === label);
-    if (!file) return i18n.t('settings.memory.unmeasured');
-    if (!file.exists) return i18n.t('settings.memory.notYetWritten');
-    // Esiste ma non si apre: `chars` è 0 e non è vero. Misurato sul telefono
-    // con un `chmod 000` — «0 caratteri su 3.000» per un file da 2.407 byte.
-    if (file.readable === false) return i18n.t('settings.memory.unmeasured');
-    if (budget > 0) return i18n.t('settings.memory.ofBudget', { chars: file.chars, budget });
-    return i18n.t('settings.memory.measuredOnly', { chars: file.chars });
-  }
-
-  /* Quante passate dall'ultimo review, e i due contatori di stallo. Gli ultimi
-     due compaiono solo se non sono zero: nel caso normale sarebbero due righe
-     che dicono "tutto a posto", e nel caso guasto sono l'unica traccia visibile
-     che Dream sta girando senza consolidare niente. */
-  _renderReviewState(state) {
-    if (!state) return '';
-    /* Con un run solo la frase ha la sua chiave (`…One`): «1 runs since the
-       last review pass» si leggeva cosi', sul telefono. Stessa forma di
-       `countOne` / `countMany`. */
-    const runs = (key, n) => i18n.t(`settings.memory.${key}${n === 1 ? 'One' : ''}`, { runs: n });
-    const lines = [runs('sinceReview', state.runs_since_review)];
-    if (state.stuck_runs) lines.push(runs('stuckRuns', state.stuck_runs));
-    if (state.nothing_new_runs) lines.push(runs('nothingNewRuns', state.nothing_new_runs));
-    return this._hint(lines.map(escapeHtml).join('<br>'));
-  }
-
-  _renderWorkers(d) {
-    const w = d.workers;
-    if (!w) return `<div class="settings-empty">${i18n.t('settings.workers.unavailable')}</div>`;
-    const gardener = w.gardener || {};
-    return `
-      <div class="settings-subheading">${i18n.t('settings.workers.gardener')}</div>
-      ${this._toggleRow(i18n.t('settings.workers.gardenerEnabled'), 'gardener-enabled-toggle', gardener.enabled)}
-      ${this._hint(`<span id="gardener-schedule">${escapeHtml(this._scheduleText(gardener.enabled, gardener.schedule))}</span>`)}
-      ${this._hint(i18n.t('settings.workers.gardenerOffHint'))}
-      ${this._numberField(i18n.t('settings.workers.gardenerInterval'), 'gardener_interval_min', gardener.interval_min)}
-      ${this._numberField(i18n.t('settings.workers.gardenerIdle'), 'gardener_idle_min', gardener.idle_min)}
-      ${this._numberField(i18n.t('settings.workers.gardenerDistance'), 'gardener_min_hours_between_passes', gardener.min_hours_between_passes)}
-      ${this._hint(i18n.t('settings.workers.gardenerNumbersHint'))}
-      <div class="settings-divider"></div>
-      <div class="settings-subheading">${i18n.t('settings.workers.compact')}</div>
-      ${this._toggleRow(i18n.t('settings.workers.compactEnabled'), 'compact-projects-toggle', w.compact_projects_when_idle)}
-      ${this._hint(i18n.t('settings.workers.compactHint'))}
-      ${this._hint(i18n.t('settings.workers.compactRestart'))}`;
-  }
-
-  /* Il cablaggio delle due sezioni. Un solo salvatore per famiglia, e il
-     rollback su errore: un toggle che resta acceso dopo un 400 è la bugia più
-     facile da raccontare in una schermata di impostazioni. */
-  _wireWorkerSettings() {
-    const toggles = [
-      ['dream-enabled-toggle', 'memory', 'dream_enabled'],
-      ['gardener-enabled-toggle', 'workers', 'gardener_enabled'],
-      ['compact-projects-toggle', 'workers', 'compact_projects_when_idle'],
-    ];
-    for (const [id, family, key] of toggles) {
-      const el = this.contentEl.querySelector(`#${id}`);
-      if (!el) continue;
-      el.addEventListener('change', async () => {
-        const on = el.checked;
-        try {
-          await this._saveWorkerParams(family, { [key]: on ? '1' : '0' });
-        } catch (e) {
-          el.checked = !on;                       // rollback
-          showToast(e.message, 'error');
-        }
-      });
-    }
-
-    // I numeri: `change` (non `input`), come il resto della schermata — su una
-    // tastiera mobile `input` salverebbe a ogni cifra, e "4" è un valore valido
-    // sulla strada verso "45".
-    this.contentEl.querySelectorAll('[data-worker-key]').forEach(el => {
-      const key = el.dataset.workerKey;
-      const family = key.startsWith('gardener_') || key.startsWith('compact_')
-        ? 'workers' : 'memory';
-      el.addEventListener('change', () => this._saveWorkerNumber(family, key, el));
-    });
-  }
-
-  /* Un numero, col caso speciale della cadenza di review davanti.
-     Il pavimento è del server (rifiuta senza il flag di conferma); qui c'è il
-     dialogo che quel flag lo giustifica, con dentro le misure vere. */
-  async _saveWorkerNumber(family, key, el) {
-    const previous = this._workerValue(family, key);
-    const raw = el.value.trim();
-    if (raw === '') { el.value = previous ?? ''; return; }
-    const value = Number(raw);
-    if (!Number.isInteger(value)) {
-      el.value = previous ?? '';
-      showToast(i18n.t('settings.workers.notAWholeNumber'), 'error');
-      return;
-    }
-    const params = { [key]: String(value) };
-    if (key === 'review_every_runs' && value < (this.data?.memory?.review_floor ?? 12)) {
-      const ok = await confirmDialog(i18n.t('settings.memory.reviewConfirm', {
-        runs: value,
-        floor: this.data?.memory?.review_floor ?? 12,
-      }));
-      if (!ok) { el.value = previous ?? ''; return; }
-      params.confirm_back_to_back = '1';
-    }
-    try {
-      await this._saveWorkerParams(family, params);
-    } catch (e) {
-      el.value = previous ?? '';                  // rollback
-      showToast(e.message, 'error');
-    }
-  }
-
-  _workerValue(family, key) {
-    const data = this.data || {};
-    if (family === 'memory') return data.memory?.[key]?.value;
-    if (key.startsWith('gardener_')) return data.workers?.gardener?.[key.slice(9)]?.value;
-    return undefined;
-  }
-
-  /* La chiamata, più il riallineamento di quel che dipende dal valore appena
-     scritto: le due pianificazioni e le barre dei tetti. Nessun `render()`
-     intero — riscriverebbe la sezione sotto le dita di chi sta ancora
-     scrivendo, e richiuderebbe l'accordion. */
-  async _saveWorkerParams(family, params) {
-    const payload = family === 'memory'
-      ? await api.updateMemorySettings(params)
-      : await api.updateWorkerSettings(params);
-    if (payload && this.data) {
-      this.data.memory = payload.memory;
-      this.data.workers = payload.workers;
-      this._repaintWorkerDerived();
-    }
-    showToast(i18n.t(payload?.requires_restart
-      ? 'settings.workers.savedRestart'
-      : 'settings.saved'));
-    return payload;
-  }
-
-  _repaintWorkerDerived() {
-    const set = (id, text) => {
-      const el = this.contentEl.querySelector(`#${id}`);
-      if (el) el.textContent = text || '';
-    };
-    const memoryData = this.data?.memory;
-    const gardener = this.data?.workers?.gardener;
-    set('dream-schedule', this._scheduleText(memoryData?.enabled, memoryData?.schedule));
-    set('gardener-schedule', this._scheduleText(gardener?.enabled, gardener?.schedule));
-    const memory = this.data?.memory;
-    if (!memory) return;
-    /* Solo barra e misura. Riscrivere la riga intera porterebbe via l'input —
-       e con lui il suo listener di `change`, che questo metodo non rimonta: il
-       secondo salvataggio di quel campo non partirebbe mai. */
-    for (const [label, key] of [
-      ['MEMORY.md', 'memory_budget_chars'],
-      ['USER.md', 'user_budget_chars'],
-      ['SOUL.md', 'soul_budget_chars'],
-    ]) {
-      const { measured, rest, pct, beyond } = this._capState(memory, label, key);
-      const meter = this.contentEl.querySelector(`[data-meter="${label}"]`);
-      if (meter) {
-        meter.classList.toggle('is-over', beyond);
-        const fill = meter.querySelector('span');
-        if (fill) fill.style.width = `${pct}%`;
-      }
-      const value = this.contentEl.querySelector(`[data-measure-value="${label}"]`);
-      if (value) value.textContent = measured;
-      const measure = this.contentEl.querySelector(`[data-measure="${label}"]`);
-      if (measure) measure.textContent = rest;
-    }
-  }
-
   // ── SSH ────────────────────────────────────────────────────────────
 
   /* Il blocco SSH arriva da /api/settings/ssh, non dal payload di /api/settings:
@@ -2434,7 +2091,6 @@ export class SettingsController {
       remote: this._openRemote,
       peers: this._openPeers,
       skill: this._openSkill,
-      caps: this._openCaps,
     };
   }
 
@@ -3138,8 +2794,6 @@ export class SettingsController {
         if (main) main.disabled = !el.value;
       });
     }
-
-    this._wireWorkerSettings();
 
     // I file veri: la scheda nasce vuota e il gestore file ci si aggancia
     // sopra. Fuori da Memoria il contenitore non esiste e il metodo esce

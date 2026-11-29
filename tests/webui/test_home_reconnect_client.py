@@ -33,7 +33,6 @@ class App {
     this.activity = { stop: () => this.log.push('activity.stop') };
     this.work = {
       loadSubagents: () => this.log.push('work.loadSubagents'),
-      loadWork: () => this.log.push('work.loadWork'),
     };
     this.jenny = { _releaseTrackedTurn: () => this.log.push('jenny.release') };
     this.gate = null;
@@ -71,7 +70,7 @@ def test_the_first_open_is_the_boot_and_touches_nothing() -> None:
       app._onWireOpen();
       await tick();
       // Chi lavora si legge anche al primo giro: e' la sua lettura d'avvio.
-      assert.deepEqual(app.log, ['wire:true', 'work.loadSubagents', 'work.loadWork']);
+      assert.deepEqual(app.log, ['wire:true', 'work.loadSubagents']);
       assert.equal(app._running, true);
     """)
 
@@ -86,7 +85,7 @@ def test_every_open_rereads_the_agents_at_work() -> None:
       app._onWireOpen();
       await tick();
       assert.equal(app.log.filter((x) => x === 'work.loadSubagents').length, 2, app.log.join(','));
-      assert.equal(app.log.filter((x) => x === 'work.loadWork').length, 2, app.log.join(','));
+      assert.equal(app.log.filter((x) => x === 'work.loadSubagents').length, 2, app.log.join(','));
     """)
 
 

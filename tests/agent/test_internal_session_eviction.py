@@ -134,7 +134,7 @@ def test_dream_keys_become_bounded_instead_of_disappearing(tmp_path: Path) -> No
     giorno, e la sua chiave la conia ``MemoryStore``: portarci un ``finally``
     vorrebbe dire toccare quel file per 1,5 kB di byte morti.
     """
-    from jenny.agent.memory import MemoryStore
+    from jenny.agent.internal_run import prune_internal_sessions
 
     agent = _RegistryAgent(tmp_path)
     base = datetime(2026, 8, 23, 2, 0, 0)
@@ -149,6 +149,6 @@ def test_dream_keys_become_bounded_instead_of_disappearing(tmp_path: Path) -> No
 
     assert agent.file_state_keys == 20
 
-    agent.evict_pruned_sessions(MemoryStore.prune_dream_sessions(agent.sessions))
+    agent.evict_pruned_sessions(prune_internal_sessions(agent.sessions, "dream"))
 
     assert agent.file_state_keys == 10

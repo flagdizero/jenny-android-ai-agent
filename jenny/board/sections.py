@@ -43,11 +43,13 @@ def _note_integrated(ref: str, cursor: Mapping[str, int]) -> bool:
     return cursor.get(path, 0) >= number
 
 
-def _gardener_cursor(project_root: Path) -> dict[str, int]:
+def _journal_cursor(project_root: Path) -> dict[str, int]:
+    """Fin dove il diario è stato messo in ordine (``agent/journal_cursor.py``):
+    una nota di scheda sotto il cursore è passata da Dream."""
     try:
-        from jenny.agent.gardener_state import read_state
+        from jenny.agent.journal_cursor import read_cursor
 
-        return dict(read_state(project_root).cursor)
+        return dict(read_cursor(project_root).cursor)
     except Exception:  # noqa: BLE001 — una nota «in attesa» è il ripiego onesto
         return {}
 
@@ -148,7 +150,7 @@ def section_resolver(
             if not isinstance(ref, str) or not ref:
                 return "pending"
             if cursor is None:
-                cursor = _gardener_cursor(project_root)
+                cursor = _journal_cursor(project_root)
             return "integrated" if _note_integrated(ref, cursor) else "pending"
 
         if kind == "note":

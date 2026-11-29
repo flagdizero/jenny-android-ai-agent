@@ -4,18 +4,14 @@ La chiede ``project.rename``, che non deve spostare una conversazione di progett
 mentre qualcuno ci sta scrivendo: altrimenti a fine lavoro quel qualcuno scrive
 sotto il nome vecchio, e resta una chat senza cartella. La prima guardia
 (``41c7d20``) leggeva solo i turni di chat in volo (``active_session_keys``), e
-gli scrittori erano altri due in piu':
+c'era un altro scrittore: **un subagent** lanciato dal quaderno sopravvive al
+turno che l'ha creato, e a fine lavoro scrive i suoi record e annuncia il
+risultato sotto la chiave d'origine.
 
-- **un subagent** lanciato dal quaderno sopravvive al turno che l'ha creato, e a
-  fine lavoro scrive i suoi record e annuncia il risultato sotto la chiave
-  d'origine;
-- **una passata del giardiniere** gira sotto una chiave sua (``gardener:…``) ma
-  scrive nella cartella della wiki.
+Poi se n'e' trovato un terzo: **l'autocompact**, che chiudendo una
+conversazione rilegge e salva la sessione dopo una chiamata LLM.
 
-Poi se n'e' trovato un quarto: **l'autocompact**, che compattando
-o raccogliendo il diario rilegge e salva la sessione dopo una chiamata LLM.
-
-E un quinto, il 12/11/2026: **la consolidazione di fine turno**. Parte staccata
+E un quarto, il 12/11/2026: **la consolidazione di fine turno**. Parte staccata
 quando il turno salva, aspetta il lock di sessione e salva la sessione dopo una
 chiamata LLM, cioe' quando il turno non e' piu' in volo da secondi. Con lei sta
 ogni altro lavoro staccato che salva una sessione (un avviso consegnato a
@@ -26,7 +22,7 @@ sessione**. E' la regola dichiarata per scrivere una sessione, quindi vale per
 ogni turno da qualunque porta entri — anche da ``process_direct``, che non passa
 da ``_pending_queues``.
 
-``active_session_keys`` resta com'era: l'autocompact e il giardiniere la leggono
+``active_session_keys`` resta com'era: l'autocompact e Dream la leggono
 con il significato «un turno di chat sta usando la sessione».
 """
 
@@ -39,7 +35,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from jenny.agent import gardener
 from jenny.agent.autocompact import AutoCompact
 from jenny.agent.loop import AgentLoop
 from jenny.agent.session_locks import SessionLocks
@@ -68,10 +63,9 @@ def test_a_subagent_still_running_keeps_its_origin_busy() -> None:
     assert set(manager.active_origin_session_keys()) == {"project:viaggio", "unified:default"}
 
 
-def _autocompact(*, archiving: tuple[str, ...] = (), harvesting: tuple[str, ...] = ()) -> AutoCompact:
+def _autocompact(*, archiving: tuple[str, ...] = ()) -> AutoCompact:
     compact = AutoCompact.__new__(AutoCompact)
     compact._archiving = set(archiving)
-    compact._harvesting = set(harvesting)
     return compact
 
 
@@ -90,33 +84,28 @@ def _loop(
     return loop
 
 
-def test_busy_is_turns_plus_subagents_plus_gardener_passes(monkeypatch) -> None:
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", {"orto"})
+def test_busy_is_turns_plus_subagents() -> None:
     loop = _loop(turns=("unified:default",), subagent_origins=("project:viaggio",))
 
-    assert set(loop.busy_session_keys()) == {
-        "unified:default", "project:viaggio", "project:orto",
-    }
+    assert set(loop.busy_session_keys()) == {"unified:default", "project:viaggio"}
     # La domanda stretta non cambia: solo i turni di chat.
     assert loop.active_session_keys() == ("unified:default",)
 
 
-def test_a_key_busy_twice_is_listed_once(monkeypatch) -> None:
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", {"viaggio"})
+def test_a_key_busy_twice_is_listed_once() -> None:
     loop = _loop(turns=("project:viaggio",), subagent_origins=("project:viaggio",))
     assert loop.busy_session_keys() == ("project:viaggio",)
 
 
-def test_busy_includes_what_the_autocompact_is_rewriting(monkeypatch) -> None:
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", set())
-    compact = _autocompact(archiving=("unified:default",), harvesting=("project:orto",))
+def test_busy_includes_what_the_autocompact_is_rewriting() -> None:
+    compact = _autocompact(archiving=("unified:default", "project:orto"))
     loop = _loop(auto_compact=compact)
 
     assert set(loop.busy_session_keys()) == {"unified:default", "project:orto"}
     assert loop.active_session_keys() == ()
 
 
-async def test_a_diary_harvest_keeps_its_project_busy_until_it_saves(tmp_path) -> None:
+async def test_closing_a_notebook_chat_keeps_its_project_busy_until_it_saves(tmp_path) -> None:
     """La finestra vera: la sessione si rilegge e si salva **dopo** la chiamata LLM.
 
     Si entra da ``check_expired``, cioe' dalla porta vera, e non si aggiunge la
@@ -132,10 +121,7 @@ async def test_a_diary_harvest_keeps_its_project_busy_until_it_saves(tmp_path) -
     entered, release = asyncio.Event(), asyncio.Event()
 
     class _Consolidator:
-        def messages_fitting_budget(self, messages, *, session_key):
-            return len(messages)
-
-        async def archive(self, messages, *, session_key, raw_dump_on_failure):
+        async def compact_idle_session(self, session_key, max_suffix=8):
             entered.set()
             await release.wait()
             return "- riassunto"
@@ -162,7 +148,7 @@ async def test_a_diary_harvest_keeps_its_project_busy_until_it_saves(tmp_path) -
 # ── Il lock di sessione: un turno da qualunque porta ────────────────────────
 
 
-async def test_a_direct_turn_keeps_its_session_busy(tmp_path: Path, monkeypatch) -> None:
+async def test_a_direct_turn_keeps_its_session_busy(tmp_path: Path) -> None:
     """Un turno entrato da ``process_direct`` non e' in ``_pending_queues``.
 
     Oggi lo usano solo le passate interne, con chiavi loro; il giorno in cui un
@@ -174,7 +160,6 @@ async def test_a_direct_turn_keeps_its_session_busy(tmp_path: Path, monkeypatch)
     from jenny.providers.base import LLMResponse
     from tests.support.agent import make_loop, make_provider
 
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", set())
     (get_wikis_path(tmp_path) / "orto" / "wiki").mkdir(parents=True)
     asked, answer = asyncio.Event(), asyncio.Event()
 
@@ -202,8 +187,7 @@ async def test_a_direct_turn_keeps_its_session_busy(tmp_path: Path, monkeypatch)
     assert loop.busy_session_keys() == ()
 
 
-def test_busy_includes_the_sessions_whose_lock_is_held(monkeypatch) -> None:
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", set())
+def test_busy_includes_the_sessions_whose_lock_is_held() -> None:
     loop = _loop()
     loop._session_locks = SimpleNamespace(busy_keys=lambda: ("project:orto",))
     assert loop.busy_session_keys() == ("project:orto",)
@@ -249,7 +233,6 @@ async def test_the_consolidation_a_turn_leaves_behind_keeps_its_session_busy(
     """
     from tests.support.agent import make_loop
 
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", set())
     loop = make_loop(tmp_path, max_messages=2)
     held = _HeldArchive()
     monkeypatch.setattr(loop.consolidator, "archive", held)
@@ -267,13 +250,10 @@ async def test_the_consolidation_a_turn_leaves_behind_keeps_its_session_busy(
     assert loop.busy_session_keys() == ()
 
 
-async def test_two_turns_in_a_row_stay_busy_until_the_second_consolidation_ends(
-    tmp_path: Path, monkeypatch
-) -> None:
+async def test_two_turns_in_a_row_stay_busy_until_the_second_consolidation_ends() -> None:
     """Un conto, non un insieme: la prima che finisce non libera la seconda."""
     from tests.support.aio import wait_until
 
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", set())
     loop = _loop()
     loop._background_tasks = []
     first, second = asyncio.Event(), asyncio.Event()
@@ -290,10 +270,9 @@ async def test_two_turns_in_a_row_stay_busy_until_the_second_consolidation_ends(
     await wait_until(lambda: loop.busy_session_keys() == (), timeout=5.0)
 
 
-async def test_a_detached_write_that_fails_still_frees_its_session(monkeypatch) -> None:
+async def test_a_detached_write_that_fails_still_frees_its_session() -> None:
     from tests.support.aio import wait_until
 
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", set())
     loop = _loop()
     loop._background_tasks = []
 
@@ -305,13 +284,10 @@ async def test_a_detached_write_that_fails_still_frees_its_session(monkeypatch) 
     await wait_until(lambda: loop.busy_session_keys() == (), timeout=5.0)
 
 
-async def test_a_notice_waiting_for_a_busy_session_keeps_it_busy(
-    tmp_path: Path, monkeypatch
-) -> None:
+async def test_a_notice_waiting_for_a_busy_session_keeps_it_busy(tmp_path: Path) -> None:
     """L'avviso consegnato a sessione occupata si scrive dopo, staccato: stesso registro."""
     from tests.support.agent import make_loop
 
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", set())
     loop = make_loop(tmp_path)
     key = "project:orto"
 
@@ -346,7 +322,6 @@ async def test_a_notebook_is_not_deleted_under_the_consolidation_of_its_last_tur
     async def _no_page(kind, ref):
         return 0
 
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", set())
     monkeypatch.setattr(commands, "_require_wiki_enabled", lambda: None)
     monkeypatch.setattr(home_pages, "detach_pages_of", _no_page)
     workspace = tmp_path / "workspace"
@@ -381,14 +356,6 @@ async def test_a_notebook_is_not_deleted_under_the_consolidation_of_its_last_tur
     assert outcome["removed_tree"] is True
     assert not folder.exists()
     assert not describe_project_traces(workspace, "project:orto").exists
-
-
-def test_the_gardener_hands_out_a_copy_of_its_passes(monkeypatch) -> None:
-    monkeypatch.setattr(gardener, "_PASSES_IN_FLIGHT", {"orto"})
-    copy = gardener.passes_in_flight()
-    assert copy == frozenset({"orto"})
-    with pytest.raises(AttributeError):
-        copy.add("altro")  # type: ignore[attr-defined]
 
 
 # ── Il collegamento nel container ───────────────────────────────────────────

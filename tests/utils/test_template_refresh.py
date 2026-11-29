@@ -418,11 +418,11 @@ def test_a_failed_retire_does_not_stop_the_prompt_refresh(
     assert prompt.read_text(encoding="utf-8") == original
 
 
-# -- il prompt del review pass ----------------------------------------------
+# -- il prompt di Dream -----------------------------------------------------
 #
-# ``agent/dream_review.md`` è un prompt di sistema come gli altri, ma con una
-# variabile che nessun altro prompt di Dream ha: la misura corrente dei file.
-# Il guard che ogni voce del manifest esista su disco vive già in
+# ``agent/dream.md`` è un prompt di sistema come gli altri, ma la sua materia
+# la raccoglie il codice e arriva in variabili: quel che è stato detto, le note
+# in attesa. Il guard che ogni voce del manifest esista su disco vive già in
 # ``tests/utils/test_asset_manifests.py`` (``_TEMPLATES_MANIFEST`` è l'unione
 # delle due liste, e ``test_the_two_lists_cover_the_manifest_exactly`` qui sopra
 # tiene ``_SYSTEM_PROMPT_TEMPLATES`` dentro quell'unione); qui si copre il
@@ -448,47 +448,71 @@ def rendered_from(workspace: Path, monkeypatch: pytest.MonkeyPatch):
     prompt_templates._environment.cache_clear()
 
 
-def test_the_review_prompt_renders_with_the_budget_gauge(rendered_from) -> None:
-    """La misura è l'unica cosa che il review pass sa e Dream no: deve arrivare."""
-    gauge = "MEMORY.md [50% — 3,000/6,000 chars]"
+def test_the_dream_prompt_renders_with_what_the_code_gathered(rendered_from) -> None:
+    """Quel che il codice ha raccolto è tutta la materia del passaggio: deve arrivare."""
+    said = "User: il ginkgo va rinvasato in un vaso da 20"
+    waiting = "- [[Ginkgo]] (`wikis/piante/wiki/ginkgo.md`)\n  1. vaso da 20"
+    loose = "- comprare il terriccio"
 
-    text = rendered_from("agent/dream_review.md", budget_gauge=gauge)
+    text = rendered_from(
+        "agent/dream.md", where="the notebook **piante**", said=said, waiting=waiting,
+        loose=loose, has_board=True, max_pages=5,
+    )
 
-    assert gauge in text
-    # Il nome della variabile è congelato: chi lo cambia qui lo deve cambiare
-    # anche in chi la inietta, e un mismatch renderebbe silenziosamente vuoto.
-    assert "{{" not in text
+    for piece in ("the notebook **piante**", said, waiting, loose, "at most 5 pages"):
+        assert piece in text, piece
+    # I nomi delle variabili sono congelati: chi li cambia qui li deve cambiare
+    # anche in chi le inietta, e un mismatch renderebbe silenziosamente vuoto.
+    assert "{{" not in text and "{%" not in text
 
 
-def test_an_empty_gauge_leaves_no_dangling_heading(rendered_from) -> None:
-    """Senza misura da mostrare, la sezione non deve restare come intestazione vuota.
+def test_an_empty_section_leaves_no_dangling_heading(rendered_from) -> None:
+    """Senza niente da mostrare, una sezione non deve restare come intestazione vuota.
 
-    Un ``## Budget`` seguito dal nulla non è un dettaglio estetico: al modello
-    dice che una misura c'era e non è arrivata, che è peggio del non averla mai
-    promessa.
+    Un ``## What was said`` seguito dal nulla non è un dettaglio estetico: al
+    modello dice che qualcosa c'era e non è arrivato, che è peggio del non
+    averlo mai promesso. E il passo che lavora su quella sezione sparisce con lei.
     """
-    text = rendered_from("agent/dream_review.md", budget_gauge="")
+    text = rendered_from(
+        "agent/dream.md", where="the main chat", said="", waiting="",
+        loose="- comprare il terriccio", has_board=False, max_pages=5,
+    )
 
-    assert "## Budget" not in text
-    assert "\n\n\n" not in text, "riga vuota di troppo dove stava la sezione"
-    # Il resto del prompt è intatto: sparisce la misura, non il mestiere.
-    assert "## Scope" in text
+    assert "## What was said" not in text
+    assert "## Notes waiting" not in text
+    assert "Keep what was said" not in text and "Keep the board true" not in text
+    # Il resto del prompt è intatto: sparisce la materia che manca, non il mestiere.
+    assert "## Notes on no page" in text
+    assert "1. **Write the waiting notes into their pages.**" in text
 
 
-# -- i fatti che il runtime calcola da sé --------------------------------------
-#
-# Ora, fuso e posizione del device arrivano già in ogni turno dentro il blocco
-# Runtime Context, misurati e datati. Ricopiarli in un file di memoria produce
-# una fotocopia scaduta nell'istante in cui la si scrive, e per giunta l'unica
-# delle due che il modello legge come un fatto stabile.
-#
-# Il pin su ``USER.md`` che stava qui (``test_the_user_template_puts_runtime_facts
-# _out_of_scope``) è stato rimosso, non spostato: il template è vuoto, e un
-# template vuoto non può mettere niente "fuori scope". Quella regola aveva due
-# copie — il template e ``agent/dream.md`` — e delle due il template era quella
-# che *non* arrivava mai, perché ``USER.md`` si crea al primo avvio e non si
-# aggiorna più. Resta la copia buona, coperta dal test qui sotto, che è anche
-# l'unica che parla a chi scrive davvero in quel file.
+def test_a_question_jenny_already_asked_is_not_told_again(rendered_from) -> None:
+    """Visto dal vivo il 29/11/2026: Jenny aveva chiesto all'utente quale pianta
+    fosse quella di un fatto in contrasto con la pagina, e la chiusura di pochi
+    minuti dopo ha scritto in chat la stessa domanda con un ``TELL``. Dream aveva
+    la domanda davanti, nel blocco di quel che è stato detto: il prompt gli diceva
+    quando parlare, non di tacere su una domanda già aperta. La frase vale solo
+    dove quel blocco c'è; senza conversazione non c'è niente da ripetere."""
+    with_talk = rendered_from(
+        "agent/dream.md", where="the notebook **piante**",
+        said="User: il glicine l'ho concimato ieri\nJenny: quale glicine? la scheda non ne ha",
+        waiting="- [[Glicine]] (`wikis/piante/wiki/glicine.md`)\n  1. concimato ieri",
+        loose="", has_board=False, max_pages=5,
+    )
+    without_talk = rendered_from(
+        "agent/dream.md", where="the notebook **piante**", said="",
+        waiting="- [[Glicine]] (`wikis/piante/wiki/glicine.md`)\n  1. concimato ieri",
+        loose="", has_board=False, max_pages=5,
+    )
+
+    assert "Not when Jenny already asked them about it" in with_talk
+    assert "Not when Jenny already asked" not in without_talk
+    for text in (with_talk, without_talk):
+        assert "`DONE` when there is nothing to tell" in text
+        assert "{{" not in text and "{%" not in text
+
+
+# -- i file dell'utente ---------------------------------------------------------
 
 
 def test_the_user_owned_templates_ship_no_prose() -> None:
@@ -499,8 +523,8 @@ def test_the_user_owned_templates_ship_no_prose() -> None:
     stava dentro si pagava in ogni prompt appena il file smetteva di combaciare
     col bundle, non la leggeva nessuno (nessuno apre un editor markdown sul
     telefono), e nel caso di ``memory/MEMORY.md`` insegnava il contrario delle
-    regole di sistema: ``## User Information`` e ``## Preferences`` contro
-    ``agent/dream.md``, che i fatti sull'utente li manda in ``USER.md``.
+    regole di sistema: ``## User Information`` e ``## Preferences``, quando i
+    fatti sull'utente vanno in ``USER.md``.
 
     Il lettore è la persona, e la persona sta nella WebUI.
 
@@ -514,20 +538,6 @@ def test_the_user_owned_templates_ship_no_prose() -> None:
             "un'installazione esistente, e su una nuova si paga in ogni turno. "
             "Va sotto `jenny/templates/agent/`, in una skill, o nella WebUI."
         )
-
-
-def test_dream_is_told_not_to_write_runtime_facts_and_why() -> None:
-    """Il divieto senza il motivo si legge come "non è importante", che è falso.
-
-    La posizione del device è importante, tanto che il runtime la mette in ogni
-    prompt: quello che non va è la copia, perché nasce vecchia e nessuno la
-    aggiorna quando l'utente si sposta.
-    """
-    text = load_bundled_template("agent/dream.md") or ""
-
-    assert "Do not add what the runtime already reports" in text
-    assert "`Device location`" in text
-    assert "stale" in text, "il divieto arriva senza il motivo che lo regge"
 
 
 def test_the_retired_digest_registry_has_exactly_one_definition() -> None:

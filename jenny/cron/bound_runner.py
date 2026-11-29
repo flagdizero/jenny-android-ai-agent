@@ -170,9 +170,11 @@ def cron_proactive_delivery_metadata(
 ) -> dict[str, Any]:
     """Return channel metadata for a fresh proactive cron delivery turn."""
     out = dict(metadata or {})
-    out.pop(WEBUI_TURN_METADATA_KEY, None)
+    # Un id nuovo per ogni giro, su qualunque canale: è ciò che lega il registro
+    # dell'annulla del turno (``agent.turn_work``). Fino al 26/11/2026 lo aveva
+    # solo un promemoria consegnato alla WebUI.
+    out[WEBUI_TURN_METADATA_KEY] = f"{turn_seed}:{uuid.uuid4().hex}"
     if channel == WEBSOCKET_CHANNEL:
-        out[WEBUI_TURN_METADATA_KEY] = f"{turn_seed}:{uuid.uuid4().hex}"
         source: dict[str, str] = {"kind": "cron"}
         if source_label:
             source["label"] = source_label

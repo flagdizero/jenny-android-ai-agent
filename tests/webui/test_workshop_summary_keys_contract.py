@@ -28,7 +28,8 @@ def _open_panel_keys() -> set[str]:
 def test_every_summary_button_opens_a_panel_and_a_drawer() -> None:
     keys = _open_panel_keys()
     buttons = set(re.findall(r'data-summary="([\w-]+)"', SETTINGS))
-    assert buttons, "nessun bottone data-summary letterale"
+    buttons |= set(re.findall(r"\b_summary\('([\w-]+)'", SETTINGS))
+    assert buttons, "nessuna riga di riepilogo con una chiave letterale"
     for key in buttons:
         assert key in keys, f"data-summary={key!r} non e' in _OPEN_PANEL {sorted(keys)}"
         assert f'id="drawer-{key}"' in WORKSHOP, f"manca drawer-{key} in workshop.html"

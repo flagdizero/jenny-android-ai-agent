@@ -151,9 +151,11 @@ def test_the_personal_step_prompt_does_not_send_to_the_editor() -> None:
 # ── il rifiuto degli aiutanti ───────────────────────────────────────────────
 
 
-async def test_the_planning_refusal_does_not_point_to_a_helper_the_place_refuses() -> None:
-    """Nella chat personale l'editore non esiste: il rifiuto di un aiutante
-    durante la pianificazione non lo consiglia."""
+async def test_the_planning_refusal_does_not_point_to_a_helper_the_place_refuses(
+    tmp_path: Path,
+) -> None:
+    """Nella chat personale si guarda con i propri strumenti: il rifiuto di un
+    aiutante durante la pianificazione non consiglia l'editore."""
     from jenny.agent.tools.context import (
         RequestContext,
         bind_request_context,
@@ -165,6 +167,11 @@ async def test_the_planning_refusal_does_not_point_to_a_helper_the_place_refuses
     mgr.spawn = AsyncMock(return_value="started")
     tool = SpawnTool(mgr)
 
+    from jenny.security.workspace_access import WorkspaceScopeResolver, enter_workspace_scope
+
+    resolver = WorkspaceScopeResolver(
+        default_workspace=tmp_path, default_restrict_to_workspace=True)
+
     async def refusal(session_key: str) -> str:
         ctx = RequestContext(
             channel="websocket", chat_id=session_key, session_key=session_key,
@@ -172,8 +179,11 @@ async def test_the_planning_refusal_does_not_point_to_a_helper_the_place_refuses
         )
         tool.set_context(ctx)
         token = bind_request_context(ctx)
+        scope = resolver.for_turn(channel="websocket", message_metadata=None,
+                                  session_metadata=None, session_key=session_key)
         try:
-            return await tool.execute(task="cerca", agent_type="researcher")
+            with enter_workspace_scope(scope):
+                return await tool.execute(task="cerca", agent_type="researcher")
         finally:
             reset_request_context(token)
 

@@ -65,20 +65,14 @@ def test_specs_are_serializable_for_the_webui() -> None:
 
 
 def test_project_only_commands_are_the_ones_whose_subject_is_this_project() -> None:
-    """``/tidy``, ``/init`` e ``/gardener``, e nessun altro.
+    """``/tidy`` e ``/init``, e nessun altro.
 
-    Il criterio e' il **soggetto**, non il meccanismo: fuori da un progetto
-    questi tre non hanno su cosa agire, e offrirli comunque vorrebbe dire
+    Il criterio e' il **soggetto**, non il meccanismo: fuori da un quaderno
+    questi due non hanno su cosa agire, e offrirli comunque vorrebbe dire
     proporre voci che non fanno niente.
-
-    ``/gardener`` e' entrato il 31/08/2026, quando ha smesso di accettare il nome
-    di un progetto: prendeva il bersaglio da un argomento — il telecomando dalla
-    chat personale, che il layer dei tool non ha mai avuto (``journal_append``
-    fuori da un progetto rifiuta e non ha un argomento con cui aggirarsi) — e con
-    quello via il suo soggetto e' la conversazione in cui si e'.
     """
     project_only = {spec.command for spec in BUILTIN_COMMAND_SPECS if spec.scope == "project"}
-    assert project_only == {"/tidy", "/init", "/gardener"}
+    assert project_only == {"/tidy", "/init"}
 
 
 def test_the_two_that_expand_in_the_turn_do_not_pass_through_the_router() -> None:
@@ -86,9 +80,7 @@ def test_the_two_that_expand_in_the_turn_do_not_pass_through_the_router() -> Non
 
     ``/tidy`` e ``/init`` non sono comandi del router: si espandono in un turno
     normale (``agent/loop.py::PROJECT_INIT_COMMAND``), quindi la tendina e' la
-    loro sola superficie di scoperta. ``/gardener`` invece e' un comando vero e
-    proprio con lo stesso scope: confondere le due cose e' come l'invariante
-    precedente e' diventata falsa.
+    loro sola superficie di scoperta.
     """
     from jenny.agent.loop import PROJECT_INIT_COMMAND, PROJECT_TIDY_COMMAND
     from jenny.command.builtin import register_builtin_commands
@@ -100,7 +92,10 @@ def test_the_two_that_expand_in_the_turn_do_not_pass_through_the_router() -> Non
     assert {PROJECT_INIT_COMMAND, PROJECT_TIDY_COMMAND} == {"/init", "/tidy"}
     assert not router.is_dispatchable_command(PROJECT_INIT_COMMAND)
     assert not router.is_dispatchable_command(PROJECT_TIDY_COMMAND)
+    # ``/gardener`` non è più nella tendina ma risponde ancora, per dire che
+    # non c'è più invece di finire al modello come testo.
     assert router.is_dispatchable_command("/gardener")
+    assert "/gardener" not in {spec.command for spec in BUILTIN_COMMAND_SPECS}
 
 
 # ── La rotta che alimenta la tendina ────────────────────────────────────────
@@ -140,7 +135,8 @@ def test_the_route_serves_the_commands_of_that_conversation() -> None:
     names = lambda payload: {row["command"] for row in payload["commands"]}  # noqa: E731
 
     assert "/dream" in names(personal) and "/tidy" not in names(personal)
-    assert "/tidy" in names(project) and "/dream" not in names(project)
+    # ``/dream`` mette in ordine il posto in cui si è: vale anche in un quaderno.
+    assert {"/tidy", "/dream"} <= names(project) and "/model" in names(project)
 
 
 def test_the_route_without_a_key_serves_everything() -> None:

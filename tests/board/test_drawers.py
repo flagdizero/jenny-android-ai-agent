@@ -1,4 +1,4 @@
-"""Il cassetto di una scheda: una regola sola per il giardiniere e per l'editore."""
+"""Il cassetto di una scheda: una regola sola per chiunque lo scriva."""
 
 from __future__ import annotations
 
@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from jenny.agent.board_pass import BoardPass
 from jenny.board import model
 from jenny.board.drawers import DrawerError, write_drawer
+from jenny.board.edit import _stale_drawers
 from jenny.board.store import mutate_board, read_board, write_card_summary
+from jenny.board.view import wiki_titles
 
 
 def _card(notebook: Path, pages: list[str]) -> dict:
@@ -27,13 +28,15 @@ def _write(notebook: Path, card: dict, sections: list[dict]) -> tuple:
                         brief="Arrivato a settembre.", sections=sections)
 
 
-def test_a_drawer_written_by_the_editor_is_up_to_date_for_the_gardener(notebook: Path) -> None:
+def test_a_drawer_written_by_the_editor_is_up_to_date_for_whoever_asks(notebook: Path) -> None:
     """Una sola impronta: fino al 09/10/2026 lo strumento la calcolava anche sulle
-    pagine sparite, e la passata no — la scheda restava «da riscrivere» per sempre."""
+    pagine sparite, e chi chiede «è da riscrivere?» no — la scheda restava «da
+    riscrivere» per sempre."""
     card = _card(notebook, ["ginkgo.md", "ginkgo-vaso.md", "sparita.md"])
     _write(notebook, card, [{"title": "Vaso", "text": "Non registrato.",
                              "sources": ["ginkgo-vaso.md"]}])
-    assert BoardPass(notebook, notebook.parent.parent).stale_cards() == []
+    known = set(wiki_titles(notebook))
+    assert _stale_drawers(notebook, read_board(notebook), ["ginkgo"], known) == []
 
 
 def test_sections_outside_the_skeleton_or_the_card_are_skipped(notebook: Path) -> None:
@@ -125,11 +128,7 @@ def test_a_long_section_is_cut_at_a_word_with_an_ellipsis(notebook: Path) -> Non
     assert out[0]["text"] == short
 
 
-def test_the_drawer_writers_are_told_not_to_repeat_reminder_dates() -> None:
+def test_the_drawer_writer_is_told_not_to_repeat_reminder_dates() -> None:
     """Il cassetto mostra le attese nel suo calendario: il riassunto non le ripete."""
-    from jenny.agent.board_tools import BoardWriteSummaryTool
-
     templates = Path(__file__).resolve().parents[2] / "jenny" / "templates" / "agent"
-    assert "Never restate a scheduled\nreminder" in (templates / "board_pass.md").read_text()
     assert "care calendar" in (templates / "types" / "notebook-editor.md").read_text()
-    assert "care calendar" in BoardWriteSummaryTool.description.fget(None)

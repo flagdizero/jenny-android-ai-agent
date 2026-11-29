@@ -46,7 +46,6 @@ import pytest
 from jenny.agent.tools import download as download_mod
 from jenny.agent.tools.download import DownloadFileTool
 from jenny.agent.tools.filesystem import WriteFileTool
-from jenny.agent.tools.journal import JournalAppendTool
 from jenny.agent.tools.python_exec import PythonExecTool
 from jenny.agent.tools.python_exec_builtins import _register_builtin_functions
 from jenny.config.tool_schemas import PythonExecConfig
@@ -227,16 +226,30 @@ async def _root_download(env: Env) -> Path:
     return created[0].parent
 
 
-async def _root_journal(env: Env) -> Path:
-    """Destinazione fissa: la radice è quella sotto cui compare ``raw/journal/``."""
-    tool = JournalAppendTool(today=lambda: _DAY)
-    out = await tool.execute(text="una riga")
-    assert "Appended to" in out, out
 
-    created = list(env.tmp.rglob("raw/journal/*.md"))
+async def _root_note(env: Env) -> Path:
+    """``note``: la radice è quella sotto cui compare ``raw/journal/``."""
+    from jenny.agent.tools.note import NoteTool
+
+    # Per differenza: nella prova d'insieme la sonda di ``journal_append`` ha già
+    # lasciato la sua pagina.
+    before = set(env.tmp.rglob("raw/journal/*.md"))
+    out = await NoteTool(workspace=env.ws).execute(text="una riga")
+    assert out.startswith("Noted in"), out
+    created = sorted(set(env.tmp.rglob("raw/journal/*.md")) - before)
     assert len(created) == 1, f"una sola pagina di diario attesa, trovate {created}"
-    # ``<root>/raw/journal/<AAAAMMGG>.md`` → tre livelli sopra il file.
     return created[0].parents[2]
+
+
+async def _root_page(env: Env) -> Path:
+    """``page create``: la radice è quella sotto cui nasce la pagina."""
+    from jenny.agent.tools.page import PageTool
+
+    out = await PageTool(workspace=env.ws).execute(action="create", page="Sonda", text="x")
+    assert out.startswith("Page [[Sonda]] created"), out
+    created = list(env.tmp.rglob("wiki/sonda.md"))
+    assert len(created) == 1, f"una sola pagina attesa, trovate {created}"
+    return created[0].parents[1]
 
 
 async def _root_ssh_transfer(env: Env) -> Path:
@@ -401,7 +414,8 @@ _SURFACES: dict[str, tuple[str, Callable[[Env], Awaitable[Path]]]] = {
     "python_exec open() grezza": ("python_exec.py", _root_python_exec_open),
     "python_exec superficie os": ("python_exec.py", _root_python_exec_os),
     "download_file": ("download.py", _root_download),
-    "journal_append": ("journal.py", _root_journal),
+    "note": ("note.py", _root_note),
+    "page (create)": ("page.py", _root_page),
     "ssh_transfer (down)": ("ssh.py", _root_ssh_transfer),
     "app (place)": ("app_tool.py", _root_app_tool),
     "cron del quaderno (add)": ("cron.py", _root_cron),
@@ -450,15 +464,9 @@ _NOT_A_WRITE_ROOT = {
         "base di risoluzione dei percorsi relativi e workspace da mostrare, non il confine"
     ),
     ("message.py", "project_path"): "risolve gli allegati in uscita: è una lettura",
-    ("message.py", "allowed_root"): "idem — l'alias storico, non una seconda risposta",
     ("python_exec.py", "project_path"): (
         "impara dove stanno i progetti per accorgersi di uno cancellato, rinominato o "
         "ricreato e liberarne i globali: identità della cartella, non un confine"
-    ),
-    ("memory_recall.py", "project_path"): (
-        "domanda opposta: non dove si scrive, ma **se** questo turno è dentro un "
-        "progetto. recall_history legge solo la radice e tace altrove, e il "
-        "confronto col workspace di radice è l'unico modo di accorgersene"
     ),
 }
 
@@ -485,7 +493,24 @@ def _attribute_reads(path: Path) -> set[str]:
     return reads
 
 
-_WRITE_ROOT_HELPERS = frozenset({"current_write_root", "current_notebook_root"})
+# ``current_place``/``place_for`` rispondono «dove lavora questo turno» per chi
+# indica le cose per nome (``note``, ``page``, ``board``, ``notebook``): la
+# stessa domanda, per un'altra strada.
+_WRITE_ROOT_HELPERS = frozenset({
+    "current_write_root", "current_notebook_root", "current_place", "place_for",
+})
+
+# Chi fa la domanda per conto di altri: ``place_files`` per gli strumenti che lo
+# chiamano (lo provano le loro sonde), ``spawn`` per l'aiutante che lancia (non
+# scrive lui: gli passa lo scope, e le scritture dell'aiutante passano dai
+# cancelli dei suoi strumenti).
+_ASKS_FOR_OTHERS = frozenset({"place_files.py", "spawn.py"})
+
+# Chi chiede dove si è senza scrivere niente: ``suggest_notebook`` (in
+# ``journal.py``) lo chiede per non proporre il quaderno in cui si è già. Le
+# due funzioni che allungano il diario, nello stesso modulo, la radice la
+# ricevono da chi le chiama (``note``, che ha la sua sonda).
+_ASKS_WITHOUT_WRITING = frozenset({"journal.py"})
 
 
 def test_every_module_that_asks_for_the_write_root_has_a_probe() -> None:
@@ -496,7 +521,7 @@ def test_every_module_that_asks_for_the_write_root_has_a_probe() -> None:
     """
     asking = {
         p.name for p in sorted(_TOOLS_DIR.glob("*.py")) if "write_root" in _attribute_reads(p)
-    }
+    } - _ASKS_FOR_OTHERS - _ASKS_WITHOUT_WRITING
     assert asking == _PROBED_MODULES, (
         "questi moduli chiedono la radice scrivibile e non hanno una sonda in "
         f"_SURFACES: {sorted(asking - _PROBED_MODULES)}; questi hanno una sonda ma non "

@@ -310,3 +310,86 @@ async def test_a_tainted_researcher_saves_sources_in_its_notebook_without_a_draf
     assert taint_ledger.ledger_for(ws).source_of("wikis/piante/raw/research/2026-10-23-acero.md")
     assert staged.startswith("Saved as a draft"), staged
     assert [i["target"] for i in staged_writes.list_staged(ws)] == ["wikis/piante/AGENTS.md"]
+
+
+# -- le bozze-operazione: una voce o una regola, non il file intero ------------
+#
+# Le mette in bozza ``note`` (``tools/note.py``) quando il turno principale ha in
+# vista contenuto non fidato. Installarle riapplica l'operazione al file com'è in
+# quel momento: una bozza a file intero, approvata il giorno dopo, cancellerebbe
+# quel che è entrato nel frattempo.
+
+
+async def test_an_operation_draft_shows_the_line_it_would_add(ws: Path) -> None:
+    (ws / "USER.md").write_text("- Vive a Torino\n", encoding="utf-8")
+    staged_writes.stage(
+        ws, "USER.md", b"Allergico al polline\n", sources=("web_fetch:example.org",),
+        task_id="turn:t1:abc",
+        op={"kind": "memory_entry", "action": "add", "text": "Allergico al polline",
+            "replaces": ""},
+    )
+
+    [item] = (await staged_list(_ctx(ws), {}))["staged"]
+
+    assert "+- Allergico al polline" in item["diff"]
+    assert "-- Vive a Torino" not in item["diff"], "the entries already there are not touched"
+
+
+async def test_an_operation_draft_installs_onto_the_file_as_it_is_now(ws: Path) -> None:
+    (ws / "USER.md").write_text("- Vive a Torino\n", encoding="utf-8")
+    staged_writes.stage(
+        ws, "USER.md", b"x", sources=("web_fetch:example.org",), task_id="turn:t1:abc",
+        op={"kind": "memory_entry", "action": "add", "text": "Allergico al polline",
+            "replaces": ""},
+    )
+    [item] = (await staged_list(_ctx(ws), {}))["staged"]
+    (ws / "USER.md").write_text("- Vive a Torino\n- Ha un cane, Brio\n", encoding="utf-8")
+
+    await staged_install(_ctx(ws), {"id": item["id"], "target_sha256": item["target_sha256"]})
+
+    text = (ws / "USER.md").read_text(encoding="utf-8")
+    assert "Brio" in text and "Allergico al polline" in text and "Torino" in text
+
+
+async def test_a_replacement_whose_entry_is_gone_is_a_conflict(ws: Path) -> None:
+    """Meglio dirlo che aggiungere una seconda formulazione accanto alla prima."""
+    (ws / "USER.md").write_text("- Vive a Torino\n", encoding="utf-8")
+    staged_writes.stage(
+        ws, "USER.md", b"x", sources=("web_fetch:example.org",), task_id="turn:t1:abc",
+        op={"kind": "memory_entry", "action": "replace", "text": "Vive a Milano",
+            "replaces": "Torino"},
+    )
+    [item] = (await staged_list(_ctx(ws), {}))["staged"]
+    (ws / "USER.md").write_text("- Vive a Genova\n", encoding="utf-8")
+
+    with pytest.raises(CommandError) as exc:
+        await staged_install(_ctx(ws), {"id": item["id"], "target_sha256": None})
+
+    assert exc.value.code == "conflict"
+    assert (ws / "USER.md").read_text(encoding="utf-8") == "- Vive a Genova\n"
+
+
+async def test_a_rule_draft_adds_one_line_to_the_instructions(ws: Path) -> None:
+    staged_writes.stage(
+        ws, "AGENTS.md", b"x", sources=("web_fetch:example.org",), task_id="turn:t1:abc",
+        op={"kind": "rule", "text": "Rispondere con un elenco"},
+    )
+    [item] = (await staged_list(_ctx(ws), {}))["staged"]
+
+    await staged_install(_ctx(ws), {"id": item["id"], "target_sha256": None})
+
+    text = (ws / "AGENTS.md").read_text(encoding="utf-8")
+    assert text.startswith("# agents\n- check mail\n")
+    assert text.endswith("<!-- jenny:rules -->\n- Rispondere con un elenco\n")
+
+
+def test_two_notes_of_one_turn_are_two_drafts(ws: Path) -> None:
+    """Una bozza per file e lavoro andava bene per un file intero: due voci dello
+    stesso turno non devono sostituirsi."""
+    for digest, fact in (("aaa", "Uno"), ("bbb", "Due")):
+        staged_writes.stage(
+            ws, "USER.md", fact.encode(), sources=("web",), task_id=f"turn:t1:{digest}",
+            op={"kind": "memory_entry", "action": "add", "text": fact, "replaces": ""},
+        )
+
+    assert len(staged_writes.list_staged(ws)) == 2

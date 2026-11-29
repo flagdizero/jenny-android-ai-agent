@@ -52,6 +52,7 @@ from jenny.security.subagent_policy import check_write as _check_subagent_write
 from jenny.security.subagent_policy import must_stage as _must_stage_subagent_write
 from jenny.security.subagent_policy import note_move as _note_subagent_move
 from jenny.security.subagent_policy import note_write as _note_subagent_write
+from jenny.security.workspace_access import refuse_other_place_write
 from jenny.security.workspace_policy import refuse_board_write
 from jenny.utils.helpers import truncate_head_tail
 
@@ -1180,6 +1181,8 @@ def _refuse_guarded_write(path: Any, *, tree: bool = False) -> None:
     dimenticare.
     """
     refuse_board_write(path)
+    # Un lavoro, un posto (``workspace_access.refuse_other_place_write``).
+    refuse_other_place_write(path)
     # *tree*: la scrittura toglie o sposta una cartella intera (``rmtree``, una
     # rinomina), e il registro dell'annulla ne annota il contenuto.
     _check_subagent_write(path, tree=tree)

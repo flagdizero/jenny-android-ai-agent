@@ -53,7 +53,7 @@ def install(tmp_path: pathlib.Path) -> pathlib.Path:
         (project / "wiki").mkdir(parents=True)
         (project / "AGENTS.md").write_text(
             # Lo scope di ``etna`` porta il marcatore dell'elenco: e' quel che il
-            # blocco ``## Wikis`` mostra alla chat personale e a nessun progetto.
+            # blocco ``## Wikis`` mostra, in ogni posto (dal 26/11/2026).
             f"---\nsummary: {name}{' PAROLA-RUBRICA' if name == 'etna' else ''}\n---\n\n"
             f"# {name}\n\n{secret}\n", encoding="utf-8"
         )
@@ -84,16 +84,16 @@ def test_a_project_turn_carries_nothing_of_the_other_project(install: pathlib.Pa
     assert "PAROLA-ETNA" not in prompt, "quelle dell'altro no"
 
 
-def test_a_project_turn_does_not_even_name_the_other(install: pathlib.Path) -> None:
-    """Non è solo il contenuto: è l'*elenco*.
+def test_a_project_turn_names_the_other_but_carries_nothing_of_it(install: pathlib.Path) -> None:
+    """L'*elenco* sì, il contenuto no.
 
-    «Claude Code non ti parla degli altri tuoi repository». L'elenco delle
-    wiki è il catalogo di dove sta la roba, e dentro un progetto
-    la scoperta è già finita — col chip l'hai scelto tu.
+    Fino al 26/11/2026 dentro un quaderno gli altri non si nominavano nemmeno.
+    Ora ogni posto ha una riga per quaderno — è ciò che permette di dire «scrivilo
+    in etna» da qui — e le pagine dell'altro restano dove sono: si aprono.
     """
     prompt = _prompt(install, "palestra")
-    assert "etna" not in prompt.lower()
-    assert "PAROLA-RUBRICA" not in prompt
+    assert "**etna** — etna PAROLA-RUBRICA" in prompt, "il nome e lo scope, come ovunque"
+    assert "PAROLA-ETNA" not in prompt
 
 
 def test_the_two_projects_do_not_leak_into_each_other(install: pathlib.Path) -> None:
@@ -128,19 +128,16 @@ def test_who_she_is_travels_into_a_project(
 def test_the_long_term_memory_does_not_travel_but_says_where_it_is(
     install: pathlib.Path,
 ) -> None:
-    """L'inventario resta fuori, e lascia un indirizzo.
+    """Gli appunti della chat principale restano fuori, e lasciano un indirizzo.
 
-    Le due asserzioni sono una sola decisione presa da due lati: se il puntatore
-    sparisse insieme al contenuto, il file diventerebbe irraggiungibile in pratica
-    — e ``recall`` non lo copre, perché legge ``memory/archive/``, il tier freddo,
-    non il file vivo.
+    Le due asserzioni sono una sola decisione presa da due lati: se l'indirizzo
+    sparisse insieme al contenuto, quelle pagine sarebbero irraggiungibili in
+    pratica da un quaderno.
     """
-    from jenny.agent.memory import MemoryStore
-
     prompt = _prompt(install, "palestra")
 
     assert "PAROLA-MEMORIA" not in prompt, "il contenuto è «dove altro lavori»"
-    assert MemoryStore(install).get_memory_pointer_context() in prompt
+    assert f"{install.resolve()}/memory/wiki/" in prompt
 
 
 def test_the_personal_chat_keeps_the_directory(install: pathlib.Path) -> None:

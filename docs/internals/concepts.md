@@ -12,7 +12,7 @@ Use this page when you want to understand how Jenny works before touching advanc
 | Providers | User-defined LLM endpoints, each using the OpenAI-compatible or Anthropic wire format — no built-in provider catalog |
 | Channels | Five: the built-in WebSocket channel (the WebUI, always on), an optional paired Telegram bot, and three Android-only ones — a reply typed into a notification, the floating mascot's bubble, and a question asked on the watch |
 | Tools | Capabilities the model may call — files, `python_exec`, Android web search/fetch, location, cron, subagents, mini-app actions, and more |
-| Memory | Workspace files and session history that keep useful context across turns, consolidated periodically by Dream |
+| Memory | Workspace files and session history that keep useful context across turns: notes written in the turn, and Dream, which writes them into pages when a conversation closes |
 | Gateway | The single long-running process that serves every channel and the HTTP API behind the WebUI |
 
 The long-running path is the gateway, started by the Android runtime via `jenny.android_entry.run_gateway()`: it receives messages from the Android WebView over WebSocket (and, if paired, from Telegram), publishes them to the agent loop, and sends replies back out through the channels via the outbound dispatcher.
@@ -46,7 +46,7 @@ A normal turn follows this flow:
 
 ## Gateway and WebUI
 
-There is one entry point and one process: `jenny.android_entry.run_gateway()`, started by the Android app and never invoked as a separate desktop process in normal use. It serves the embedded WebUI, the scheduled jobs, Dream, and every channel out of the same asyncio event loop.
+There is one entry point and one process: `jenny.android_entry.run_gateway()`, started by the Android app and never invoked as a separate desktop process in normal use. It serves the embedded WebUI, the scheduled jobs, and every channel out of the same asyncio event loop.
 
 **There is no `/health` endpoint.** On the device, the WebSocket handshake and the HTTP API behind the WebUI (`/api/...`) share one port — `gateway.port`, `18790` by default — so the WebView can reach both from a single origin without a CORS story. That sharing is enforced by the Android entry point itself (`run_gateway(..., port=18790)` forces both the gateway port and the WebSocket port to the same value at startup), not by anything you configure. The production UI is served over that same WebSocket channel, rendered inside the Android app's WebView; nothing about it assumes a desktop browser.
 
@@ -82,7 +82,7 @@ Jenny has five channels: the built-in WebSocket channel (always active — it's 
 
 Every inbound message from any channel routes into the same single unified conversation session (`unified:default`) — Jenny is a single-user assistant with one continuous thread, not a per-channel or per-device conversation. This has a sharp edge worth knowing up front: because there is only one session, `/new` issued from Telegram resets the WebUI's conversation too, and vice versa — whoever has access to the paired bot can reset the chat on the phone. Internal work (cron, Dream) runs under separate internal session keys so it never pollutes the user-visible conversation.
 
-There is one user-visible exception to "a single session": a **project** conversation (`project:<name>`), opened from the scope chip and bound to one folder under `<workspace>/wikis/`. It has its own session, its own transcript, and its own memory rules — it is archived into `history.jsonl` under its own key, never enters the personal chat's prompt, and Dream digests it in a separate batch that can write only to `USER.md` (identity facts about you), never to `MEMORY.md` or `SOUL.md`. Only the WebSocket channel can name a project; a Telegram message stays personal whatever it contains. Session keys are therefore classified three ways, not two — `personal`, `project`, `internal` — and anything unrecognised is treated as internal rather than personal, so an unregistered kind can never reach the memory files. See [Projects](../using/projects.md) for the user-facing design.
+There is one user-visible exception to "a single session": a **project** conversation (`project:<name>`), opened from the scope chip and bound to one folder under `<workspace>/wikis/`. It has its own session and its own transcript, and it writes in its own folder: the same agent with the same tools, in another **place** (`jenny/session/places.py`). A fact about its subject is a note in its journal and on its page; a fact about you goes to `USER.md` from there too. Only the WebSocket channel can name a project; a Telegram message stays personal whatever it contains. Session keys are therefore classified three ways, not two — `personal`, `project`, `internal` — and anything unrecognised is treated as internal rather than personal, so an unregistered kind can never reach the memory files. See [Projects](../using/projects.md) for the user-facing design.
 
 See [Telegram bridge](../using/telegram.md) for the channel-specific asymmetries (Telegram doesn't see WebUI-only turns, has no streaming, etc.).
 
@@ -93,10 +93,10 @@ Jenny uses three related stores:
 | Store | Location | Purpose |
 |---|---|---|
 | Sessions | `state.sqlite`, one row per message (`jenny/session/store.py`) | Recent conversation turns replayed into model context; compacted after 15 minutes idle by default, capped at 120 messages |
-| Memory | `<workspace>/memory/MEMORY.md` and `<workspace>/memory/history.jsonl` | Long-term facts and consolidated history that survive session compaction |
+| Memory | `<workspace>/USER.md`, the pages of each place (`<workspace>/memory/wiki/`, `<workspace>/wikis/<name>/wiki/`) and the register `<workspace>/memory/history.jsonl` | What Jenny wrote down: it survives session compaction |
 | Wikis | `<workspace>/wikis/<name>/` | Your own knowledge bases; the personal prompt lists them by name and scope, read from disk, and opens pages on demand |
 
-Dream is a periodic consolidation job (`jenny/agent/memory.py`): every 2 hours by default, it reads accumulated `history.jsonl` entries (capped at 1000; older entries move to `memory/history-archive/`) and rewrites `MEMORY.md`, `SOUL.md`, `USER.md`, and skill files — it prunes stale material as well as adding new material, and it takes a workspace snapshot right before running so a bad consolidation can be rolled back. Dream's deadline survives an app restart: a run missed while the app was down is caught up shortly after the gateway comes back.
+Dream (`jenny/agent/dream.py`) is not a periodic job: it runs when a conversation goes quiet, on that place only, before the conversation is compacted. It keeps what was said and nobody noted, writes the notes waiting at the bottom of pages into their sections, and brings the board's drawers up to date — with a closed set of tools (no helpers, no web, no code), at most five pages a pass. An automatic pass writes in that chat only when it needs the user (a lost name or number, a decision, three failures), in a message built by code with the same way back every turn has; the text of each page it changed is kept in `raw/replaced/` for 30 days. The register is capped at 1000 entries; older ones move to `memory/history-archive/`.
 
 ## Tools and safety
 
@@ -118,6 +118,6 @@ Tool behavior is part of the model contract: names, schemas, and error messages 
 - [Settings](../reference/settings.md) for what's actually reachable from the UI;
 - [Providers and models](../reference/providers.md) for provider setup;
 - [WebSocket protocol](../reference/websocket.md) for wire-level details;
-- [Memory and Dream](../using/memory.md) for the consolidation pipeline;
+- [Memory and Dream](../using/memory.md) for notes, pages and Dream;
 - [The agent turn](./agent-turn.md) for a closer look at context, compaction, and the three memory levels;
 - [Security model](./security-model.md) for the containment boundaries mentioned above.

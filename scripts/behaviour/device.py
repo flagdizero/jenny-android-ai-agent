@@ -2,8 +2,10 @@
 
 Tutto passa da ``adb`` (``run-as``, quindi solo una build debug) e dal gateway
 dell'app su ``127.0.0.1:18790`` attraverso ``adb forward``. La chiave del
-provider resta sul dispositivo: da ``config.json`` si legge solo il segreto della
-WebUI, lo stesso che la WebUI usa per parlare al gateway.
+provider resta sul dispositivo: da ``config.json`` si legge il segreto della
+WebUI, lo stesso che la WebUI usa per parlare al gateway, e si scrive una chiave
+sola, ``agents.defaults.dream.enabled`` (:meth:`Device.set_dream`), ad app ferma
+e dentro la fotografia che la rimette com'era.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ AVD = "jenny_s22"
 #: fine suite. Le sessioni si rimettono a app ferma: il gateway le tiene in
 #: memoria e un file riscritto sotto i suoi piedi verrebbe sovrascritto.
 SNAPSHOT_PATHS = ("memory", "USER.md", "SOUL.md", "AGENTS.md", "skills",
-                  "wikis", ".jenny/staged")
+                  "wikis", ".jenny/staged", "config.json")
 SNAPSHOT_FILE = "files/behaviour_snapshot.tar"
 #: Lo stato in SQLite (i job del cron, ``jenny/cron/store.py``): accanto al
 #: workspace, fotografato e rimesso col resto, sempre ad app ferma.
@@ -192,6 +194,24 @@ class Device:
         listing = self.sh(f"tar tf {SNAPSHOT_FILE} | head -1", check=False)
         if not listing.strip():
             raise DeviceError("the snapshot is empty")
+
+    def set_dream(self, enabled: bool) -> None:
+        """Accende o spegne Dream alla chiusura. Ad app ferma, dopo la fotografia.
+
+        Dal 27/11/2026 Dream passa da solo quando una conversazione tace, e a
+        ogni ``/new`` su quel che non ha ancora letto: durante il banco
+        scriverebbe pagine e note fra un giro e l'altro, e ogni ``/new`` dei
+        giri costerebbe un passaggio. Il banco lo spegne; gli scenari su Dream
+        usano ``/dream``, che funziona anche a Dream spento. La fotografia
+        contiene ``config.json``, quindi ``restore`` lo rimette com'era.
+        """
+        raw = self.read("config.json")
+        if raw is None:
+            raise DeviceError("no config.json")
+        cfg = json.loads(raw)
+        dream = cfg.setdefault("agents", {}).setdefault("defaults", {}).setdefault("dream", {})
+        dream["enabled"] = bool(enabled)
+        self.write("config.json", json.dumps(cfg, ensure_ascii=False, indent=2) + "\n")
 
     def has_snapshot(self) -> bool:
         return self.sh(f"test -s {SNAPSHOT_FILE} && echo y", check=False).strip() == "y"

@@ -33,10 +33,14 @@ from jenny.agent.subagent import SubagentManager
 from jenny.agent.tools.context import (
     RequestContext,
     bind_request_context,
+    bind_turn_facts,
     bind_turn_id,
+    current_turn_facts,
     current_turn_id,
     reset_request_context,
+    reset_turn_facts,
     reset_turn_id,
+    turn_facts_bound,
 )
 from jenny.agent.tools.file_state import FileStateStore, bind_file_states, reset_file_states
 from jenny.agent.tools.message import MessageTool
@@ -44,6 +48,7 @@ from jenny.agent.tools.nothing_to_report import declared_marker_lines
 from jenny.agent.tools.registry import ToolRegistry
 from jenny.agent.tools.self import MyTool
 from jenny.agent.turn_epochs import TurnEpochs, TurnToken
+from jenny.agent.turn_origin import turn_facts_for
 from jenny.agent.turn_persistence import (
     SKIP_USER_PERSIST_META,
     FollowupState,
@@ -112,6 +117,7 @@ from jenny.session.history_meta import (
 )
 from jenny.session.keys import (
     CRON_SESSION_PREFIX,
+    DREAM_SESSION_PREFIX,
     NOTEBOOK_CRON_SESSION_PREFIX,
     is_project_session_key,
     is_valid_project_name,
@@ -296,7 +302,6 @@ class AgentLoop(
         session_manager: SessionManager | None = None,
         timezone: str | None = None,
         session_ttl_minutes: int = 0,
-        compact_projects_when_idle: bool = False,
         consolidation_ratio: float = 0.5,
         max_messages: int = 120,
         hooks: list[AgentHook] | None = None,
@@ -360,20 +365,10 @@ class AgentLoop(
         # aggiorna a caldo (``GatewayContainer._on_settings_changed``).
         self.main_reasoning_effort = main_reasoning_effort
         self.cron_service = cron_service
-        # Checkpoint del workspace da prendere prima di un run di Dream, iniettato
-        # dal ``GatewayContainer`` (che possiede il ``SnapshotService``) accanto al
-        # callback omonimo del ``CronDispatcher``: stesso servizio, un consumatore
-        # in più. Serve allo slash command ``/dream``, che è l'altro posto da cui
-        # un run di Dream parte e che da ``04de3cc`` può far partire un review
-        # pass — un turno autorizzato a ristrutturare e cancellare, che senza
-        # questo girerebbe senza rete. Resta ``None`` per chi costruisce un loop
-        # senza gateway: ``dream_cycle.take_dream_snapshot`` lo traduce in
-        # ``snapshotted=False``, cioè nel ramo conservativo del prompt.
-        self.snapshot_before_dream: Callable[[], Awaitable[bool]] | None = None
-        # Checkpoint del workspace con un trigger a scelta, per chi non ha il
-        # contratto di Dream. Lo collega il container; ``None`` fuori dal
-        # gateway, e chi lo usa deve trattarlo come rete assente e proseguire.
-        self.take_snapshot: Callable[[str], Awaitable[bool]] | None = None
+        # Un messaggio costruito dal codice in una chat della casa, senza
+        # notifica né copie (``ChannelDeliverer.say_in_chat``, collegato dal
+        # container): è come un passaggio di Dream dice cosa ha fatto.
+        self.say_in_chat: Callable[..., Awaitable[None]] | None = None
         # Le copie per i canali accoppiati (Telegram) di un messaggio già
         # consegnato nella sua chat: ``ChannelDeliverer.mirror``, collegato dal
         # container. Lo usa la risposta di un promemoria di quaderno
@@ -500,8 +495,8 @@ class AgentLoop(
             sessions=self.sessions,
             consolidator=self.consolidator,
             session_ttl_minutes=session_ttl_minutes,
-            compact_projects=compact_projects_when_idle,
             projects_subdir=projects_subdir,
+            close=self._close_place,
         )
         self.model_presets: dict[str, Any] = dict(model_presets_config) if model_presets_config else {}
         self._active_preset: str | None = None
@@ -566,7 +561,6 @@ class AgentLoop(
             projects_subdir=wikis_dir_name(config),
             wikis_enabled=config.wiki.enabled,
             session_ttl_minutes=defaults.session_ttl_minutes,
-            compact_projects_when_idle=defaults.compact_projects_when_idle,
             consolidation_ratio=defaults.consolidation_ratio,
             max_messages=defaults.max_messages,
             tools_config=config.tools,
@@ -875,11 +869,11 @@ class AgentLoop(
         token su 29,8k sul telefono di prova; il tocco sulla mascotte o una
         risposta da Telegram, ~70%). Quindi:
 
-        - fuori dalla lista resta solo quel che dipende dalla **chat**:
-          ``recall_history`` nei quaderni (rifiuta), ``notebook`` fuori da un
-          quaderno, ``screen`` e ``suggest_notebook`` fuori dalla chat personale,
-          i tool del piano dove non si pianifica, ``nothing_to_report`` fuori
-          dai giri silenziosi;
+        - fuori dalla lista resta solo quel che dipende dal **tipo di sessione**,
+          mai dal posto (dal 26/11/2026: stessi strumenti nella chat principale
+          e in un quaderno): i tool del piano dove non si pianifica,
+          ``nothing_to_report`` fuori dai giri silenziosi, lo schermo, le altre
+          Jenny e le mani sul telefono fuori da una conversazione dell'utente;
         - quel che dipende dal **turno** resta nella lista e risponde col motivo:
           ``screen`` senza un tocco sulla mascotte e ``suggest_notebook`` fuori
           dall'app lo fanno da se'; i tool del piano e quelli che la
@@ -904,13 +898,9 @@ class AgentLoop(
             session_key.startswith(CRON_SESSION_PREFIX)
             and not session_key.startswith(NOTEBOOK_CRON_SESSION_PREFIX)
         )
-        root: Path | None = None
-        if in_project:
-            from jenny.utils.wiki_paths import is_wiki_root
-
-            root = self.workspace_scopes.for_message(msg, session.metadata).project_path
-            if root is not None and not is_wiki_root(root):
-                root = None
+        # Una conversazione dell'utente: la chat principale o quella di un
+        # quaderno. È il tipo di sessione, non il posto, a decidere cosa si elenca.
+        user_chat = personal or in_project
         # I tool del piano a lista: il proprio filtro, che legge lo stato del
         # piano una volta per turno (``loop_plan.py``).
         plan_verdict = self._plan_tool_filter(msg, session_key)
@@ -922,49 +912,39 @@ class AgentLoop(
             if name == "nothing_to_report":
                 return not silent
             # Lo schermo si legge solo nel turno nato da un tocco sulla
-            # mascotte (``runtime/screen.py``), che arriva nella chat personale:
-            # negli altri turni di quella chat il tool risponde che non c'e'
-            # niente da leggere.
+            # mascotte (``runtime/screen.py``): negli altri turni il tool
+            # risponde che non c'e' niente da leggere.
             if name == "screen":
-                return not personal
-            # «Ci spostiamo?» e' un tasto sotto la risposta nella chat personale;
-            # da Telegram o da una notifica il tool risponde che non si puo'.
+                return not user_chat
+            # «Ci spostiamo?» e' un tasto sotto la risposta: da Telegram o da
+            # una notifica il tool risponde che non si puo'.
             if name == "suggest_notebook":
-                return in_project or silent
-            # ``notebook`` lavora solo nella chat di un quaderno (fuori risponde
-            # «not from here»): ~2,9k caratteri di schema in ogni turno della
-            # chat personale, per uno strumento che li' non puo' servire. La
-            # stessa radice che il tool risolve (``NotebookReadTool._root``).
-            if name == "notebook":
-                return root is None
-            # Le altre Jenny: si chiede dalla chat personale (e dai suoi
-            # monitor), e solo quando ce n'e' una abbinata (cambia con un
-            # abbinamento, come una config). ``peer_attach`` vive solo nel turno
-            # di risposta, che ha la sua vista.
+                return silent
+            # Le altre Jenny: si chiede da una conversazione dell'utente (e dai
+            # monitor personali), e solo quando ce n'e' una abbinata (cambia con
+            # un abbinamento, come una config). ``peer_attach`` vive solo nel
+            # turno di risposta, che ha la sua vista.
             if name == "peer_ask":
-                return not (personal or personal_cron) or not self._peers_available()
-            # Passare la linea: solo dalla chat personale (non dai suoi
-            # promemoria: lo chiede l'utente, adesso). ``line_move`` serve a chi
-            # la linea la riceve, nella chat di sempre e in quelle dei quaderni;
-            # fuori da un turno arrivato da una linea risponde col motivo.
+                return not (user_chat or personal_cron) or not self._peers_available()
+            # Passare la linea: la linea appartiene alla chat principale
+            # (``peers/line.py``), e la chiede l'utente, adesso. ``line_move``
+            # serve a chi la linea la riceve; fuori da un turno arrivato da una
+            # linea risponde col motivo.
             if name == "peer_line":
                 return not personal or not self._peers_available()
             if name == "line_move":
-                return not (personal or in_project) or not self._peers_available()
+                return not user_chat or not self._peers_available()
             if name == "peer_attach":
                 return True
             if peer_act_session and name == "install_update":
                 return True
-            # Le mani sul telefono: dalla chat personale (app, mascotte,
-            # Telegram, notifica, orologio: è la stessa sessione), dai suoi
-            # promemoria e su richiesta di un'altra Jenny. In un quaderno no.
-            # Se in quel turno si possa davvero lo decide il consenso
-            # (``jenny.phone.consent``), che risponde col motivo.
+            # Le mani sul telefono: da una conversazione dell'utente, dai suoi
+            # promemoria e su richiesta di un'altra Jenny. Se in quel turno si
+            # possa davvero lo decide il consenso (``jenny.phone.consent``), che
+            # risponde col motivo.
             if name in ("phone_snapshot", "phone_do"):
-                return not (personal or personal_cron or peer_act_session)
-            if not in_project:
-                return False
-            return name == "recall_history"
+                return not (user_chat or personal_cron or peer_act_session)
+            return False
 
         def refused(name: str, _tool: Any) -> str | None:
             verdict = plan_verdict(name)
@@ -991,7 +971,13 @@ class AgentLoop(
         dichiari i tool che il modello ricevera davvero — sono la stessa cosa
         detta due volte, e devono venire dalla stessa fonte.
         """
-        scope = self.workspace_scopes.for_message(msg, session.metadata)
+        # La chiave della sessione, e non quella del messaggio, solo per un
+        # passaggio di Dream: il suo posto sta lì (``agent/dream.py``), e senza
+        # il prompt direbbe «nessun posto» a chi sta scrivendo in un quaderno.
+        scope = self.workspace_scopes.for_message(
+            msg, session.metadata,
+            session_key=session.key if session.key.startswith(DREAM_SESSION_PREFIX) else None,
+        )
         chat_id = self._runtime_chat_id(msg)
         turn_tools = tools or self.tools
         return self.context.build_messages(
@@ -1427,56 +1413,35 @@ class AgentLoop(
     ) -> InboundMessage | None:
         """``/tidy`` diventa un turno normale, o un rifiuto. ``None`` = gia' risposto.
 
-        **Espansione come ``/init``, e non una passata come ``/gardener``.** La
-        differenza decide tutto: ``/gardener`` lancia un run interno, con sessione,
-        cassetta e contesto suoi — e il 26/08 quel che ha reso buono un riordino
-        *chiesto in conversazione* era proprio il contesto: le pagine iniettate nel
-        turno, la giornata di discussione, e l'utente presente a decidere una
-        contraddizione invece di parcheggiarla. Lanciato come passata, questo
-        comando sarebbe un giardiniere con un altro nome.
+        **Espansione come ``/init``, e non un passaggio interno.** Quel che rende
+        buono un riordino chiesto in conversazione è il contesto: la giornata di
+        discussione, e l'utente presente a decidere una contraddizione.
 
         **Le misure le porta il codice.** L'unica cosa che il turno non ha già è
         *quanto* misurano mappa e pagine contro i tetti che le governano, e a occhio
         non si indovina: il 26/08 la passata a mano ha spezzato una pagina da 5.870
-        caratteri — buon giudizio, e **sotto** il tetto. Le due misure escono dagli
-        stessi lettori del giardiniere (``GardenerStore.map_chars``,
-        ``page_chars_if_over``), perché due conti della stessa cosa sarebbero due
-        risposte a «questa pagina entra in un turno?».
+        caratteri — buon giudizio, e **sotto** il tetto. Le due misure sono quelle
+        del controllo del quaderno (``board/notebook_ops.py``).
         """
-        from jenny.agent.gardener import MAP_TARGET_CHARS, GardenerStore, page_ceiling
-        from jenny.utils.wiki_paths import iter_wiki_pages, page_chars_if_over
+        from jenny.board.notebook_ops import MAP_TARGET_CHARS, PAGE_CEILING_CHARS
+        from jenny.utils.wiki_paths import iter_wiki_pages, page_chars_if_over, read_wiki_map
 
         if await self._refuse_out_of_scope(msg, key, PROJECT_TIDY_COMMAND):
             return None
         try:
             root = self.workspace_scopes.for_project(key).project_path
-            # Costruito diretto e non con ``for_project``: la radice arriva dallo
-            # scope, che l'ha gia' validata, e il nome del progetto qui non serve.
-            store = GardenerStore(root, Path(self.workspace))
-            ceiling = page_ceiling()
+            ceiling = PAGE_CEILING_CHARS
             entries = iter_wiki_pages(root / "wiki")
             over = [
                 (rel, chars)
                 for rel, _title in entries
                 if (chars := page_chars_if_over(root / "wiki" / rel, ceiling)) is not None
             ]
-            map_chars = store.map_chars()
-            # Il layout **si legge dalle pagine**, come fa il lint
-            # (``lint_wiki.research_pages``): una wiki di ricerca le tiene sotto
-            # ``concepts/``/``entities/``/``summaries/``, un taccuino piatte. Copia
-            # dichiarata e non import, perché quello è uno script della skill che
-            # gira anche fuori dall'app. Serve perché la ricetta è **un'altra** nei
-            # due casi — su una wiki di ricerca un ``sources:`` a lista è la forma
-            # giusta e una fusione è permessa dopo conferma — e mandare il turno
-            # alla metà sbagliata del manuale è il difetto che questo comando
-            # esiste per chiudere, ripetuto un livello più in su.
-            #
-            # **Non si legge da ``entries``**, e un test lo impone: quella lista è
-            # fatta con ``is_wiki_page_rel``, che salta ``summaries/`` — quindi una
-            # wiki di ricerca con le sole sintesi risultava un taccuino. E sono le
-            # **pagine** a dichiarare, non le cartelle: finché bastava la cartella,
-            # il top-up dello scaffold creava le tre directory su un taccuino e lo
-            # trasformava in una biblioteca in silenzio.
+            map_chars = len(read_wiki_map(root))
+            # Il layout **si legge dalle pagine**: un quaderno di ricerca le tiene
+            # sotto ``concepts/``/``entities/``/``summaries/``, gli altri piatte.
+            # Sono le pagine a dichiarare, non le cartelle: una cartella vuota non
+            # fa di un quaderno una biblioteca.
             notebook = not any(
                 (root / "wiki" / folder).is_dir()
                 and any((root / "wiki" / folder).rglob("*.md"))
@@ -1485,11 +1450,6 @@ class AgentLoop(
             prompt = render_template(
                 "agent/tidy.md",
                 project_path=str(root.relative_to(Path(self.workspace).resolve(strict=False))),
-                # Assoluto solo per il ``lint``: ``python_exec`` gira dentro la
-                # cartella degli script della skill, e da là la forma relativa al
-                # workspace — quella che il progetto insegna per tutto il resto —
-                # non risolve.
-                project_abs=str(root),
                 map_chars=f"{map_chars:,}",
                 map_target=f"{MAP_TARGET_CHARS:,}",
                 map_over_budget=map_chars > MAP_TARGET_CHARS,
@@ -1500,7 +1460,7 @@ class AgentLoop(
                 # la ricetta gli dice chi scrive e con cosa si controlla.
                 orchestrator=self.orchestrator_mode,
                 pages_over="\n".join(
-                    f"  - `{rel}` — **{chars:,} characters, over the {ceiling:,} budget**"
+                    f"  - `{rel}` — **{chars:,} characters**"
                     for rel, chars in over
                 ),
             )
@@ -1707,6 +1667,9 @@ class AgentLoop(
                         note_turn_taint(taint)
                 else:
                     message[MID_TURN_META] = True
+                    # Scritto dall'utente a turno in corso: sono parole sue.
+                    if isinstance(content, str):
+                        current_turn_facts().add_user_text(content)
                 return message
 
             items: list[dict[str, Any]] = []
@@ -1787,6 +1750,13 @@ class AgentLoop(
         journal_token = set_journal(plan_journal, step=plan_step)
         turn_work_token = turn_work.bind(turn_ref)
         peer_gate_token = peer_gate.bind(peer_act)
+        # I fatti del turno (``agent.turn_origin``): un turno dell'utente li ha
+        # già, legati dalla sua strada; ogni altro — un annuncio, un passo —
+        # riceve qui quelli di un turno del sistema, col piano se ne fa parte.
+        turn_facts_token = None if turn_facts_bound() else bind_turn_facts(turn_facts_for(
+            user_text=None, channel=channel, session_key=active_session_key,
+            metadata=metadata,
+        ))
         async def _on_context_overflow(new_window: int) -> None:
             """Called by the runner when a context_length error occurs.
 
@@ -1862,6 +1832,8 @@ class AgentLoop(
             if turn_ref is not None:
                 turn_work.end(turn_ref, plan_journal)
             peer_gate.reset(peer_gate_token)
+            if turn_facts_token is not None:
+                reset_turn_facts(turn_facts_token)
             reset_turn_taint(turn_taint_token)
             reset_workspace_scope(workspace_token)
             reset_request_context(request_token)
@@ -3259,14 +3231,68 @@ class AgentLoop(
         """
         return [hook for hook in self._extra_hooks if hook.runs_when_ephemeral()]
 
+    async def _close_place(self, session_key: str) -> bool:
+        """La chiusura di una conversazione: Dream mette in ordine quel posto.
+
+        Il gancio di ``AutoCompact``: vero se la conversazione si può compattare
+        — Dream ha finito, non c'era niente da fare, o è spento.
+        """
+        from jenny.agent import dream
+        from jenny.session.places import place_of_session
+
+        place = place_of_session(
+            self.workspace, session_key, wikis_dir=self.workspace_scopes.projects_subdir)
+        if place is None or not dream.enabled():
+            return True
+        outcome = await dream.run_dream(self, place, say=self._say_dream)
+        return outcome.closed
+
+    def dream_material(self, session_key: str) -> Any:
+        """Quel che Dream leggerebbe adesso nel posto di *session_key*, o ``None``.
+
+        Per chi sta per buttare la conversazione (``/new``): lo raccoglie prima,
+        e lo passa a :meth:`close_with` dopo.
+        """
+        from jenny.agent import dream
+        from jenny.session.places import place_of_session
+
+        try:
+            place = place_of_session(
+                self.workspace, session_key, wikis_dir=self.workspace_scopes.projects_subdir)
+            if place is None or not place.exists or not dream.enabled():
+                return None
+            material = dream.gather(self, place)
+        except Exception:  # noqa: BLE001 — ``/new`` non fallisce per questo
+            logger.opt(exception=True).warning("dream: nothing gathered before /new")
+            return None
+        return material if material.has_work else None
+
+    async def close_with(self, material: Any) -> None:
+        """Il passaggio di Dream su un materiale già raccolto (v. :meth:`dream_material`)."""
+        from jenny.agent import dream
+
+        await dream.run_dream(self, material.place, say=self._say_dream, material=material)
+
+    async def _say_dream(self, place: Any, outcome: Any) -> None:
+        """Dice nella chat di *place* quel per cui serve l'utente, col «Torna a prima».
+
+        Solo questo: un passaggio partito da solo non racconta il riordino.
+        """
+        from jenny.agent import dream
+
+        if self.say_in_chat is None:
+            return
+        await self.say_in_chat(place.chat_id, dream.describe(outcome, asked=False),
+                               turn_id=outcome.turn or None)
+
     def active_session_keys(self) -> tuple[str, ...]:
         """Le sessioni con un turno in volo **adesso**.
 
         Lo stesso segnale che l'autocompact riceve per non archiviare una
         sessione mentre lavora (v. ``run``), esposto perche' serve a un secondo
-        lettore: il giardiniere (T4.3) gira su una chiave sua e non condivide il
-        lock della conversazione di un progetto, quindi l'unico modo che ha di
-        non riscrivere la mappa sotto le mani di chi la sta usando e' chiedere se
+        lettore: un passaggio di Dream gira su una chiave sua e non condivide il
+        lock della conversazione del posto, quindi l'unico modo che ha di non
+        scrivere una pagina sotto le mani di chi la sta usando e' chiedere se
         quella conversazione e' in volo.
         """
         return tuple(self._pending_queues)
@@ -3275,13 +3301,13 @@ class AgentLoop(
         """Le sessioni sotto cui qualcosa sta scrivendo **adesso**, non solo i turni.
 
         Piu' largo di :meth:`active_session_keys`, che resta com'e' perche'
-        l'autocompact e il giardiniere la leggono con quel significato. Qui si
+        l'autocompact e Dream la leggono con quel significato. Qui si
         aggiungono gli altri scrittori che portano il nome di una
         conversazione di progetto: un subagent lanciato da li', che sopravvive al
         turno e a fine lavoro scrive record e annuncio sotto la chiave d'origine;
-        una passata del giardiniere, che scrive nella cartella della wiki;
-        l'autocompact, che compattando o raccogliendo il diario rilegge e salva la
-        sessione dopo una chiamata LLM; e i lavori staccati che un turno lascia
+        la chiusura di una conversazione (``AutoCompact``), in cui Dream scrive
+        nelle pagine di quel posto e la compattazione rilegge e salva la sessione
+        dopo una chiamata LLM; e i lavori staccati che un turno lascia
         dietro di se' (``_schedule_session_write``): la consolidazione di fine
         turno, che salva la sessione secondi dopo che il turno e' finito, e
         l'avviso consegnato a sessione occupata. Lo chiedono ``project.rename`` e
@@ -3296,11 +3322,8 @@ class AgentLoop(
         passata non tengono quel lock mentre lavorano, e un lavoro staccato e'
         gia' uno scrittore prima di averlo chiesto.
         """
-        from jenny.agent.gardener import passes_in_flight
-
         keys = dict.fromkeys(self._pending_queues)
         keys.update(dict.fromkeys(self.subagents.active_origin_session_keys()))
-        keys.update(dict.fromkeys(project_session_key(n) for n in sorted(passes_in_flight())))
         keys.update(dict.fromkeys(self.auto_compact.busy_session_keys()))
         keys.update(dict.fromkeys(self._detached_session_writes))
         keys.update(dict.fromkeys(self._session_locks.busy_keys()))

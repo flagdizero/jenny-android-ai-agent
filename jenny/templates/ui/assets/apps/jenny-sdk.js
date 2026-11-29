@@ -292,7 +292,15 @@
      prenderselo in esclusiva toglieva il dito all'app a ogni gesto di lato. */
   if (qs.get('overlay') !== '1') armScroll();
 
-  window.jenny = { slug, theme, lang, accent: null, action, discuss, navigate, back };
+  /* L'indirizzo di una foto dell'app (``data/media/<name>``). Lo schermo parla
+     solo col gateway, quindi una foto presa dal web si salva li'
+     (``download_file`` con ``app``) e si mostra da qui. */
+  function media(name) {
+    return '/apps/' + encodeURIComponent(slug) + '/_media/' + encodeURIComponent(String(name || ''))
+      + '?token=' + encodeURIComponent(token);
+  }
+
+  window.jenny = { slug, theme, lang, accent: null, action, discuss, navigate, back, media };
   applyTokens(qs.get('tokens'));
   applyAccent(qs.get('accent'), qs.get('onAccent'));
 })();

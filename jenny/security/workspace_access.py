@@ -6,7 +6,7 @@ import os
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -20,10 +20,18 @@ from jenny.config.runtime_env import (
     WORKSPACE_SANDBOX_PROVIDER_ENV,
 )
 from jenny.session.keys import (
+    UNIFIED_SESSION_KEY,
     is_project_session_key,
     notebook_of_cron_session,
     project_name,
     project_session_key,
+)
+from jenny.session.places import (
+    Place,
+    main_place,
+    notebook_place,
+    place_of_path,
+    place_of_session,
 )
 from jenny.utils.errors import StatusError
 from jenny.utils.path import safe_expanduser
@@ -102,6 +110,12 @@ class WorkspaceScope:
     # messaggio dell'utente; le sessioni interne (cron, Dream) non ne
     # hanno uno, e un default a ``False`` le spegnerebbe tutte in silenzio.
     writable: bool = True
+    # Il posto del turno (``session.places``): la chat principale o un quaderno.
+    # Lo mette il risolutore, che conosce la radice dell'installazione; uno scope
+    # ricostruito da un percorso (il record di un aiutante riletto dal disco) non
+    # lo porta, e :func:`current_place` lo ricava dalla cartella. Fuori dal
+    # confronto: due scope sulla stessa cartella restano lo stesso scope.
+    place: Place | None = field(default=None, compare=False)
 
     @property
     def project_name(self) -> str:
@@ -221,21 +235,60 @@ class WorkspaceScopeResolver:
         return self.default().sandbox_status
 
     def default(self) -> WorkspaceScope:
+        """Lo scope sulla radice dell'installazione, **senza un posto**.
+
+        È lo scope del lavoro interno (un passaggio, un promemoria personale):
+        lavora sulla radice ma non è la chat principale. Il posto lo mette
+        :meth:`for_turn` quando la sessione ne ha uno.
+        """
         return default_workspace_scope(
             self.default_workspace,
             self.default_restrict_to_workspace,
         )
 
+    def main(self) -> WorkspaceScope:
+        """Lo scope della chat principale: la radice, e il posto principale."""
+        return replace(self.default(), place=main_place(safe_expanduser(self.default_workspace)))
+
+    def _dream_place(self, session_key: str | None) -> Place | None:
+        from jenny.session.keys import DREAM_SESSION_PREFIX
+
+        if not (isinstance(session_key, str) and session_key.startswith(DREAM_SESSION_PREFIX)):
+            return None
+        place = place_of_session(
+            safe_expanduser(self.default_workspace), session_key, wikis_dir=self.projects_subdir)
+        return place if place is not None and place.exists else None
+
+    def _placed(self, scope: WorkspaceScope) -> WorkspaceScope:
+        """*scope* col posto a cui appartiene la sua cartella, se ne ha uno."""
+        if scope.place is not None:
+            return scope
+        place = place_of_path(
+            safe_expanduser(self.default_workspace),
+            scope.project_path,
+            wikis_dir=self.projects_subdir,
+        )
+        return scope if place is None else replace(scope, place=place)
+
     def for_message(
         self,
         msg: Any,
         session_metadata: Any,
+        *,
+        session_key: str | None = None,
     ) -> WorkspaceScope:
+        """Lo scope del turno che *msg* apre.
+
+        *session_key* è la sessione in cui il turno gira davvero, quando non è
+        quella del messaggio: un turno interno (``process_direct``) entra con un
+        messaggio del canale interno e la sua chiave la sceglie chi lo lancia —
+        ed è lì che un passaggio di Dream porta il suo posto.
+        """
         return self.for_turn(
             channel=getattr(msg, "channel", None),
             message_metadata=getattr(msg, "metadata", None),
             session_metadata=session_metadata,
-            session_key=getattr(msg, "session_key", None),
+            session_key=session_key or getattr(msg, "session_key", None),
         )
 
     def for_turn(
@@ -255,8 +308,17 @@ class WorkspaceScopeResolver:
         diversa da quella che il suo nome dichiara. I metadati restano la strada
         per tutto il resto (uno scope scelto a mano, i test).
         """
+        # Un passaggio di Dream lavora su un posto, che sta nella sua chiave
+        # (``agent/dream.py``): senza, le sue note e le sue pagine non
+        # saprebbero dove andare, perché un turno interno non ha un posto.
+        dream_place = self._dream_place(session_key)
+        if dream_place is not None:
+            return (scope_for_notebook(dream_place) if dream_place.is_notebook
+                    else self.main())
         if channel != self.scoped_channel:
-            return self.default()
+            # Telegram, una notifica, la mascotte, l'orologio: la conversazione
+            # unica, quindi il posto principale. Un lavoro interno non ne ha uno.
+            return self.main() if session_key == UNIFIED_SESSION_KEY else self.default()
         notebook = notebook_of_cron_session(session_key) if session_key else None
         if session_key and is_project_session_key(session_key):
             scope = self.for_project(session_key)
@@ -270,6 +332,12 @@ class WorkspaceScopeResolver:
                 default_workspace=self.default_workspace,
                 default_restrict_to_workspace=self.default_restrict_to_workspace,
             )
+            # Il posto solo a una conversazione dell'utente: una sessione interna
+            # (un promemoria personale, un passaggio) lavora sulla radice senza
+            # essere la chat principale, e il recinto «un lavoro, un posto» non
+            # la riguarda (v. :func:`refuse_other_place_write`).
+            if session_key == UNIFIED_SESSION_KEY:
+                scope = self._placed(scope)
         # La sola lettura si applica **dopo**, a qualunque scope sia uscito.
         # Dentro un progetto il ramo sopra torna prima di guardare i metadati —
         # e' la decisione del 21/08, la cartella si deduce dalla chiave — quindi
@@ -309,7 +377,10 @@ class WorkspaceScopeResolver:
                 session_key,
                 project,
             )
-        return build_workspace_scope(project, "restricted")
+        place = notebook_place(
+            safe_expanduser(self.default_workspace), name, wikis_dir=self.projects_subdir
+        )
+        return replace(build_workspace_scope(project, "restricted"), place=place)
 
 
 def readonly_from_metadata(message_metadata: Any) -> bool:
@@ -400,6 +471,35 @@ def refuse_held_notebook_write(path: str | Path) -> None:
         from jenny.security.workspace_policy import HeldNotebookWriteError
 
         raise HeldNotebookWriteError(name, f"refused write to {path}")
+
+
+def refuse_other_place_write(path: str | Path) -> None:
+    """Rifiuta una scrittura della chat principale dentro la cartella di un quaderno.
+
+    **Un lavoro, un posto.** Fino al 26/11/2026 la chat personale e i suoi
+    aiutanti scrivevano in ogni quaderno attraverso la radice del workspace: non
+    un permesso deciso, il confine di scrittura che cadeva lì. Ora in un
+    quaderno si scrive lavorandoci: con gli strumenti che lo indicano per nome
+    (``note``, ``page``, ``board`` con ``notebook=``) o con un aiutante lanciato
+    su di lui (``spawn notebook=``) — le strade che chiedono che l'utente
+    l'abbia nominato.
+
+    Vale per chi ha il posto principale **sullo scope**: la chat principale e
+    gli aiutanti che lancia. Un lavoro interno sulla radice (uno scope senza
+    posto) non passa di qui. Lo chiamano le due vie che scrivono un percorso
+    qualunque — i tool dei file e ``python_exec`` —, non gli imbuti che hanno
+    già scelto il quaderno.
+    """
+    scope = current_workspace_scope()
+    place = scope.place if scope is not None else None
+    if place is None or not place.is_main:
+        return
+    other = place_of_path(place.workspace, path)
+    if other is None or not other.is_notebook or not other.exists:
+        return
+    from jenny.security.workspace_policy import OtherPlaceWriteError
+
+    raise OtherPlaceWriteError(other.name, f"refused write to {path}")
 
 
 def workspace_sandbox_status(
@@ -600,6 +700,46 @@ def current_write_root(default: Path) -> Path:
     """
     scope = current_workspace_scope()
     return scope.write_root() if scope is not None else default
+
+
+def scope_for_notebook(place: Place) -> WorkspaceScope:
+    """Lo scope di chi lavora **su** un quaderno: la sua cartella, e niente altro.
+
+    Lo stesso che ha la chat di quel quaderno (``WorkspaceScopeResolver.for_project``):
+    serve a un aiutante lanciato da un altro posto perché l'utente ha nominato
+    quel quaderno.
+    """
+    return replace(build_workspace_scope(place.root, "restricted"), place=place)
+
+
+def current_place() -> Place | None:
+    """Il posto del turno in corso: la chat principale, un quaderno, o ``None``.
+
+    **È la risposta a «dove sono»** per chi gira dentro un turno: uno strumento,
+    il prompt, un aiutante (che eredita lo scope di chi lo lancia). ``None`` solo
+    senza uno scope legato — lavoro interno senza posto, test — o con uno scope
+    su una cartella fuori dal workspace.
+    """
+    scope = current_workspace_scope()
+    if scope is None:
+        return None
+    if scope.place is not None:
+        return scope.place
+    from jenny.config.paths import get_workspace_path
+    from jenny.utils.wiki_paths import is_wiki_root
+
+    try:
+        place = place_of_path(get_workspace_path(), scope.project_path)
+    except RuntimeError:
+        place = None
+    if (place is None or place.is_main) and is_wiki_root(scope.project_path):
+        # Uno scope legato a mano sulla cartella di un quaderno che la radice
+        # dell'installazione non spiega (non c'è, o è un'altra): il quaderno è
+        # quella cartella, e il workspace è due livelli sopra.
+        root = scope.project_path
+        place = Place(kind="notebook", name=root.name, workspace=root.parent.parent,
+                      root=root, work_root=root)
+    return place
 
 
 def current_notebook_root() -> Path | None:

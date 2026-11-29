@@ -319,8 +319,6 @@ async def test_settings_update_fires_on_settings_changed_for_generation_params(
 # ``finally`` — fino all'hook di handshake di ``websockets``.
 _WRITING_ROUTES = [
     ("/api/settings/update", "update_agent_settings"),
-    ("/api/settings/memory/update", "update_memory_settings"),
-    ("/api/settings/workers/update", "update_worker_settings"),
     ("/api/settings/provider/delete?name=p", "delete_provider"),
 ]
 
@@ -342,34 +340,6 @@ async def test_writing_routes_turn_an_unexpected_error_into_a_mute_500(
     # filesystem, che è esattamente ciò che la docstring del tronco teme.
     assert b"kaboom" not in response.body
     assert b"config.json" not in response.body
-
-
-@pytest.mark.parametrize(
-    ("path", "target", "worker"),
-    [
-        ("/api/settings/memory/update?enabled=true", "update_memory_settings", "dream"),
-        ("/api/settings/workers/update?gardener_enabled=true", "update_worker_settings", "gardener"),
-    ],
-)
-async def test_a_failed_write_does_not_rearm_any_job(
-    config_path, monkeypatch: pytest.MonkeyPatch, path: str, target: str, worker: str,
-) -> None:
-    """Il rearm segue il salvataggio, non la richiesta.
-
-    Ri-armare un job su una scrittura fallita annuncerebbe una pianificazione
-    che il config non contiene.
-    """
-    async def boom(*args, **kwargs):
-        raise RuntimeError("kaboom")
-
-    monkeypatch.setattr(f"jenny.webui.settings_routes.{target}", boom)
-    on_jobs_changed = MagicMock()
-    router = _router(on_jobs_changed=on_jobs_changed)
-
-    response = await router.dispatch(_request(path), path.split("?", 1)[0])
-
-    assert response.status_code == 500
-    on_jobs_changed.assert_not_called()
 
 
 # --- toggle del canale Telegram --------------------------------------------

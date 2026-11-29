@@ -286,29 +286,3 @@ def wiki_workspace(tmp_path, monkeypatch):
     )
     return ws
 
-
-class TestWikiScriptLoading:
-    def test_the_script_does_not_inherit_pep_563(self, wiki_workspace):
-        """Pre-fix: ``@dataclass`` esplodeva con
-        "AttributeError: 'NoneType' object has no attribute '__dict__'"."""
-        out = _builtins(wiki_workspace)["wiki_lint"](str(wiki_workspace))
-        assert "annotation: type" in out
-        assert "item: ok" in out
-
-    def test_the_module_has_a_file(self, wiki_workspace):
-        """Gli script di skill ricavano da ``__file__`` la propria directory."""
-        out = _builtins(wiki_workspace)["wiki_lint"](str(wiki_workspace))
-        assert "file: lint_wiki.py" in out
-
-    def test_a_relative_root_is_measured_from_the_same_base(self, wiki_workspace):
-        """Lo script fa ``Path(root)`` da sé: se gli si passa il relativo nudo
-        lo misura dalla cwd del processo, non dal workspace."""
-        (wiki_workspace / "wikis" / "main").mkdir(parents=True)
-        out = _builtins(wiki_workspace)["wiki_lint"]("wikis/main")
-        assert f"root: {wiki_workspace / 'wikis' / 'main'}" in out
-
-    def test_a_root_outside_the_workspace_is_refused(self, wiki_workspace, tmp_path):
-        outside = tmp_path / "elsewhere"
-        outside.mkdir()
-        with pytest.raises(OSError, match=_REFUSED):
-            _builtins(wiki_workspace)["wiki_lint"](str(outside))

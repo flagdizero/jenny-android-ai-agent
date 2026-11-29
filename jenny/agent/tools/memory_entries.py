@@ -709,10 +709,11 @@ class MemoryEntryTool(Tool):
     """``memory add|replace|remove`` sui due file a voci."""
 
     _scopes = {"core"}
-    # Fuori da ``TOOLS`` e da ``_HARDCODED_TOOL_MODULES``, di proposito: lo monta
-    # ``MemoryStore.build_dream_tools``, con due dipendenze che un
-    # ``ToolContext`` non porta (v. ``create``). A chi darlo oltre a Dream è la
-    # decisione aperta del punto 1.12 del piano.
+    # Fuori da ``TOOLS`` e da ``_HARDCODED_TOOL_MODULES``, di proposito: il
+    # modello non lo vede. È il motore di ``note about=user``
+    # (``NoteTool._about_user``), che lo costruisce con le dipendenze che un
+    # ``ToolContext`` non porta (v. ``create``). Fino al 27/11/2026 lo montava
+    # il Dream a orario.
 
     def __init__(
         self,
@@ -1253,6 +1254,12 @@ class MemoryEntryTool(Tool):
         if self._entry_archiver is not None:
             self._entry_archiver(path, text)
         self._file_states.record_write_attempt()
+        # Il «prima» per l'annulla di chi sta scrivendo (``agent.write_journal``):
+        # da quando una voce si scrive anche nel turno (``tools/note.py``), «Torna
+        # a prima» deve poterla togliere. Senza registro legato non fa niente.
+        from jenny.security.subagent_policy import journal_touch
+
+        journal_touch(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         # Stesso ``atomic_write`` dei cursori di Dream: su Android il processo
         # può morire in qualsiasi momento, e questi file non hanno un formato che
@@ -1284,22 +1291,19 @@ class MemoryEntryTool(Tool):
         dice perché" si scopre subito; "il tool c'è e perde la formulazione
         precedente" si scopre rileggendo ``USER.md`` fra un mese.
 
-        Chi lo vuole davvero montare lo costruisce esplicitamente con le sue
-        dipendenze, come fa ``MemoryStore.build_dream_tools``; darle a
-        ``ToolContext`` è la decisione aperta del punto 1.12 del piano, non un
-        default da prendere per omissione.
+        Chi lo vuole davvero usare lo costruisce esplicitamente con le sue
+        dipendenze, come fa ``NoteTool._about_user``.
         """
         raise RuntimeError(
             "MemoryEntryTool cannot be built from a ToolContext: it needs a "
             "write_size_guard (the memory budget) and an entry_archiver (the "
             "archive copy that keeps a replaced entry from vanishing), and the "
             "context carries neither. Construct it explicitly, the way "
-            "MemoryStore.build_dream_tools does."
+            "NoteTool._about_user does."
         )
 
 
 # Nessun ``TOOLS = [...]``, e il modulo non sta in ``_HARDCODED_TOOL_MODULES``
-# (il loader rifiuterebbe un modulo senza ``TOOLS``): ``MemoryEntryTool`` lo monta
-# ``MemoryStore.build_dream_tools``. Metterlo anche nel registry dell'agente
-# principale è il passo 1.2 del piano, e dipende dal 1.12 — se il tool serva
-# anche la conversazione o solo Dream.
+# (il loader rifiuterebbe un modulo senza ``TOOLS``): ``MemoryEntryTool`` lo usa
+# ``NoteTool`` come motore di ``about=user``: al modello arriva ``note``, non
+# questo.

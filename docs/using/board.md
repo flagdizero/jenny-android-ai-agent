@@ -14,7 +14,7 @@ Back from the board returns to the notebook's chat. Back from a drawer returns t
 
 ## What is on the board
 
-<p align="center"><img src="../img/notebook-board.png" alt="A notebook's board: six polaroid cards, the soil sensor's strip, decks of photos and lilac notes beside the cards, yellow reminders, a mint automation label, threads, and the envelope" width="300"></p>
+<p align="center"><img src="../img/notebook-board.png" alt="A notebook's board: six polaroid cards, the soil sensor's strip, decks of photos and lilac notes beside the cards, yellow reminders, a mint automation label and threads" width="300"></p>
 
 | Thing | What it is |
 |---|---|
@@ -24,12 +24,11 @@ Back from the board returns to the notebook's chat. Back from a drawer returns t
 | **Lilac notes** | One lilac note per card that has [your notes](#note), gathered: the two newest, each with its date, and *+N notes* for the rest; with more than one, the edge of a second sheet shows under it. Tied to its card by a thread, like the yellow one. Tapping it opens all the card's notes in a sheet, right there on the board. |
 | **Galleries** | A card's [photos](#photo): the three newest fanned out as small polaroids, the front one with its note, and how many there are. Tied to its card by a thread. Tapping it opens the card's gallery in a sheet, right there on the board. |
 | **Threads** | Thin red lines between two cards that a page ties together. See [Threads](#threads). |
-| **The envelope** | Bottom left: Jenny's proposals for changing the board's shape, with a count. See [The envelope](#the-envelope-jennys-proposals). |
-| **Since you last looked · N new** | A row at the top, shown only when something changed since you last opened the board, or proposals are waiting. See [Since you last looked](#since-you-last-looked). |
+| **Since you last looked · N new** | A row at the top, shown only when something changed since you last opened the board. See [Since you last looked](#since-you-last-looked). |
 
-The board is a **wall** you move around in every direction, with its origin in the middle: the screen you see when you open it is the origin, and there is room to the left, right, above and below. One finger on the background moves the wall, two fingers zoom and move it like a map — a pinch can start with a finger on a card, which then stays where it was — a double tap on the background goes back to the origin at normal size; on a computer the wheel moves it and Ctrl + wheel zooms. Drag a card near the edge of the screen and the wall moves with it. A card you accept from the envelope is placed in the free spot nearest to the middle of what you are looking at, and a card's sticky note next to it, wherever that card is. It holds at most **40 items**, cards and yellow sticky notes together — one note per card, however many reminders it holds, plus the free note of the whole notebook — and up to 16 threads. Lilac notes, galleries and labels do not count: they come from a card's drawer or from something you asked Jenny, and a photo or a cron should never be what fills the board. Positions are stored as percentages of the screen, from −1,000 to 1,000 (the screen to the right starts at 100, the one to the left at −100), so the same board fits a square screen and a tall one.
+The board is a **wall** you move around in every direction, with its origin in the middle: the screen you see when you open it is the origin, and there is room to the left, right, above and below. One finger on the background moves the wall, two fingers zoom and move it like a map — a pinch can start with a finger on a card, which then stays where it was — a double tap on the background goes back to the origin at normal size; on a computer the wheel moves it and Ctrl + wheel zooms. Drag a card near the edge of the screen and the wall moves with it. A new card is placed in the free spot nearest to the middle of what you are looking at, and a card's sticky note next to it, wherever that card is. It holds at most **40 items**, cards and yellow sticky notes together — one note per card, however many reminders it holds, plus the free note of the whole notebook — and up to 16 threads. Lilac notes, galleries and labels do not count: they come from a card's drawer or from something you asked Jenny, and a photo or a cron should never be what fills the board. Positions are stored as percentages of the screen, from −1,000 to 1,000 (the screen to the right starts at 100, the one to the left at −100), so the same board fits a square screen and a tall one.
 
-Three buttons in the header work on the board: **+** asks what to add — a new card (see [Your cards](#your-cards)), a reminder for the whole notebook, or an automation, which opens the notebook's chat with the request started for Jenny — the **lens** opens [search](#search), and the **list** icon swaps the board for a plain list of the same cards — name, next reminder, how many notes and photos, signal, and the envelope as its last row — for anyone who prefers a list, and for screen readers.
+Three buttons in the header work on the board: **+** asks what to add — a new card (see [Your cards](#your-cards)), a reminder for the whole notebook, or an automation, which opens the notebook's chat with the request started for Jenny — the **lens** opens [search](#search), and the **list** icon swaps the board for a plain list of the same cards — name, next reminder, how many notes and photos, signal — for anyone who prefers a list, and for screen readers.
 
 ### One signal per card
 
@@ -52,17 +51,17 @@ No signal means nothing needs you.
 
 ### Your cards
 
-The board's shape is yours, and you can change it directly — or [ask Jenny](#asking-jenny) — not only by answering the envelope:
+The board's shape is yours, and you change it directly, or by [asking Jenny](#asking-jenny):
 
-- **New card**: the **+** in the header, or a press and hold on the empty wall. You give it a name; it is born empty, in the free spot nearest to where you asked, and fills as the gardener attaches pages to it, as Jenny puts pages in it when you ask, or as you add sections.
+- **New card**: the **+** in the header, or a press and hold on the empty wall. You give it a name; it is born empty, in the free spot nearest to where you asked, and fills as Jenny puts pages in it when you ask, or as you add sections.
 - **Rename**: from the bar of a held card, or at the bottom of its drawer. The name becomes yours, and Jenny no longer rewrites it.
-- **Remove from the board**: from the same two places. There is no question first: the card goes, and **Undo** appears for a few seconds. Undo puts it back where it was, with its threads. Meanwhile what the card did by itself stops — its notebook crons and its reminders pause — and resumes with the undo. A removed card can be put back for **7 days** (the last 5 removed); after that it is gone for good, together with its crons and reminders. The wiki is never touched: its pages stay, and search finds them. Accepting **Put it away** from the envelope removes a card the same way, with the same undo.
+- **Remove from the board**: from the same two places. There is no question first: the card goes, and **Undo** appears for a few seconds. Undo puts it back where it was, with its threads. Meanwhile what the card did by itself stops — its notebook crons and its reminders pause — and resumes with the undo. A removed card can be put back for **7 days** (the last 5 removed); after that it is gone for good, together with its crons and reminders. The wiki is never touched: its pages stay, and search finds them.
 
 ### Asking Jenny
 
-In the notebook's chat you can ask for any change to the notebook, in your own words: *split this card into one per plant*, *move the vase pages to the Ginkgo card*, *tie the fig to the terrace project*, *remind me to divide the cherry in November*, *put the old card away*, *yes to the proposal in the envelope*. Jenny hands the job to a helper of hers, the **notebook editor**, which changes pages, the map and the board, and rewrites the drawer of every card whose pages it moved. The board under the chat redraws itself when it is done.
+In the notebook's chat you can ask for any change to the notebook, in your own words: *split this card into one per plant*, *move the vase pages to the Ginkgo card*, *tie the fig to the terrace project*, *remind me to divide the cherry in November*, *put the old card away*. A small change — a card, a thread, a reminder, a page moved to another card — Jenny makes herself, in the turn. A big one, such as splitting or merging several pages, she hands to a helper of hers, the **notebook editor**, which changes pages, the map and the board, and rewrites the drawer of every card whose pages it moved. The board under the chat redraws itself when it is done.
 
-What the editor changes counts as yours, exactly as if you had done it by hand: the gardener cannot undo it. When a request could mean two things — or is only a question, *could this card be split?* — Jenny asks once before doing anything.
+What Jenny or the editor changes this way counts as yours, exactly as if you had done it by hand, and the turn's chip lets you go back to before it. When a request could mean two things — or is only a question, *could this card be split?* — Jenny asks once before doing anything.
 
 ### App cards
 
@@ -93,18 +92,18 @@ Tap a card and its drawer opens. From the top:
 7. **Threads**, if the card has any.
 8. **The pages (N)**: a collapsed list of every page in this drawer.
 
-A drawer that has not been written yet says so, and is written on the next gardener pass.
+A drawer that has not been written yet says so. Jenny writes it when she changes that card's pages, and Dream when it [puts the notebook in order](./memory.md#dream-putting-a-place-in-order).
 
 ### Correcting a section
 
 The drawer is written by Jenny from the wiki, so you do not edit it directly: you correct it, and the correction goes to the page it came from.
 
-1. Open a section and tap **Correct** under it. Its text becomes a text field, and a line under it names the page the correction will go to — the section's first source page.
+1. Open a section and tap **Correct** under it. Its text becomes a text field, and a line under it names the page the correction will go to — the section's first source page: *I write it into "…" when this conversation closes.*
 2. Write what it should say, and tap **Send to Jenny**.
-3. The correction is filed as a report on that page — the same kind of audit file as [Report](./wiki.md#telling-jenny-something-is-wrong) in the reader, marked as coming from the board. Until it is dealt with, the section shows your text in italics with a paperclip: *your correction, I'm working it in*.
-4. On the next [board pass](./gardener.md#the-board-pass) the gardener applies the correction to the wiki page, closes the report, and rewrites the drawer from the corrected page. The section then shows **✓ Applied to the wiki** until you next open the drawer.
+3. The correction is a thing **you said**: it is written to the notebook's journal as a line marked `[said]`, naming the card and the section, and the same line is added at the bottom of that page, among the notes that wait. Until it is dealt with, the section shows your text with a paperclip: *Your correction · I write it into "…" at the close*.
+4. When the notebook's conversation next goes quiet, [Dream](./memory.md#dream-putting-a-place-in-order) writes the correction into the page and rewrites the drawer from the corrected page. The section then shows **Written into the page** until you next open the drawer. `/dream` in the notebook's chat does it at once.
 
-Unlike Report, a correction does not take you to the chat: it is handled between conversations, by the gardener.
+A correction does not take you to the chat, and there is no report file: it takes the same road as a note you leave on the card.
 
 ### Adding a section
 
@@ -118,7 +117,7 @@ Something to remember, in your words — *it stays on the south windowsill only 
 
 **All ›** — or a tap on the lilac note on the board — opens them all in a sheet, two to a row, with **New note** first. A note there shows at most four lines, and **Read all** when it is longer; tap a note to open it in full, with its date and whether it is in the wiki yet. **Edit** turns it into text you can change — **Save**, **Cancel**, and **Remove**, which asks first. **Note** in the drawer's **+** opens the sheet straight on a new note.
 
-The note stays on the card as you wrote it, and it is also written to the notebook's journal as a line marked `[said]`, so the gardener promotes it into the wiki like anything you say in the chat. The note shows **waiting for the wiki** until a gardener pass has read that line, then **✓ in the wiki**. Editing a note writes a new journal line; the old one stays, because the journal is append-only.
+The note stays on the card as you wrote it, and it is also written to the notebook's journal as a line marked `[said]`, so it reaches the wiki like anything you say in the chat. The note shows **to be worked into the notebook** until Dream has read that line at a close, then **✓ in the wiki**. Editing a note writes a new journal line; the old one stays, because the journal is append-only.
 
 #### Reminder
 
@@ -171,7 +170,7 @@ Tap the polaroid, or **Full screen**, and the photo opens **whole**, in its own 
 
 **New photo**, or **Photo** in the drawer's **+**, asks for a picture and opens it on its own album page, with the field for its note on the polaroid. The note is optional. Nothing is sent until **Save**: **Cancel** leaves nothing behind. The picture is resized on the phone first (longest side 1,600 pixels, JPEG) and stored in the notebook's `raw/photos/`.
 
-A photo's note follows a note's rules: it is written to the notebook's journal as a `[said]` line that ends with the photo's path, so the gardener carries it into the wiki — the note, not the picture — and the photo shows **waiting for the wiki**, then **✓ in the wiki**. A photo without a note writes nothing to the journal. Removing a photo takes it off the card; the file stays in `raw/photos/`, and what already reached the wiki stays.
+A photo's note follows a note's rules: it is written to the notebook's journal as a `[said]` line that ends with the photo's path, so Dream carries it into the wiki — the note, not the picture — and the photo shows **to be worked into the notebook**, then **✓ in the wiki**. A photo without a note writes nothing to the journal. Removing a photo takes it off the card; the file stays in `raw/photos/`, and what already reached the wiki stays.
 
 Jenny sees a card's photos: when you talk about a card — its whole name, or a word of it that no other card has — its drawer reaches her with its photos, their notes and their paths, and she opens one when she needs to look at it. In the message right after you pin a photo or a note, she is told what you pinned, even if you do not name the card: *did you see it?* is enough.
 
@@ -191,7 +190,7 @@ Tapping a page chip opens the page in the reader, with **Edit** and **Report** a
 
 The pages themselves do not change: the `[[links]]` stay as they are written, and only the reader shows them this way.
 
-**I want it on the board** records the request. On the next board pass the gardener reads it and either proposes attaching the page to a drawer — usually the one you opened it from — or leaves it off the board. Either way the request is used once.
+**I want it on the board** makes a card for that page at once, named after the page, next to the card you came from. Its drawer is empty until it is written; to put the page into an existing card instead, ask Jenny in the chat.
 
 ## Search
 
@@ -199,41 +198,33 @@ The lens is the one way to everything in the notebook, including pages that are 
 
 ## The envelope: Jenny's proposals
 
-The board's shape — which cards, where, which threads — is yours: you change it directly (see [Your cards](#your-cards)) or ask Jenny to (see [Asking Jenny](#asking-jenny)), and Jenny never changes it on her own initiative. On her own she proposes, and the proposal waits in the envelope until you answer — or until you tell her in the chat to accept it. Tap the envelope to read them:
+**There is no envelope any more.** Until version 2.0.0 a background pass filed proposals there — a new card, a thread, a card to put away — and they waited for your yes or no. The pass is gone (see [The gardener](./gardener.md)), and so is the envelope.
 
-| Proposal | When the gardener may make it |
-|---|---|
-| **Add a card** | A subject off the board has at least **3** pages of its own. Not when the board is full: then it proposes putting a card away first. |
-| **Put a card away** | A card whose drawer and pages have not changed for **90 days**, with no reminders. Its pages stay, and search finds them. |
-| **Add a thread** | A page clearly ties two cards that are not tied yet. |
-| **Attach a page** | A page off the board belongs in a drawer — typically one you asked for. |
-| **Add an app as a card** | An app you kept could be a strip of its own — tied by a thread to the card it belongs with. |
+The board's shape — which cards, where, which threads — is still yours: you change it directly (see [Your cards](#your-cards)) or ask Jenny to (see [Asking Jenny](#asking-jenny)). What she used to file there she now says **in the chat**, as a sentence you can answer: a card that seems to be missing, a thread between two cards. When Dream, putting the notebook in order, finds several notes about a subject that has no page, its message says so.
 
-Each proposal is a sentence or two in your language, with **Later**, **No** and **Yes** (for putting a card away: **Leave it** and **Put it away**). **Yes** applies it; a new card goes into the free spot nearest to the middle of what you are looking at. **No** is remembered: the same proposal is not made again — except a new card, which can come back only once the subject has at least twice the pages it had when you said no. **Later** keeps it out of the envelope for the next **3** board passes.
-
-The gardener adds at most **2** new proposals per pass, and the envelope holds at most **4** waiting. Proposing nothing is a normal outcome.
+If a notebook still had proposals in its envelope when you updated, a message in that notebook's chat lists them, once.
 
 ### A notebook's first board
 
-A notebook that has pages but no board gets its first board as a single proposal: the skeleton of the drawers (unless you already asked Jenny for one) and up to **9** cards, each with its pages — with every drawer already written, so the board is complete the moment you accept. Dated plans it finds in the pages (an unchecked `[ ]` with a date) become reminders on the right card. While the proposal waits, the empty board says *I've prepared a board for you: it's in the envelope.* If you decline it, it is not proposed again on its own.
+A notebook that has pages but no board does not get one on its own. The empty board says *I build the board when you ask me, in the chat*, with an example sentence — *Build the board of this notebook* — and tapping it opens the chat with the sentence ready. Jenny then proposes the skeleton of the drawers and the cards, and builds them when you agree.
 
 A page that fits no card stays off the board, which is fine: it remains searchable.
 
 ### A new notebook
 
-When you create a notebook in the home, its chat opens over the board and Jenny greets you (see [Creating a notebook](./projects.md#creating-a-notebook)). The skeleton is not asked: Jenny proposes one once the notebook has a few pages, and while the board is still empty you can ask her in the chat for the sections you want — *Pot and repotting, Water, Feeding, Light, History*.
+When you create a notebook in the home, its chat opens over the board and Jenny greets you (see [Creating a notebook](./projects.md#creating-a-notebook)). The skeleton is not asked: while the board is still empty you can ask her in the chat for the sections you want — *Pot and repotting, Water, Feeding, Light, History*.
 
-Close the chat and you find the empty board. *The board is empty* comes with an example sentence; tapping it opens the chat with the sentence ready to finish. The board fills as you talk and as the gardener works.
+Close the chat and you find the empty board. *The board is empty* comes with an example sentence; tapping it opens the chat with the sentence ready to finish. The board fills as you talk and ask.
 
 ## Since you last looked
 
-The row at the top counts what happened since you last opened the board: cards added or put away, threads added, pages put into drawers, drawers rewritten, reminders taken from the journal, corrections applied, what a notebook cron or reminder said when it ran, a mini-app section that changed state — plus one line when proposals are waiting in the envelope. Tap it for the list.
+The row at the top counts what happened since you last opened the board: cards added or put away, threads added, pages put into drawers, drawers rewritten, corrections applied, what a notebook cron or reminder said when it ran, a mini-app section that changed state. Tap it for the list.
 
 Every line is written by the code, from what was actually done, not by the model. Opening the board marks them as seen.
 
 ## Reminders
 
-A notebook's reminders are jobs of the [scheduler](./scheduling.md), like everything that happens "later": they live in the scheduler's list next to the personal chat's, and carry a label that says where they belong — the notebook, and the card when they have one. They come from two places: the ones you add (in a drawer, or for the whole notebook from the board's **+**), and the ones the gardener or Jenny take from what you say — a line that decides or plans something with a date (*repot it around March*) becomes a reminder on the card it is about, or on the whole notebook when it concerns no card in particular, pointing at the page that explains why. You can also ask for one from the personal chat: *remind me to repot the maple in March, in the plants notebook*.
+A notebook's reminders are jobs of the [scheduler](./scheduling.md), like everything that happens "later": they live in the scheduler's list next to the personal chat's, and carry a label that says where they belong — the notebook, and the card when they have one. They come from two places: the ones you add (in a drawer, or for the whole notebook from the board's **+**), and the ones Jenny takes from what you say in the chat — something you decide or plan with a date (*repot it around March*) becomes a reminder on the card it is about, or on the whole notebook when it concerns no card in particular, pointing at the page that explains why. You can also ask for one from the personal chat: *remind me to repot the maple in March, in the plants notebook*.
 
 - A **dated** reminder is a job that fires once: at **09:00** (your time zone) on its day, or on the first of the month when only the month is known — or at the exact time you asked for. If the app was not running then, it fires as soon as it is back.
 - It rings in the **notebook's chat**, whichever chat it was asked from, with a notification, and Jenny says **why**: what is due and the reason, taken from the page the reminder points to.
@@ -247,11 +238,11 @@ The system job **`reminders`** — the notebook clock — no longer looks at rem
 
 In the notebook's conversation, the board takes the place of the map (`wiki/index.md`) in the block Jenny gets on every turn: one line per card, with its brief, what runs by itself in its drawer (*auto: cron Weather*), its nearest reminder, and a problem flag when an app in its drawer is in alarm, stalled or broken, within **2,000 characters**, plus how many pages are off the board. One more line carries what belongs to the whole notebook — the names of its crons and its nearest reminder — even on a board with no cards. When your message names a card, that card's whole drawer is added to that turn — up to two drawers per message. See [What Jenny actually sees](./projects.md#what-jenny-actually-sees-the-board-the-map-and-the-pages).
 
-## What the gardener does to the board
+## What Dream does to the board
 
-After its pass over the wiki, the [gardener](./gardener.md) makes a second pass over the board, in the same run: it applies your corrections to the wiki, puts new pages into drawers, rewrites only the drawers whose pages changed, takes dated reminders from new journal lines, and makes proposals. See [The board pass](./gardener.md#the-board-pass).
+When the notebook's conversation goes quiet, [Dream](./memory.md#dream-putting-a-place-in-order) writes the waiting notes — your corrections, the notes and photo notes you left on cards — into their pages, and rewrites the drawer of each card whose pages it changed.
 
-What it cannot do is enforced by the code, not left to the prompt: it has no tool to move, add or remove a card, to touch your sections, threads or skeleton, or to take a page out of a drawer, and any write of its own that would change something of yours — including what the notebook editor did at your request — is refused. Research wikis — the ones with `concepts/` or `entities/` folders and no journal — get no board; a notebook you keep a journal in gets one whatever its folders look like.
+That is all it can do to a board, and the code enforces it: of the board tool it has only *show* and *write a drawer*. It cannot move, add or remove a card, touch your sections, threads or skeleton, or take a page out of a drawer. Research wikis — the ones with `concepts/` or `entities/` folders and no journal — get no board; a notebook you keep a journal in gets one whatever its folders look like.
 
 ## Where it is stored
 
@@ -261,19 +252,19 @@ Everything lives inside the notebook's folder, so it is part of your [backups an
 workspace/wikis/<notebook>/
   board/
     board.json         the board: skeleton, cards and their positions, your sections,
-                       the cards that are apps, threads, the envelope,
-                       the "no" and "later" answers, since rows, the cards removed
+                       the cards that are apps, threads, since rows, the cards removed
                        in the last week (for Undo)
     cards/<id>.json    each drawer's written summary — derived from the wiki, regenerable
+    corrections.json   the last corrections you sent from a drawer, for the paperclip
   raw/photos/          photos added to drawers
 ```
 
-The files under `board/cards/` are summaries of the wiki, and the next board pass rewrites any that are missing or out of date. `board.json` is yours: losing it loses your layout and sections. The notebook's reminders and crons are not in the notebook: they are jobs of the scheduler, in Jenny's state database. The apps placed on a board are not in the notebook: they live in `workspace/apps/`, with their data, and a notebook only points at them.
+The files under `board/cards/` are summaries of the wiki: a missing one is rewritten when its card's pages next change, or when you ask Jenny. `board.json` is yours: losing it loses your layout and sections. The notebook's reminders and crons are not in the notebook: they are jobs of the scheduler, in Jenny's state database. The apps placed on a board are not in the notebook: they live in `workspace/apps/`, with their data, and a notebook only points at them.
 
 ## See also
 
 - [Notebooks](./projects.md) — what a notebook is, capture, and what Jenny sees on every turn.
-- [The gardener](./gardener.md) — the background pass that keeps the wiki and the board current.
+- [Memory and Dream](./memory.md) — notes, and the pass that writes them into pages when a conversation closes.
 - [Plans](./plans.md) — reorganising a whole notebook, step by step, with a way back.
 - [Wiki](./wiki.md) — reading, editing and reporting a page.
 - [Mini-apps](./mini-apps.md) — the apps whose data can sit in a drawer.

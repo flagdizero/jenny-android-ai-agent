@@ -64,46 +64,6 @@ class TestTheJournalFloor:
         # sbagliare (stessa forma del confine di progetto).
         assert "# Recent History" not in prompt
 
-    def test_what_comes_after_the_floor_is_visible(self, tmp_path):
-        """Controllo: il pavimento non spegne il blocco per sempre."""
-        builder = _builder(tmp_path)
-        builder.memory.append_history("prima del reset", session_key=PERSONAL)
-        floor = builder.memory.current_history_cursor()
-        builder.memory.append_history("dopo il reset", session_key=PERSONAL)
-
-        prompt = builder.build_system_prompt(session_key=PERSONAL, history_floor=floor)
-
-        assert "dopo il reset" in prompt
-        assert "prima del reset" not in prompt
-
-    def test_without_floor_nothing_changes(self, tmp_path):
-        """Il default e' il comportamento di sempre, per ogni sessione mai azzerata."""
-        builder = _builder(tmp_path)
-        builder.memory.append_history("storia personale", session_key=PERSONAL)
-
-        prompt = builder.build_system_prompt(session_key=PERSONAL)
-
-        assert "storia personale" in prompt
-
-    def test_a_corrupt_floor_counts_as_zero(self, tmp_path):
-        """I metadata sono un file su disco: una chiave assurda non ferma il turno.
-
-        Il ripiego e' *nessun pavimento*, cioe' il comportamento di sempre: il
-        contrario — trattare l'illeggibile come "nascondi tutto" — sarebbe una
-        sessione che perde silenziosamente la propria coda per un carattere
-        sbagliato.
-        """
-        builder = _builder(tmp_path)
-        builder.memory.append_history("storia personale", session_key=PERSONAL)
-
-        for junk in ("molti", None, True, -3):
-            messages = builder.build_messages(
-                history=[],
-                current_message="ciao",
-                session_key=PERSONAL,
-                session_metadata={HISTORY_FLOOR_METADATA_KEY: junk},
-            )
-            assert "storia personale" in messages[0]["content"], junk
 
     def test_the_floor_comes_from_the_session_metadata(self, tmp_path):
         """La strada vera: `build_messages` lo legge da solo, il loop non lo passa."""
@@ -155,19 +115,6 @@ class TestTheEntryInvisibleToPrompts:
 
         assert [e["content"] for e in entries] == ["riassunto della conversazione buttata"]
 
-    def test_a_normal_entry_stays_visible(self, tmp_path):
-        """Controllo: il flag e' un'eccezione dichiarata, non il nuovo default.
-
-        L'auto-compattazione riassume una conversazione **che continua**, e quella
-        coda il modello deve continuare a vederla.
-        """
-        builder = _builder(tmp_path)
-        builder.memory.append_history("compattazione ordinaria", session_key=PERSONAL)
-
-        prompt = builder.build_system_prompt(session_key=PERSONAL)
-
-        assert "compattazione ordinaria" in prompt
-
 
 # ── il comando ───────────────────────────────────────────────────────────────
 
@@ -178,7 +125,8 @@ def _new_ctx(tmp_path, session: Session):
     `consolidator.archive` e' un `MagicMock` e non un `AsyncMock` perche' il
     comando **non** lo attende: lo passa a `_schedule_background`, che qui
     raccoglie la coroutine invece di girarla. Quel che il test guarda e' con che
-    argomenti e' stata costruita.
+    argomenti e' stata costruita. `dream_material` risponde «niente da
+    leggere»: la chiusura che `/new` fa della conversazione ha il suo test.
     """
     msg = InboundMessage(channel="websocket", sender_id="u1", chat_id="chat1", content="/new")
     scheduled: list = []
@@ -190,6 +138,7 @@ def _new_ctx(tmp_path, session: Session):
         forget_file_reads=MagicMock(),
         context=SimpleNamespace(memory=MemoryStore(tmp_path / "workspace")),
         consolidator=MagicMock(archive=MagicMock(return_value=None)),
+        dream_material=MagicMock(return_value=None),
         _schedule_background=scheduled.append,
     )
     ctx = CommandContext(msg=msg, session=session, key=PERSONAL, raw="/new", loop=loop)
@@ -219,6 +168,28 @@ class TestCmdNew:
 
         assert loop.consolidator.archive.call_args.kwargs["prompt_visible"] is False
         assert len(scheduled) == 1
+
+    async def test_what_dream_would_read_is_gathered_before_the_clear(self, tmp_path):
+        """`/new` butta la conversazione: quel che Dream ci leggerebbe si
+        raccoglie **prima** di azzerarla, e il passaggio parte dopo, in
+        sottofondo, su quel materiale."""
+        session = Session(key=PERSONAL)
+        session.messages = [{"role": "user", "content": "leggi le mie note"}]
+        ctx, loop, scheduled = _new_ctx(tmp_path, session)
+        gathered: list[tuple[str, int]] = []
+
+        def material(key: str) -> str:
+            gathered.append((key, len(session.messages)))
+            return "materiale"
+
+        loop.dream_material = material
+        loop.close_with = lambda closing: ("close", closing)
+
+        await cmd_new(ctx)
+
+        assert gathered == [(PERSONAL, 1)]
+        assert session.messages == []
+        assert ("close", "materiale") in scheduled
 
     async def test_does_not_move_the_dream_cursor(self, tmp_path):
         """L'unica cosa che rende questo un reset del contesto e non un oblio."""

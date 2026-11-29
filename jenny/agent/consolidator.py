@@ -33,7 +33,11 @@ from jenny.providers.opencode import conversation_scope
 from jenny.security.workspace_access import WorkspaceScopeResolver
 from jenny.session.history_meta import COMPACTED_META
 from jenny.session.keys import is_project_session_key, project_name
-from jenny.session.manager import DIARY_HARVEST_METADATA_KEY, Session
+from jenny.session.manager import (
+    CLOSED_UNTIL_METADATA_KEY,
+    DIARY_HARVEST_METADATA_KEY,
+    Session,
+)
 from jenny.utils.helpers import (
     CHARS_PER_TOKEN,
     channel_delivery_aware_user_start,
@@ -171,7 +175,10 @@ def accumulate_summary(previous: Any, texts: list[str], when: datetime) -> dict[
         elif previous.get("text"):
             pieces = [{"at": str(previous.get("last_active") or ""), "text": str(previous["text"])}]
     stamp = when.isoformat(timespec="minutes")
-    pieces += [{"at": stamp, "text": t.strip()} for t in texts if t and t.strip()]
+    # Solo testo: un riassunto che non lo e' (un doppio di prova, un provider
+    # che risponde altro) non e' un pezzo, e non deve far cadere la compattazione.
+    pieces += [{"at": stamp, "text": t.strip()} for t in texts
+               if isinstance(t, str) and t.strip()]
 
     def size() -> int:
         return sum(len(p["text"]) + 40 for p in pieces)
@@ -407,25 +414,18 @@ class Consolidator:
     ) -> None:
         """I riassunti di questa compattazione, nel riassunto che torna nel prompt.
 
-        In un quaderno **si accumulano**: e' l'unico posto da cui la parte
-        archiviata della conversazione torna al modello (``memory.py`` non da'
-        la cronologia archiviata a un progetto). Fino al 07/10/2026 ogni
+        **Si accumulano, in ogni posto**: e' l'unico modo in cui la parte
+        archiviata della conversazione torna al modello. Fino al 07/10/2026 ogni
         compattazione sovrascriveva la precedente, e in una sessione lunga il
-        modello vedeva solo l'ultimo pezzo. Nella chat personale resta l'ultimo,
-        come prima: la' l'archivio torna gia' come ``# Recent History``.
+        modello vedeva solo l'ultimo pezzo; fino al 27/11/2026 nella chat
+        personale restava l'ultimo, perche' la' l'archivio tornava come
+        ``# Recent History`` — che una conversazione dell'utente non ha piu'.
         """
         texts = [t for t in summaries if t and t != "(nothing)"]
         if not texts and not working_state:
             return
         previous = session.metadata.get("_last_summary")
-        if is_project_session_key(session.key):
-            meta = accumulate_summary(previous, texts, session.updated_at)
-        elif texts:
-            meta = {"text": texts[-1], "last_active": session.updated_at.isoformat()}
-        elif isinstance(previous, dict) and previous.get("text"):
-            meta = dict(previous)
-        else:
-            meta = {"text": "", "last_active": session.updated_at.isoformat()}
+        meta = accumulate_summary(previous, texts, session.updated_at)
         session.metadata["_last_summary"] = with_working_state(
             meta, working_state, session.updated_at)
         self.sessions.save(session)
@@ -1047,14 +1047,8 @@ class Consolidator:
             if (summary and summary != "(nothing)") or state:
                 facts = [summary] if summary and summary != "(nothing)" else []
                 previous = session.metadata.get("_last_summary")
-                if is_project_session_key(session_key):
-                    meta = accumulate_summary(previous, facts, last_active)
-                elif facts:
-                    meta = {"text": facts[0], "last_active": last_active.isoformat()}
-                elif isinstance(previous, dict) and previous.get("text"):
-                    meta = dict(previous)
-                else:
-                    meta = {"text": "", "last_active": last_active.isoformat()}
+                # In ogni posto i pezzi si accumulano (v. ``_persist_summaries``).
+                meta = accumulate_summary(previous, facts, last_active)
                 session.metadata["_last_summary"] = with_working_state(meta, state, last_active)
 
             # L'indice della raccolta del diario di un progetto conta i messaggi
@@ -1076,6 +1070,16 @@ class Consolidator:
                         if i < harvested and id(m) in kept
                     )
                 session.metadata[DIARY_HARVEST_METADATA_KEY] = harvested
+
+            # Il segno di Dream scorre allo stesso modo: dei tenuti, quanti
+            # erano già stati messi in ordine.
+            closed = session.metadata.get(CLOSED_UNTIL_METADATA_KEY)
+            if isinstance(closed, int) and not isinstance(closed, bool):
+                kept_ids = {id(m) for m in messages_to_keep}
+                session.metadata[CLOSED_UNTIL_METADATA_KEY] = sum(
+                    1 for i, m in enumerate(session.messages)
+                    if i < closed and id(m) in kept_ids
+                )
 
             session.messages = messages_to_keep
             session.last_consolidated = 0

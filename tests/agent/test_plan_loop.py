@@ -603,7 +603,10 @@ async def test_a_step_turn_reads_the_notebooks_instructions(workspace: Path) -> 
     await loop._process_message(step_msg)
     system = script.systems[-1]
     assert "NOTEBOOK-PIANTE-INSTRUCTIONS" in system
-    assert "ROOT-ONLY-INSTRUCTIONS" not in system
+    # Dal 26/11/2026 in un quaderno valgono anche le istruzioni generali, prima
+    # di quelle del quaderno; che il turno sia nel quaderno lo dice il suo blocco.
+    assert "You are in the notebook **piante**" in system
+    assert system.index("ROOT-ONLY-INSTRUCTIONS") < system.index("NOTEBOOK-PIANTE-INSTRUCTIONS")
 
 
 async def test_a_helper_result_in_a_notebook_reads_the_notebooks_instructions(
@@ -622,7 +625,7 @@ async def test_a_helper_result_in_a_notebook_reads_the_notebooks_instructions(
         metadata={INJECTED_EVENT_META: "subagent_result", "subagent_task_id": "t1"},
     ))
     assert "NOTEBOOK-PIANTE-INSTRUCTIONS" in script.systems[-1]
-    assert "ROOT-ONLY-INSTRUCTIONS" not in script.systems[-1]
+    assert "You are in the notebook **piante**" in script.systems[-1]
 
 
 async def test_a_cron_turn_is_not_the_answer_to_a_blocked_plan(workspace: Path) -> None:

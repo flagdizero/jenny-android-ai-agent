@@ -14,7 +14,6 @@ from pathlib import Path
 import pytest
 
 from jenny.agent.memory_archive import archive_dir, find_archived
-from jenny.agent.memory_budget import FileBudget, make_write_size_guard
 from jenny.agent.tools.file_state import FileStates
 from jenny.agent.tools.memory_entries import (
     MEMORY_TARGETS,
@@ -480,15 +479,14 @@ class TestTheTool:
         assert set(tool.parameters["properties"]["file"]["enum"]) == set(MEMORY_TARGETS)
 
 
-class TestItPlaysByDreamsWriteRules:
-    """I due contratti che ``build_dream_tools`` si aspetta da chi scrive.
+class TestItPlaysByTheWriteRules:
+    """I due contratti di chi scrive con un ``FileStates`` e un guard.
 
-    Non è simmetria estetica: ``dream_should_advance_cursor`` decide se il
-    cursore avanza leggendo ``writes_attempted``/``writes_ok``, e il budget è
-    ancora vincolante per Dream finché la fase 3 non lo rende consultivo. Un
-    secondo percorso di scrittura che sfuggisse a uno dei due farebbe avanzare il
-    cursore su un fatto rimasto fuori, oppure aprirebbe un buco nel tetto per
-    distrazione invece che per scelta.
+    I contatori ``writes_attempted``/``writes_ok`` dicono se un passaggio ha
+    scritto qualcosa, e il guard (``write_size_guard``) è il gancio da cui passa un rifiuto prima
+    della scrittura. Un secondo percorso di scrittura che sfuggisse a uno dei due
+    farebbe registrare il progresso su un fatto rimasto fuori, oppure aprirebbe
+    un buco nel guard per distrazione invece che per scelta.
     """
 
     @pytest.fixture
@@ -563,28 +561,6 @@ class TestItPlaysByDreamsWriteRules:
         out = await tool.execute(action="add", file="user", text="Plays chess")
 
         assert out.startswith("1 added.")
-
-
-class TestItIsMountedOnDream:
-    async def test_dream_gets_it_with_the_run_scoped_state_and_guard(self, tmp_path):
-        """Stesso ``FileStates`` degli altri tool del run, altrimenti i contatori
-        raccontano due run diversi; e stesso guard, altrimenti il tetto ha una
-        porta di servizio."""
-        from jenny.agent.memory import MemoryStore
-
-        store = MemoryStore(tmp_path)
-        refusals: list[str] = []
-        tools = store.build_dream_tools(
-            write_size_guard=lambda path, text: refusals.append(path.name) or "Refused.",
-        )
-
-        assert "memory" in tools.tool_names
-        out = await tools.execute("memory", {"action": "add", "file": "user", "text": "x"})
-
-        assert "Refused" in out
-        assert refusals == ["USER.md"]
-        assert tools.file_states.writes_attempted == 1
-        assert tools.file_states.writes_ok == 0
 
 
 class TestAddTakesAWholeBatch:
@@ -696,9 +672,8 @@ class TestAddTakesAWholeBatch:
     async def test_what_fits_is_saved_and_the_rest_is_declared(self, tmp_path):
         """Tutto-o-niente sotto pressione perderebbe anche i fatti che ci stavano.
 
-        Il guard qui accetta finché il file resta sotto una soglia, come quello
-        vero: i primi fatti entrano, il primo che sfora si ferma e viene
-        dichiarato.
+        Il guard qui accetta finché il file resta sotto una soglia: i primi
+        fatti entrano, il primo che sfora si ferma e viene dichiarato.
         """
         (tmp_path / "USER.md").write_text(_REAL_SHAPE, encoding="utf-8")
         limit = len(_REAL_SHAPE) + 40
@@ -816,104 +791,6 @@ class TestRemovingIsDemoting:
         archived = list(archive_dir(tmp_path / "memory").glob("*.md"))
         assert len(archived) == 1
         assert "source: memory/MEMORY.md" in archived[0].read_text(encoding="utf-8")
-
-
-class TestMakingRoomAlwaysSucceeds:
-    """La proprietà su cui poggiano la fase 3 e la fase 6.
-
-    Prima, "fare spazio" poteva fallire in due modi e ne bastava uno: la voce da
-    togliere era protetta dal pavimento del *never delete*, oppure toglierla la
-    perdeva per sempre. Con la degradazione nessuno dei due esiste più —
-    rimuovere è uno spostamento, e uno spostamento non cancella niente.
-
-    Il seguito è quello che il piano si aspetta: se far posto riesce sempre,
-    nessuna scrittura ha più *bisogno* di essere rifiutata (fase 3), e un review
-    che pota troppo ha ricollocato invece di distrutto (fase 6).
-    """
-
-    def _guard(self, path: Path, budget: int):
-        """Il guard vero, non un doppio: è il suo comportamento che conta qui."""
-        return make_write_size_guard([
-            FileBudget(label="USER.md", path=path, chars=budget + 999, budget=budget),
-        ])
-
-    @pytest.fixture
-    def full(self, tmp_path: Path):
-        """Un ``USER.md`` già oltre il tetto, cioè lo stato in cui Dream si
-        paralizzava: 96–99% e un fatto nuovo che non entra."""
-        hot = tmp_path / "USER.md"
-        hot.write_text(_REAL_SHAPE, encoding="utf-8")
-        budget = len(_REAL_SHAPE) + 10
-        tool = MemoryEntryTool(
-            tmp_path, file_states=FileStates(), write_size_guard=self._guard(hot, budget),
-        )
-        return tool, hot
-
-    async def test_the_new_fact_does_not_fit(self, full):
-        """Il punto di partenza: senza far posto, la scrittura viene rifiutata."""
-        tool, _ = full
-
-        out = await tool.execute(
-            action="add", file="user", text="Un fatto nuovo abbastanza lungo da non entrarci",
-        )
-
-        assert "refused" in out.lower()
-
-    async def test_a_removal_is_never_refused(self, full):
-        """Una rimozione rimpicciolisce, e il guard lascia sempre passare chi
-        rimpicciolisce — o un file sopra soglia non potrebbe mai essere potato."""
-        tool, _ = full
-
-        out = await tool.execute(action="remove", file="user", target="Short answers")
-
-        assert "Removed" in out
-
-    async def test_and_it_costs_nothing_because_the_fact_moves(self, full, tmp_path):
-        tool, _ = full
-
-        await tool.execute(action="remove", file="user", target="Short answers")
-
-        archived = list(archive_dir(tmp_path / "memory").glob("*.md"))
-        assert len(archived) == 1
-        assert "Short answers, no formal reports" in archived[0].read_text(encoding="utf-8")
-
-    async def test_remove_then_add_lands_the_fact(self, full, tmp_path):
-        """Il ciclo intero, che è ciò che il modello non riusciva a completare: far
-        posto e poi scrivere. Qui si verifica che il *runtime* lo permetta —
-        che sia il modello a compierlo è un'altra questione, ed è la fase 6."""
-        tool, hot = full
-        new_fact = "Un fatto nuovo abbastanza lungo da non entrarci"
-
-        await tool.execute(action="remove", file="user", target="Short answers")
-        await tool.execute(
-            action="remove", file="user", target="Prefers delegating technical work",
-        )
-        out = await tool.execute(action="add", file="user", text=new_fact, heading="Preferences")
-
-        assert "1 added" in out
-        assert new_fact in hot.read_text(encoding="utf-8")
-
-    async def test_and_nothing_was_lost_along_the_way(self, full, tmp_path):
-        """La verifica che conta davvero: alla fine della sequenza ogni fatto che
-        c'era all'inizio è ancora leggibile, o nel file caldo o nell'archivio."""
-        tool, hot = full
-        before = {e.id: e.text for e in parse_entries(_REAL_SHAPE)}
-
-        await tool.execute(action="remove", file="user", target="Short answers")
-        await tool.execute(
-            action="remove", file="user", target="Prefers delegating technical work",
-        )
-        await tool.execute(
-            action="add", file="user", text="Un fatto nuovo abbastanza lungo da non entrarci",
-        )
-
-        surviving = {e.id for e in parse_entries(hot.read_text(encoding="utf-8"))}
-        for entry_key, text in before.items():
-            if entry_key in surviving:
-                continue
-            archived = find_archived(tmp_path / "memory", entry_key)
-            assert archived is not None, f"perso: {text}"
-            assert text.lstrip("- ") in archived.read_text(encoding="utf-8")
 
 
 class TestReplacingAlsoKeepsTheOldVersion:

@@ -1,27 +1,20 @@
-"""``/tidy`` riordina la wiki **in questa conversazione**, con le misure in mano.
+"""``/tidy`` riordina il quaderno **in questa conversazione**, con le misure in mano.
 
-Il caso che l'ha chiesto, il 26/08/2026. L'utente ha parlato dentro
-``wikis/sartoria`` e poi ha detto «sistema un po' la wiki, se necessario spezza i
-concetti». Il risultato è stato buono, e per una ragione che nessuna passata
-periodica può avere: le pagine erano nel turno, la giornata di discussione era nel
-turno, e l'utente era lì a decidere. Quel che è mancato è tutto qui:
+Il caso che l'ha chiesto, il 26/08/2026: l'utente ha detto «sistema un po' la
+wiki, se necessario spezza i concetti», e il turno ha spezzato una pagina **a
+occhio** — 5.870 caratteri, cioè *sotto* la soglia. Buon giudizio, zero misura.
 
-- la passata si è **inventata la forma** dell'operazione (il manuale c'era,
-  ``compile``, e il blocco di progetto scoraggiava di leggerlo) — chiuso a parte,
-  nella skill e nel puntatore;
-- e ha spezzato una pagina **a occhio**: 5.870 caratteri, cioè *sotto* il tetto di
-  6.000. Buon giudizio, zero misura.
-
-Da cui le due decisioni che questo file fissa.
+Da cui le due cose che questo file tiene.
 
 **``/tidy`` espande, non lancia.** È la forma di ``/init``
-(``dataclasses.replace`` sul messaggio in arrivo), non quella di ``/gardener``,
-che fa girare un run interno con sessione e cassetta sue. Lanciato come passata
-sarebbe un giardiniere con un altro nome, e avrebbe buttato via l'unica cosa che
-lo rende migliore di una passata.
+(``dataclasses.replace`` sul messaggio in arrivo): il riordino resta nel turno,
+con l'utente presente a decidere una contraddizione.
 
-**Le misure le porta il codice.** Mappa contro il suo tetto, pagine contro il
-budget di iniezione, dai lettori del giardiniere e non da un secondo conto.
+**Le misure le porta il codice.** La mappa contro il suo tetto e le pagine
+contro la soglia oltre cui sono lunghe da leggere, da ``board/notebook_ops.py``.
+
+Dal 27/11/2026 il prompt è corto e non manda più a un manuale: spostare parola
+per parola è la regola intera, e una pagina sola la divide Jenny con ``page``.
 """
 
 from __future__ import annotations
@@ -142,141 +135,9 @@ def _capture(sink: list):
 # ── Le misure ────────────────────────────────────────────────────────────────
 
 
-async def test_an_oversized_page_is_named_with_its_size(tmp_path: Path) -> None:
-    """Il difetto del 26/08, all'incontrario: qui il numero non si indovina.
-
-    La pagina grossa arriva nominata **con la sua misura** e col motivo per cui la
-    misura conta — che a quel punto non è più «sembra lunga».
-    """
-    loop = _loop(tmp_path)
-    project = _wiki(tmp_path)
-    _page(project, "grossa.md", 7000)
-    _page(project, "piccola.md", 100)
-
-    prompt = await _prompt(loop)
-
-    assert "`grossa.md`" in prompt
-    assert "over the 6,000 budget" in prompt
-    assert "skipped whole" in prompt
-    assert "`piccola.md`" not in prompt, (
-        "l'elenco è delle pagine oltre il tetto: nominarle tutte è la lista dei nomi "
-        "che la mappa dà già"
-    )
-
-
-async def test_with_no_oversized_page_it_says_so_and_still_warns(tmp_path: Path) -> None:
-    """Il contro-limite, e non è simmetrico.
-
-    «Nessuna pagina è oltre» non vuol dire «non c'è niente da spezzare»: il budget
-    è **complessivo** e nell'ordine della mappa, quindi una pagina solo *grande*
-    affama quelle elencate dopo. Un messaggio che si fermasse a «tutto a posto»
-    autorizzerebbe la conclusione sbagliata — che è precisamente quel che è
-    successo il 26/08, dove la pagina spezzata era sotto il tetto.
-    """
-    loop = _loop(tmp_path)
-    project = _wiki(tmp_path)
-    _page(project, "piccola.md", 100)
-
-    prompt = await _prompt(loop)
-
-    assert "over the 6,000 budget" not in prompt
-    assert "starves the pages the map lists after it" in prompt
-
-
-@pytest.mark.parametrize(
-    ("map_chars", "over"),
-    [(120, False), (2600, True)],
-    ids=["mappa dentro il tetto", "mappa oltre il tetto"],
-)
-async def test_the_prune_paragraph_only_appears_when_the_map_is_over(
-    tmp_path: Path, map_chars: int, over: bool
-) -> None:
-    """Stessa regola del prompt del giardiniere: su una mappa che sta nel suo tetto
-    un ordine di potare è un invito a potare per niente — e potare muove prosa
-    dentro le pagine, cioè non è gratis."""
-    loop = _loop(tmp_path)
-    _wiki(tmp_path, map_text="# Sartoria\n\n" + "y" * map_chars)
-
-    prompt = await _prompt(loop)
-
-    assert ("It is over." in prompt) is over
-    assert ("Prune prose, never entries" in prompt) is over
-
-
-async def test_the_numbers_come_from_the_readers_that_charge_them(tmp_path: Path) -> None:
-    """I due tetti nel prompt sono **quelli veri**, importati da dove si pagano.
-
-    Un letterale nel template sarebbe un numero che dice al modello una soglia
-    mentre l'iniettore ne applica un'altra: la stessa forma del difetto che T3.14
-    ha chiuso fra la regola SPLIT e l'inventario della passata.
-    """
-    from jenny.agent.gardener import MAP_TARGET_CHARS, page_ceiling
-
-    loop = _loop(tmp_path)
-    _wiki(tmp_path)
-
-    prompt = await _prompt(loop)
-
-    assert f"against a ceiling of {MAP_TARGET_CHARS:,}" in prompt
-    assert f"inject {page_ceiling():,} characters" in prompt
-
 
 # ── Il puntatore alla ricetta ────────────────────────────────────────────────
 
-
-async def test_it_sends_the_turn_to_the_recipe_that_exists(tmp_path: Path) -> None:
-    """Il prompt non ripete il manuale: manda a leggerlo, e col titolo esatto.
-
-    Se qualcuno rinomina la sezione nella skill e non qui, il comando manda a
-    cercare una sezione che non c'è — e il silenzio è identico a quello del 26/08,
-    quando il manuale c'era e nessuno l'ha aperto.
-    """
-    skill = (
-        Path(__file__).resolve().parents[2]
-        / "jenny" / "skills" / "llm-wiki" / "SKILL.md"
-    )
-    loop = _loop(tmp_path)
-    _wiki(tmp_path)
-
-    prompt = await _prompt(loop)
-    title = "`compile` in a **project** wiki (notebook layout)"
-
-    assert title in prompt
-    assert title in _flat(skill.read_text(encoding="utf-8"))
-
-
-async def test_it_carries_the_two_things_a_pass_cannot_have(tmp_path: Path) -> None:
-    """Le due deroghe che valgono **solo** perché l'utente è nel turno.
-
-    Sono la ragione per cui questa operazione non è il giardiniere con un altro
-    nome, e vanno dette: senza, il turno applica le regole di una passata cieca
-    pur avendo davanti chi può decidere.
-    """
-    loop = _loop(tmp_path)
-    _wiki(tmp_path)
-
-    prompt = await _prompt(loop)
-
-    assert "**Ask.**" in prompt
-    assert "You may read any page in full" in prompt
-    # E il freno, che con l'incoraggiamento dell'utente in mano è il primo a cedere.
-    assert "add and move, do not rewrite" in prompt
-
-
-async def test_a_tidy_that_moves_nothing_is_allowed(tmp_path: Path) -> None:
-    """Il rischio proprio di un comando: fa *sembrare* dovuto un lavoro.
-
-    ``/gardener`` ce l'ha già scritto («a pass that promotes nothing has done its
-    job correctly») e qui serve di più, perché qui il lavoro l'ha chiesto una
-    persona e non un orologio — il che rende «non c'era niente da fare» una
-    risposta che costa qualcosa da dare.
-    """
-    loop = _loop(tmp_path)
-    _wiki(tmp_path)
-
-    prompt = await _prompt(loop)
-
-    assert "A tidy that moves nothing is a correct outcome" in prompt
 
 
 # ── Il contorno ──────────────────────────────────────────────────────────────
@@ -346,74 +207,6 @@ def test_the_expansion_is_wired_into_the_consume_loop() -> None:
 # e una fusione è permessa dopo conferma.
 
 
-async def test_a_notebook_gets_the_notebook_section(tmp_path: Path) -> None:
-    loop = _loop(tmp_path)
-    project = _wiki(tmp_path)
-    _page(project, "camminata.md", 100)
-
-    prompt = await _prompt(loop)
-
-    assert "notebook** layout" in prompt
-    assert "`compile` in a **project** wiki (notebook layout)" in prompt
-    assert "add and move, do not rewrite" in prompt
-
-
-async def test_a_research_wiki_gets_the_five_numbered_steps(tmp_path: Path) -> None:
-    """E soprattutto: gli si dice che la sezione dell'altro layout **non** si applica.
-
-    Nominare la ricetta giusta non basta, perché la sezione sbagliata è nello
-    stesso file, subito sotto, e la sua regola più forte — «`source:` è un valore
-    solo, mai una lista» — contraddice quel che il layout ricerca prescrive.
-    """
-    loop = _loop(tmp_path)
-    project = _wiki(tmp_path)
-    _page(project, "concepts/istamina.md", 100)
-
-    prompt = await _prompt(loop)
-
-    assert "research** layout" in prompt
-    assert "the five numbered steps of `compile` as written" in prompt
-    assert "do not apply its rules here" in prompt
-    assert "add and move, do not rewrite" not in prompt
-    # Al posto di quel freno, il freno che la ricetta ricerca ha davvero.
-    assert "confirm a split or a merge with them before writing it" in prompt
-
-
-@pytest.mark.parametrize("rel", ["concepts/x.md", "entities/y.md", "summaries/z.md"])
-async def test_any_of_the_three_folders_declares_the_research_layout(
-    tmp_path: Path, rel: str
-) -> None:
-    """Le tre cartelle sono quelle del lint (``research_pages``), non due su tre.
-
-    Una wiki che ha solo ``entities/`` è di ricerca esattamente come una che ha
-    solo ``concepts/``, e il discriminante qui è una copia dichiarata di quello:
-    se le liste divergono, il comando e il lint dicono due layout diversi della
-    stessa cartella.
-    """
-    loop = _loop(tmp_path)
-    project = _wiki(tmp_path)
-    _page(project, rel, 100)
-
-    prompt = await _prompt(loop)
-
-    assert "research** layout" in prompt
-
-
-async def test_the_measurements_are_in_both_layouts(tmp_path: Path) -> None:
-    """Il tetto per turno **non** è una regola di layout, ed è il motivo per cui il
-    comando serve su tutte e due: l'iniettore non guarda in che cartella sta una
-    pagina. Su ``alpinismo`` (layout ricerca, misurata il 26/08) sono nove pagine
-    che nessuna conversazione può leggere."""
-    loop = _loop(tmp_path)
-    project = _wiki(tmp_path)
-    _page(project, "concepts/grossa.md", 7000)
-
-    prompt = await _prompt(loop)
-
-    assert "research** layout" in prompt
-    assert "`concepts/grossa.md`" in prompt
-    assert "over the 6,000 budget" in prompt
-
 
 # ── La forma del testo, misurata come la rende la produzione ──────────────────
 
@@ -469,21 +262,136 @@ async def test_no_heading_or_bullet_is_glued_to_the_line_before_it(
 # ── L'orchestratore non ha gli strumenti del prompt ──────────────────────────
 
 
+# ── Quel che il prompt dice, e a chi ───────────────────────────────────────
+
+
+async def test_an_oversized_page_is_named_with_its_size(tmp_path: Path) -> None:
+    """Il difetto del 26/08, all'incontrario: qui il numero non si indovina."""
+    loop = _loop(tmp_path)
+    project = _wiki(tmp_path)
+    _page(project, "grossa.md", 7000)
+    _page(project, "piccola.md", 100)
+
+    prompt = await _prompt(loop)
+
+    assert "`grossa.md`" in prompt and "longer than 6,000 characters" in prompt
+    assert "`piccola.md`" not in prompt, (
+        "l'elenco è delle pagine oltre la soglia: nominarle tutte è l'elenco che c'è già"
+    )
+
+
+async def test_with_no_oversized_page_it_says_so_and_does_not_call_it_done(
+    tmp_path: Path,
+) -> None:
+    """«Nessuna è oltre» non vuol dire «niente da dividere»: il 26/08 la pagina
+    da spezzare era sotto la soglia, e parlava di due cose."""
+    loop = _loop(tmp_path)
+    project = _wiki(tmp_path)
+    _page(project, "piccola.md", 100)
+
+    prompt = await _prompt(loop)
+
+    assert "None is longer than 6,000 characters" in prompt
+    assert "A page can still be about two things" in prompt
+
+
+@pytest.mark.parametrize(
+    ("map_chars", "over"),
+    [(120, False), (2600, True)],
+    ids=["mappa dentro il tetto", "mappa oltre il tetto"],
+)
+async def test_the_prune_paragraph_only_appears_when_the_map_is_over(
+    tmp_path: Path, map_chars: int, over: bool
+) -> None:
+    """Su una mappa che sta nel suo tetto un ordine di potare è un invito a
+    potare per niente — e potare muove prosa dentro le pagine, non è gratis."""
+    loop = _loop(tmp_path)
+    _wiki(tmp_path, map_text="# Sartoria\n\n" + "y" * map_chars)
+
+    prompt = await _prompt(loop)
+
+    assert ("**It is over**" in prompt) is over
+    assert ("Prune prose, never entries" in prompt) is over
+    assert ("It fits." in prompt) is not over
+
+
+async def test_the_numbers_come_from_the_notebook_check(tmp_path: Path) -> None:
+    """Le due soglie nel prompt sono quelle del controllo del quaderno: un
+    letterale nel template direbbe al modello un numero e ``notebook
+    action=check`` ne applicherebbe un altro."""
+    from jenny.board.notebook_ops import MAP_TARGET_CHARS, PAGE_CEILING_CHARS
+
+    loop = _loop(tmp_path)
+    _wiki(tmp_path)
+
+    prompt = await _prompt(loop)
+
+    assert f"against {MAP_TARGET_CHARS:,}" in prompt
+    assert f"longer than {PAGE_CEILING_CHARS:,} characters" in prompt
+
+
+async def test_it_moves_and_never_rewrites_and_asks_what_only_the_user_can_settle(
+    tmp_path: Path,
+) -> None:
+    """La regola intera, e le due cose che valgono perché l'utente è nel turno:
+    le pagine si aprono, e una contraddizione si chiede."""
+    loop = _loop(tmp_path)
+    _wiki(tmp_path)
+
+    prompt = await _prompt(loop)
+
+    assert "moving text to where it belongs, word for word" in prompt
+    assert "Nothing is re-worded, merged or dropped" in prompt
+    assert "ask instead of choosing" in prompt
+    assert "Pages are not in front of you" in prompt
+
+
+async def test_a_tidy_that_moves_nothing_is_allowed(tmp_path: Path) -> None:
+    """Il rischio proprio di un comando: fa *sembrare* dovuto un lavoro. Qui
+    l'ha chiesto una persona, il che rende «non c'era niente da fare» una
+    risposta che costa qualcosa da dare."""
+    loop = _loop(tmp_path)
+    _wiki(tmp_path)
+
+    prompt = await _prompt(loop)
+
+    assert "A tidy that moves nothing is a correct outcome" in prompt
+
+
+@pytest.mark.parametrize("rel", ["concepts/x.md", "entities/y.md", "summaries/z.md"])
+async def test_a_notebook_kept_in_folders_is_told_to_follow_them(
+    tmp_path: Path, rel: str
+) -> None:
+    loop = _loop(tmp_path)
+    project = _wiki(tmp_path)
+    _page(project, rel, 100)
+
+    prompt = await _prompt(loop)
+
+    assert "follow the structure you find" in prompt
+
+
+async def test_a_flat_notebook_is_not_told_about_folders(tmp_path: Path) -> None:
+    loop = _loop(tmp_path)
+    project = _wiki(tmp_path)
+    _page(project, "camminata.md", 100)
+
+    assert "follow the structure you find" not in await _prompt(loop)
+
+
 @pytest.mark.parametrize("orchestrator", [False, True])
 async def test_the_prompt_orders_only_tools_the_chat_has(
     tmp_path: Path, orchestrator: bool
 ) -> None:
-    """In modalità orchestratore la chat non ha ``python_exec`` né un tool che
-    scrive una pagina: un prompt che ordina di lanciare il lint con
-    ``python_exec`` chiede una chiamata che non esiste. Lì scrive un
-    ``notebook-editor``, e il controllo è ``notebook action=check``."""
+    """Una pagina la divide Jenny con ``page``; riordinarne molte è di un
+    ``notebook-editor``. Nessuno dei due lancia più un lint col codice."""
     loop = _loop(tmp_path)
     loop.orchestrator_mode = orchestrator
     _wiki(tmp_path)
 
     prompt = await _prompt(loop)
 
-    assert ("python_exec" in prompt) is not orchestrator
+    assert "python_exec" not in prompt and "lint" not in prompt
     assert ("`notebook-editor`" in prompt) is orchestrator
-    assert ("notebook action=check" in prompt) is orchestrator
-    assert "## [HH:MM] compile |" in prompt
+    assert ("page action=split" in prompt) is orchestrator
+    assert "notebook action=check" in prompt

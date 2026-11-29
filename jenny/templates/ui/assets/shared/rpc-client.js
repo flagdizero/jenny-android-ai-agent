@@ -131,6 +131,14 @@ export const rpc = {
     return send(`staged.${method}`, params);
   },
 
+  /** La bottega (`store.list`, `.installed`, `.get`, `.install`, `.update`,
+   *  `.remove`, `.restore`, `.toggle`, `.export`, `.inspect`, `.import`):
+   *  `jenny/webui/store_commands.py`. Nessun tool del modello le raggiunge:
+   *  «Installa» e' un tocco dell'utente. */
+  store(method, params = {}) {
+    return send(`store.${method}`, params);
+  },
+
   /** Il piano a lista di un quaderno (`plan.get`, `plan.list`, `plan.approve`,
    *  `plan.stop`, `plan.rollback`, …): `jenny/webui/plan_commands.py`. Come le
    *  bozze, nessun tool del modello le raggiunge: Approva, Ferma e Torna
@@ -218,17 +226,6 @@ export const rpc = {
    *  (v. `webui/commands.py::project_rename`). */
   renameProject(name, newName) {
     return send('project.rename', { name, new_name: newName });
-  },
-
-  /** Apre una segnalazione su un punto di una pagina di quaderno. Fra i
-   *  comandi per il commento, che e' testo libero (v.
-   *  `webui/commands.py::audit_create`). `author` e' la costante che
-   *  `/api/wiki/config` dichiarava per questo campo: l'audit lo scrive chi
-   *  legge, non lei. */
-  createAudit({ wiki, target, selStart, selEnd, comment }) {
-    return send('audit.create', {
-      wiki, target, sel_start: selStart, sel_end: selEnd, comment, author: 'me',
-    });
   },
 
   /** Salva le pagine della casa: l'elenco intero e l'ordine di tutte, che deve

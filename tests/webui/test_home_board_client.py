@@ -34,8 +34,6 @@ BOARD = {
     "postitRows": 3,
     "connections": [{"a": "acero", "b": "monstera", "label": "vasi dello stesso ordine",
                      "by": "jenny"}],
-    "suggestions": [{"id": "sg-ginkgo", "kind": "add_card", "subject": "Ginkgo",
-                     "text": "Gli faccio un posto?"}],
     "since": [{"at": "2026-10-04T04:12:00+02:00", "kind": "sections_regenerated",
                "title": "Acero", "count": 2}],
     "offboard": 4,
@@ -113,10 +111,10 @@ def test_a_notebook_opens_on_its_board() -> None:
       // Le attese: il post-it della monstera, con la sua riga.
       assert.equal(document.querySelectorAll('.home-board-postit').length, 1);
       assert.equal(document.querySelectorAll('.home-board-postit-row').length, 1);
-      // La busta col numero, e «dall'ultima volta»: una riga piu' la busta.
-      assert.equal(document.querySelector('.home-board-envelope-count').textContent, '1');
+      // La busta non c'e' piu'; «dall'ultima volta» conta le sue righe.
+      assert.equal(document.querySelector('.home-board-envelope'), null);
       assert.equal($('home-board-since').hidden, false);
-      assert.match($('home-board-since').textContent, /2/);
+      assert.match($('home-board-since').textContent, /1/);
       // Aprire la bacheca e' «l'ultima volta».
       assert.equal(rpcs('board.seen').length, 1);
       // I comandi della bacheca in testa: la lente e l'elenco.
@@ -135,8 +133,6 @@ def test_a_notebook_opens_on_its_board() -> None:
       assert.deepEqual({ ...B.view }, { x: 0, y: 0, k: 1 });
       B._zoom.transform(B._sel, window.d3.zoomIdentity.translate(-120, 40).scale(1.5));
       assert.equal(wall.style.transform, 'translate(-120px, 40px) scale(1.5)');
-      // La busta resta nella finestra, ferma, mentre il muro scorre.
-      assert.equal(document.querySelector('.home-board-envelope').parentElement.id, 'home-board-canvas');
     """)
 
 
@@ -227,19 +223,6 @@ def test_dragging_a_card_tells_the_server_and_turns_its_pin_red() -> None:
       assert.ok(el.querySelector('.home-board-pin.is-user'));
     """)
 
-
-@requires_jsdom
-def test_the_envelope_answers_go_to_the_server() -> None:
-    _run("""
-      document.querySelector('.home-board-envelope').click();
-      await tick(10);
-      assert.ok($('home-board-sheet').open, 'la busta non si apre');
-      const yes = [...$('home-board-sheet-body').querySelectorAll('.home-board-btn')].at(-1);
-      yes.click();
-      await tick(40);
-      const call = rpcs('board.suggestion.respond').at(-1);
-      assert.deepEqual([call.params.id, call.params.answer], ['sg-ginkgo', 'yes']);
-    """)
 
 
 _PURE = """
@@ -487,23 +470,6 @@ def test_the_drawer_draws_the_four_other_shapes() -> None:
       assert.ok(drawer.querySelector('.home-drawer-micro-table td.is-num'));
     """)
 
-
-@requires_jsdom
-def test_the_centre_of_the_view_goes_with_an_accepted_card() -> None:
-    _run("""
-      const B = app.board;
-      const box = $('home-board-canvas').getBoundingClientRect();
-      // jsdom non ha layout: senza misure il centro e' quello dello schermo dell'origine.
-      assert.deepEqual(B.viewCenter(), box.width ? B.viewCenter() : { x: 50, y: 50 });
-      document.querySelector('.home-board-envelope').click();
-      await tick(20);
-      const yes = [...document.querySelectorAll('.home-board-proposal .home-board-btn.is-primary')][0];
-      yes.click();
-      await tick(40);
-      const call = rpcs('board.suggestion.respond').at(-1);
-      assert.equal(call.params.answer, 'yes');
-      assert.ok(call.params.near && typeof call.params.near.x === 'number');
-    """)
 
 
 # La tela del muro con le misure del quadrato, che jsdom non ha: 400 x 400, e il

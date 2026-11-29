@@ -131,8 +131,6 @@
   --board-done:        #8cc58a;
   --board-pin-jenny:   #8f8b84;
   --board-pin-user:    #cf4a3e;
-  --board-envelope:    #e7dfcd;
-  --board-envelope-flap: #d4c8ae;
   --font-hand:     'Comic Neue', var(--font-sans);
 }
 

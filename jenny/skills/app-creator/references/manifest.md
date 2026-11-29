@@ -487,5 +487,9 @@ window.addEventListener('popstate', (e) => {
   (CORS and auth are handled by the gateway proxy).
 - No external hosts anywhere (`https://...` in `src`/`href` fails validation); gateway paths
   (`/html-mobile/assets/...`) are the only allowed shared resources.
+- The screen can reach only the gateway: an image URL kept in a record (a photo found on the web)
+  does not load. Save each photo into the app with `download_file` and `app=<slug>`, store the
+  name it returns in the record, and show it with `jenny.media(name)`. The same folder
+  (`data/media/`) feeds the `photos` block.
 - Hand-off to chat (e.g. a "Discuss with Jenny" button on selected content) uses the SDK's
   `jenny.discuss(text)`; the reply arrives in chat, never inside the app.

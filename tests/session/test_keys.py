@@ -32,12 +32,18 @@ def test_every_channel_chat_maps_to_unified(channel: str, chat_id: str) -> None:
 
 
 def test_dream_keys_never_collide_with_unified() -> None:
-    """Le chiavi interne di Dream vivono in un namespace separato (``dream:``)."""
-    from jenny.agent.memory import MemoryStore
+    """Le chiavi interne di Dream vivono in un namespace separato (``dream:``),
+    e portano il posto su cui il passaggio lavora."""
+    from pathlib import Path
 
-    key = MemoryStore.dream_session_key()
-    assert key.startswith("dream:")
+    from jenny.agent.dream import dream_session_key
+    from jenny.session.places import main_place, place_of_session
+
+    place = main_place(Path("/w"))
+    key = dream_session_key(place)
+    assert key.startswith("dream:personal:")
     assert key != UNIFIED_SESSION_KEY
+    assert place_of_session(Path("/w"), key) == place
 
 
 @pytest.mark.parametrize("chat_id", ["default", "altro-chat", "12345"])

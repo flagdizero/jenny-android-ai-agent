@@ -21,9 +21,6 @@ Le differenze volute, che il test non deve nascondere:
 
 from __future__ import annotations
 
-import contextlib
-import importlib.util
-import io
 import re
 from pathlib import Path
 
@@ -34,15 +31,6 @@ from jenny.board.store import mutate_board, write_card_summary
 
 _LINT = Path(__file__).resolve().parents[2] / "jenny" / "skills" / "llm-wiki" / "scripts"
 
-
-@pytest.fixture(scope="module")
-def lint_wiki():
-    """``lint_wiki.py`` caricato come modulo, come fa ``tests/skills/llm_wiki``."""
-    spec = importlib.util.spec_from_file_location("lint_wiki_parity", _LINT / "lint_wiki.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _write(path: Path, text: str) -> None:
@@ -102,72 +90,10 @@ def broken(tmp_path: Path, monkeypatch) -> Path:
     return root
 
 
-def _lint_output(lint_wiki, root: Path) -> str:
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        lint_wiki.lint(str(root))
-    return buf.getvalue()
-
-
-def _section(out: str, header: str) -> list[str]:
-    """Le voci (``wiki/…``) sotto l'intestazione del lint che contiene *header*."""
-    lines = out.split("\n")
-    for i, line in enumerate(lines):
-        if header in line:
-            block = []
-            for nxt in lines[i + 1:]:
-                if not nxt.strip() or not nxt.startswith("   "):
-                    break
-                if nxt.strip().startswith("wiki/"):
-                    block.append(nxt.strip())
-            return block
-    return []
-
 
 def _kinds(report: ops.CheckReport, kind: str) -> list[ops.Defect]:
     return [d for d in report.defects if d.kind == kind]
 
-
-def test_check_finds_what_lint_wiki_finds(lint_wiki, broken: Path) -> None:
-    out = _lint_output(lint_wiki, broken)
-    report = ops.check_notebook(broken)
-
-    lint_dead = {tuple(m.groups()) for line in _section(out, "Dead wikilinks")
-                 if (m := re.match(r"(\S+) → \[\[(.+)\]\]$", line))}
-    mine_dead = {(d.path, re.search(r"\[\[(.+)\]\]", d.detail).group(1))  # type: ignore[union-attr]
-                 for d in _kinds(report, "dead_link")}
-    assert lint_dead == mine_dead == {("wiki/index.md", "fantasma"), ("wiki/acero.md", "Nessuno")}
-
-    lint_missing = {tuple(m.groups()) for line in _section(out, "citing sources not found")
-                    if (m := re.match(r"(\S+) → sources: (.+)$", line))}
-    mine_missing = {(d.path, d.detail.split("sources: ")[1].split(" — ")[0])
-                    for d in _kinds(report, "missing_source")}
-    assert lint_missing == mine_missing == {("wiki/pino.md", "raw/articles/sparito.md")}
-
-    lint_dangling = {tuple(m.groups()) for line in _section(out, "names a file that is not there")
-                     if (m := re.match(r"(\S+) → source: (.+)$", line))}
-    mine_dangling = {(d.path, d.detail.split("source: ")[1].split(" — ")[0])
-                     for d in _kinds(report, "dangling_source")}
-    assert lint_dangling == mine_dangling == {("wiki/pino.md", "raw/journal/19990101.md")}
-
-    lint_state = {line.split(" — ")[0] for line in _section(out, "no valid `state:`")}
-    mine_state = {d.path for d in report.defects if d.kind in ("no_state", "no_frontmatter")}
-    assert lint_state == mine_state == {"wiki/fico.md", "wiki/pino.md"}
-
-    lint_long = {line.split(" — ")[0] for line in _section(out, "too long to be injected")}
-    assert lint_long == {d.path for d in _kinds(report, "over_ceiling")} == {"wiki/lungo.md"}
-
-    assert "The map is" in out
-    assert [d.path for d in _kinds(report, "map_over")] == ["wiki/index.md"]
-
-    assert "card `acero` lists pages that no longer exist: sparita.md" in out
-    assert [d.detail for d in _kinds(report, "card_missing_page")] == [
-        "card `acero` lists sparita.md, which does not exist"]
-    assert "cites missing pages: sparita.md" in out
-    assert len(_kinds(report, "drawer_missing_source")) == 1
-    # Il lint non guarda il ``why``: questo è in più, e serve a ``remove_pages``.
-    assert [d.detail for d in _kinds(report, "reminder_dead_why")] == [
-        "reminder `r-rinvaso` «r-rinvaso»: why sparita.md does not exist"]
 
 
 def test_every_job_of_the_notebook_with_a_dead_why_is_a_defect(broken: Path, tmp_path,
@@ -191,18 +117,25 @@ def test_every_job_of_the_notebook_with_a_dead_why_is_a_defect(broken: Path, tmp
     assert "reminders whose why is missing 3" in out and "3 reminders." in out
 
 
-def test_the_shared_constants_stay_equal(lint_wiki) -> None:
-    from jenny.agent.gardener import MAP_TARGET_CHARS, page_ceiling
 
-    assert ops.PAGE_STATES == lint_wiki.PAGE_STATES
-    from jenny.utils.wiki_paths import RESEARCH_SUBDIRS
+def test_check_finds_what_is_broken_and_nothing_else(broken: Path) -> None:
+    """Link che non portano a niente, e la bacheca che nomina pagine sparite.
 
-    assert RESEARCH_SUBDIRS == lint_wiki.RESEARCH_SUBDIRS
-    assert page_ceiling() == lint_wiki.PAGE_MAX_CHARS
-    assert MAP_TARGET_CHARS == lint_wiki.MAP_MAX_CHARS
-    assert ops._WIKILINK_RE.pattern == lint_wiki.WIKILINK_RE.pattern
-    for text in ("---\nstate: open\n---\n", "\ufeff\n---\nstate: open\n---", "# no\n"):
-        assert bool(ops.FRONTMATTER_RE.match(text)) == bool(lint_wiki.FRONTMATTER_RE.match(text))
+    Il quaderno di prova ha anche una pagina senza intestazione, una con uno
+    ``state:`` inventato, una lunga e una mappa enorme: fino al 27/11/2026
+    erano difetti, e una pagina scritta nel turno nasceva già «in difetto»."""
+    report = ops.check_notebook(broken)
+
+    dead = {(d.path, re.search(r"\[\[(.+)\]\]", d.detail).group(1))  # type: ignore[union-attr]
+            for d in _kinds(report, "dead_link")}
+    assert dead == {("wiki/index.md", "fantasma"), ("wiki/acero.md", "Nessuno")}
+    assert [d.detail for d in _kinds(report, "card_missing_page")] == [
+        "card `acero` lists sparita.md, which does not exist"]
+    assert len(_kinds(report, "drawer_missing_source")) == 1
+    assert [d.detail for d in _kinds(report, "reminder_dead_why")] == [
+        "reminder `r-rinvaso` «r-rinvaso»: why sparita.md does not exist"]
+    assert {d.kind for d in report.defects} == {
+        "dead_link", "card_missing_page", "drawer_missing_source", "reminder_dead_why"}
 
 
 def test_check_gives_the_line_and_writes_nothing(broken: Path) -> None:
@@ -210,10 +143,6 @@ def test_check_gives_the_line_and_writes_nothing(broken: Path) -> None:
     report = ops.check_notebook(broken)
     dead = {d.path: d.line for d in _kinds(report, "dead_link")}
     assert dead["wiki/acero.md"] == 8  # la riga di «Vedi [[fico]] e [[Nessuno]]»
-    state = _kinds(report, "no_state")[0]
-    assert (state.path, state.line) == ("wiki/pino.md", 2)
-    missing = _kinds(report, "missing_source")[0]
-    assert missing.line == 5  # la voce della lista a blocco, non la chiave
     assert {p: p.stat().st_mtime_ns for p in broken.rglob("*")} == before
     assert ops.check_notebook(broken).defects == report.defects
 
@@ -348,8 +277,7 @@ def test_check_does_not_load_a_huge_page(tmp_path: Path, monkeypatch) -> None:
 
     monkeypatch.setattr(ops, "_read", guarded)
     report = ops.check_notebook(root)
-    assert [d.path for d in _kinds(report, "over_ceiling")] == ["wiki/enorme.md"]
-    assert "too large to check" in _kinds(report, "over_ceiling")[0].detail
+    assert report.pages == 1 and report.defects == []
 
 
 def test_map_stops_at_its_byte_budget(tmp_path: Path, monkeypatch) -> None:
@@ -367,28 +295,54 @@ def test_map_stops_at_its_byte_budget(tmp_path: Path, monkeypatch) -> None:
     assert empty.startswith("Error:")
 
 
-def test_research_layout_needs_sources_and_summaries(lint_wiki, tmp_path: Path) -> None:
-    """I passi 9a e 11 del lint, che ``check`` ora fa; il 3 (pagine assenti dalla
-    mappa) no, apposta: nelle strutture dei progetti la mappa elenca le cartelle."""
-    root = tmp_path / "q"
-    _write(root / "wiki" / "index.md", "# Mappa\n\n- [[concepts/suolo]]\n")
-    _write(root / "wiki" / "concepts" / "suolo.md", "---\ntitle: Suolo\n---\n# Suolo\n")
-    _write(root / "wiki" / "entities" / "acero.md",
-           "---\nsources: [raw/articles/a.md]\n---\n# Acero\n")
-    _write(root / "raw" / "articles" / "a.md", "testo\n")
-    out = _lint_output(lint_wiki, root)
-    report = ops.check_notebook(root)
-    assert "wiki/concepts/suolo.md" in out
-    assert [d.path for d in _kinds(report, "no_sources")] == ["wiki/concepts/suolo.md"]
-    assert "raw/articles/a.md → expected wiki/summaries/a.md" in out
-    assert [d.path for d in _kinds(report, "no_summary")] == ["raw/articles/a.md"]
-    rendered = ops.render_check(report, limit=40, max_chars=12000)
-    assert rendered.endswith(ops.NOT_CHECKED) and "orphans" in ops.NOT_CHECKED
-
 
 def test_quoted_page_text_counts_as_read(broken: Path, monkeypatch) -> None:
     shown: list[str] = []
     monkeypatch.setattr(ops, "_shown", lambda path: shown.append(path.name) or True)
     ops.check_notebook(broken)
-    assert "pino.md" in shown  # state: forse è testo della pagina
+    assert "acero.md" in shown  # il link morto è citato: testo della pagina
     assert {"board.json", "acero.json"} <= set(shown)
+
+
+def test_read_many_of_a_folder_reads_its_pages_newest_first(tmp_path: Path) -> None:
+    """«Leggimi le pagine» passando ``wiki/`` era un errore, il primo di una
+    catena di quattro chiamate per trovare una riga (banco del 27/11/2026)."""
+    import os
+
+    root = tmp_path / "q"
+    _write(root / "wiki" / "vecchia.md", "# Vecchia\n")
+    _write(root / "wiki" / "nuova.md", "# Nuova\n")
+    _write(root / "wiki" / "sotto" / "figlia.md", "# Figlia\n")
+    _write(root / "wiki" / ".bozze" / "nascosta.md", "# Nascosta\n")
+    _write(root / "wiki" / "foto.png", "x")
+    os.utime(root / "wiki" / "vecchia.md", (1_000, 1_000))
+    os.utime(root / "wiki" / "sotto" / "figlia.md", (2_000, 2_000))
+    os.utime(root / "wiki" / "nuova.md", (3_000, 3_000))
+
+    res = ops.read_many(root, ["wiki/"], mode="head", lines=1, max_chars=None, total_chars=4000)
+
+    assert [p.name for p, _ in res.read] == ["nuova.md", "figlia.md", "vecchia.md"]
+    assert "not a file inside this notebook" not in res.text
+
+
+def test_read_many_of_an_empty_folder_says_so(tmp_path: Path) -> None:
+    root = tmp_path / "q"
+    (root / "wiki").mkdir(parents=True)
+
+    res = ops.read_many(root, ["wiki/"], mode="full", lines=20, max_chars=None, total_chars=4000)
+
+    assert "wiki/: a folder with no pages in it" in res.text
+    assert res.read == []
+
+
+def test_read_many_of_a_big_folder_reads_the_most_recent_and_counts_the_rest(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "q"
+    for n in range(ops.MAX_READ_PATHS + 5):
+        _write(root / "wiki" / f"p{n:02d}.md", f"# P{n}\n")
+
+    res = ops.read_many(root, ["wiki"], mode="head", lines=1, max_chars=None, total_chars=14000)
+
+    assert len(res.read) == ops.MAX_READ_PATHS
+    assert f"a folder of {ops.MAX_READ_PATHS + 5} files, the {ops.MAX_READ_PATHS} most recent" in res.text

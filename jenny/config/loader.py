@@ -242,6 +242,31 @@ def _rotate_backup(path: Path) -> None:
         logger.warning("Could not refresh the config backup: {}", e)
 
 
+# Chiavi che questa versione **non legge più ma lascia nel file**, in silenzio.
+# Sono le manopole dei lavori a orario tolti il 27/11/2026 (il giardiniere, il
+# Dream a intervalli coi suoi tetti e la sua revisione, la compattazione dei
+# quaderni come interruttore): non sono un refuso da segnalare — il file le ha
+# perché una versione di prima le scriveva — e non si tolgono, perché tornare a
+# quella versione col file com'è deve ritrovarle. Senza questo elenco il warning
+# di ``load_config_with_raw`` suonava a ogni lettura della config, cioè più
+# volte al minuto. Un sottoalbero si nomina dalla sua radice.
+PARKED_KEY_PATHS: frozenset[str] = frozenset({
+    "agents.defaults.gardener",
+    "agents.defaults.compactProjectsWhenIdle",
+    "agents.defaults.compact_projects_when_idle",
+    "agents.defaults.dream.intervalH",
+    "agents.defaults.dream.interval_h",
+    "agents.defaults.dream.memoryBudgetChars",
+    "agents.defaults.dream.memory_budget_chars",
+    "agents.defaults.dream.userBudgetChars",
+    "agents.defaults.dream.user_budget_chars",
+    "agents.defaults.dream.soulBudgetChars",
+    "agents.defaults.dream.soul_budget_chars",
+    "agents.defaults.dream.reviewEveryRuns",
+    "agents.defaults.dream.review_every_runs",
+})
+
+
 # Chiavi che una versione precedente scriveva e questa **ha ritirato**. Sono la
 # terza specie, dopo "conosciuta" e "sconosciuta", e serve perche' le altre due
 # non la coprono: ``_merge_unknown`` conserva per progetto quel che lo schema non
@@ -383,7 +408,7 @@ def _unknown_key_paths(
         if role == "synonym":
             continue
         if key not in dumped:
-            if where not in RETIRED_KEY_PATHS:
+            if where not in RETIRED_KEY_PATHS and where not in PARKED_KEY_PATHS:
                 unknown.append(where)
             continue
         if isinstance(raw_value, dict):

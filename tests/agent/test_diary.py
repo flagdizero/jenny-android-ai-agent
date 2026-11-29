@@ -56,14 +56,31 @@ def test_a_consolidator_note_is_not_a_diary_row() -> None:
 def test_an_untrusted_row_stays_in_its_own_conversation() -> None:
     rows = [_row(1, 1, "Il volo parte alle 7", untrusted=True)]
     assert visible_rows(rows, PERSONAL) == []
-    assert visible_rows(rows, "project:film") == []  # la sua: ce l'ha nel journal
+    # Nella sua resta: è nata lì, con quella pagina in vista.
+    assert visible_rows(rows, "project:film") == rows
+    assert visible_rows(rows, "project:piante") == []
 
 
-def test_a_notebook_sees_only_what_is_about_it_and_born_elsewhere() -> None:
+def test_a_notebook_sees_its_own_rows_and_what_is_about_it_born_elsewhere() -> None:
+    """Dal 26/11/2026 anche le sue: le pagine non entrano più nel prompt, e le
+    note prese qui negli ultimi giorni sono ciò che resta in mano. Mai quelle di
+    un altro quaderno."""
     from_chat = {**_row(1, 1, "Vuole un film coreano"), "session_key": PERSONAL}
     own = _row(2, 1, "Lady Vendetta visto")
     other = _row(3, 1, "Rinvasato il fico", about="piante")
-    assert visible_rows([from_chat, own, other], "project:film") == [from_chat]
+    assert visible_rows([from_chat, own, other], "project:film") == [from_chat, own]
+
+
+def test_a_fact_about_the_user_is_seen_in_every_notebook() -> None:
+    """«Chi sei viaggia»: una nota presa nella chat principale o in un altro
+    quaderno con ``about="user"`` arriva ovunque, perché ``USER.md`` resta fermo
+    per la conversazione e la riga nuova è l'unico modo di saperlo subito."""
+    said_in_main = {"cursor": 1, "timestamp": "2026-10-11 18:00", "kind": "said",
+                    "content": "Allergico al polline", "session_key": PERSONAL,
+                    "ref": "USER.md"}
+    said_in_plants = {**said_in_main, "cursor": 2, "session_key": "project:piante"}
+    assert visible_rows([said_in_main, said_in_plants], "project:film") == [
+        said_in_main, said_in_plants]
 
 
 def test_system_work_sees_no_diary() -> None:

@@ -140,16 +140,14 @@ A job belongs either to the personal chat or to a [notebook](projects.md), and i
 
 ### Protected system jobs
 
-When you ask Jenny to list reminders, you'll also see jobs you didn't create: **`dream`** and — when they are on — the [gardener](gardener.md), the notebook clock (`reminders`) and the update check. These are system-managed and will show up as protected — visible for inspection, but Jenny will refuse to remove them if asked (a removal attempt gets a reply along the lines of "this is a protected system-managed cron job" and cannot be removed). The way to stop one is its config switch, not the reminder list: Dream's and the gardener's are in the workshop's **Memory** drawer, the notebook clock's and the update check's are in `config.json`.
+When you ask Jenny to list reminders, you'll also see jobs you didn't create: the notebook clock (`reminders`) and the update check, plus the jobs of what you switched on (the link to another Jenny, the copy on Drive). These are system-managed and will show up as protected — visible for inspection, but Jenny will refuse to remove them if asked (a removal attempt gets a reply along the lines of "this is a protected system-managed cron job" and cannot be removed). The way to stop one is its config switch, not the reminder list: the notebook clock's and the update check's are in `config.json`.
 
 | Job | Runs | Config | What it costs you |
 |---|---|---|---|
-| `dream` | every **2 hours** | `agents.defaults.dream.enabled` (default on), `agents.defaults.dream.intervalH` (default `2`) | One agent run — a real turn against your provider, several calls if it uses tools — whenever there is new conversation to consolidate. Takes a snapshot first, so a bad run is undoable. |
-| `gardener` | every **30 minutes** (how often it *looks*) | `agents.defaults.gardener.enabled` (default on), `agents.defaults.gardener.intervalMin` (default `30`) | Nothing when no notebook has new journal lines, or none has been quiet long enough; otherwise one pass on that notebook, which is a real turn against your provider. See [The gardener](gardener.md). |
 | `reminders` | every **15 minutes** | registered when `wiki.enabled` is on (default on) | Nothing from your provider: it runs the apps' readers, notes when an app placed on a board changes state, and clears cards removed more than a week ago. Despite the name it announces nothing — a notebook's reminders are ordinary jobs in the list above. See [Reminders](board.md#reminders). |
 | `update_check` | every **24 hours** | `updates.enabled` (default on), `updates.checkIntervalH` (default `24`) | One small HTTP request to the update manifest; a real turn only on the day a new version is first announced in chat (`updates.notifyInChat`). See [Updates](webui-tour.md#updates). |
 
-`dream` runs the memory-consolidation pass, described in [Memory and Dream](memory.md); `gardener` is described in [The gardener](gardener.md).
+**Dream is not in this list.** Until version 2.0.0 two more jobs were, `dream` every two hours and `gardener` every half hour; both are gone. Dream now runs when a conversation goes quiet, not on a schedule — see [Memory and Dream](memory.md) and [The gardener](gardener.md) for what replaced them.
 
 Earlier versions also had a **heartbeat**: a checklist in `HEARTBEAT.md` that one built-in job went through every 30 minutes. It is gone. Each of those checks is now a recurring job of its own, usually a monitor, with its own interval — ask Jenny to set one up for each line you still want. A `HEARTBEAT.md` left in your workspace is no longer run: the first time a scheduled job runs after the update, Jenny tells you once in chat which checks it held and asks which ones you want back, and the file is renamed `HEARTBEAT.md.retired`.
 
@@ -220,7 +218,7 @@ None of the proactive messages above are guaranteed to make a sound — whether 
 
 ## Related pages
 
-- [Memory and Dream](memory.md) — what the `dream` system job (visible in your reminders list) actually does.
+- [Memory and Dream](memory.md) — notes, and Dream at the close of a conversation (not a scheduled job).
 - [Notebook board](board.md) — where a notebook's jobs show, and the `reminders` job that keeps its apps fresh.
 - [Telegram bridge](telegram.md) — how proactive deliveries (reminders, monitors) reach a paired Telegram chat.
 - [Troubleshooting](troubleshooting.md) — what to check when a reminder never arrives, and how to tell a silent monitor apart from a broken one.

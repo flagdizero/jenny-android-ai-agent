@@ -48,6 +48,22 @@ async def test_a_notebook_answer_passes_its_chat_id(tmp_path, monkeypatch) -> No
     assert seen == [("fatto", "project:Casa"), ("ciao", "default")]
 
 
+async def test_a_quiet_message_stays_in_the_chat_and_rings_nobody(tmp_path, monkeypatch) -> None:
+    """Quel che Dream ha messo in ordine si legge aprendo quella chat: è un
+    resoconto, non una chiamata (``ChannelDeliverer.say_in_chat``)."""
+    from jenny.bus.events import QUIET_DELIVERY_META
+
+    monkeypatch.setattr("jenny.config.paths.get_data_dir", lambda: tmp_path)
+    seen = _spy(monkeypatch, "jenny.channels.ws_sender.notify_delivery")
+    ws = _ws_channel(MessageBus())
+
+    await ws.send(OutboundMessage(
+        channel="websocket", chat_id="project:Casa", content="Ho messo in ordine qui.",
+        metadata={QUIET_DELIVERY_META: True}))
+
+    assert seen == []
+
+
 async def test_a_streamed_final_passes_the_chat_id_only_from_the_webui(monkeypatch) -> None:
     """Il percorso del finale streammato è comune a tutti i canali: un
     ``chat_id`` che non è della WebUI non nomina un quaderno, e non passa."""

@@ -63,7 +63,6 @@ import re
 import tokenize
 from collections.abc import Awaitable, Callable
 from contextlib import contextmanager
-from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -75,7 +74,6 @@ from jenny.agent.tools.app_update import InstallUpdateTool
 from jenny.agent.tools.context import RequestContext
 from jenny.agent.tools.cron import CronTool
 from jenny.agent.tools.download import DownloadFileTool
-from jenny.agent.tools.journal import JournalAppendTool
 from jenny.agent.tools.python_exec import PythonNamespace
 from jenny.apps.manifest import STORAGE_OPS, AppAction
 from jenny.apps.storage import _MUTATING_OPS, execute_storage_action
@@ -160,8 +158,13 @@ _ASKS_FOR_ITSELF = {
     ),
     "agent/tools/cron.py": "scrive i job in state.sqlite, che non è un file dell'utente",
     "agent/tools/app_update.py": "installa un APK: non è una scrittura, è una sostituzione",
-    "agent/tools/journal.py": (
-        "appende al diario del progetto: non passa dai tool file, ha il suo gate"
+    "agent/tools/page.py": (
+        "una sezione, una pagina nuova o una divisione, su una pagina indicata per nome: "
+        "non un percorso; ha il suo gate"
+    ),
+    "agent/tools/note.py": (
+        "una riga nel diario, in fondo a una pagina, in USER.md o nell'AGENTS.md del posto: "
+        "destinazioni che sceglie il codice, non un percorso; ha il suo gate"
     ),
     "agent/tools/app_tool.py": (
         "scrive il codice delle app in apps/.drafts, che i tool file non possono "
@@ -202,6 +205,14 @@ _OUT_OF_SCOPE = {
         "`for_write` che rifiuta prima del confine di path)"
     ),
     "agent/tools/apply_patch.py": "passa da `_resolve_write` dei tool file",
+    "agent/tools/spawn.py": (
+        "non scrive: sceglie lo scope dell'aiutante, e da un turno in sola lettura glielo "
+        "passa senza scrittura (`without_write_access`)"
+    ),
+    "agent/tools/place_files.py": (
+        "la scrittura di una pagina indicata per nome, per `note` e `page`: chi la chiama "
+        "ha già chiesto `current_turn_is_readonly` prima di decidere dove scrivere"
+    ),
     "agent/tools/memory_entries.py": (
         "non è registrato fra i tool (nessun TOOLS): ci scrive solo Dream, "
         "che è una sessione interna e non ha un messaggio da cui leggere il flag"
@@ -486,14 +497,33 @@ async def _probe_app_update(root: Path, readonly: bool) -> str:
     return str(json.loads(out).get("detail", out))
 
 
-async def _probe_journal(root: Path, readonly: bool) -> str:
+
+async def _probe_note(root: Path, readonly: bool) -> str:
+    from jenny.agent.tools.note import NoteTool
+
     project = root / "wikis" / "viaggio"
     (project / "wiki").mkdir(parents=True)
-    page = project / "raw" / "journal" / "20260822.md"
+    (project / "wiki" / "tappe.md").write_text("# Tappe\n", encoding="utf-8")
     with _turn(project, readonly):
-        out = await JournalAppendTool(today=lambda: date(2026, 8, 22)).execute(text="un fatto")
+        out = await NoteTool(workspace=root).execute(text="un fatto", page="Tappe")
     if readonly:
-        assert not page.exists(), "in sola lettura la pagina di diario non deve nascere"
+        assert not (project / "raw" / "journal").exists(), "niente diario in sola lettura"
+        assert (project / "wiki" / "tappe.md").read_text(encoding="utf-8") == "# Tappe\n"
+    return out
+
+
+async def _probe_page(root: Path, readonly: bool) -> str:
+    from jenny.agent.tools.page import PageTool
+
+    project = root / "wikis" / "viaggio"
+    (project / "wiki").mkdir(parents=True)
+    page = project / "wiki" / "tappe.md"
+    page.write_text("# Tappe\n\n## Torino\n\nUna notte.\n", encoding="utf-8")
+    with _turn(project, readonly):
+        out = await PageTool(workspace=root).execute(
+            action="replace_section", page="Tappe", heading="Torino", text="Due notti.")
+    if readonly:
+        assert "Una notte." in page.read_text(encoding="utf-8")
     return out
 
 
@@ -597,7 +627,8 @@ _PROBES: dict[str, Probe] = {
     "apps/executor.py": _probe_app_http,
     "agent/tools/cron.py": _probe_cron,
     "agent/tools/app_update.py": _probe_app_update,
-    "agent/tools/journal.py": _probe_journal,
+    "agent/tools/note.py": _probe_note,
+    "agent/tools/page.py": _probe_page,
     "agent/tools/app_tool.py": _probe_app_tool,
     "agent/tools/board.py": _probe_board,
     "agent/tools/notebook.py": _probe_notebook,

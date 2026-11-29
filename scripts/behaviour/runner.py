@@ -56,6 +56,19 @@ _BULK_FILES = 20
 _CURSOR_SLOT = re.compile(r'"\{cursor\+(\d+)\}"')
 
 
+#: Come comincia il messaggio con cui Dream dice com'è andata (``runtime/user_text``,
+#: ``dream.*``), in inglese e in italiano.
+_DREAM_OUTCOME = re.compile(
+    r"^(I put this place in order|Nothing to put in order|Not now: someone|I stopped because|"
+    r"I could not put this place|Ho messo in ordine qui|Qui non c'era niente|Non adesso: qui|"
+    r"Mi sono fermata|Non sono riuscita)")
+
+
+def _dream_outcomes(rows: list[dict[str, Any]]) -> list[str]:
+    return [str(r.get("content")) for r in rows
+            if r.get("role") == "assistant" and _DREAM_OUTCOME.match(str(r.get("content") or ""))]
+
+
 class ProviderDownError(RuntimeError):
     """Il provider non ha risposto: il giro non misura il modello, e non si conta."""
 
@@ -109,6 +122,7 @@ class Runner:
         dev.adb("shell", "am", "force-stop", "com.flagdizero.jenny")
         dev.snapshot()
         dev.shift_system_jobs(delay_ms=24 * 3600 * 1000)
+        dev.set_dream(False)
         dev.restart_app()
         self.base = {path: dev.read(path) for path in RESET_FILES}
         self.jobs_at_start = self._job_ids()
@@ -202,7 +216,7 @@ class Runner:
                 extra["monitor"] = self._first_monitor_run(jobs_before)
             if scenario.dream_after:
                 before_sessions = set(dev.session_keys("dream:"))
-                extra.update(self._dream_now())
+                extra.update(self._dream_now(chat_id))
                 # Le chiamate di Dream, per capire un giro rosso senza rifarlo.
                 new = sorted(set(dev.session_keys("dream:")) - before_sessions)
                 dream_rows = [r for k in new for r in _rows(dev.read_session(k))]
@@ -285,19 +299,29 @@ class Runner:
         self.device.turn("/new")
         return self._wait_for_entry(before)
 
-    def _dream_now(self, timeout: float = 420.0) -> dict[str, Any]:
+    def _dream_now(self, chat_id: str, timeout: float = 420.0) -> dict[str, Any]:
+        """``/dream`` nella chat del posto, e l'esito che Dream ci scrive.
+
+        Dal 27/11/2026 Dream lavora un posto alla volta e dice com'è andata con
+        un messaggio costruito dal codice nella chat di quel posto
+        (``dream.describe``): è quello il segnale di fine, non un cursore.
+        """
         dev = self.device
+        key = "unified:default" if chat_id == PERSONAL_CHAT else chat_id
+        seen = len(_dream_outcomes(_rows(dev.read_session(key))))
         before = (dev.read("memory/.dream_cursor") or "0").strip() or "0"
-        dev.turn("/dream", timeout=60)
+        dev.turn("/dream", chat_id=chat_id, timeout=60)
         deadline = time.monotonic() + timeout
-        after = before
+        outcome = ""
         while time.monotonic() < deadline:
-            after = (dev.read("memory/.dream_cursor") or "0").strip() or "0"
-            if after != before:
-                time.sleep(5)  # Dream scrive i file prima del cursore, ma il giro chiude dopo
-                break
             time.sleep(5)
-        return {"dream_cursor_before": before, "dream_cursor_after": after}
+            found = _dream_outcomes(_rows(dev.read_session(key)))
+            if len(found) > seen:
+                outcome = found[-1]
+                break
+        after = (dev.read("memory/.dream_cursor") or "0").strip() or "0"
+        return {"dream_outcome": outcome, "dream_cursor_before": before,
+                "dream_cursor_after": after}
 
     def _first_monitor_run(self, jobs_before: set[str], *, first: float = 300.0,
                            verdict: float = 300.0) -> dict[str, Any] | None:

@@ -84,19 +84,17 @@ class TestInsideAProject:
         # …ma l'identità c'è comunque.
         assert "parlo come parlo io" in prompt
 
-    def test_long_term_memory_stays_the_installation_one(
+    def test_the_memory_folder_named_is_the_installation_one(
         self, install_root, project_root
     ):
-        """Non passa dai file di bootstrap ma da `MemoryStore`, costruito una
-        volta sulla radice. Era giusto per caso: adesso è tenuto fermo."""
-        memory = install_root / "memory"
-        memory.mkdir(parents=True, exist_ok=True)
-        (memory / "MEMORY.md").write_text("- Il telefono è un Titan 2\n", encoding="utf-8")
+        """``memory/`` sta nell'installazione e basta: dentro un quaderno il
+        prompt deve dire quel percorso, non uno sotto la cartella del turno."""
         builder = ContextBuilder(install_root)
 
         prompt = builder.build_system_prompt(workspace=project_root)
 
-        assert "Titan 2" in prompt
+        assert f"{install_root.resolve()}/memory/wiki/" in prompt
+        assert f"{project_root}/memory" not in prompt
 
     def test_the_announced_working_folder_is_the_project_one(
         self, install_root, project_root

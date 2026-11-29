@@ -22,11 +22,12 @@ registro ``turn-<id>`` (``agent.write_journal``), e qui si tiene il resto:
   accanto a quella dei registri degli aiutanti, e i registri degli aiutanti
   che una riga viva nomina restano (:func:`kept_journal_keys`).
 
-**I turni senza id.** Una risposta scritta in una notifica, nel fumetto della
-mascotte o sull'orologio arriva senza ``webui_turn_id`` (``runtime/native_input``),
-e il suo finale entra nel verbale senza un turno a cui la casa possa
-agganciarsi: quei turni non legano un registro e non lasciano righe. Telegram,
-i turni di sistema della WebUI e quelli dei promemoria l'id ce l'hanno.
+**Ogni turno ha un id** (dal 26/11/2026). Una risposta scritta in una notifica,
+nel fumetto della mascotte o sull'orologio ne riceve uno all'ingresso
+(``runtime/native_input``), come Telegram, i turni di sistema della WebUI e i
+promemoria su qualunque canale: legano un registro, e il loro finale entra nel
+filo della casa con quell'id — è lì che l'utente trova «Ho fatto» alla prossima
+apertura. Resta senza id solo ciò che non passa da un messaggio in ingresso.
 
 Funzioni sincrone e brevi (una scrittura SQLite): il loop le chiama dal suo
 filo, come fanno i recinti delle scritture.

@@ -164,29 +164,36 @@ async def test_filesystem_write_tool_full_scope_allows_outside_project(tmp_path:
 
 
 def test_message_media_scope_restricted_blocks_outside_and_full_allows(tmp_path: Path) -> None:
-    project = tmp_path / "project"
+    install = tmp_path / "install"
+    project = install / "project"
     outside = tmp_path / "outside"
-    project.mkdir()
+    project.mkdir(parents=True)
     outside.mkdir()
     media = outside / "shot.png"
     media.write_bytes(PNG_BYTES)
-    tool = MessageTool(workspace=tmp_path, restrict_to_workspace=True)
+    elsewhere = install / "downloads" / "shot.png"
+    elsewhere.parent.mkdir()
+    elsewhere.write_bytes(PNG_BYTES)
+    tool = MessageTool(workspace=install, restrict_to_workspace=True)
 
     restricted = validate_workspace_scope_payload(
         {"project_path": str(project), "access_mode": "restricted"},
-        default_workspace=tmp_path,
+        default_workspace=install,
         default_restrict_to_workspace=False,
     )
     token = bind_workspace_scope(restricted)
     try:
         with pytest.raises(PermissionError):
             tool._resolve_media([str(media)])
+        # Un allegato è una lettura: da un quaderno si allega un file che sta
+        # altrove nell'installazione (dal 26/11/2026), mai uno fuori.
+        assert tool._resolve_media([str(elsewhere)]) == [str(elsewhere)]
     finally:
         reset_workspace_scope(token)
 
     full = validate_workspace_scope_payload(
         {"project_path": str(project), "access_mode": "full"},
-        default_workspace=tmp_path,
+        default_workspace=install,
         default_restrict_to_workspace=True,
     )
     token = bind_workspace_scope(full)

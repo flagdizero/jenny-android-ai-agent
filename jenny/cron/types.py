@@ -217,6 +217,13 @@ class CronJob:
     # partire. Assente negli store scritti prima del 26/09/2026: vale «non in
     # pausa», e una versione vecchia che non lo conosce lascia il job spento.
     paused_at_ms: int | None = None
+    # I campi della riga che questa versione non conosce, per livello
+    # (``""`` la riga, poi ``schedule``, ``payload``, ``state``, ``board``): li
+    # ha scritti una versione più nuova, o un ramo con una funzione in più, e
+    # tornano nella riga com'erano a ogni salvataggio
+    # (``CronService._job_to_dict``). Senza, il primo salvataggio di una build
+    # che non li conosce li cancellava.
+    unknown: dict[str, dict[str, Any]] = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def notebook(self) -> str | None:

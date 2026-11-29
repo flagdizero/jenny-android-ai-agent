@@ -60,8 +60,11 @@ class TestPersonalChat:
         prompt = ContextBuilder(workspace).build_system_prompt(session_key="unified:default")
 
         block = _section(prompt)
-        assert "- **erbario** — piante di casa e irrigazione → wikis/erbario/wiki/index.md" in block
-        assert "- **orto** — l'orto sul balcone → wikis/orto/wiki/index.md" in block
+        # Una riga per quaderno: nome e scope. Fino al 26/11/2026 portava anche
+        # il percorso della mappa, che non è più il punto d'ingresso.
+        assert "- **erbario** — piante di casa e irrigazione\n" in block + "\n"
+        assert "- **orto** — l'orto sul balcone" in block
+        assert "index.md" not in block
 
     def test_order_is_alphabetical_whatever_the_disk_says(self, tmp_path):
         """Il prefisso del prompt deve dipendere dalle wiki, non dall'ordine di ``iterdir``."""
@@ -80,7 +83,7 @@ class TestPersonalChat:
 
         block = _section(ContextBuilder(workspace).build_system_prompt(session_key="unified:default"))
 
-        assert "- **muta** — (no scope set) → wikis/muta/wiki/index.md" in block
+        assert "- **muta** — (no scope set)" in block
 
     def test_the_lead_names_the_configured_folder(self, tmp_path):
         workspace = _workspace(tmp_path)
@@ -91,8 +94,8 @@ class TestPersonalChat:
         )
 
         block = _section(prompt)
-        assert "Your wikis live under `progetti/`" in block
-        assert "→ progetti/erbario/wiki/index.md" in block
+        assert "Your notebooks live under `progetti/`" in block
+        assert "grep `progetti/`" in block
         assert "wikis/" not in block
 
     def test_no_pages_are_counted(self, tmp_path):
@@ -134,8 +137,8 @@ class TestAbsence:
         assert WIKIS not in prompt
         assert "erbario" not in prompt
 
-    def test_a_project_does_not_see_the_other_wikis(self, tmp_path):
-        """Si asserisce il **nome** dell'altra wiki, non solo l'intestazione: e' la fuga."""
+    def test_a_project_sees_the_other_wikis_by_name(self, tmp_path):
+        """Il **nome** e lo scope dell'altra wiki, mai il suo contenuto."""
         workspace = _workspace(tmp_path)
         project = _wiki(workspace, "erbario", summary="piante")
         _wiki(workspace, "segreta", summary="l'altro soggetto")
@@ -144,20 +147,10 @@ class TestAbsence:
             workspace=project, session_key="project:erbario"
         )
 
-        assert WIKIS not in prompt
-        assert "segreta" not in prompt
-
-    def test_a_gardener_pass_does_not_see_the_wikis(self, tmp_path):
-        workspace = _workspace(tmp_path)
-        project = _wiki(workspace, "erbario", summary="piante")
-        _wiki(workspace, "segreta", summary="l'altro soggetto")
-
-        prompt = ContextBuilder(workspace).build_system_prompt(
-            workspace=project, session_key="gardener:erbario-20260903-120000"
-        )
-
-        assert WIKIS not in prompt
-        assert "segreta" not in prompt
+        # Dal 26/11/2026 ogni posto ha una riga per quaderno: da un quaderno si
+        # può nominarne un altro. Prima l'elenco qui non c'era.
+        assert WIKIS in prompt
+        assert "**segreta** — l'altro soggetto" in prompt
 
 
 class TestShape:
@@ -217,14 +210,14 @@ class TestShape:
 
 
 def test_the_drawers_rule_comes_with_the_tool_that_files(tmp_path):
-    """Dire «archivia con journal_append» a chi non ce l'ha e' un invito a sbagliare."""
+    """Dire «tienilo con note» a chi non ce l'ha e' un invito a sbagliare."""
     from jenny.agent.context import _WIKIS_BLOCK_DRAWERS
 
     workspace = _workspace(tmp_path)
     _wiki(workspace, "camper", summary="Il camper: manutenzione e viaggi")
     builder = ContextBuilder(workspace)
     with_tool = builder.build_system_prompt(session_key="unified:default",
-                                            available_tools=["journal_append", "read_file"])
+                                            available_tools=["note", "read_file"])
     without = builder.build_system_prompt(session_key="unified:default",
                                           available_tools=["read_file"])
     assert _WIKIS_BLOCK_DRAWERS in with_tool

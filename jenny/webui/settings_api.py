@@ -306,12 +306,9 @@ class WebUISettingsError(StatusError, ValueError):
 
 
 # ── Applicatori generici ─────────────────────────────────────────────────────
-# Vivevano in ``worker_settings``, che li aveva generalizzati per i suoi tre
-# lavoratori mentre qui sotto nove rami li riscrivevano a mano — e uno di quei
-# nove aveva i bound del campo **copiati** invece di derivati, cioè un secondo
-# posto da aggiornare a ogni cambio di schema. Stanno qui perché
-# ``worker_settings`` importa già da questo modulo: il verso opposto sarebbe un
-# ciclo.
+# Un solo posto per leggere un campo dalla query e applicarlo al config: i
+# bound si derivano dallo schema invece di essere copiati, così un cambio di
+# schema non lascia un secondo numero da aggiornare.
 
 def _bounds(model: type, attr: str) -> tuple[int | None, int | None]:
     """I bound che lo schema impone a *attr*, letti dallo schema stesso."""
@@ -977,35 +974,6 @@ async def save_onboarding(
     }
 
 
-def _worker_settings_sections(config: Any) -> dict[str, Any]:
-    """Le due sezioni dei lavoratori periodici, o niente se non si possono leggere.
-
-    Import dentro la funzione perche' ``worker_settings`` importa da qui
-    (``WebUISettingsError``, :func:`settings_payload`): a livello di modulo
-    sarebbe un ciclo.
-
-    Il ``try`` non e' timidezza. Le due letture aprono quattro file dell'utente
-    (i tre di memoria piu' lo stato del review), e questa e' la schermata da cui
-    si spengono i lavoratori: se non si aprisse per un ``SOUL.md`` illeggibile,
-    il rimedio sarebbe fuori portata proprio quando serve. Le due funzioni sono
-    gia' fail-soft al loro interno; questo e' il secondo giro di chiave, per
-    tutto cio' che non e' la misura — uno schema che cambia, un campo rinominato.
-    """
-    try:
-        from jenny.webui.worker_settings import (
-            memory_settings_payload,
-            worker_settings_payload,
-        )
-
-        return {
-            "memory": memory_settings_payload(config),
-            "workers": worker_settings_payload(config),
-        }
-    except Exception:
-        logger.exception("could not build the worker settings sections")
-        return {"memory": None, "workers": None}
-
-
 def _home_network(config: Any) -> dict[str, Any]:
     from jenny.webui.home_network import home_network_payload
 
@@ -1084,10 +1052,6 @@ def settings_payload(
             "gateway_host": config.gateway.host,
             "gateway_port": config.gateway.port,
         },
-        # Le manopole dei tre lavoratori periodici. Import locale: quel modulo
-        # importa ``WebUISettingsError`` e ``settings_payload`` da qui, quindi a
-        # livello di modulo sarebbe un ciclo.
-        **_worker_settings_sections(config),
         "usage": token_usage_payload(timezone_name=defaults.timezone),
         "advanced": {
             "workspace_sandbox": sandbox_status.as_dict(),

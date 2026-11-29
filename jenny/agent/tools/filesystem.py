@@ -25,7 +25,6 @@ from jenny.agent.tools.schema import (
     StringSchema,
     tool_parameters_schema,
 )
-from jenny.agent.wiki_provenance import wiki_page_provenance_guard
 from jenny.config.tool_schemas import (
     FileToolsConfig,  # noqa: F401 — re-export (def in config.tool_schemas)
 )
@@ -34,7 +33,11 @@ from jenny.security.subagent_policy import check_write as check_subagent_write
 from jenny.security.subagent_policy import current_subagent_policy
 from jenny.security.subagent_policy import must_stage as must_stage_subagent_write
 from jenny.security.subagent_policy import note_write as note_subagent_write
-from jenny.security.workspace_access import current_tool_workspace, current_turn_is_readonly
+from jenny.security.workspace_access import (
+    current_tool_workspace,
+    current_turn_is_readonly,
+    refuse_other_place_write,
+)
 from jenny.security.workspace_policy import (
     ReadOnlyTurnError,
     _path_key,
@@ -43,13 +46,31 @@ from jenny.security.workspace_policy import (
 )
 from jenny.utils.helpers import build_image_content_blocks, detect_image_mime
 from jenny.utils.path import atomic_write
-from jenny.utils.wiki_paths import page_chars, wiki_id_at_risk, wiki_id_refusal, wiki_page_rel
+from jenny.utils.wiki_paths import wiki_id_at_risk, wiki_id_refusal
 
-# Costruito una volta all'import: il gancio non ha stato e ricava tutto dal
-# percorso che riceve, quindi una istanza per tool sarebbe una istanza per niente.
-# ``wiki_provenance`` è una foglia — stdlib e ``wiki_paths``, che questo modulo
-# importa già — proprio perché è qui che va montata (v. la sua docstring).
-_WIKI_PROVENANCE_GUARD = wiki_page_provenance_guard()
+
+def _journal_guard(path: Path, text: str) -> str | None:
+    """Rifiuta la scrittura che riscrive il diario di un quaderno invece di allungarlo.
+
+    ``raw/journal/<giorno>.md`` è solo-aggiunta: le righe le mette ``note``, e
+    chi le legge tiene un cursore sul numero di righe (``agent/journal_cursor.py``).
+    Uno strumento dei file che riscrive il giorno — sull'emulatore, il 27/11/2026,
+    un aiutante mandato a «scrivere la riga nel diario» ha lasciato il file con la
+    sola intestazione — butta righe dette dall'utente. Aggiungere in coda resta
+    possibile: è quel che fanno i quaderni scritti a mano.
+    """
+    if path.suffix != ".md" or path.parent.name != "journal" or path.parent.parent.name != "raw":
+        return None
+    try:
+        before = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not before.strip() or text.startswith(before.rstrip("\n")):
+        return None
+    return (
+        f"Not written: {path.name} is a journal, and a journal only grows. This write would "
+        "change or drop lines already in it. Keep a fact with `note`; never rewrite the day."
+    )
 
 
 def _wiki_id_guard(path: Path, text: str) -> str | None:
@@ -70,29 +91,6 @@ def _wiki_id_guard(path: Path, text: str) -> str | None:
 # importato da chi impone il budget: i tool sui file sono usati da tutto l'agente
 # e non devono dipendere dal modulo che ne limita uno solo.
 WriteSizeGuard = Callable[[Path, str], str | None]
-
-
-def _page_over_ceiling_note(rel: str, chars: int, ceiling: int) -> str:
-    """La frase che dice che *rel* ha appena smesso di essere iniettabile. T9.12.
-
-    **Dice quel che dice la regola SPLIT**, e con le sue parole
-    (``templates/agent/gardener.md``, la clausola «A page that outgrows the budget
-    is SPLIT»): la stessa conseguenza — saltata intera, in ogni conversazione del
-    progetto — e lo stesso rimedio, tagliare lungo le cose di cui la pagina parla
-    spostando le frasi **parola per parola**. Se le due divergono, il modello
-    riceve un avviso a cui il prompt risponde con un'altra istruzione.
-
-    Funzione con un nome, come :func:`context._pages_left_out_notice`: il testo si
-    prova per quel che dice, e il test che lo prova non deve ricopiarlo.
-    """
-    return (
-        f"Note: `{rel}` is now {chars:,} characters, past the {ceiling:,} a turn in this "
-        "project can inject — this write is what took it over. From here it is skipped whole "
-        "in every conversation in this project: it is on disk and nobody can read it. Split it "
-        "along the things it talks about — each part becomes a page named after its own thing, "
-        "carrying the sentences that were already about it, moved word for word — then add the "
-        "new pages to the map."
-    )
 
 
 def staged_reply(ref: StagedRef) -> str:
@@ -420,6 +418,9 @@ class _FsTool(Tool):
         # La bacheca di un quaderno si scrive solo dai suoi imbuti (v.
         # ``BoardWriteError``): qui passano write_file, edit_file e apply_patch.
         refuse_board_write(resolved)
+        # Un lavoro, un posto: dalla chat principale i file di un quaderno si
+        # scrivono lavorando in quel quaderno, non passando dalla radice.
+        refuse_other_place_write(resolved)
         check_subagent_write(resolved)
         return resolved
 
@@ -457,102 +458,24 @@ class _FsTool(Tool):
         ``FileStates.record_write_refused``).
 
         **Tre ganci, e gli ultimi due non li monta nessuno.** Il primo è quello
-        iniettato dal chiamante (il tetto dei file di memoria, la cessione del
-        passo del giardiniere, la sua guardia di provenienza): chi non ne passa
-        nessuno non ne ha. Il secondo è
-        :func:`~jenny.agent.wiki_provenance.wiki_page_provenance_guard`, che vale
-        **sempre** e ricava il progetto dal percorso — perché il difetto del 26/08
-        era esattamente che un gancio andava montato e la conversazione non lo
-        montava: la passata con meno contesto era l'unica trattenuta. Fuori da una
-        ``wiki/`` di progetto quel gancio torna ``None`` e non costa niente. Il
-        terzo, :func:`_wiki_id_guard`, vale sempre anche lui, per la stessa
-        ragione: guarda solo l'``AGENTS.md`` di un quaderno, e altrove costa il
-        confronto di un nome di file.
-
-        Il gancio iniettato resta **primo**: quando è la cessione del passo, quel
-        rifiuto è l'unica cosa vera da dire alla passata (v.
-        ``gardener._compose_write_guards``), e un rifiuto di provenienza che
-        arrivasse prima le racconterebbe un'altra storia. Il nome del metodo dice
-        ancora «size» per la ragione già scritta in
-        ``GardenerStore.build_tools``: lo slot è uno e il suo contratto è generico
-        da un pezzo — «questo contenuto può andare su disco?».
+        iniettato dal chiamante: chi non ne passa nessuno non ne ha. Il secondo,
+        :func:`_journal_guard`, e il terzo, :func:`_wiki_id_guard`, valgono
+        **sempre** e ricavano tutto dal percorso: un gancio che va montato è un
+        gancio che qualcuno dimentica di montare. Fuori dal diario e
+        dall'``AGENTS.md`` di un quaderno costano il confronto di un nome di file.
         """
         refusal = None
         guard = self._write_size_guard
         if guard is not None:
             refusal = guard(path, text)
         if refusal is None:
-            refusal = _WIKI_PROVENANCE_GUARD(path, text)
+            refusal = _journal_guard(path, text)
         if refusal is None:
             refusal = _wiki_id_guard(path, text)
         if refusal is None:
             return None
         self._file_states.record_write_refused(path, text)
         return refusal
-
-    def _wiki_page_ceiling_note(self, path: Path, text: str) -> str | None:
-        """L'avviso se *questa* scrittura porta una pagina oltre il tetto. **T9.12.**
-
-        Va chiamato **prima** della scrittura e col testo finale (conversione CRLF
-        inclusa): il "prima" lo legge da disco, e dopo non c'e' piu'.
-
-        Tre soglie di silenzio, e la seconda e' tutto il task.
-
-        1. **Solo una pagina di un progetto** (:func:`wiki_page_rel`). Chi scrive
-           non sa se sta scrivendo dentro un progetto o in ``memory/``, che ha un
-           budget diverso e un guard suo (:data:`WriteSizeGuard`); la mappa ha un
-           tetto diverso ancora. Il percorso e' l'unica cosa che lo dice.
-        2. **Scatta sulla transizione, mai sullo stato.** Una pagina che era
-           *gia'* oltre non produce niente. Misurato sulla copia in sola lettura
-           delle otto wiki del dispositivo (274 pagine, 24/08): **25 sono oltre il
-           tetto e 78 oltre i 4.000**, cioe' a un append modesto da esso. Un
-           avviso sullo stato darebbe alla prima passata su quel corpo
-           venticinque richiami e trasformerebbe una passata di cattura in una di
-           potatura — che e' esattamente il rischio da evitare; sulla transizione
-           ne da' **uno**, alla scrittura che l'ha causata, e mai piu'.
-        3. **Il predicato e' esatto**, non una stima: il tetto e' quello della
-           *sezione* pagine, quindi «questa pagina entrera'» dipende anche
-           dall'ordine della mappa e dalle altre pagine — ma una pagina che da
-           sola costa piu' del tetto non entra **in nessun ordine**. E' quel che
-           il lint chiama ``PAGE_MAX_CHARS`` e quel che l'inventario della
-           passata annota (``GardenerStore.build_inventory``, T3.14).
-
-        Il tetto si legge da :func:`gardener.page_ceiling` e non da una terza
-        copia del numero (T3.12): l'import e' dentro la funzione perche'
-        ``agent/gardener.py`` — e ``agent/context.py`` che sta sotto — tirano
-        dentro mezzo repo, e i tool sui file li importa tutto l'agente. La lettura
-        dell'attributo a ogni chiamata e' anche quel che rende la condivisione
-        **provabile** invece che dichiarata.
-
-        **Costo**: nel caso normale un ``suffix``, il giro sui segmenti del
-        percorso e una misura della stringa che si aveva gia' in mano. Il file si
-        rilegge solo quando il testo nuovo e' oltre il tetto **ed** e' una pagina,
-        cioe' quasi mai — e la' una lettura in piu' e' il prezzo di sapere se la
-        pagina ci stava prima.
-        """
-        rel = wiki_page_rel(path)
-        if rel is None:
-            return None
-        # **Sotto la porta del percorso**, non sopra: cosi' una scrittura che non
-        # riguarda una pagina non carica niente, e chi non tocca wiki mai —
-        # l'autoscrittura su un ``.py``, il diario, ``memory/`` — non paga
-        # l'import nemmeno una volta.
-        from jenny.agent.gardener import page_ceiling
-
-        ceiling = page_ceiling()
-        chars = page_chars(text)
-        if chars <= ceiling:
-            return None
-        try:
-            before = page_chars(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError):
-            # Assente o illeggibile: prima non c'era nessuna pagina che entrava,
-            # quindi la transizione e' reale. Un file illeggibile l'iniettore lo
-            # conta fra le rimaste fuori, non fra quelle oltre il tetto.
-            before = 0
-        if before > ceiling:
-            return None
-        return _page_over_ceiling_note(rel, chars, ceiling)
 
     def _is_exact_allowed_file(self, path: Path) -> bool:
         """``path`` è uno dei file esatti per cui questo tool è stato costruito.
@@ -1005,17 +928,11 @@ class WriteFileTool(_FsTool):
             refusal = self._check_write_size(fp, content)
             if refusal is not None:
                 return refusal
-            # Prima della scrittura: l'avviso confronta col "prima", che dopo non
-            # esiste piu'. Vale anche qui e non solo per i due tool che lavorano
-            # per aggiunta — il conteggio che questo tool ritorna dice *quanto*
-            # ha scritto, non che quel quanto ha appena spento la pagina.
-            note = self._wiki_page_ceiling_note(fp, content)
             self._archive_departing(fp, content)
             if (staged := self._commit_write(fp, content, full=True)) is not None:
                 return staged_reply(staged)
             self._file_states.record_write(fp)
-            msg = f"Successfully wrote {len(content)} characters to {fp}"
-            return msg if note is None else f"{msg}\n{note}"
+            return f"Successfully wrote {len(content)} characters to {fp}"
         except PermissionError as e:
             return f"Error: {e}"
         except Exception as e:
@@ -1107,13 +1024,11 @@ class EditFileTool(_FsTool):
                     refusal = self._check_write_size(fp, new_text)
                     if refusal is not None:
                         return refusal
-                    note = self._wiki_page_ceiling_note(fp, new_text)
                     self._archive_departing(fp, new_text)
                     if (staged := self._commit_write(fp, new_text, full=True)) is not None:
                         return staged_reply(staged)
                     self._file_states.record_write(fp)
-                    msg = f"Successfully created {fp}"
-                    return msg if note is None else f"{msg}\n{note}"
+                    return f"Successfully created {fp}"
                 return self._file_not_found_msg(path, fp)
 
             # File size protection
@@ -1133,13 +1048,11 @@ class EditFileTool(_FsTool):
                 refusal = self._check_write_size(fp, new_text)
                 if refusal is not None:
                     return refusal
-                note = self._wiki_page_ceiling_note(fp, new_text)
                 self._archive_departing(fp, new_text)
                 if (staged := self._commit_write(fp, new_text)) is not None:
                     return staged_reply(staged)
                 self._file_states.record_write(fp)
-                msg = f"Successfully edited {fp}"
-                return msg if note is None else f"{msg}\n{note}"
+                return f"Successfully edited {fp}"
 
             # Read-before-edit check
             warning = self._file_states.check_read(fp)
@@ -1228,7 +1141,6 @@ class EditFileTool(_FsTool):
             refusal = self._check_write_size(fp, new_content)
             if refusal is not None:
                 return refusal
-            note = self._wiki_page_ceiling_note(fp, new_content)
             self._archive_departing(fp, new_content)
             if (staged := self._commit_write(fp, new_content)) is not None:
                 return staged_reply(staged)
@@ -1236,12 +1148,6 @@ class EditFileTool(_FsTool):
             msg = f"Successfully edited {fp}"
             if warning:
                 msg = f"{warning}\n{msg}"
-            if note is not None:
-                # Dopo l'esito e non prima: l'avviso parla di quel che il file *e'
-                # diventato*, quindi si legge dopo aver saputo che la scrittura c'e'
-                # stata. Il ``warning`` della lettura-prima-della-modifica sta
-                # invece sopra, perche' parla di quel che la scrittura non sapeva.
-                msg = f"{msg}\n{note}"
             return msg
         except PermissionError as e:
             return f"Error: {e}"

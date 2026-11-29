@@ -145,7 +145,7 @@ class TestConsolidatorPromptContract:
         # tirare a indovinare" — vera in entrambi gli stati, che è ciò che un
         # template statico deve essere visto che il blocco è dinamico.
         assert "Never mark something [skip] on a guess" in prompt
-        assert "let Dream deduplicate" in prompt
+        assert "a fact kept twice costs less than a fact lost" in prompt
 
 
 class TestConsolidatorArchiveErrorHandling:
@@ -243,7 +243,8 @@ class TestConsolidatorTokenBudget:
         assert archived_chunk[0]["content"] == "u0"
         assert archived_chunk[-1]["content"] == "a6"
         assert session.last_consolidated == 14
-        assert session.metadata["_last_summary"]["text"] == "old conversation summary"
+        # Datato, come ogni pezzo: i riassunti si accumulano in ogni posto.
+        assert session.metadata["_last_summary"]["text"].endswith("]\nold conversation summary")
         consolidator.sessions.save.assert_called()
 
     async def test_replay_window_overflow_extends_to_long_recent_user_turn(
@@ -579,7 +580,8 @@ class TestCompactIdleSession:
         assert reloaded.last_consolidated == 0
         meta = reloaded.metadata.get("_last_summary")
         assert meta is not None
-        assert meta["text"] == "Summary of old conversation."
+        # Datato, come ogni pezzo: i riassunti si accumulano in ogni posto.
+        assert meta["text"].endswith("]\nSummary of old conversation.")
         assert "last_active" in meta
 
     @pytest.mark.asyncio

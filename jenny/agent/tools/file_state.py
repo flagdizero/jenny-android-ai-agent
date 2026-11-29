@@ -116,8 +116,8 @@ class FileStates:
         #
         # *Basta una riga, non tutte.* Il testo rifiutato è il contenuto
         # **intero** del file, quindi le sue "righe aggiunte" comprendono ogni
-        # riga riformulata, non solo il fatto nuovo — e ``dream_review.md``
-        # autorizza esplicitamente quel run a riformulare. Pretendere che
+        # riga riformulata, non solo il fatto nuovo — e chi riscrive
+        # un file intero può legittimamente riformulare. Pretendere che
         # atterrino tutte rimetteva il livelock proprio sui run che avevano
         # lavorato di più. Il prezzo che resta: una scrittura rifiutata che
         # aggiungeva *due* fatti si chiude quando ne atterra uno. È più stretto

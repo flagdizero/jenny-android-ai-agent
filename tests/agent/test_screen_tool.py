@@ -149,13 +149,16 @@ async def test_every_other_turn_keeps_the_tool_and_it_says_there_is_nothing(
     assert "No screen reading in this turn" in str(out)
 
 
-async def test_a_notebook_chat_does_not_list_the_screen(workspace: Path) -> None:  # noqa: F811
+async def test_a_notebook_chat_lists_the_screen_like_the_main_one(workspace: Path) -> None:  # noqa: F811
+    """Stessi strumenti in ogni posto (dal 26/11/2026). Lo schermo si legge solo
+    nel turno nato da un tocco sulla mascotte: altrove il tool risponde che non
+    c'è niente da leggere, come nella chat principale."""
     loop, captured = _loop_with_capture(workspace)
     loop.tools.register(ScreenTool())
     (workspace / "wikis" / "soldi" / "wiki").mkdir(parents=True)
     await loop._process_message(InboundMessage(
         channel="websocket", sender_id="u", chat_id="project:soldi", content="ciao"))
-    assert "screen" not in _offered_names(captured)
+    assert "screen" in _offered_names(captured)
 
 
 # -- il tool -------------------------------------------------------------------

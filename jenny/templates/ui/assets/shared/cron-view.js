@@ -333,7 +333,7 @@ export function buildCronView(payload, { nowMs, tr, locale, keep } = {}) {
   const stamp = Number.isFinite(nowMs) ? nowMs : payload?.now_ms;
   /* Il filtro si applica **prima** del banner, non dopo le righe.
    *
-   * Il banner nomina i lavori spenti («dream e gardener sono fermi»): calcolato
+   * Il banner nomina i lavori spenti per nome: calcolato
    * sul payload intero e mostrato accanto a un elenco filtrato, direbbe di
    * lavori che li' non ci sono — e chi legge cerca una riga che non esiste.
    * Filtrando prima, l'elenco e la sua spiegazione parlano della stessa cosa.

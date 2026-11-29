@@ -131,7 +131,7 @@ class TestOnlyTheUserTurnAsks:
         seen: dict = {}
         fake = SimpleNamespace(
             workspace_scopes=SimpleNamespace(
-                for_message=lambda *_a: SimpleNamespace(project_path=None)),
+                for_message=lambda *_a, **_kw: SimpleNamespace(project_path=None)),
             _runtime_chat_id=lambda m: m.chat_id,
             tools=SimpleNamespace(tool_names=[]),
             orchestrator_mode=False,

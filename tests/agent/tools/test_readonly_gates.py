@@ -156,25 +156,6 @@ def test_the_builtin_readers_are_untouched(readonly: Path) -> None:
     assert "ciao" in env["read_file"]("leggibile.txt")
 
 
-def test_wiki_lint_is_not_collateral_damage(readonly: Path) -> None:
-    """``wiki_lint`` e ``wiki_scaffold`` condividono un helper: uno legge, l'altro crea.
-
-    Chiudere l'helper condiviso avrebbe spento due letture per fermare una
-    scrittura, ed è la ragione per cui il rifiuto sta in ``_write_path`` e in
-    ``wiki_scaffold``, non in ``_enforce_path``.
-    """
-    env = _builtins(readonly)
-    with pytest.raises(ReadOnlyTurnError):
-        env["wiki_scaffold"](str(readonly / "nuova"), "Titolo")
-    # `wiki_lint` non deve fallire *per la sola lettura*: qualunque altro esito
-    # (anche un errore sulla wiki inesistente) va bene.
-    try:
-        env["wiki_lint"](str(readonly))
-    except ReadOnlyTurnError:  # pragma: no cover - è il difetto che cerchiamo
-        pytest.fail("wiki_lint è una lettura e non deve cadere sulla sola lettura")
-    except Exception:
-        pass
-
 
 # ── Cancello 3: open() grezza e i patch di io/os ─────────────────────────
 

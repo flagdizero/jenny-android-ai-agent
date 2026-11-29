@@ -88,8 +88,8 @@ const HISTORY_PAGE_SIZE = 50;
    li' e' un messaggio come gli altri. */
 const THREAD_NODES = ':scope > .home-msg, :scope > .home-msg-work, :scope > .home-boundary, :scope > .home-note';
 
-/** Quel che un turno ha messo nei cassetti: le chiamate a `journal_append` con un
- *  quaderno, riuscite. Gli eventi arrivano due volte (inizio e fine) e la storia
+/** Quel che un turno ha messo nei cassetti: le chiamate a `note` con un quaderno
+ *  (`journal_append` nelle conversazioni di prima del 26/11/2026), riuscite. Gli eventi arrivano due volte (inizio e fine) e la storia
  *  li fonde per `call_id`: conta la fine, e solo se il tool ha scritto davvero —
  *  un rifiuto («No notebook named…») non e' un'annotazione.
  *  @param {any[]} events  `tool_events` dal vivo o `toolEvents` della storia */
@@ -97,10 +97,11 @@ export function journalNotes(events) {
   const out = [];
   const seen = new Set();
   for (const ev of Array.isArray(events) ? events : []) {
-    if (!ev || ev.name !== 'journal_append' || ev.phase !== 'end') continue;
+    if (!ev || (ev.name !== 'note' && ev.name !== 'journal_append') || ev.phase !== 'end') continue;
     const args = ev.arguments || {};
     const notebook = typeof args.notebook === 'string' ? args.notebook.trim() : '';
-    if (!notebook || !String(ev.result || '').startsWith('Appended to')) continue;
+    const result = String(ev.result || '');
+    if (!notebook || !(result.startsWith('Noted in') || result.startsWith('Appended to'))) continue;
     const key = ev.call_id || `${notebook}\u0000${args.text}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -227,9 +228,6 @@ export class HomeChat {
     this.onSendRejected = null;
     /* Chi rilegge il filo dopo un `session_boundary` (v. `_message`). */
     this.onSessionBoundary = null;
-    /* Chi sa dire se un testo con `work_id` racconta un lavoro che e' gia' una
-       bolla (`WorkBubbles.claims`): quel testo non si disegna due volte. */
-    this.claimsWork = null;
     /* Chi rimanda un messaggio dopo un errore del modello (il «Riprova» sotto
        la risposta che non e' arrivata): riceve `{text, media, entries}`, cioe'
        la domanda intera, allegati compresi. */
@@ -679,9 +677,6 @@ export class HomeChat {
     }
     // Un suggerimento di strumento e' esattamente cio' che la casa non mostra.
     if (msg.kind === 'tool_hint') return;
-    // L'annuncio o il resoconto di un lavoro che e' gia' una bolla: la bolla
-    // dice la stessa cosa, e meglio.
-    if (msg.work_id && this.claimsWork?.(msg.work_id)) return;
     if (msg.text || msg.media_urls?.length) {
       if (this.buffer) this._streamEnd();
       /* Solo un testo che risponde prende il posto della frase di passaggio.

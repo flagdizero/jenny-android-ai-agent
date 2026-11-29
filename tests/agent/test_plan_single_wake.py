@@ -439,7 +439,7 @@ async def test_a_broken_listener_does_not_stop_the_watchdog(tmp_path: Path) -> N
 # ── il tool ``notebook`` fuori dai quaderni ──────────────────────────────────
 
 
-async def test_the_notebook_tool_is_offered_only_in_a_notebook_chat(workspace: Path) -> None:
+async def test_the_notebook_tool_is_offered_in_every_chat(workspace: Path) -> None:
     rig = Rig(workspace)
     offered: list[set[str]] = []
     real = rig.model.__call__
@@ -456,14 +456,15 @@ async def test_the_notebook_tool_is_offered_only_in_a_notebook_chat(workspace: P
     await rig.loop._process_message(InboundMessage(
         channel="websocket", sender_id="u", chat_id="default", content="ciao",
     ))
-    assert "notebook" not in offered[-1]
+    # Dal 26/11/2026 un quaderno si legge per nome da ogni posto.
+    assert "notebook" in offered[-1]
     await rig.loop._process_message(InboundMessage(
         channel="websocket", sender_id="u", chat_id=KEY, content="ciao",
     ), session_key=KEY)
     assert "notebook" in offered[-1]
     # Il rientro di un aiutante nella chat personale: il percorso di sistema.
     await rig.loop._process_message(_result("p1", key="websocket:default"))
-    assert "notebook" not in offered[-1]
+    assert "notebook" in offered[-1]
     await rig.loop._process_message(_result("p2"))
     assert "notebook" in offered[-1]
 

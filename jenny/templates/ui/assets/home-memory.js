@@ -1,7 +1,9 @@
 /** La casa — «Cosa ricorda di te».
  *
- *  Quel che Jenny sa di te (`USER.md`, «Di te») e i suoi appunti
- *  (`memory/MEMORY.md`, «I suoi appunti»), come frasi.
+ *  Quel che Jenny sa di te (`USER.md`, «Di te»), come frasi, e i suoi
+ *  appunti: le pagine della chat principale (`memory/wiki/`), per titolo. Un
+ *  tocco su un titolo la fa leggere; una pagina la cambia lei, quando glielo
+ *  chiedi in chat.
  *
  *  **Un ritratto a temi, di solo testo.** Le frasi di «Di te» stanno sotto un
  *  tema (chi sei, persone, salute...), una scheda per tema; sulle righe non
@@ -18,8 +20,14 @@
  *  - **Togliere**: «Togli questa frase», poi «Annulla» per qualche secondo, che
  *    la rimette com'era. Due tocchi, non uno: con un cestino su ogni riga una
  *    frase si toglieva anche per sbaglio, scorrendo.
+ *  - **Tenere sempre in mano**: quel che Jenny ha in mano su di te a ogni
+ *    turno ha un tetto; una frase fissata non esce mai. E' lo stesso segno di
+ *    una frase corretta a mano, messo senza correggerla.
  *  - **«Tolte da te»**: in fondo, chiusa, la lista di quel che hai tolto tu
  *    nelle ultime settimane, con «Rimetti».
+ *  - **«Solo nel registro»**: in fondo, chiusa, le frasi vere che sono uscite
+ *    dalla mano perche' non c'era piu' posto. Jenny le ritrova quando nomini
+ *    qualcosa che contengono; «Rimetti in mano» le riporta fra le altre.
  *
  *  **Cosa non c'e', di proposito.** Fino al 26/11/2026 la stanza mostrava anche
  *  i dettagli persi dalle riscritture, le formulazioni cambiate e quelle tolte
@@ -43,10 +51,12 @@ import { closeActionSheet, openActionSheet, sheetHead } from './shared/sheet.js'
 import { showToast, showUndo } from './shared/utils.js';
 
 const t = (key, params) => i18n.t(`home.memory.${key}`, params);
-/* Mentre Dream lavora la stanza si rilegge da sola, con calma. */
-const DREAM_POLL_MS = 15_000;
-/* Mentre le frasi prendono un tema, piu' spesso: sono pochi secondi. */
+/* Mentre le frasi prendono un tema la stanza si rilegge da sola: sono pochi
+   secondi. */
 const SORT_POLL_MS = 2_500;
+
+const FOLD_TITLES = { notes: 'herNotes', removed: 'removedByYou', shelved: 'onlyInRegister' };
+const FOLD_HINTS = { notes: 'notesHint', removed: 'removedHint', shelved: 'shelvedHint' };
 
 /** La riga di riferimento per non perdere il punto: la prima che si vede in
  *  cima a *scroller*, con quanto sta sotto il bordo. `null` se non ce n'e'. */
@@ -111,6 +121,11 @@ export function removedRows(data) {
   return (data?.recent || []).filter((row) => row.kind === 'removed');
 }
 
+/** Le frasi vere uscite dalla mano, per «Solo nel registro». */
+export function shelvedRows(data) {
+  return (data?.shelved || []).filter((row) => row.kind === 'shelved');
+}
+
 export class HomeMemory {
   /** @param onChange  la riga di Impostazioni si riscrive. */
   constructor({ onChange } = {}) {
@@ -154,7 +169,7 @@ export class HomeMemory {
     }
     this.render();
     this.onChange?.(this.data);
-    const wait = this.data?.sorting ? SORT_POLL_MS : this.data?.dreaming ? DREAM_POLL_MS : 0;
+    const wait = this.data?.sorting ? SORT_POLL_MS : 0;
     if (wait && this._open) this._timer = window.setTimeout(() => this.refresh(), wait);
   }
 
@@ -167,16 +182,15 @@ export class HomeMemory {
     const place = placeOf(this.body);
     const top = this.body.scrollTop;
     const parts = [];
-    if (this.data.dreaming) {
-      parts.push(el('div', 'home-memory-dreaming', t('dreaming', { name: botName.get() })));
-    }
     const files = this.data.files || [];
     const mine = files.find((f) => f.file === 'user');
-    const notes = files.find((f) => f.file === 'memory');
+    const pages = this.data.pages || [];
     if (mine) parts.push(this._aboutYou(mine));
-    if (notes?.entries.length) parts.push(this._folded('notes', notes));
+    if (pages.length) parts.push(this._folded('notes', null, pages));
     const removed = removedRows(this.data);
     if (removed.length) parts.push(this._folded('removed', null, removed));
+    const shelved = shelvedRows(this.data);
+    if (shelved.length) parts.push(this._folded('shelved', null, shelved));
     /* Vuota, la frase di sopra dice gia' come si riempie: niente piede. */
     if (mine?.entries.length) parts.push(el('p', 'home-memory-foot', t('foot', { name: botName.get() })));
     this.body.replaceChildren(...parts);
@@ -216,8 +230,9 @@ export class HomeMemory {
     return wrap;
   }
 
-  /** Una sezione chiusa: «I suoi appunti» (`notes`) o «Tolte da te»
-   *  (`removed`). La testata e' un tasto; aperta, mostra le sue righe. */
+  /** Una sezione chiusa: «I suoi appunti» (`notes`), «Tolte da te»
+   *  (`removed`) o «Solo nel registro» (`shelved`). La testata e' un tasto;
+   *  aperta, mostra le sue righe. */
   _folded(kind, file, rows = null) {
     const wrap = el('div', `home-memory-section is-folded is-${kind}`);
     if (file) wrap.dataset.file = file.file;
@@ -231,14 +246,13 @@ export class HomeMemory {
     head.dataset.place = `fold:${kind}`;
     head.setAttribute('aria-expanded', open ? 'true' : 'false');
     const label = el('span', 'home-memory-fold-label');
-    label.append(el('span', null, t(kind === 'notes' ? 'herNotes' : 'removedByYou')),
+    label.append(el('span', null, t(FOLD_TITLES[kind])),
       el('span', 'home-memory-n', String(n)));
     head.append(label, icon(open ? 'ti-chevron-up' : 'ti-chevron-down'));
     wrap.appendChild(head);
     if (!open) return wrap;
-    wrap.appendChild(el('p', 'home-memory-hint',
-      t(kind === 'notes' ? 'notesHint' : 'removedHint', { name: botName.get() })));
-    wrap.appendChild(kind === 'notes' ? this._list(file.file, file.entries) : this._removed(rows));
+    wrap.appendChild(el('p', 'home-memory-hint', t(FOLD_HINTS[kind], { name: botName.get() })));
+    wrap.appendChild(kind === 'notes' ? this._pageRows(rows) : this._putBackRows(rows, kind));
     return wrap;
   }
 
@@ -258,16 +272,53 @@ export class HomeMemory {
     return row;
   }
 
-  _removed(rows) {
+  /** «I suoi appunti»: una riga per pagina, col titolo. */
+  _pageRows(pages) {
+    const list = el('div', 'home-rows home-memory-list');
+    for (const page of pages) {
+      const row = el('div', 'home-row home-memory-row is-page');
+      row.dataset.place = `page:${page.path}`;
+      const text = button('home-memory-text', null, () => this._readPage(page));
+      text.appendChild(el('span', 'home-memory-sentence', page.title));
+      row.appendChild(text);
+      list.appendChild(row);
+    }
+    return list;
+  }
+
+  /** Una pagina, da leggere: il suo testo com'e' scritto. */
+  async _readPage(page) {
+    let data;
+    try {
+      data = await rpc.memory('page', { path: page.path });
+    } catch {
+      showToast(t('failed'), 'error');
+      return;
+    }
+    const body = el('pre', 'home-memory-page', data.text || '');
+    openActionSheet(this.sheet, {
+      closeLabel: t('close'),
+      onClose: () => closeActionSheet(this.sheet),
+      children: [
+        ...sheetHead(data.title || page.title, t('pageSub', { name: botName.get() })),
+        body,
+      ],
+    });
+  }
+
+  /** Le righe di una lista da cui una frase si rimette: tolta da te, o solo
+   *  nel registro. Il gesto e' lo stesso (`memory.restore`). */
+  _putBackRows(rows, kind) {
     const list = el('div', 'home-rows home-memory-list');
     for (const row of rows) {
-      const node = el('div', 'home-row home-memory-row is-removed');
+      const node = el('div', `home-row home-memory-row is-${kind}`);
       node.dataset.id = row.id;
-      node.dataset.place = `removed:${row.id}`;
+      node.dataset.place = `${kind}:${row.id}`;
       const text = el('div', 'home-memory-text');
       text.appendChild(el('span', 'home-memory-sentence', row.text));
       node.appendChild(text);
-      node.appendChild(button('home-memory-putback', t('putBack'), () => this._restore(row.id)));
+      node.appendChild(button('home-memory-putback',
+        t(kind === 'shelved' ? 'putBackInHand' : 'putBack'), () => this._restore(row.id)));
       list.appendChild(node);
     }
     return list;
@@ -289,6 +340,13 @@ export class HomeMemory {
       this._remove(fileKey, entry);
     });
     drop.append(icon('ti-trash'), el('span', null, t('removeThis')));
+    const pin = button('home-memory-pin', null, () => {
+      closeActionSheet(this.sheet);
+      this._pin(fileKey, entry, !entry.locked);
+    });
+    pin.setAttribute('aria-pressed', entry.locked ? 'true' : 'false');
+    pin.append(icon(entry.locked ? 'ti-pinned-off' : 'ti-pin'),
+      el('span', null, t(entry.locked ? 'unpin' : 'pin')));
     openActionSheet(this.sheet, {
       closeLabel: t('close'),
       onClose: () => closeActionSheet(this.sheet),
@@ -296,6 +354,7 @@ export class HomeMemory {
         ...sheetHead(t('editTitle'), t('editSub')),
         field,
         save,
+        pin,
         drop,
         el('p', 'home-plan-sheet-note', t('keepNote', { name: botName.get() })),
       ],
@@ -324,8 +383,15 @@ export class HomeMemory {
       { label: i18n.t('apps.undo') });
   }
 
-  /** «Rimetti» da «Tolte da te»: la scegli tu, e Jenny non la riordina via di
-   *  nuovo. «Annulla» passa *lock* com'era la voce. */
+  /** Tenere sempre in mano, o smettere: `memory.pin`. */
+  async _pin(fileKey, entry, pinned) {
+    const ok = await this._call('pin', { file: fileKey, id: entry.id, pinned });
+    if (ok) showToast(t(pinned ? 'pinned' : 'unpinned'));
+  }
+
+  /** «Rimetti» da «Tolte da te» e «Rimetti in mano» da «Solo nel registro»:
+   *  la scegli tu, e non esce di nuovo da sola. «Annulla» passa *lock* com'era
+   *  la voce. */
   async _restore(id, { lock = true } = {}) {
     await this._call('restore', lock ? { id } : { id, lock: false });
   }

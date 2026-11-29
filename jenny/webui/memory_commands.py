@@ -6,13 +6,17 @@ porta: i parametri, i codici d'errore, e il thread — leggere l'archivio intero
 e riscrivere un file sono millisecondi di disco che il loop non deve aspettare.
 
 - ``memory.list`` → le due sezioni (le frasi, col tema quelle di «Di te»),
-  «Tolte da te», ``dreaming`` se Dream sta lavorando adesso e ``sorting`` se
-  le frasi senza tema si stanno ordinando (parte da qui, in sottofondo);
+  «Tolte da te», «Solo nel registro» e ``sorting`` se le frasi senza tema si stanno ordinando
+  (parte da qui, in sottofondo);
 - ``memory.correct {file, id, text, reason}`` con ``reason`` ``changed`` o
   ``wrong`` (la stanza manda sempre ``wrong``: la frase di prima non torna);
 - ``memory.remove {file, id}``;
-- ``memory.restore {id, lock?}``: «Rimetti», e l'«Annulla» del cestino (con
-  ``lock`` com'era la voce prima).
+- ``memory.restore {id, lock?}``: «Rimetti», l'«Annulla» del cestino (con
+  ``lock`` com'era la voce prima) e «Rimetti in mano» di una frase che è solo
+  nel registro;
+- ``memory.pin {file, id, pinned}``: fissa una frase, o la libera.
+- ``memory.page {path}`` → il testo di una pagina della chat principale («I suoi
+  appunti»), da leggere.
 
 Un id che non c'e' piu' risponde ``conflict``: la voce e' cambiata nel frattempo,
 e la stanza rilegge invece di scriverci sopra.
@@ -96,9 +100,31 @@ async def memory_restore(ctx: CommandContext, params: Mapping[str, Any]) -> dict
     return await _run(restore, _root(ctx), _id(params), lock=lock)
 
 
+async def memory_pin(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
+    from jenny.agent.memory_service import pin
+
+    _require_workspace_flag("allow_write", "forbidden", "workspace writes are disabled")
+    file_key = params.get("file")
+    pinned = params.get("pinned", True)
+    if not isinstance(file_key, str) or not isinstance(pinned, bool):
+        raise CommandError("bad_request", "file and a boolean pinned required")
+    return await _run(pin, _root(ctx), file_key, _id(params), pinned=pinned)
+
+
+async def memory_page(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
+    from jenny.agent.memory_service import read_own_page
+
+    path = params.get("path")
+    if not isinstance(path, str) or not path or len(path) > 300:
+        raise CommandError("bad_request", "path required")
+    return await _run(read_own_page, _root(ctx), path)
+
+
 MEMORY_COMMANDS = {
     "memory.list": memory_list,
     "memory.correct": memory_correct,
     "memory.remove": memory_remove,
     "memory.restore": memory_restore,
+    "memory.pin": memory_pin,
+    "memory.page": memory_page,
 }

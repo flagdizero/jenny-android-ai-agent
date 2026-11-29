@@ -50,6 +50,20 @@ _JOURNALED: dict[str, tuple[str, str]] = {
     ),
     "agent/tools/download.py": ("agent/tools/download.py", "journal_touch sul file scaricato"),
     "agent/tools/journal.py": ("agent/tools/journal.py", "journal_touch sulla pagina del diario"),
+    "agent/tools/place_files.py": (
+        "agent/tools/place_files.py", "fenced_path → check_write, per le pagine indicate per nome",
+    ),
+    "agent/tools/page.py": (
+        "agent/tools/place_files.py", "ogni scrittura passa da place_files.write_page",
+    ),
+    "agent/tools/note.py": (
+        "agent/tools/note.py",
+        "la pagina passa da place_files.write_page, il diario da append_journal_line, "
+        "le regole da journal_touch sull'AGENTS.md del posto",
+    ),
+    "agent/tools/memory_entries.py": (
+        "agent/tools/memory_entries.py", "journal_touch in _commit: una voce scritta nel turno si annulla",
+    ),
     "agent/tools/ssh.py": ("agent/tools/ssh.py", "journal_touch sulla destinazione di down"),
 }
 
@@ -65,7 +79,9 @@ _NOT_JOURNALED: dict[str, str] = {
         "si annulla togliendolo. Un job nato in un passo di un piano resta dopo il ritorno"
     ),
     "agent/tools/app_update.py": "non è nello scope di un aiutante; installa un APK",
-    "agent/tools/memory_entries.py": "ci scrive solo Dream, che non è un aiutante",
+    "agent/tools/spawn.py": (
+        "non scrive file: sceglie lo scope su cui lavorerà l'aiutante, che ha il suo registro"
+    ),
     "agent/tools/ssh_jobs.py": "stato locale dei job SSH, non un file del lavoro",
     "agent/tools/ssh_transport.py": "stato locale del trasporto SSH",
     "apps/storage.py": (
@@ -94,7 +110,7 @@ _OUTSIDE_UNDO: dict[str, tuple[str, str] | str] = {
         "(``turn_work.note_job``), e il ritorno al turno li toglie"
     ),
     "agent/tools/app_update.py": ("agent/tools/app_update.py", "install_update"),
-    "agent/tools/memory_entries.py": "lo usa solo Dream, che non è un turno con un id",
+    "agent/tools/spawn.py": "non scrive: il lavoro dell'aiutante sta nel suo registro",
     "agent/tools/ssh_jobs.py": ("agent/tools/ssh.py", "ssh_job"),
     "agent/tools/ssh_transport.py": ("agent/tools/ssh.py", "ssh_exec, ssh_job, ssh_transfer"),
     "apps/storage.py": ("agent/tools/app_actions.py", "use_app, le azioni che scrivono"),

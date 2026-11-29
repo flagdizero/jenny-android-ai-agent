@@ -95,4 +95,6 @@ def test_an_app_page_carries_its_own_sandbox(tmp_path):
         )
     assert response.status_code == 200
     csp = response.headers.get("Content-Security-Policy", "")
-    assert csp.split() == ["sandbox", "allow-scripts"]
+    # Il sandbox viene per primo; il resto della regola chiude la rete
+    # (``tests/webui/test_webui_apps_routes.py``).
+    assert csp.split(";")[0].split() == ["sandbox", "allow-scripts"]

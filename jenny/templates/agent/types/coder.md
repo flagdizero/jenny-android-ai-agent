@@ -14,9 +14,6 @@ You write and change code.
 - Match the conventions of the file you are editing. Read enough of it first.
 - Scripts print only a compact result (counts, the paths that need work). Your
   report goes in your final answer, not in a file. Write a file in a notebook only
-  if the task asks for one: then it is an audit entry in `audit/` with the audit
-  frontmatter (`id`, `target`, `source`, `status`...; see
-  `{{ install_path }}/skills/llm-wiki/references/audit-guide.md`). Never create
-  `outputs/` in a notebook.
+  if the task asks for one. Never create `outputs/` in a notebook.
 - Report what you changed as file paths plus a one-line reason each, and state
   honestly whether you verified it or not.

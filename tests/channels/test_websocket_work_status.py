@@ -15,56 +15,9 @@ from unittest.mock import AsyncMock, MagicMock
 from jenny.bus.events import (
     OUTBOUND_META_WORK_ID,
     OUTBOUND_META_WORK_START,
-    OUTBOUND_META_WORK_STATUS,
     OutboundMessage,
 )
 from tests.channels.test_websocket_subagent_status import _channel, _subscribed_conn
-
-_PAYLOAD = {
-    "id": "gardener-abc", "kind": "gardener", "state": "running", "manual": True,
-    "phases": ["pages", "board"], "phase": "pages", "writes": 3, "retry": None,
-    "started_at": 1.0, "updated_at": 2.0, "project": "orto",
-}
-
-
-def _msg(chat_id: str = "project:orto") -> OutboundMessage:
-    return OutboundMessage(
-        channel="websocket", chat_id=chat_id, content="",
-        metadata={OUTBOUND_META_WORK_STATUS: dict(_PAYLOAD)},
-    )
-
-
-async def test_it_is_a_dedicated_frame_with_the_payload() -> None:
-    channel = _channel()
-    conn = _subscribed_conn(channel, "project:orto")
-
-    assert await channel.send(_msg()) == []
-
-    frame = json.loads(conn.send.await_args.args[0])
-    assert frame["event"] == "work_status"
-    assert frame["chat_id"] == "project:orto"
-    assert frame["id"] == "gardener-abc"
-    assert frame["writes"] == 3
-    assert "text" not in frame
-
-
-async def test_it_never_becomes_a_transcript_row() -> None:
-    channel = _channel()
-    _subscribed_conn(channel, "project:orto")
-
-    await channel.send(_msg())
-
-    channel._transcripts.prepare_and_append.assert_not_called()
-
-
-async def test_it_reaches_only_the_chat_it_names() -> None:
-    channel = _channel()
-    elsewhere = _subscribed_conn(channel, "default")
-
-    await channel.send(_msg("project:orto"))
-
-    elsewhere.send.assert_not_awaited()
-    channel._transcripts.prepare_and_append.assert_not_called()
 
 
 async def test_the_text_report_carries_the_work_id() -> None:

@@ -165,6 +165,55 @@ class TestAppStatic:
         assert response.headers.get("Cache-Control") == "no-store"
         assert "text/html" in response.headers.get("Content-Type", "")
 
+    async def test_the_app_screen_reaches_only_the_gateway(self, tmp_path):
+        """Lo schermo di un'app non parla con nessun sito: solo con il gateway.
+
+        Ogni direttiva che porta byte dentro o fuori ammette solo ``'self'``
+        (e ``data:``/``blob:``, che non escono dal telefono). Un ``*``, un
+        ``https:`` o un dominio aggiunti riaprirebbero la strada per mandare
+        fuori i dati che l'app legge con le sue azioni.
+        """
+        handler = _make_handler(tmp_path)
+        workspace = _make_workspace(tmp_path)
+        with patch.object(handler, "_get_workspace_root", return_value=workspace):
+            response = handler.apps_routes._static(
+                _make_request(f"/apps/note/index.html?token={AUTH_SECRET}"), "/apps/note/index.html")
+        policy = response.headers["Content-Security-Policy"]
+        directives = {
+            part.split()[0]: part.split()[1:]
+            for part in (p.strip() for p in policy.split(";")) if part
+        }
+        assert directives["sandbox"] == ["allow-scripts"]
+        allowed_extra = {"'unsafe-inline'", "'unsafe-eval'", "data:", "blob:"}
+        for name in ("default-src", "script-src", "style-src", "img-src", "font-src",
+                     "media-src", "connect-src", "frame-src", "worker-src", "form-action"):
+            sources = directives[name]
+            assert "'self'" in sources, name
+            assert set(sources) - {"'self'"} <= allowed_extra, (name, sources)
+        assert directives["connect-src"] == ["'self'"]
+        assert directives["base-uri"] == ["'none'"]
+
+    async def test_the_screen_reads_the_apps_photos_from_the_gateway(self, tmp_path):
+        """``/apps/<slug>/_media/<nome>``: le foto di ``data/media/``, e nient'altro."""
+        handler = _make_handler(tmp_path)
+        workspace = _make_workspace(tmp_path)
+        media = workspace / "apps" / "note" / "data" / "media"
+        media.mkdir(parents=True)
+        (media / "leaf.png").write_bytes(b"\x89PNG\r\n\x1a\nxx")
+        (workspace / "apps" / "note" / "data" / "notes.jsonl").write_text("secret")
+
+        def get(rel: str):
+            path = f"/apps/note/{rel}"
+            with patch.object(handler, "_get_workspace_root", return_value=workspace):
+                return handler.apps_routes._static(_make_request(f"{path}?token={AUTH_SECRET}"), path)
+
+        ok = get("_media/leaf.png")
+        assert ok.status_code == 200 and ok.headers["Content-Type"].startswith("image/png")
+        assert ok.headers["X-Content-Type-Options"] == "nosniff"
+        assert get("_media/notes.jsonl").status_code == 400      # solo immagini
+        assert get("_media/../notes.jsonl").status_code == 403    # niente risalite
+        assert get("_media/missing.png").status_code == 404
+
     async def test_default_document_is_index(self, tmp_path):
         handler = _make_handler(tmp_path)
         workspace = _make_workspace(tmp_path)

@@ -97,11 +97,27 @@ def announced(monkeypatch):
     ui_events.set_publisher(None)
 
 
-@pytest.mark.parametrize("scope", ["core", "orchestrator", "subagent", "apps", "remote"])
-def test_no_other_agent_inherits_the_board_tool(scope: str, tmp_path: Path) -> None:
+@pytest.mark.parametrize("scope", ["subagent", "apps", "remote"])
+def test_the_other_helpers_do_not_inherit_the_board_tool(scope: str, tmp_path: Path) -> None:
     ctx = ToolContext(config=ToolsConfig(), workspace=str(tmp_path), file_states=FileStates())
     assert "board" not in ToolLoader().load(ctx, ToolRegistry(), scope=scope)
-    assert "board" in ToolLoader().load(ctx, ToolRegistry(), scope="notebook")
+
+
+@pytest.mark.parametrize("scope", ["core", "orchestrator", "notebook"])
+def test_jenny_and_the_notebook_editor_have_the_board_tool(scope: str, tmp_path: Path) -> None:
+    """Dal 26/11/2026 Jenny cambia la bacheca da sé: prima serviva un aiutante."""
+    ctx = ToolContext(config=ToolsConfig(), workspace=str(tmp_path), file_states=FileStates())
+    assert "board" in ToolLoader().load(ctx, ToolRegistry(), scope=scope)
+
+
+def test_the_editor_loads_the_board_once(tmp_path: Path) -> None:
+    """L'editore carica ``subagent`` e ``notebook`` nello stesso registro: una
+    classe in tutti e due sarebbe un errore all'avvio."""
+    ctx = ToolContext(config=ToolsConfig(), workspace=str(tmp_path), file_states=FileStates())
+    registry = ToolRegistry()
+    ToolLoader().load(ctx, registry, scope="subagent")
+    ToolLoader().load(ctx, registry, scope="notebook")
+    assert {"board", "page", "note", "notebook"} <= set(registry.tool_names)
 
 
 async def test_one_card_per_plant_with_its_drawer(notebook_chat: Path, announced) -> None:
@@ -172,15 +188,69 @@ async def test_a_drawer_cites_only_its_own_pages(notebook_chat: Path) -> None:
     assert out.startswith("Drawer not written") and read_card_summary(notebook_chat, "nuove") is None
 
 
-async def test_only_for_a_notebook_chat(root: Path) -> None:
-    req = bind_request_context(RequestContext(channel="websocket", chat_id="unified:default",
-                                              session_key="unified:default"))
+async def test_the_main_chat_has_no_board_of_its_own(root: Path) -> None:
+    workspace = root.parents[1]
+    scope = bind_workspace_scope(build_workspace_scope(workspace, "restricted"))
     try:
+        out = await BoardTool(workspace=workspace).execute(action="remove_card", card="nuove")
+    finally:
+        reset_workspace_scope(scope)
+    assert out.startswith("Not from here")
+    assert model.card_by_id(read_board(root), "nuove") is not None
+
+
+async def test_from_the_main_chat_a_board_is_read_by_naming_its_notebook(root: Path) -> None:
+    workspace = root.parents[1]
+    scope = bind_workspace_scope(build_workspace_scope(workspace, "restricted"))
+    try:
+        shown = await BoardTool(workspace=workspace).execute(action="show", notebook="piante")
+    finally:
+        reset_workspace_scope(scope)
+    assert "Nuove piante del balcone" in shown
+
+
+async def test_from_the_main_chat_a_board_changes_only_when_the_user_named_it(
+    root: Path,
+) -> None:
+    from jenny.agent.tools.context import TurnFacts, bind_turn_facts, reset_turn_facts
+
+    workspace = root.parents[1]
+    scope = bind_workspace_scope(build_workspace_scope(workspace, "restricted"))
+    tool = BoardTool(workspace=workspace)
+    try:
+        unnamed = await tool.execute(action="rename_card", card="nuove", title="Alberi",
+                                     notebook="piante")
+        facts = bind_turn_facts(TurnFacts(
+            origin="user", user_texts=["nel quaderno piante chiama la scheda Alberi"]))
+        try:
+            named = await tool.execute(action="rename_card", card="nuove", title="Alberi",
+                                       notebook="piante")
+        finally:
+            reset_turn_facts(facts)
+    finally:
+        reset_workspace_scope(scope)
+    assert "did not name the notebook 'piante'" in unnamed
+    assert named == "Renamed."
+    assert model.card_by_id(read_board(root), "nuove")["title"] == "Alberi"
+
+
+async def test_a_reminder_that_fires_reads_the_board_and_does_not_change_it(
+    notebook_chat: Path,
+) -> None:
+    """Una scrittura qui vale come dell'utente, e in quel turno l'utente non c'è."""
+    from jenny.cron.session_turns import CRON_TRIGGER_META
+
+    req = bind_request_context(RequestContext(
+        channel="websocket", chat_id="project:piante", session_key="cron:nb:piante/acqua",
+        metadata={CRON_TRIGGER_META: {"job_id": "acqua"}}))
+    try:
+        shown = await BoardTool().execute(action="show")
         out = await BoardTool().execute(action="remove_card", card="nuove")
     finally:
         reset_request_context(req)
-    assert out.startswith("Not from here")
-    assert model.card_by_id(read_board(root), "nuove") is not None
+    assert "Nuove piante del balcone" in shown
+    assert out.startswith("Not now")
+    assert model.card_by_id(read_board(notebook_chat), "nuove") is not None
 
 
 async def test_not_in_a_read_only_turn(notebook_chat: Path) -> None:

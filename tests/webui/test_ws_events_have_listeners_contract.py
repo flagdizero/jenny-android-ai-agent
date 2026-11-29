@@ -70,10 +70,6 @@ SHELL_WITHOUT_LISTENER = {
         "subagent_unwatched": "dettaglio dei subagent: solo officina",
     },
     "workshop.html": {
-        # La bolla di lavoro e' della casa (05/10/2026). L'officina legge lo
-        # stesso lavoro dal resoconto di testo che il comando continua a
-        # mandare, come prima.
-        "work_status": "la bolla di lavoro e' solo della casa",
         # La bacheca dei quaderni e' solo della casa: l'officina non ne ha una
         # da ridisegnare.
         "board_changed": "la bacheca e' solo della casa",

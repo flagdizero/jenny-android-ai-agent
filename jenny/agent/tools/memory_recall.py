@@ -34,6 +34,7 @@ from typing import Any
 
 from loguru import logger
 
+from jenny.agent.memory import RESTORE_KIND, RETRACT_KIND, retracted_turns
 from jenny.agent.memory_archive import (
     ArchiveChain,
     ArchivedEntry,
@@ -51,7 +52,6 @@ from jenny.agent.tools.schema import (
     StringSchema,
     tool_parameters_schema,
 )
-from jenny.security.workspace_access import current_tool_workspace
 from jenny.utils.helpers import clip
 from jenny.utils.path import iter_jsonl
 
@@ -387,6 +387,7 @@ def _read_history(memory_dir: Path) -> list[dict[str, Any]]:
     paths = sorted(history_archive_dir(memory_dir).glob("*.jsonl"))
     paths.append(memory_dir / "history.jsonl")
     by_cursor: dict[Any, dict[str, Any]] = {}
+    marks: list[dict[str, Any]] = []
     for path in paths:
         if not path.exists():
             continue
@@ -398,7 +399,12 @@ def _read_history(memory_dir: Path) -> list[dict[str, Any]]:
         for rec in iter_jsonl(raw.splitlines()):
             if rec.get("content"):
                 by_cursor[rec.get("cursor")] = rec
-    out = list(by_cursor.values())
+            elif rec.get("kind") in (RETRACT_KIND, RESTORE_KIND):
+                marks.append(rec)
+    # Le righe di un turno a cui l'utente è tornato prima («Torna a prima»): per
+    # chi cerca nel registro non ci sono (``MemoryStore.retract_turn``).
+    gone = retracted_turns(sorted(marks, key=_cursor_key))
+    out = [rec for rec in by_cursor.values() if rec.get("turn") not in gone]
     out.sort(key=_cursor_key, reverse=True)
     return out
 
@@ -479,8 +485,8 @@ class HistoryRecallTool(_RecallTool):
     @property
     def description(self) -> str:
         return (
-            "Search the notes taken on the personal conversation: one entry per stretch "
-            "that was compacted, written before Dream chose what to keep. They are "
+            "Search the register: the notes that were taken, and one entry per stretch of "
+            "conversation that was compacted. They are "
             "summaries, not the exact words said. Pass `query` with words in both Italian "
             "and English to get the notes that contain them; omit it to browse the index, "
             "one line per entry, newest first, a page at a time. Then call it again with "
@@ -497,8 +503,6 @@ class HistoryRecallTool(_RecallTool):
         page: int | None = None,
         **kwargs: Any,
     ) -> str:
-        if (refusal := self._project_refusal()) is not None:
-            return refusal
         entries = _read_history(self._memory_dir)
         if not entries:
             return (
@@ -510,39 +514,6 @@ class HistoryRecallTool(_RecallTool):
         if query:
             return self._search(entries, query)
         return self._list(entries, _page_number(page))
-
-    def _project_refusal(self) -> str | None:
-        """Dentro un progetto questo tool tace, e lo dice.
-
-        Non è privacy — è lo stesso utente da entrambe le parti. È che una
-        sessione di progetto **scrive dentro il progetto**: pagine di wiki,
-        diario, file che restano e che a volte stanno in un repository pubblico.
-        ``recall`` può viaggiare perché restituisce fatti che Dream ha filtrato e
-        ritenuto durevoli; gli appunti non passano da quel filtro, e comprendono
-        quello che è stato detto di sfuggita.
-
-        È anche la direzione in cui il resto del codice si muove già: il ramo
-        progetto di ``read_recent_history_for_prompt`` toglie questa coda dal
-        prompt di un progetto, e la modifica al giardiniere del 23/08 le ha
-        tolto la metà personale per la stessa forma di problema.
-
-        Allargare dopo è una riga; restringere dopo è togliere qualcosa a cui ci
-        si è abituati.
-        """
-        scoped = current_tool_workspace(self._root).project_path
-        if scoped is None:
-            return None
-        try:
-            same = Path(scoped).resolve() == self._root.resolve()
-        except OSError:
-            same = False
-        if same:
-            return None
-        return (
-            "recall_history only reads the personal conversation, and this turn is scoped to "
-            "a project. Use recall for durable facts, or ask in the personal chat if the "
-            "exact wording matters."
-        )
 
     def _open(self, entries: list[dict[str, Any]], cursors: list[str]) -> str:
         wanted = [str(c).strip() for c in cursors if str(c).strip()]
@@ -727,19 +698,14 @@ class ChatRecallTool(_RecallTool):
         return "Pass `query` with the words to look for, or `cursors` from a search to open."
 
     def _keys(self) -> list[str] | None:
-        """Le chat che questo turno può leggere: ``None`` vuol dire tutte."""
-        from jenny.session.keys import project_session_key, webui_transcript_key
+        """Le chat che questo turno può leggere: ``None`` vuol dire tutte.
 
-        scoped = current_tool_workspace(self._root).project_path
-        if scoped is None:
-            return None
-        try:
-            same = Path(scoped).resolve() == self._root.resolve()
-        except OSError:
-            same = False
-        if same:
-            return None
-        return [webui_transcript_key(project_session_key(Path(scoped).name))]
+        Tutte, da ogni posto (dal 26/11/2026): leggere è libero ovunque. Prima
+        dalla chat di un quaderno si vedeva solo quella chat, perché un quaderno
+        scrive in pagine che a volte stanno in un repository pubblico — vale
+        ancora come cosa da sapere, non più come recinto.
+        """
+        return None
 
     def _search(self, query: list[str], keys: list[str] | None) -> str:
         from jenny.webui import chat_index

@@ -74,7 +74,9 @@ async def test_no_match_never_reads_as_never_said(ws) -> None:
     assert "does not mean it was never said" in out
 
 
-async def test_inside_a_notebook_only_its_chat(ws) -> None:
+async def test_inside_a_notebook_every_chat_is_searched_too(ws) -> None:
+    """Leggere è libero ovunque (dal 26/11/2026): prima da un quaderno si vedeva
+    solo la sua chat."""
     _say("websocket:default", "il glicine di casa", "ok")
     _say("websocket:project:piante", "il glicine del quaderno", "ok")
     project = ws / "wikis" / "piante"
@@ -83,9 +85,9 @@ async def test_inside_a_notebook_only_its_chat(ws) -> None:
     with enter_workspace_scope(_Scope(project_path=project)):
         out = await tool.execute(query=["glicine"])
         opened = await tool.execute(cursors=["0@websocket:default"])
-    assert "quaderno" in out and "di casa" not in out
+    assert "quaderno" in out and "di casa" in out
     assert "notebook piante" in out
-    assert "No exchange to open" in opened
+    assert "glicine di casa" in opened
 
 
 async def test_the_personal_chat_searches_every_chat(ws) -> None:

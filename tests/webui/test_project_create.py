@@ -77,10 +77,12 @@ class TestAProjectIsBornComplete:
         result = await _create(ctx, name="palestra-schede", seed="Come si cresce su Palestra.")
 
         root = workspace / "wikis" / "palestra-schede"
-        for rel in ("AGENTS.md", "wiki/index.md", "audit/.gitkeep"):
+        for rel in ("AGENTS.md", "wiki/index.md"):
             assert (root / rel).is_file(), rel
-        for rel in ("wiki", "raw/journal", "raw/research", "log", "audit/resolved"):
+        for rel in ("wiki", "raw/journal", "raw/research", "log"):
             assert (root / rel).is_dir(), rel
+        # ``audit/`` non nasce piu': «Segnala» e' un messaggio, non un file.
+        assert not (root / "audit").exists()
         assert result["name"] == "palestra-schede"
         assert result["seeded"] is True
 
@@ -212,9 +214,9 @@ class TestAHalfDoneProjectCanBeFinished:
         result = await _create(ctx, name="morta-a-meta", seed="di cosa si tratta")
 
         root = workspace / "wikis" / "morta-a-meta"
-        for rel in ("AGENTS.md", "wiki/index.md", "audit/.gitkeep"):
+        for rel in ("AGENTS.md", "wiki/index.md"):
             assert (root / rel).is_file(), rel
-        for rel in ("raw/journal", "raw/research", "log", "audit/resolved"):
+        for rel in ("raw/journal", "raw/research", "log"):
             assert (root / rel).is_dir(), rel
         assert result["seeded"] is True
         schema = (root / "AGENTS.md").read_text("utf-8")
@@ -540,55 +542,6 @@ def _scaffold_module():
 
     return scaffold
 
-
-class TestTheScaffolderWarns:
-    """`project.create` applica la regex; lo scaffolder della skill no.
-
-    È la seconda porta per cui una cartella non apribile entra in `wikis/`, e
-    l'agente la usa quando la wiki nasce da una conversazione invece che dal
-    chip. Non può rifiutare — gira anche in top-up su wiki che esistono, e una
-    wiki col nome sbagliato è proprio quella che ha più bisogno di essere
-    riparata — quindi avvisa e continua.
-    """
-
-    @pytest.mark.parametrize("name", ["Ricerca ETNA", "università", "progetto (2026)", ".x"])
-    def test_warns_about_a_name_that_cannot_be_a_chat(self, tmp_path, name, capsys):
-        scaffold = _scaffold_module()
-
-        assert scaffold._warn_if_unopenable(str(tmp_path / "wikis" / name)) is True
-        err = capsys.readouterr().err
-        assert name in err and "cannot be a project chat name" in err
-
-    @pytest.mark.parametrize("name", ["ricerca-etna", "b.eta_1", "X2"])
-    def test_is_silent_on_a_good_name(self, tmp_path, name, capsys):
-        scaffold = _scaffold_module()
-
-        assert scaffold._warn_if_unopenable(str(tmp_path / "wikis" / name)) is False
-        assert "cannot be a project chat name" not in capsys.readouterr().err
-
-    def test_the_full_scaffold_warns_and_creates_anyway(self, tmp_path, capsys):
-        scaffold = _scaffold_module()
-        root = tmp_path / "wikis" / "Ricerca ETNA"
-
-        scaffold.scaffold(str(root), "Ricerca ETNA")
-
-        captured = capsys.readouterr()
-        assert "cannot be a project chat name" in captured.err
-        assert (root / "wiki" / "index.md").is_file()
-
-    def test_the_copied_regex_does_not_diverge_from_the_canonical_one(self):
-        """La copia è deliberata (lo script non può importare `jenny`), quindi il
-        test è il solo posto che tiene le due in pari."""
-        from jenny.session.keys import is_valid_project_name
-
-        scaffold = _scaffold_module()
-        for name in [
-            "a", "X2", "b.eta_1-2", "x" * 64,
-            "Ricerca ETNA", "università", ".nascosto", "-x", "", "x" * 65, "a..b",
-            "x\n",  # ``$`` combacia anche prima di un a capo finale: ``\Z`` no
-        ]:
-            copied = bool(scaffold._VALID_WIKI_NAME.match(name)) and ".." not in name
-            assert copied == is_valid_project_name(name), name
 
 
 # ── il chip non deve tornare a leggere la cartella sbagliata ─────────────────

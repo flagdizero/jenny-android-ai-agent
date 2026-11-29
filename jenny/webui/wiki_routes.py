@@ -5,14 +5,12 @@ Solo letture e parametri corti — questo trasporto non può trasportare contenu
 (v. la docstring di ``webui.commands``), e infatti la scrittura di una pagina sta
 di là (``page.write``).
 
-**Una segnalazione si apre e basta**, e nemmeno quello passa più di qui: il
-commento è testo libero, quindi dal 26/09/2026 è il comando ``audit.create``.
-Leggerle e chiuderle non passa di qui:
-dal 22/09/2026 confermarne una porta l'utente nella chat del quaderno, e di lì in
-poi sono Jenny e i suoi strumenti file a lavorarle, con lo script della skill
-(``llm-wiki/scripts/audit_review.py``). Le rotte che le elencavano e il comando
-che le chiudeva erano rimasti senza un cliente, e se ne sono andati con lo stesso
-giro.
+**Una segnalazione non passa di qui, e dal 29/11/2026 nemmeno da un comando**:
+è un messaggio nella chat del quaderno, che la casa manda da sola
+(``home-audit.js``), e di lì in poi sono Jenny e i suoi strumenti a lavorarla.
+Prima scriveva anche un file in ``audit/`` (``/api/audit/create``, poi il comando
+``audit.create``); le rotte che li elencavano e il comando che li chiudeva se
+n'erano già andati il 22/09/2026, rimasti senza un cliente.
 """
 
 from __future__ import annotations
@@ -57,11 +55,11 @@ _FRONTMATTER_ALLOWLIST = frozenset(
 # vere (16.385 caratteri, misurati il 23/08): chi lo supera non è una pagina
 # lunga, è un file finito lì per sbaglio.
 #
-# **Rifiuta invece di troncare**, e la ragione non è la prudenza: il client usa
-# il ``raw`` per calcolare gli offset di un audit, e ``audit.create`` rilegge
-# il file **intero** per ancorarlo. Un ``raw`` tagliato darebbe ancore giuste per
-# un testo che il server non ha, cioè un commento attaccato al punto sbagliato —
-# un guasto silenzioso al posto di un 413 che si legge.
+# **Rifiuta invece di troncare**, e la ragione non è la prudenza: il client
+# cerca nel ``raw`` la frase che l'utente segnala, e la modifica di una pagina
+# parte dal ``raw`` e lo riscrive. Un ``raw`` tagliato sarebbe una pagina che si
+# salva più corta di com'era — un guasto silenzioso al posto di un 413 che si
+# legge.
 _PAGE_MAX_BYTES = 1_048_576
 
 
@@ -148,9 +146,7 @@ def _collect_projects(wikis_dir: Path) -> tuple[list[dict[str, Any]], list[dict[
 class WikiRoutes:
     """Route ``/api/{projects,project/describe,graph,page}``.
 
-    Solo letture. ``/api/audit/create`` scriveva una segnalazione col commento
-    nell'indirizzo; dal 26/09/2026 è il comando RPC ``audit.create``
-    (``webui/commands.py``), perché un commento è testo libero.
+    Solo letture: quel che scrive passa dai comandi (``webui/commands.py``).
     """
 
     def __init__(
@@ -218,7 +214,7 @@ class WikiRoutes:
 
         query = parse_query(request.path)
         wiki_name = query_first(query, "wiki") or ""
-        # Il nome del quaderno è **obbligatorio**, come per ``audit.create``.
+        # Il nome del quaderno è **obbligatorio**, come per ``page.write``.
         # C'era una vista senza nome — il grafo a stella di *tutte* le wiki — e
         # non c'è più: l'unica informazione che portava era quante pagine ha
         # ciascuna, e l'elenco dei quaderni la dà già con nomi, date e ricerca,

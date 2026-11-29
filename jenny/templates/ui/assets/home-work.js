@@ -1,10 +1,8 @@
 /** La casa — la bolla di lavoro.
  *
  *  Quando qualcuno lavora e tu stai aspettando in questa chat, in fondo al filo
- *  c'e' una bolla, come un messaggio di Jenny che sta per arrivare. Una sola
- *  forma per chiunque lavori: una passata del giardiniere (`/gardener`, o quella
- *  automatica se sei dentro il suo quaderno), un ciclo di Dream chiesto a mano,
- *  le mini-me (i subagent) che Jenny ha messo al lavoro. Il turno di Jenny non
+ *  c'e' una bolla, come un messaggio di Jenny che sta per arrivare: le mini-me
+ *  (i subagent) che Jenny ha messo al lavoro. Il turno di Jenny non
  *  ha una bolla: e' un divisore in fondo al posto vivo (`home-activity.js`),
  *  perche' con la stessa pelle si leggeva come un messaggio.
  *
@@ -15,14 +13,17 @@
  *  - **fatta**: la stessa bolla diventa il resoconto, con un'azione sola;
  *  - **non riuscita**: il motivo in parole normali, e «Riprova».
  *
- *  Nasce dal 05/10/2026: prima la chat diceva «Gardening etf-finance...» e poi
+ *  Fino al 27/11/2026 la stessa bolla raccontava anche i due lavori lunghi a
+ *  orario (giardiniere, Dream), dal frame `work_status`: non esistono piu', e
+ *  Dream dice com'e' andata con un messaggio nel filo.
+ *
+ *  Nasce dal 05/10/2026: prima la chat diceva una riga di annuncio e poi
  *  niente per sei minuti, e sembrava ferma. Sostituisce la riga piccola sotto
  *  la chat e il chip degli agenti, che dicevano *che* qualcuno lavorava ma non
  *  si vedevano.
  *
- *  **Da dove vengono i dati.** Il lavoro lungo dal frame `work_status`
- *  (`jenny/runtime/work_status.py`) e, a ogni riapertura, da `/api/work`; gli
- *  aiutanti dallo snapshot `subagent_status` e da `/api/subagents`. Niente
+ *  **Da dove vengono i dati.** Dallo snapshot `subagent_status` e, a ogni
+ *  riapertura, da `/api/subagents`. Niente
  *  polling: l'unico timer e' quello dei minuti, e gira solo mentre c'e' una
  *  bolla in corso.
  *
@@ -63,8 +64,6 @@ const FAILED_FRESH_MS = 10 * 60_000;
 const DONE_LINGER_MS = 6_000;
 
 const ICON = {
-  gardener: 'ti-plant',
-  dream: 'ti-moon-stars',
   helpers: 'ti-users',
   done: 'ti-check',
   failed: 'ti-alert-circle',
@@ -89,15 +88,12 @@ export class WorkBubbles {
    * @param {{
    *   chat: { settle: (node: HTMLElement) => void, liveChanged: () => void },
    *   currentKey: () => string,
-   *   fetchWork: (sessionKey: string) => Promise<any>,
    *   fetchSubagents: (sessionKey: string) => Promise<any>,
    *   restartSubagent?: (taskId: string, sessionKey: string) => Promise<any>,
    *   continueSubagent?: (taskId: string, sessionKey: string) => Promise<any>,
    *   cancelSubagent?: (taskId: string, sessionKey: string, opts?: { undo?: boolean }) => Promise<any>,
    *   undoSubagent?: (taskId: string, sessionKey: string) => Promise<any>,
    *   sheet?: HTMLDialogElement | null,
-   *   sendCommand?: (text: string) => void,
-   *   openBoard?: () => void,
    *   onOpenInWorkshop?: () => void,
    *   onHelpers?: (running: any[]) => void,  // le mini-me al lavoro sono cambiate
    *   now?: () => number,
@@ -107,11 +103,6 @@ export class WorkBubbles {
     this.live = liveEl;
     this.deps = deps;
     this._now = deps.now || (() => Date.now());
-    /* id del lavoro -> { payload, node, receivedAt }. */
-    this.works = new Map();
-    /* Gli id dei lavori di cui questa home ha mostrato la bolla: i loro testi
-       (l'annuncio e il resoconto) non si disegnano una seconda volta. */
-    this._claimed = new Set();
     this.helpers = [];
     this._helpersNode = null;
     this._helpersAt = 0;
@@ -136,147 +127,12 @@ export class WorkBubbles {
     /* Ogni frame alza il contatore: una lettura HTTP partita prima di un frame
        porta uno stato piu' vecchio, e non deve sovrascriverlo (la regola del
        chip degli agenti, che questa bolla sostituisce). */
-    this._workFrames = 0;
     this._helperFrames = 0;
     this._tick = null;
     /* Il foglio di «Fermala» / «Annulla le sue modifiche» (`index.html`). */
     this.sheet = deps.sheet !== undefined ? deps.sheet
       : (typeof document !== 'undefined' ? document.getElementById('home-work-sheet') : null);
     this._sheetBusy = false;
-  }
-
-  /* ── Il lavoro lungo: giardiniere, Dream ── */
-
-  /** Un frame `work_status` della conversazione a schermo. */
-  ingestWork(payload) {
-    this._workFrames += 1;
-    this._upsertWork(payload);
-  }
-
-  /** Rilegge i lavori della conversazione a schermo (riapertura, cambio chat). */
-  async loadWork() {
-    const key = this.deps.currentKey();
-    const before = this._workFrames;
-    let body;
-    try {
-      body = await this.deps.fetchWork(key);
-    } catch {
-      return;
-    }
-    if (key !== this.deps.currentKey() || before !== this._workFrames) return;
-    for (const payload of body?.work || []) this._upsertWork(payload, { fromSnapshot: true });
-  }
-
-  /** Vero se il testo con questo `work_id` racconta un lavoro che e' gia' una bolla. */
-  claims(workId) {
-    return typeof workId === 'string' && this._claimed.has(workId);
-  }
-
-  _upsertWork(payload, { fromSnapshot = false } = {}) {
-    if (!payload || typeof payload.id !== 'string') return;
-    const known = this.works.get(payload.id);
-    const finished = payload.state === 'done' || payload.state === 'failed';
-    /* Da uno snapshot, un lavoro finito che questa home non ha visto lavorare
-       non diventa una bolla: il suo resoconto di testo e' gia' nel filo. */
-    if (!known && finished && fromSnapshot) return;
-    if (known?.settled) return;
-    this._claimed.add(payload.id);
-    const entry = known || { node: null };
-    entry.payload = payload;
-    entry.receivedAt = this._now();
-    this.works.set(payload.id, entry);
-    if (!entry.node) {
-      entry.node = this._bubble(payload.kind);
-      this._mountLive(entry.node);
-    }
-    this._paintWork(entry);
-    if (finished) this._settle(entry);
-    this._changed();
-  }
-
-  _paintWork(entry) {
-    const p = entry.payload;
-    const node = entry.node;
-    const finished = p.state === 'done' || p.state === 'failed';
-    node.classList.toggle('is-done', p.state === 'done');
-    node.classList.toggle('is-failed', p.state === 'failed');
-    const kind = p.kind === 'dream' ? 'dream' : 'gardener';
-    const title = finished
-      ? i18n.t(p.state === 'done' ? 'home.work.done' : 'home.work.failed')
-      : i18n.t(kind === 'dream' ? 'home.work.title.dream'
-        : (p.manual === false ? 'home.work.title.gardenerAuto' : 'home.work.title.gardener'));
-    const icon = finished ? ICON[p.state] : ICON[kind];
-    const end = finished && typeof p.ended_at === 'number' ? p.ended_at * 1000 : this._now();
-    this._head(node, icon, title, this._elapsed(p.started_at * 1000, end));
-
-    if (finished) {
-      this._bar(node, null);
-      this._line(node, this._summary(p), false);
-      this._slow(node, '');
-      this._note(node, '');
-      this._action(node, this._finishedAction(p));
-      return;
-    }
-    this._bar(node, p.phases, p.phase);
-    this._line(node, this._doing(p), true);
-    this._slow(node, this._slowText(p, entry.receivedAt));
-    this._note(node, p.manual === false ? i18n.t('home.work.autoNote') : '');
-    this._action(node, null);
-  }
-
-  /* Cosa sta facendo, in una riga: la fase, e quante pagine ha scritto. */
-  _doing(p) {
-    const phase = p.phase ? i18n.t(`home.work.phase.${p.phase}`) : i18n.t('home.work.phase.start');
-    if (p.phase === 'pages' && p.writes > 0) {
-      const count = i18n.t(p.writes === 1 ? 'home.work.writesOne' : 'home.work.writesMany',
-                           { count: p.writes });
-      return `${phase} · ${count}`;
-    }
-    return phase;
-  }
-
-  _slowText(p, receivedAt) {
-    if (p.retry && p.retry.attempt) {
-      return i18n.t('home.work.retry', { attempt: p.retry.attempt, of: p.retry.of || 3 });
-    }
-    const updated = typeof p.updated_at === 'number' ? p.updated_at * 1000 : receivedAt;
-    return this._now() - Math.max(updated, receivedAt) > SLOW_AFTER_MS ? i18n.t('home.work.slow') : '';
-  }
-
-  /* Il resoconto, dai campi dell'esito: niente prosa dal server. */
-  _summary(p) {
-    const o = p.outcome || {};
-    if (p.state === 'failed') {
-      const reason = { model: 'model', not_a_project: 'notAProject' }[o.reason] || 'error';
-      return i18n.t(`home.work.why.${reason}`);
-    }
-    if (p.kind === 'dream') {
-      const key = { advanced: 'dreamAdvanced', no_input: 'dreamNothing' }[o.status] || 'dreamHeld';
-      return i18n.t(`home.work.result.${key}`);
-    }
-    const parts = [];
-    if (o.status === 'already_running') return i18n.t('home.work.result.alreadyRunning');
-    if (o.writes > 0) {
-      parts.push(i18n.t(o.writes === 1 ? 'home.work.result.pagesOne' : 'home.work.result.pagesMany',
-                        { count: o.writes }));
-    }
-    if (o.proposals > 0) parts.push(i18n.t('home.work.result.boardProposed'));
-    if (!parts.length && o.absence === 'research') parts.push(i18n.t('home.work.result.research'));
-    if (!parts.length) parts.push(i18n.t('home.work.result.nothing'));
-    return parts.join(' ');
-  }
-
-  _finishedAction(p) {
-    const o = p.outcome || {};
-    if (p.state === 'failed') {
-      const command = p.kind === 'dream' ? '/dream' : '/gardener';
-      if (!this.deps.sendCommand || o.reason === 'not_a_project') return null;
-      return { label: i18n.t('home.work.retryAction'), run: () => this.deps.sendCommand(command) };
-    }
-    if (p.kind === 'gardener' && o.proposals > 0 && this.deps.openBoard) {
-      return { label: i18n.t('home.work.openBoard'), run: () => this.deps.openBoard() };
-    }
-    return null;
   }
 
   /* ── Gli aiutanti ── */
@@ -823,10 +679,7 @@ export class WorkBubbles {
 
   /** Si cambia conversazione: quel che era in corso qui era dell'altra. */
   clear() {
-    this._workFrames += 1;
     this._helperFrames += 1;
-    for (const entry of this.works.values()) if (!entry.settled) entry.node?.remove();
-    this.works.clear();
     this._helpersNode?.remove();
     this._helpersNode = null;
     this.helpers = [];
@@ -838,7 +691,6 @@ export class WorkBubbles {
   }
 
   applyTranslations() {
-    for (const entry of this.works.values()) this._paintWork(entry);
     if (this._helpersNode) this._paintHelpers();
     if (this._doneNode) this._paintDone();
   }
@@ -1012,15 +864,8 @@ export class WorkBubbles {
     this.live.insertBefore(node, typing);
   }
 
-  /* Il lavoro e' finito: la bolla scende nel filo, e da li' in poi e' un
-     messaggio come gli altri — quel che arriva dopo le va sotto. */
-  _settle(entry) {
-    entry.settled = true;
-    this.deps.chat.settle(entry.node);
-  }
-
   _changed() {
-    const running = [...this.works.values()].some((e) => !e.settled) || this.helpers.length > 0;
+    const running = this.helpers.length > 0;
     if (running && !this._tick) {
       this._tick = setInterval(() => this._onTick(), TICK_MS);
       /* Fuori dal browser (i banchi in node) il timer non deve tenere vivo il
@@ -1034,7 +879,6 @@ export class WorkBubbles {
   }
 
   _onTick() {
-    for (const entry of this.works.values()) if (!entry.settled) this._paintWork(entry);
     if (this._helpersNode) this._paintHelpers();
   }
 }

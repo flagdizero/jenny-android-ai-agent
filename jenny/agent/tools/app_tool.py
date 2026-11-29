@@ -845,11 +845,7 @@ class AppTool(Tool):
 
     async def _trash(self, workspace: Path, slug: str, session: str) -> str:
         from jenny.apps.trash import delete_app
-        from jenny.session.keys import is_project_session_key
 
-        if is_project_session_key(session):
-            return ("Not from a notebook: deleting an app is the user's call, from the App page "
-                    "or the personal chat. Nothing was deleted.")
         try:
             entry = await delete_app(workspace, slug)
         except (FileNotFoundError, ValueError) as exc:

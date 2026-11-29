@@ -1,10 +1,10 @@
 """Il cassetto di una scheda: come si compone, e quando è da riscrivere.
 
-Lo scrivono in due: il giardiniere, nella passata della bacheca, quando le
-pagine di una scheda cambiano (``board_write_summary``,
-``jenny/agent/board_tools.py``); e l'editore dei quaderni, subito, quando su
-richiesta dell'utente cambia le pagine di una scheda (il tool ``board``,
-``jenny/agent/tools/board.py``). Le regole sono le stesse e stanno qui una volta
+Lo scrive chi cambia le pagine di una scheda, con lo stesso strumento (``board
+action=write_drawer``, ``jenny/agent/tools/board.py``): Jenny o l'editore dei
+quaderni nel turno, e Dream alla chiusura della conversazione
+(``jenny/agent/dream.py``). Fino al 27/11/2026 lo scriveva anche la passata
+della bacheca del giardiniere. Le regole sono le stesse e stanno qui una volta
 sola: le sezioni sono quelle dello scheletro, citano solo pagine della scheda,
 stanno in due righe, e una sezione che non cambia testo tiene la sua data.
 

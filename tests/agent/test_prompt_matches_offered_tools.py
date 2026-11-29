@@ -167,19 +167,6 @@ async def test_the_invariant_holds_for_the_default_registry_too(workspace):
 # -- i casi reali, come documentazione dell'intento -------------------------
 
 
-async def test_a_dream_turn_is_described_as_dream(workspace):
-    """Il caso osservato sul telefono: Dream chiamo ``grep``, che non ha."""
-    from jenny.agent.memory import MemoryStore
-
-    loop, captured = _loop_with_capture(workspace)
-    dream_tools = MemoryStore(workspace).build_dream_tools()
-
-    await loop.process_direct("consolida", session_key="dream:test", tools=dream_tools)
-
-    listed = _inventory_names(_system_prompt(captured))
-    assert "apply_patch" in listed, "senza questo Dream non puo scrivere la memoria"
-    assert listed.isdisjoint({"spawn", "cron", "grep", "subagent_status"})
-
 
 # -- il gemello: la modalita, non solo l'elenco -----------------------------
 

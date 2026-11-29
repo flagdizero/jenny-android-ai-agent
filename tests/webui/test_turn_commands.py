@@ -41,15 +41,23 @@ async def world(tmp_path: Path):
     cron = CronService(root, on_job=lambda _: asyncio.sleep(0))
     cron._running = True
     notes: list[tuple[str, str]] = []
+    ledger: list[tuple[str, bool]] = []
     helpers = SimpleNamespace(busy=False)
+
+    def set_turn_notes(turn: str, *, retracted: bool) -> int:
+        ledger.append((turn, retracted))
+        return 2
+
     ctx = SimpleNamespace(
         get_workspace_root=lambda: root,
         get_cron_service=lambda: cron,
         get_subagent_manager=lambda: SimpleNamespace(working_for_turn=lambda t: helpers.busy),
         get_plan_driver=lambda: SimpleNamespace(
-            host=SimpleNamespace(append_note=lambda s, text: notes.append((s, text)))),
+            host=SimpleNamespace(append_note=lambda s, text: notes.append((s, text)),
+                                 set_turn_notes=set_turn_notes)),
     )
-    yield SimpleNamespace(root=root, cron=cron, ctx=ctx, notes=notes, helpers=helpers)
+    yield SimpleNamespace(root=root, cron=cron, ctx=ctx, notes=notes, helpers=helpers,
+                          ledger=ledger)
     cron.stop()
 
 
@@ -211,3 +219,15 @@ async def test_bad_ids_are_refused(world) -> None:
         await dispatch_command(world.ctx, "turn.summaries", {"turns": "x"})
     with pytest.raises(CommandError):
         await dispatch_command(world.ctx, "turn.redo", {"turn": TURN})
+
+
+async def test_going_back_retracts_the_turns_notes_and_undoing_it_puts_them_back(world) -> None:
+    """Una nota presa in un turno è un file e una riga del registro: i file li
+    rimette l'annulla, la riga va ritirata, o Dream la riscriverebbe sulle pagine."""
+    _do_a_turn(world, job=False, search=False)
+
+    back = await dispatch_command(world.ctx, "turn.undo", {"turn": TURN})
+    again = await dispatch_command(world.ctx, "turn.redo", {"turn": TURN})
+
+    assert world.ledger == [(TURN, True), (TURN, False)]
+    assert back["notes"] == 2 and again["notes"] == 2

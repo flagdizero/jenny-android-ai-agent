@@ -205,11 +205,82 @@ class _ConflictError(Exception):
     """Lo stesso pezzo cambiato dall'aiutante e, dopo, da qualcun altro."""
 
 
-def _mergeable(rel: str) -> bool:
-    """La bacheca di un quaderno: JSON che si annulla per pezzi."""
+_BOARD = "board"
+_LINES = "lines"
+
+
+def _merge_kind(rel: str) -> str | None:
+    """Come si annulla *rel* quando qualcun altro l'ha cambiato dopo, o ``None``.
+
+    ``board``: la bacheca di un quaderno, JSON che si annulla per pezzi.
+    ``lines``: un file di testo markdown, a cui si tolgono le **righe aggiunte**
+    (:func:`_revert_lines`). È il caso dei file su cui si scrive in coda da più
+    turni — ``USER.md``, il diario di un quaderno, le note in fondo a una
+    pagina, le regole di un ``AGENTS.md``: senza, una nota presa dopo rendeva
+    impossibile tornare a prima di quella presa prima.
+    """
     parts = rel.split("/")
-    return (len(parts) == 4 and parts[0] == DEFAULT_WIKIS_DIR and parts[2] == "board"
-            and parts[3] == "board.json")
+    if (len(parts) == 4 and parts[0] == DEFAULT_WIKIS_DIR and parts[2] == "board"
+            and parts[3] == "board.json"):
+        return _BOARD
+    return _LINES if rel.endswith(".md") else None
+
+
+def _mergeable(rel: str) -> bool:
+    """Un file che si annulla per pezzi (:func:`_merge_kind`)."""
+    return _merge_kind(rel) is not None
+
+
+# I segni che aprono un blocco scritto dal codice (``utils/page_notes.py``,
+# ``tools/note.py``): si tolgono solo quando il blocco resta vuoto.
+_BLOCK_MARKERS = ("<!-- jenny:notes -->", "<!-- jenny:rules -->")
+
+
+def _revert_lines(before: str, after: str, now: str) -> str:
+    """*now* senza le righe che *before* → *after* aveva aggiunto, o :class:`_ConflictError`.
+
+    Solo per un cambiamento che **aggiunge righe** e non ne tocca altre: è ciò
+    che fa chi scrive in coda. Ogni riga aggiunta esce una volta da *now* (dal
+    fondo: è l'occorrenza più recente); una che non c'è più è già stata tolta o
+    integrata da altri, e non è un conflitto. Un cambiamento che riscrive o
+    toglie righe non si disfa per pezzi: conflitto, e il file resta com'è.
+
+    Le righe vuote aggiunte non si cercano una per una (toglierebbero vuoti
+    altrui): si rimettono a posto alla fine. Il segno di un blocco esce solo se
+    dopo non resta niente.
+    """
+    import difflib
+
+    if after == before:
+        return now
+    if now == after:
+        return before
+    old, new = before.split("\n"), after.split("\n")
+    added: list[str] = []
+    for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag == "insert":
+            added.extend(new[j1:j2])
+        elif tag != "equal":
+            raise _ConflictError
+    rows = now.split("\n")
+    for line in reversed(added):
+        if not line.strip() or line.strip() in _BLOCK_MARKERS:
+            continue
+        for i in range(len(rows) - 1, -1, -1):
+            if rows[i] == line:
+                del rows[i]
+                break
+    # Un segno rimasto senza righe sotto: il blocco è vuoto, e se ne va con lui.
+    while True:
+        tail = [i for i, row in enumerate(rows) if row.strip()]
+        if tail and rows[tail[-1]].strip() in _BLOCK_MARKERS:
+            del rows[tail[-1]:]
+            continue
+        break
+    text = "\n".join(rows).rstrip("\n")
+    if not text.strip():
+        return "" if not before.strip() else before
+    return text + ("\n" if now.endswith("\n") or before.endswith("\n") else "")
 
 
 def _id_list(value: Any) -> bool:
@@ -1164,14 +1235,38 @@ class _UndoRun:
             into._note_path(key)
 
     def _merged_board(self, key: str, chain: list[dict[str, Any]]) -> Any:
-        """La bacheca di adesso senza i cambiamenti dei registri, o ``None``."""
+        """Il file di adesso senza i cambiamenti dei registri, o ``None``.
+
+        Per la bacheca è il JSON, per un file di testo (:func:`_merge_kind`) il
+        testo: il nome è rimasto quello di quando c'era solo la bacheca.
+        """
         if any(e.get("shared") for e in chain):
             return None
         try:
-            current = json.loads((self.root / key).read_text(encoding="utf-8"))
-            return self._reverted(chain)(current)
+            raw = (self.root / key).read_text(encoding="utf-8")
+            if _merge_kind(key) == _LINES:
+                return self._reverted_lines(chain)(raw)
+            return self._reverted(chain)(json.loads(raw))
         except (_ConflictError, OSError, ValueError, zlib.error):
             return None
+
+    def _reverted_lines(self, chain: list[dict[str, Any]]):
+        pairs = [(self._blob_text(e.get("before")), self._blob_text(e.get("after")))
+                 for e in chain]
+
+        def change(current: str | None) -> str:
+            if current is None:
+                raise _ConflictError
+            for before, after in reversed(pairs):
+                current = _revert_lines(before, after, current)
+            return current
+
+        return change
+
+    def _blob_text(self, sig: Any) -> str:
+        if not _is_sha(sig):
+            raise ValueError("no content for this version")
+        return _read_object(self.objects, str(sig)).decode("utf-8")
 
     def _reverted(self, chain: list[dict[str, Any]]):
         pairs = [(self._blob_json(e.get("before")), self._blob_json(e.get("after")))
@@ -1196,6 +1291,15 @@ class _UndoRun:
         """
         if any(e.get("shared") for e in chain):
             return False
+        if _merge_kind(key) == _LINES:
+            # Un file di testo: via le righe aggiunte, e si scrive il resto.
+            target = self.root / key
+            try:
+                merged = self._reverted_lines(chain)(target.read_text(encoding="utf-8"))
+                atomic_write(target, merged)
+            except (_ConflictError, OSError, ValueError, zlib.error):
+                return False
+            return True
         try:
             change = self._reverted(chain)
         except (OSError, ValueError, zlib.error):

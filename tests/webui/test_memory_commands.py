@@ -128,3 +128,30 @@ async def test_a_conflicting_editor_save_archives_nothing(ctx) -> None:
                                {"path": "USER.md", "content": "", "base": "something else"})
     assert err.value.code == "conflict"
     assert list_archived(root / "memory") == []
+
+
+async def test_pinning_keeps_a_sentence_in_hand_and_shows_what_left(ctx) -> None:
+    """``memory.pin`` mette e toglie il segno; quel che esce dalla mano alla
+    chiusura (``shelve_over_budget``) la stanza lo elenca, e ``memory.restore``
+    lo rimette."""
+    from jenny.agent.memory_service import shelve_over_budget
+
+    root = ctx.get_workspace_root()
+    out = await dispatch_command(ctx, "memory.pin", {"file": "user", "id": CREMONA})
+    assert out == {"ok": True, "id": CREMONA, "pinned": True}
+    assert shelve_over_budget(root, 1) == []
+
+    await dispatch_command(ctx, "memory.pin", {"file": "user", "id": CREMONA, "pinned": False})
+    [moved] = shelve_over_budget(root, 1)
+    listed = await dispatch_command(ctx, "memory.list", {})
+    assert [row["id"] for row in listed["shelved"]] == [moved["id"]]
+
+    await dispatch_command(ctx, "memory.restore", {"id": moved["id"]})
+    assert (await dispatch_command(ctx, "memory.list", {}))["shelved"] == []
+
+
+async def test_pin_refuses_bad_params(ctx) -> None:
+    for params in ({"id": CREMONA}, {"file": "user", "id": CREMONA, "pinned": "yes"},
+                   {"file": "user"}):
+        with pytest.raises(CommandError):
+            await dispatch_command(ctx, "memory.pin", params)

@@ -58,16 +58,43 @@ def _live(ws: Path) -> dict[str, str]:
     return {e.id: e.text for e in parse_entries(_user(ws))}
 
 
-def test_the_list_has_both_files_as_sentences(ws) -> None:
+def test_the_list_has_what_she_knows_of_you_as_sentences(ws) -> None:
     out = svc.list_memory(ws)
-    assert out["ok"] is True and out["dreaming"] is False
+    assert out["ok"] is True
     files = {f["file"]: f["entries"] for f in out["files"]}
     assert [e["text"] for e in files["user"]] == [
         "Name: Alex Doe", "Lives in Cremona with Oreste", "Short answers",
     ]
     assert files["user"][1]["heading"] == "Basics"
-    assert [e["text"] for e in files["memory"]] == ["The garden project uses the Tuesday market list"]
-    assert out["recent"] == []
+    # ``memory/MEMORY.md`` non è più una lista di frasi della stanza: i suoi
+    # appunti sono pagine (``pages``), e qui non ce n'è ancora nessuna.
+    assert "memory" not in files
+    assert out["pages"] == [] and out["recent"] == []
+
+
+def test_her_notes_are_the_pages_of_the_main_chat_newest_first(ws) -> None:
+    import os
+
+    pages = ws / "memory" / "wiki"
+    pages.mkdir()
+    (pages / "casa.md").write_text("# Casa\n\nThe boiler is a Calidus K24.\n", encoding="utf-8")
+    (pages / "orto.md").write_text("---\ntitle: L'orto\n---\n\nTomatoes in May.\n",
+                                   encoding="utf-8")
+    os.utime(pages / "casa.md", (1_000, 1_000))
+    os.utime(pages / "orto.md", (2_000, 2_000))
+
+    assert svc.list_memory(ws)["pages"] == [
+        {"path": "orto.md", "title": "L'orto"}, {"path": "casa.md", "title": "Casa"}]
+    page = svc.read_own_page(ws, "casa.md")
+    assert page["title"] == "Casa" and "Calidus K24" in page["text"] and not page["clipped"]
+
+
+def test_only_a_page_of_the_main_chat_can_be_read_from_the_room(ws) -> None:
+    (ws / "memory" / "wiki").mkdir()
+    for path in ("../MEMORY.md", "../../USER.md", "missing.md", "/etc/hosts"):
+        with pytest.raises(svc.MemoryEditError) as err:
+            svc.read_own_page(ws, path)
+        assert err.value.code == "not_found"
 
 
 def test_it_changed_archives_the_old_wording_linked_and_locks_the_new(ws) -> None:
@@ -227,8 +254,6 @@ def test_the_list_carries_each_sentence_theme_and_counts_the_unsorted(ws) -> Non
     mine = {e["id"]: e for e in out["files"][0]["entries"]}
     assert mine[CREMONA]["theme"] == "identity"
     assert out["unsorted"] == 2
-    # Gli appunti non hanno temi: non contano fra quelli da ordinare.
-    assert "theme" not in out["files"][1]["entries"][0]
 
 
 def test_a_corrected_sentence_stays_in_its_theme(ws) -> None:
@@ -237,3 +262,95 @@ def test_a_corrected_sentence_stays_in_its_theme(ws) -> None:
     MemoryThemes(ws).set_many({CREMONA: "identity"})
     new_id = svc.correct(ws, "user", CREMONA, "Lives in Lodi with Oreste", "wrong")["id"]
     assert MemoryThemes(ws).all()[new_id] == "identity"
+
+
+# ── In mano, e solo nel registro ──────────────────────────────────────────
+
+
+def _crowded(ws: Path) -> None:
+    """Un ``USER.md`` con più frasi di quante il tetto della prova ne tenga."""
+    (ws / "USER.md").write_text(
+        "# User\n\n## Basics\n\n"
+        "- Name: Alex Doe\n"
+        "- Lives in Cremona with Oreste\n"
+        "- The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025\n"
+        "- Does not eat mushrooms\n"
+        "- Prefers short answers in the morning\n",
+        encoding="utf-8",
+    )
+
+
+def test_over_the_budget_the_most_recallable_sentences_leave_the_hand(ws) -> None:
+    """Escono prima le frasi con più nomi e numeri: sono i dettagli, e sono le
+    più facili da richiamare per nome. E non si è perso niente: sono in archivio
+    col segno, e tornano quando l'utente le nomina."""
+    _crowded(ws)
+    budget = svc.in_hand_chars(_user(ws)) - 10
+
+    moved = svc.shelve_over_budget(ws, budget)
+
+    assert [row["text"] for row in moved] == [
+        "The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025"]
+    assert "Calidus" not in _user(ws) and "Cremona" in _user(ws)
+    shelved = read_archived(find_archived(ws / "memory", moved[0]["id"]))
+    assert shelved.shelved is True and shelved.forgotten is False
+    catalogue = FactCatalogue(ws)
+    catalogue.refresh()
+    lines = catalogue.recall_lines(
+        "Who services the Calidus boiler?", known=_user(ws), sources={"USER.md"})
+    assert any("Brambilla" in line for line in lines), lines
+
+
+def test_a_sentence_nothing_could_call_back_never_leaves(ws) -> None:
+    """«Non mangia funghi» non ha un nome né un numero: fuori dalla mano
+    nessuna domanda la riporterebbe, quindi resta — anche se il file resta
+    sopra il tetto."""
+    _crowded(ws)
+
+    moved = svc.shelve_over_budget(ws, 10)
+
+    left = _user(ws)
+    assert "Does not eat mushrooms" in left and "Prefers short answers" in left
+    assert all("mushrooms" not in row["text"] for row in moved)
+
+
+def test_a_pinned_sentence_never_leaves_and_can_be_let_go(ws) -> None:
+    _crowded(ws)
+    boiler = entry_id("- The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025")
+    budget = svc.in_hand_chars(_user(ws)) - 10
+
+    assert svc.pin(ws, "user", boiler) == {"ok": True, "id": boiler, "pinned": True}
+    moved = svc.shelve_over_budget(ws, budget)
+
+    assert "Calidus" in _user(ws)
+    assert [row["text"] for row in moved] == ["Lives in Cremona with Oreste"]
+    row = next(e for e in svc.list_memory(ws)["files"][0]["entries"] if e["id"] == boiler)
+    assert row["locked"] is True
+
+    svc.pin(ws, "user", boiler, pinned=False)
+    assert MemoryLocks(ws).locked_ids("USER.md") == frozenset()
+
+
+def test_under_the_budget_nothing_moves(ws) -> None:
+    before = _user(ws)
+
+    assert svc.shelve_over_budget(ws, 4000) == []
+    assert svc.shelve_over_budget(ws, 0) == []
+    assert _user(ws) == before
+
+
+def test_the_room_lists_what_is_only_in_the_register_and_puts_it_back(ws) -> None:
+    _crowded(ws)
+    [moved] = svc.shelve_over_budget(ws, svc.in_hand_chars(_user(ws)) - 10)
+
+    rows = svc.list_memory(ws)["shelved"]
+    assert [(r["kind"], r["text"], r["file"]) for r in rows] == [
+        ("shelved", "The boiler is a Calidus K24, serviced by Ditta Brambilla in 2025", "user")]
+    assert svc.list_memory(ws)["recent"] == []
+
+    svc.restore(ws, moved["id"])
+
+    assert "Calidus" in _user(ws)
+    assert svc.list_memory(ws)["shelved"] == []
+    # Rimessa a mano: la scegli tu, e alla prossima chiusura non esce di nuovo.
+    assert moved["id"] in MemoryLocks(ws).locked_ids("USER.md")

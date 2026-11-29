@@ -21,7 +21,6 @@ from jenny.config.tool_schemas import (
     SshConfig,
 )
 from jenny.config_base import Base
-from jenny.cron.types import CronSchedule
 from jenny.pydantic_compat import (
     AliasChoices,
     BaseSettings,
@@ -33,283 +32,35 @@ from jenny.snapshot.engine import DEFAULT_EXCLUDE_GLOBS
 
 
 class DreamConfig(Base):
-    """Dream memory consolidation configuration.
+    """Dream: il passaggio che mette in ordine un posto quando la conversazione tace.
 
-    Qui vivono anche i budget dei file di memoria lunga, perché Dream è l'unico
-    processo che li scrive: ``memory/MEMORY.md``, ``USER.md`` e ``SOUL.md``.
-    Nessuno, oggi, chiede mai a quei file se sono diventati troppo grandi, ed è
-    per questo che le regole di pruning già scritte nel prompt non scattano mai.
+    Fino al 27/11/2026 qui stavano l'intervallo del job a orario, i tetti dei
+    file di memoria e la cadenza della revisione: quelle chiavi, se un
+    ``config.json`` le ha ancora, si leggono e si ignorano.
     """
-
-    _HOUR_MS = 3_600_000
-
-    enabled: bool = True  # Register the periodic Dream consolidation job on startup
-    interval_h: int = Field(default=2, ge=1)  # Every 2 hours by default
-
-    # I due budget qui sotto valgono 3.000 caratteri, ed è un numero misurato,
-    # non stimato — ma la misura giusta non è quella con cui erano nati. La prima
-    # stesura li metteva a 2.000 leggendo il device *dopo due passaggi di review*
-    # (``memory/MEMORY.md`` 3.019 caratteri, ``USER.md`` 1.626): un tetto tarato
-    # sul pavimento post-compressione, non sulla dimensione a cui il file lavora.
-    # Senza review gli stessi due file misurano 3.943 e 3.524 (Titan 2,
-    # 2026-08-16, le stesse misure citate sotto per ``SOUL.md``), e un tetto sotto
-    # quella soglia non è un soffitto contro la ricrescita: è uno stato di
-    # saturazione permanente. Il 2026-08-18 ``USER.md`` sul device stava a
-    # 1.999/2.000 — 99%, un carattere — e in quel giro Dream ha letto tutti e tre
-    # i file e non ha scritto niente: la conversazione da consolidare è passata
-    # per un file che non aveva più spazio.
-    #
-    # Da lì il criterio dei 3.000: il massimo delle due dimensioni non potate
-    # (3.943 e 3.524) non ci sta comunque, e non deve — il tetto serve a mordere.
-    # Ma deve mordere lasciando margine di manovra a chi pota, non chiudere la
-    # porta a chi aggiunge: 3.000 tiene ``USER.md`` sotto soglia con ~500
-    # caratteri di respiro sopra il suo stato attuale, e resta vincolante su
-    # entrambi i file quando ricrescono. Per riferimento, Hermes tiene gli
-    # equivalenti a 2.200 e 1.375.
-    #
-    # Un'installazione nuova nasce ben sotto: i template di ``MEMORY.md`` e
-    # ``USER.md`` sono vuoti, il tetto non morde finché non c'è dentro qualcosa
-    # da potare.
-    #
-    # Sono rimasti a 0 — "misurato ma non applicato" — per tutto il tempo in cui
-    # servivano le misure, e soprattutto finché un rifiuto di budget poteva far
-    # avanzare comunque il cursore di Dream: il fatto rifiutato non era su disco
-    # e non sarebbe tornato in nessun batch. Ora ``internal_run_should_commit``
-    # (``agent/memory.py``) non registra il progresso di un run che si è visto
-    # rifiutare una scrittura, quindi l'input torna al run seguente. È quella la
-    # precondizione che questi due numeri aspettavano.
-    #
-    # **Cambiare questo default non raggiunge un'installazione esistente.**
-    # ``config/loader.py`` serializza con ``by_alias=True`` e senza
-    # ``exclude_defaults``, quindi ogni ``config.json`` già scritto porta dentro
-    # lo zero di prima e continua a vincere su questa riga. Là il tetto si alza
-    # con ``/dream budget memory 3000``, che è esattamente il motivo per cui quel
-    # comando esiste.
-    #
-    # Lo 0 resta legale, e da lì il vincolo ``ge=0`` e non ``gt=0``. La
-    # distinzione è la stessa di ``_positive_float_env`` in
-    # ``config/runtime_env.py``, ma con il segno opposto: lì zero non
-    # disabilitava niente (un ``wait_for(0)`` fa fallire ogni send) e quindi il
-    # valore andava rifiutato; qui zero disabilita davvero l'enforcement, ed è
-    # sia il default di SOUL.md sia la via d'uscita se un tetto si rivela
-    # sbagliato. Non "correggerlo" in ``gt=0``.
-    memory_budget_chars: int = Field(
-        default=3000,
-        ge=0,
-        validation_alias=AliasChoices("memoryBudgetChars", "memory_budget_chars"),
-        serialization_alias="memoryBudgetChars",
-    )
-    # ``USER.md`` sta a **4.000 dal 08/09/2026**, e i 1.000 in piu' rispetto a
-    # ``MEMORY.md`` hanno una causa sola: la corsia di diario dei progetti.
-    # Misurato sul Titan 2 quel giorno, i
-    # fatti personali detti dentro i progetti e mai arrivati qui valgono **1.749
-    # caratteri** su un file che ne occupava 2.466 su 3.000 — cioe' il 140% del
-    # tetto di allora, 1.215 di sforamento la prima notte. Un tetto che morde
-    # *mentre* si apre la sorgente non pota la ricrescita: consegna venti fatti
-    # nuovi al review pass, che si sa gia' potare male alla seconda passata di
-    # fila. 4.000 e' 2.466 + 1.749 arrotondato in giu': tiene il file sopra la
-    # somma osservata senza smettere di mordere, e resta un numero misurato.
-    #
-    # Si paga in **ogni** prompt di **ogni** sessione, non solo dove la corsia
-    # serve: ~250 token per turno. E' il prezzo dichiarato dei fatti che prima
-    # non c'erano, non un effetto collaterale.
-    user_budget_chars: int = Field(
-        default=4000,
-        ge=0,
-        validation_alias=AliasChoices("userBudgetChars", "user_budget_chars"),
-        serialization_alias="userBudgetChars",
-    )
-    # ``SOUL.md`` resta a 0 anche dopo la taratura degli altri due, ed è una
-    # decisione, non una dimenticanza — ma non per la ragione che stava scritta
-    # qui. La prima stesura diceva "è sano, 45 righe": misurato sul device il
-    # 2026-08-16 è 6.342 caratteri su 55 righe, cioè **il più grande dei tre**
-    # (MEMORY.md 3.943, USER.md 3.524). La roadmap lo dava per sano e nessuno
-    # aveva più guardato.
-    #
-    # La decisione regge lo stesso, con l'argomento vero: il file mescola due
-    # popolazioni che un tetto di dimensione non sa distinguere. C'è l'identità
-    # dell'agente, che il system prompt non riscrive da nessun'altra parte e che
-    # non va potata mai; e c'è un blocco ``## Execution Rules`` di vincoli di
-    # piattaforma che è esattamente la stessa deriva per cui questo budget
-    # esiste. Un rifiuto di scrittura non sa su quale delle due sta premendo, e
-    # premerebbe su entrambe. Lo strumento giusto lì è il review pass, che legge
-    # e sceglie; il guard no. Gauge sì, rifiuto no.
-    soul_budget_chars: int = Field(
-        default=0,
-        ge=0,
-        validation_alias=AliasChoices("soulBudgetChars", "soul_budget_chars"),
-        serialization_alias="soulBudgetChars",
-    )
-    # Ogni quanti run di Dream gira il review pass, quello il cui unico compito è
-    # rimpicciolire il file invece di aggiungerci roba. Con ``interval_h`` al
-    # default (2) dodici run vogliono dire al massimo un review pass al giorno.
-    # ``ge=1`` e non ``ge=0``: un review pass ogni zero run non è una
-    # configurazione, è una divisione per zero scritta a parole.
-    #
-    # E resta ``ge=1``, non ``ge=12``, pur essendo dodici il pavimento operativo
-    # (v. ``webui/worker_settings.py::REVIEW_CADENCE_FLOOR``). Due ragioni. Un restore
-    # deve poter riscrivere qualunque valore storico, e un ``le=``/``ge=`` nuovo su
-    # un campo già spedito non è una restrizione innocua: un `config.json` con un
-    # valore fuori range diventa illeggibile, ``loader._load_with_recovery`` prova
-    # il `.bak` — stesso valore — e poi mette in quarantena il file ripartendo dai
-    # default, provider e chiave API inclusi (v. ``GardenerConfig.clamp_raw``).
-    # Alzare qui il minimo costerebbe la config di chi ha già `reviewEveryRuns: 1`
-    # sul telefono, per una cadenza che al massimo spende token. Il pavimento vive
-    # nelle impostazioni, dove c'è una persona a cui spiegarlo e un dialogo con cui
-    # scavalcarlo (``confirm_back_to_back``).
-    review_every_runs: int = Field(
-        default=12,
-        ge=1,
-        validation_alias=AliasChoices("reviewEveryRuns", "review_every_runs"),
-        serialization_alias="reviewEveryRuns",
-    )
-
-    def build_schedule(self) -> CronSchedule:
-        """Build the runtime schedule from the configured interval."""
-        return CronSchedule(kind="every", every_ms=self.interval_h * self._HOUR_MS)
-
-    def describe_schedule(self) -> str:
-        """Return a human-readable summary for logs and startup output."""
-        hours = self.interval_h
-        return f"every {hours}h"
-
-
-# Tetti dei tre numeri del giardiniere. Stanno in costanti, e non solo nel ``le=``
-# dei campi, perché il comando ``/gardener`` li nomina nei suoi rifiuti: un range
-# scritto due volte diventa due range appena uno dei due cambia.
-#
-# Un giorno per i due in minuti. Il tetto non serve a proteggere da un numero
-# "grande" ma da un numero *senza significato*: ``interval_min`` diventa un
-# ``every_ms`` che arma una sveglia RTC, quindi 10**9 pianifica diciannove secoli
-# in avanti — un job che non scatterà mai, e nessun errore da nessuna parte. Oltre
-# le 24 ore la battuta non è più periodica, e "non guardare più" ha già il suo
-# interruttore (``enabled``), che è anche l'unica forma reversibile di dirlo.
-GARDENER_INTERVAL_MIN_MAX = 1440
-# Stesso tetto e ragione diversa: ``idle_min`` è il silenzio richiesto *prima* di
-# entrare. Oltre un giorno nessun progetto vivo lo raggiunge mai, quindi il valore
-# non è una cadenza lenta — è uno spegnimento travestito, di quelli che si
-# diagnosticano leggendo il codice.
-GARDENER_IDLE_MIN_MAX = 1440
-# Un anno per la distanza fra due passate sulla stessa materia. Più larga delle
-# altre due perché qui un valore grande è una scelta legittima (un progetto lo si
-# vuole rivedere a stagioni, non a ore); oltre l'anno però "distanza" ha smesso di
-# voler dire distanza e vuol dire "mai", che di nuovo è ``enabled=False``.
-GARDENER_DISTANCE_HOURS_MAX = 8760
-
-
-class GardenerConfig(Base):
-    """Il giardiniere: promuove il diario dei progetti in pagine, a mente fredda.
-
-    Secondo lavoro periodico interno dopo Dream, e come lui **acceso di
-    default**. La ragione è la stessa di Dream, e vale la pena scriverla
-    perché questo è il primo che scrive dentro le cartelle *dell'utente* e non in
-    un file derivato: senza righe di diario nuove il tick esce prima di qualunque
-    chiamata al provider, quindi su un'installazione che non usa i progetti costa
-    zero. E se si spegne, ``/gardener`` resta la strada a mano.
-    """
-
-    _MINUTE_MS = 60_000
 
     enabled: bool = True
-
-    # Ogni quanto si *guarda*, non ogni quanto si lavora: un tick che non trova
-    # nulla non spende niente. Mezz'ora è la scala dei tre orologi qui sotto —
-    # guardare più spesso non anticipa niente, perché a decidere è il fermo.
-    interval_min: int = Field(
-        default=30,
+    # Quanti passaggi al giorno per posto. Non è una cadenza: una chiusura è un
+    # quarto d'ora di silenzio. Ferma un difetto che ripartisse a ogni giro.
+    max_passes_per_day: int = Field(
+        default=12,
         ge=1,
-        le=GARDENER_INTERVAL_MIN_MAX,
-        validation_alias=AliasChoices("intervalMin", "interval_min"),
-        serialization_alias="intervalMin",
+        validation_alias=AliasChoices("maxPassesPerDay", "max_passes_per_day"),
+        serialization_alias="maxPassesPerDay",
     )
-
-    # Da quanto la conversazione di quel progetto deve essere zitta. Il
-    # giardiniere lavora **a mente fredda**: entrare mentre si sta parlando
-    # significa promuovere metà di un discorso, e riscrivere la mappa sotto le
-    # mani di chi la sta leggendo.
-    idle_min: int = Field(
-        default=30,
+    # Quanto di quel che Jenny sa di te sta in mano a ogni turno, in caratteri
+    # di frasi. Sopra, una nota riesce lo stesso; alla chiusura di una
+    # conversazione le frasi in più diventano «solo nel registro»
+    # (``memory_service.shelve_over_budget``). Zero spegne il tetto. Un nome
+    # nuovo, e non ``userBudgetChars`` di prima: quello era il tetto oltre cui
+    # una scrittura veniva rifiutata, e un telefono che l'aveva stretto non
+    # deve ritrovarsi le frasi spostate per un numero scelto per altro.
+    user_in_hand_chars: int = Field(
+        default=4000,
         ge=0,
-        le=GARDENER_IDLE_MIN_MAX,
-        validation_alias=AliasChoices("idleMin", "idle_min"),
-        serialization_alias="idleMin",
+        validation_alias=AliasChoices("userInHandChars", "user_in_hand_chars"),
+        serialization_alias="userInHandChars",
     )
-
-    # Distanza minima fra due passate **sulla stessa materia**. È la lezione del
-    # degrado del Dream scritta come numero: un secondo giro ravvicinato sullo
-    # stesso argomento è quello che rimpasta invece di aggiungere. Per wiki e non
-    # globale, perché il degrado è per materia.
-    min_hours_between_passes: int = Field(
-        default=6,
-        ge=0,
-        le=GARDENER_DISTANCE_HOURS_MAX,
-        validation_alias=AliasChoices("minHoursBetweenPasses", "min_hours_between_passes"),
-        serialization_alias="minHoursBetweenPasses",
-    )
-
-    # I tre campi che ``clamp_raw`` riporta dentro i tetti. Elencati per nome e non
-    # dedotti da ``model_fields``: ``enabled`` non è un numero, e un domani un
-    # quarto campo numerico potrebbe volere il rifiuto e non la clemenza.
-    _CLAMPED_FIELDS = ("interval_min", "idle_min", "min_hours_between_passes")
-
-    @classmethod
-    def clamp_raw(cls, data: Any) -> Any:
-        """Riporta dentro i tetti i numeri di un ``config.json`` scritto prima di loro.
-
-        Serve perché aggiungere un ``le=`` a un campo già spedito non è una
-        restrizione innocua: ``loader._load_with_recovery`` reagisce a un
-        ``ValidationError`` provando il ``.bak`` — che ha lo stesso valore fuori
-        range — e poi **mettendo in quarantena il file e ripartendo dai default**.
-        Un tetto nuovo su ``intervalMin`` diventerebbe così la cancellazione del
-        provider e della sua chiave, per un numero che al massimo pianificava una
-        sveglia troppo in là. E soprattutto renderebbe irraggiungibile la via
-        d'uscita: ``/gardener off`` passa da ``store.mutate``, che rilegge il file
-        — quindi scriverebbe *sopra* una config appena azzerata.
-
-        Si limita, non si ripiega sul default: il valore fuori range dice in che
-        *direzione* andava la scelta di chi l'ha scritto (o l'accidente che l'ha
-        prodotto), e riportarlo a 30 minuti farebbe lavorare il giardiniere più di
-        quanto chiunque avesse chiesto. Il tetto è il minimo cambiamento che rende
-        il file valido, e il log dice entrambi i numeri.
-
-        Chiamata da ``AgentDefaults._clamp_gardener_clocks``, cioè **solo** sul
-        dizionario grezzo che arriva dal file. Costruire ``GardenerConfig`` in
-        codice con un valore fuori range resta un errore e alza: se la clemenza
-        stesse su questa classe, il ``le=`` non potrebbe più rifiutare niente.
-        """
-        if not isinstance(data, dict):
-            return data
-        out = data
-        for name in cls._CLAMPED_FIELDS:
-            finfo = cls.model_fields[name]
-            low, high = int(finfo.ge or 0), int(finfo.le or 0)
-            aliases = getattr(finfo.validation_alias, "aliases", ())
-            for key in (*aliases, name):
-                if key not in out:
-                    continue
-                raw = out[key]
-                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-                    # Non un numero: lo boccia la validazione del campo, e non è
-                    # questo il posto dove indovinare cosa volesse dire.
-                    break
-                clamped = min(max(raw, low), high)
-                if clamped != raw:
-                    logger.warning(
-                        "Config: gardener.{} was {}, outside {}..{}; clamped to {}",
-                        key, raw, low, high, clamped,
-                    )
-                    out = {**out, key: clamped}
-                break
-        return out
-
-    def build_schedule(self) -> CronSchedule:
-        return CronSchedule(kind="every", every_ms=self.interval_min * self._MINUTE_MS)
-
-    def describe_schedule(self) -> str:
-        return (
-            f"every {self.interval_min}min, on projects idle {self.idle_min}min "
-            f"and not gardened for {self.min_hours_between_passes}h"
-        )
 
 
 class AgentDefaults(Base):
@@ -408,28 +159,6 @@ class AgentDefaults(Base):
         validation_alias=AliasChoices("idleCompactAfterMinutes"),
         serialization_alias="idleCompactAfterMinutes",
     )
-    # **L'interruttore di P4.** Con ``False`` (il default) la cronologia di un
-    # progetto non viene mai archiviata per inattività: un progetto può stare
-    # fermo tre settimane e riprendere dove era, ed è il suo mestiere. Con
-    # ``True`` la conversazione di un progetto si compatta come quella personale,
-    # perché la verità non sta più lì — sta nelle pagine.
-    #
-    # È una **manopola e non una rimozione del recinto**, e la differenza è
-    # tutta nella prova: accendere P4 diventa reversibile con un'impostazione, e
-    # la suite che pinna il recinto resta verde cambiando significato — da muro a
-    # descrizione della manopola spenta.
-    #
-    # Cosa si perde accendendolo: l'agente non ha più in contesto quel che è
-    # stato *detto*, solo quel che è stato *scritto*. Il transcript visibile
-    # (``.jenny/webui/``) non viene toccato, quindi una persona può ancora
-    # rileggere — l'amnesia è dell'agente, non del registro.
-    compact_projects_when_idle: bool = Field(
-        default=False,
-        validation_alias=AliasChoices(
-            "compactProjectsWhenIdle", "compact_projects_when_idle"
-        ),
-        serialization_alias="compactProjectsWhenIdle",
-    )
     max_messages: int = Field(default=120, ge=0)
     consolidation_ratio: float = Field(default=0.5, ge=0.1, le=0.95)
     # La stima dei token che conta ogni campo dei messaggi (ragionamenti,
@@ -442,7 +171,6 @@ class AgentDefaults(Base):
         serialization_alias="honestContextEstimate",
     )
     dream: DreamConfig = Field(default_factory=DreamConfig)
-    gardener: GardenerConfig = Field(default_factory=GardenerConfig)
     model_preset: str | None = Field(
         default=None,
         validation_alias=AliasChoices("modelPreset", "model_preset"),
@@ -460,27 +188,6 @@ class AgentDefaults(Base):
         validation_alias=AliasChoices("mascotMood", "mascot_mood"),
         serialization_alias="mascotMood",
     )
-
-    @model_validator(mode="before")
-    @classmethod
-    def _clamp_gardener_clocks(cls, data: Any) -> Any:
-        """Fa entrare i tre numeri del giardiniere nei tetti aggiunti dopo di loro.
-
-        Il punto di chiamata è qui e non su ``GardenerConfig`` di proposito: qui il
-        valore è ancora il dizionario grezzo del file, mentre una clemenza montata
-        sulla classe si applicherebbe anche a ``GardenerConfig(interval_min=10**9)``
-        e il ``le=`` non potrebbe più rifiutare nulla. Il perché il file vada
-        salvato invece che bocciato sta in :meth:`GardenerConfig.clamp_raw`.
-        """
-        if not isinstance(data, dict):
-            return data
-        raw = data.get("gardener")
-        if not isinstance(raw, dict):
-            return data
-        clamped = GardenerConfig.clamp_raw(raw)
-        if clamped is not raw:
-            data = {**data, "gardener": clamped}
-        return data
 
 
 class AgentsConfig(Base):
