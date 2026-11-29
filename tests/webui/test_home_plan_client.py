@@ -1039,10 +1039,13 @@ open = [];
 let fails = 2;
 rpcAnswers['plan.list'] = () => (fails-- > 0 ? rpcFailed('unavailable', 'x') : { ok: true, plans: open });
 frame({ event: 'plan_changed', notebook: 'orto', plan_id: 'p1' });
-await tick(10);
+// Si aspettano i due rifiuti, non 10 ms: il giro dopo parte 20 ms piu' tardi, e
+// su un runner fermo piu' di cosi' la prova guardava il lucchetto gia' riaperto
+// (rosso sulla CI il 29/11/2026). Il rifiuto si conta quando la domanda parte,
+// quindi qui il nuovo giro non puo' essere ancora cominciato.
+await until(() => fails <= 0, { msg: 'le due letture non sono partite' });
 assert.equal($('home-board-lock').hidden, false, 'le letture sono fallite');
-await tick(80);
-assert.equal($('home-board-lock').hidden, true, 'il secondo giro riapre il quaderno');
+await until(() => $('home-board-lock').hidden, { msg: 'il secondo giro riapre il quaderno' });
 """)
 
 

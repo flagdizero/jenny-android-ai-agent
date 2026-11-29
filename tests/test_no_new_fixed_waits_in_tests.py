@@ -48,7 +48,6 @@ _BUDGET = {
     "providers/test_read_timeout_covers_first_output.py": 1,
     "snapshot/test_snapshot_cancelled_mid_scan.py": 1,
     "snapshot/test_snapshot_service.py": 3,
-    "webui/test_phone_only_remote.py": 1,
     "webui/test_project_greet.py": 1,
 }
 
