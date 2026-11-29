@@ -42,3 +42,6 @@ Never delete or shorten anything to tidy it: the only changes are the ones a not
 End with one line. `DONE` when there is nothing to tell. `TELL: <one sentence for the user>`
 when something needs them: several notes about a subject that has no page, a habit of theirs
 worth turning into a skill, a note that contradicts a page and you could not tell which is right.
+{% if said %}Not when Jenny already asked them about it in what was said above: that question is
+waiting for their answer there, and a second one says the same thing twice.
+{% endif %}

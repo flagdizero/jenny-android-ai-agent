@@ -486,6 +486,32 @@ def test_an_empty_section_leaves_no_dangling_heading(rendered_from) -> None:
     assert "1. **Write the waiting notes into their pages.**" in text
 
 
+def test_a_question_jenny_already_asked_is_not_told_again(rendered_from) -> None:
+    """Visto dal vivo il 29/11/2026: Jenny aveva chiesto all'utente quale pianta
+    fosse quella di un fatto in contrasto con la pagina, e la chiusura di pochi
+    minuti dopo ha scritto in chat la stessa domanda con un ``TELL``. Dream aveva
+    la domanda davanti, nel blocco di quel che è stato detto: il prompt gli diceva
+    quando parlare, non di tacere su una domanda già aperta. La frase vale solo
+    dove quel blocco c'è; senza conversazione non c'è niente da ripetere."""
+    with_talk = rendered_from(
+        "agent/dream.md", where="the notebook **piante**",
+        said="User: il glicine l'ho concimato ieri\nJenny: quale glicine? la scheda non ne ha",
+        waiting="- [[Glicine]] (`wikis/piante/wiki/glicine.md`)\n  1. concimato ieri",
+        loose="", has_board=False, max_pages=5,
+    )
+    without_talk = rendered_from(
+        "agent/dream.md", where="the notebook **piante**", said="",
+        waiting="- [[Glicine]] (`wikis/piante/wiki/glicine.md`)\n  1. concimato ieri",
+        loose="", has_board=False, max_pages=5,
+    )
+
+    assert "Not when Jenny already asked them about it" in with_talk
+    assert "Not when Jenny already asked" not in without_talk
+    for text in (with_talk, without_talk):
+        assert "`DONE` when there is nothing to tell" in text
+        assert "{{" not in text and "{%" not in text
+
+
 # -- i file dell'utente ---------------------------------------------------------
 
 
