@@ -44,3 +44,36 @@ def test_the_whole_stdout_reaches_the_test() -> None:
     lines = out.splitlines()
     assert len(lines) == 20000
     assert lines[-1] == "riga 19999"
+
+
+def test_a_tick_waits_for_the_answers_already_on_their_way() -> None:
+    """Un ``tick`` non finisce a meta' di uno scambio col socket finto.
+
+    Dopo un tocco i giri sono spesso due: la risposta al comando, poi quella
+    alla rilettura che la prima fa partire. Se node resta fermo piu' del tempo
+    del ``tick`` (una CI carica), al risveglio scadono insieme la prima risposta
+    e il ``tick``, e la seconda risposta, nata in quel momento, arriva dopo: la
+    prova guardava la pagina a meta'. Cinque rossi in un mese su
+    ``test_home_plan_client.py``, ogni volta su una prova diversa. Qui il fermo
+    si fa apposta, tenendo occupato node."""
+    run_home(_HEAD + """
+import assert from 'node:assert/strict';
+import { rpcAnswers, FakeWS } from './boot.mjs';
+const house = FakeWS.last;
+const ws = new FakeWS('ws://harness');
+FakeWS.last = house;
+rpcAnswers['t.first'] = () => ({ ok: true });
+rpcAnswers['t.second'] = () => ({ ok: true });
+const got = [];
+ws.onmessage = ({ data }) => {
+  const m = JSON.parse(data);
+  got.push(m.id);
+  if (m.id === 1) ws.send(JSON.stringify({ type: 'rpc', id: 2, method: 't.second' }));
+};
+ws.send(JSON.stringify({ type: 'rpc', id: 1, method: 't.first' }));
+const waited = tick(40);
+const until = performance.now() + 80;
+while (performance.now() < until) { /* node fermo */ }
+await waited;
+assert.deepEqual(got, [1, 2]);
+""")
