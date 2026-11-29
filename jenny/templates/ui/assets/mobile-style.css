@@ -6385,8 +6385,10 @@ dialog.image-lightbox::backdrop { background: transparent; }
      collassano a 0 quando non ce n'è: niente overflow inaccessibile. */
   justify-content: flex-start;
   text-align: center;
-  min-height: 100%;
-  padding-bottom: 165px; /* spazio per la mini Jenny in piedi sul fondo */
+  /* Lo schermo meno la mini Jenny, che sta subito sotto nello stesso
+     contenitore che scorre (v. `.onboarding-jenny`): con poco contenuto lei e'
+     in piedi sul fondo, con molto segue l'ultima riga e non copre niente. */
+  min-height: calc(100% - var(--onboarding-jenny-room));
 }
 
 .onboarding-center > :first-child { margin-top: auto; }
@@ -6411,6 +6413,10 @@ dialog.image-lightbox::backdrop { background: transparent; }
   width: 100%;
   text-align: left;
 }
+
+/* Il wizard ci mette il fuoco a ogni passo, per i lettori di schermo
+   (`_announceStep`): il fuoco serve, il riquadro bianco che lo mostrava no. */
+.onboarding-heading:focus { outline: none; }
 
 .onboarding-heading {
   font-size: 22px;
@@ -6732,15 +6738,19 @@ dialog.image-lightbox::backdrop { background: transparent; }
   box-sizing: border-box;
 }
 
+/* Fino al 29/11/2026 era `position: absolute` sul fondo della vista: nella
+   build play, dove il passo ha in piu' il blocco del Drive, la pagina supera lo
+   schermo e lei copriva «Ripristina da backup». Ora e' l'ultimo elemento di
+   `.onboarding-content` (il wizard ce la rimette dopo ogni ridisegno). */
+#view-onboarding { --onboarding-jenny-room: 154px; }
+
 .onboarding-jenny {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  flex: none;
+  margin: 0 auto 8px;
   width: 146px;
   height: 146px;
   pointer-events: none;
-  z-index: 5;
 }
 
 .onboarding-jenny img {
