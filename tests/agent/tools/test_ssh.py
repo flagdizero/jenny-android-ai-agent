@@ -308,16 +308,20 @@ async def test_ssh_job_start_poll_and_finish(tmp_path, monkeypatch):
         assert "running" in first
 
         gate.write_text("go")
-        last = ""
+        # L'ultima riga può arrivare in un poll che vede ancora il job in corso, e il poll
+        # dopo dice «finito» senza output nuovo: si raccoglie tutto ciò che è uscito dopo il
+        # cancello, non solo l'ultima risposta (sotto carico falliva 10 volte su 16).
+        after_gate, last = "", ""
         for _ in range(100):
             last = await tool.execute(host=ALIAS, action="poll", job_id=job_id)
+            after_gate += last
             if "finished" in last:
                 break
             await asyncio.sleep(0.05)
-        assert "omega" in last
+        assert "omega" in after_gate
         assert "exit code 0" in last
         # Il delta non ripete cio che era gia stato consegnato.
-        assert "alpha" not in last
+        assert "alpha" not in after_gate
 
 
 async def test_ssh_job_start_requires_a_command(tmp_path, monkeypatch):
