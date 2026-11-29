@@ -943,8 +943,14 @@ class PeerLink:
                 await send_task
                 await asyncio.wait_for(remote_done.wait(), timeout=DONE_TIMEOUT_S)
             else:
+                # Finisce quando finisce il ricevitore, cioè quando la connessione si
+                # chiude. Con FIRST_EXCEPTION un ricevitore finito senza errori non
+                # svegliava nessuno, e un mittente fermo sull'``ack`` di un messaggio
+                # che non arriverà più teneva aperto il gestore (e la chiusura del
+                # server) per ACK_TIMEOUT_S. Quel messaggio resta in coda: il
+                # ``finally`` qui sotto ferma il mittente prima che lo tolga.
                 done, _ = await asyncio.wait(
-                    {send_task, recv_task}, return_when=asyncio.FIRST_EXCEPTION
+                    {send_task, recv_task}, return_when=asyncio.FIRST_COMPLETED
                 )
                 for task in done:
                     if task.exception() is not None:

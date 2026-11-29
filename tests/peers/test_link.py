@@ -136,6 +136,34 @@ async def test_stop_ends_the_queue_even_when_a_wake_races_the_cancel(two):
         await asyncio.wait_for(a.link.stop(), timeout=5)
 
 
+async def test_a_connection_that_closes_before_the_ack_frees_the_side_that_answers(two):
+    """B manda sulla connessione che A ha aperto, A se ne va senza l'``ack``: il
+    gestore di B finisce subito e il messaggio resta in coda. Prima aspettava il tetto
+    dell'``ack`` (30 s) e la chiusura del server con lui: sulla CI (29/11/2026) lo
+    smontaggio di ``test_a_question_comes_back_as_a_card`` superava i suoi 15 s."""
+    a, b = two
+    await pair(a, b)
+    await b.link.stop()  # il messaggio di B parte solo sulla connessione di A
+    entered, never = asyncio.Event(), asyncio.Event()
+
+    async def note_a(peer_id, body):
+        entered.set()
+        await never.wait()  # A non risponde mai: niente ``ack``
+
+    async def note_b(peer_id, body):
+        return None
+
+    a.link.register("note", note_a)
+    b.link.register("note", note_b)
+    await b.link.send(a.id, "note", {"from": "b"})
+    await a.link.send(b.id, "note", {"from": "a"})  # A apre la connessione
+    await wait_until(entered.is_set, timeout=10)
+    await asyncio.wait_for(a.link.stop(), timeout=5)
+
+    await asyncio.wait_for(b.stop_server(), timeout=5)
+    assert [row["kind"] for row in b.link.store.pending(a.id)] == ["note"]
+
+
 async def test_messages_leave_in_the_order_they_entered(tmp_path):
     from jenny.peers.store import PeerStore
 
