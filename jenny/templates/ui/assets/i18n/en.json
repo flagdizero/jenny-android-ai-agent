@@ -2067,6 +2067,9 @@
         "no_code_open": "The code is no longer open on the other phone.",
         "protocol": "The other Jenny didn't answer as expected."
       }
+    },
+    "wikiRef": {
+      "missing": "This page is no longer there."
     }
   },
   "workshop": {

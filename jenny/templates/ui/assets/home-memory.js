@@ -286,6 +286,28 @@ export class HomeMemory {
     return list;
   }
 
+  /** Apre la pagina della chat principale che un rimando `[[…]]` nomina: per
+   *  titolo, o per nome del file. ``false`` se non c'e' (rinominata, tolta). */
+  async readPageByRef(target) {
+    const key = (value) => String(value || '').split('#')[0].split('/').pop()
+      .replace(/\.md$/i, '').replace(/[-_]+/g, ' ').trim().toLowerCase();
+    const wanted = key(target);
+    if (!wanted) return false;
+    let pages = this.data?.pages;
+    if (!pages) {
+      try {
+        this.data = await rpc.memory('list');
+        pages = this.data?.pages;
+      } catch {
+        return false;
+      }
+    }
+    const page = (pages || []).find((p) => key(p.title) === wanted || key(p.path) === wanted);
+    if (!page) return false;
+    await this._readPage(page);
+    return true;
+  }
+
   /** Una pagina, da leggere: il suo testo com'e' scritto. */
   async _readPage(page) {
     let data;

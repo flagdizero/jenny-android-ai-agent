@@ -394,6 +394,11 @@ class HomeApp {
     this.memoryRoom = new HomeMemory({
       onChange: () => this.you.sayMemory(this.memoryRoom.value()),
     });
+    /* I rimandi `[[pagina]]` di una risposta (`shared/wiki-refs.js`): si aprono
+       nel posto della chat in cui stanno. */
+    window.addEventListener('jenny:wiki-ref', (event) => {
+      this.openWikiRef(event.detail?.target, event.detail?.label);
+    });
     /* Il backup. La terza vista di `shared/backup-flow.js`; l'unica cosa nuova
        e' la data, che prima non esisteva da nessuna parte. */
     this.backupRoom = new HomeBackup({
@@ -1256,6 +1261,32 @@ class HomeApp {
 
   /** Una pagina del quaderno, letta. *card* e' il cassetto da cui la si apre:
    *  «indietro» torna li'. */
+  /** Un rimando `[[pagina]]` toccato in una risposta. In un quaderno il titolo
+   *  lo risolve il server (`/api/page` passa da `resolve_wikilink`) e la pagina
+   *  si apre nel lettore; nella chat personale si cerca fra le pagine della
+   *  stanza della memoria. Una pagina che non c'e' piu' lo dice, e basta. */
+  async openWikiRef(target, label = '') {
+    if (!target) return;
+    const notebook = projectNameOf(sessionManager.currentKey);
+    if (notebook) {
+      let page = null;
+      try {
+        page = await api.getPage({ wiki: notebook, page: target });
+      } catch {
+        page = null;
+      }
+      if (!page?.page) {
+        showToast(i18n.t('home.wikiRef.missing'), 'error');
+        return;
+      }
+      await this.openPage(page.page, page.title || label);
+      return;
+    }
+    if (!(await this.memoryRoom.readPageByRef(target))) {
+      showToast(i18n.t('home.wikiRef.missing'), 'error');
+    }
+  }
+
   async openPage(path, label, card = null, { fromSearch = null } = {}) {
     const notebook = projectNameOf(sessionManager.currentKey);
     if (!notebook || !path) return;
