@@ -187,6 +187,9 @@ export const rpcAnswers = {
 };
 const RPC_FAILED = Symbol('rpcFailed');
 export const rpcFailed = (code = 'unavailable', message = 'failed') => ({ [RPC_FAILED]: { code, message } });
+/* Le risposte del socket gia' partite e non ancora consegnate: le conta
+   `send`, le aspetta `tick`. */
+let inFlight = 0;
 export class FakeWS {
   constructor(u) {
     this.url = u;
@@ -204,7 +207,11 @@ export class FakeWS {
     const reply = out && out[RPC_FAILED]
       ? { event: 'rpc_result', id: msg.id, ok: false, error: out[RPC_FAILED] }
       : { event: 'rpc_result', id: msg.id, ok: true, result: out };
-    setTimeout(() => this.onmessage?.({ data: JSON.stringify(reply) }), 0);
+    inFlight += 1;
+    setTimeout(() => {
+      inFlight -= 1;
+      this.onmessage?.({ data: JSON.stringify(reply) });
+    }, 0);
   }
   close() {}
 }
@@ -237,7 +244,25 @@ globalThis.clearTimeout = function (id) {
   return realClearTimeout(id);
 };
 
-export const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+/* Aspetta `ms`, e poi le risposte del socket finto che a quel punto sono
+   ancora in viaggio. Solo il tempo non bastava: dopo un tocco i giri sono
+   spesso due (la risposta al comando, poi quella alla rilettura che la prima
+   fa partire), e se node resta fermo piu' di `ms` — una CI carica — al
+   risveglio scadono insieme la prima risposta e questo timer, mentre la seconda
+   risposta nasce in quel momento e arriva dopo. La prova guardava la pagina a
+   meta': cinque rossi in un mese su `test_home_plan_client.py`, ogni volta su
+   una prova diversa (v. `test_home_dom_harness.py`). Il tetto e' in giri e non
+   in tempo, perche' un fermo di node non consumi anche questo; serve a chi
+   finge i timer, dove una risposta resta in viaggio finche' la prova non
+   sposta l'orologio. Chi aspetta un effetto che non passa dal socket usa
+   `until`. */
+const QUIET_ROUNDS = 25;
+export const tick = async (ms = 0) => {
+  await new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < QUIET_ROUNDS && inFlight > 0; i += 1) {
+    await new Promise((r) => realSetTimeout(r, 0));
+  }
+};
 
 /* Aspetta che `pred()` sia vero, ricontrollando a ogni macrotask; oltre
    `timeout` ms fallisce, sempre (come `support.aio.wait_until`). Da usare al
