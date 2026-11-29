@@ -2126,7 +2126,12 @@
     "empty": {
       "title": "The board is empty.",
       "hint": "I build the board when you ask me, in the chat. Start from here:",
-      "example": "Build the board of this notebook"
+      "example": "Build the board of this notebook",
+      "pagesHint": "This notebook already has {count} pages. Tap one to read it, or ask me to put them on the board:",
+      "morePages": "and {count} more: find them with the search",
+      "examplePages": "Build the board from the pages that are here",
+      "pagesHintOne": "This notebook already has a page. Tap it to read it, or ask me to put it on the board:",
+      "morePagesOne": "and one more: find it with the search"
     },
     "since": {
       "row": "Since you last looked · {count} new",

@@ -64,6 +64,8 @@ const DRAG_THRESHOLD_PX = 6;
 const LABEL_AT = 0.62;
 /* L'anteprima di una pagina fuori bacheca: le prime righe, non la pagina. */
 const PREVIEW_CHARS = 170;
+/* Le pagine che il vuoto della bacheca mostra, al piu': le altre dalla lente. */
+const EMPTY_PAGES = 5;
 
 /** Il colore della «foto» di una polaroid, da quello che la scheda e'.
  *
@@ -725,6 +727,66 @@ export class HomeBoard {
     example.textContent = `«${i18n.t('board.empty.example').trim()}…»`;
     example.addEventListener('click', () => this.onAskJenny?.(i18n.t('board.empty.example')));
     this.emptyEl.append(hint, example);
+    this._emptyPages(hint, example);
+  }
+
+  /** Una bacheca vuota in un quaderno che ha gia' pagine — quelle che la 2.0.0
+   *  scriveva senza costruire la bacheca, o quelle di una chat che non l'ha mai
+   *  chiesta — non sembra piu' un quaderno nuovo: dice quante sono, ne mostra le
+   *  piu' collegate da aprire, e l'esempio chiede la bacheca fatta con quelle.
+   *  Fino al 29/11/2026 ci si arrivava solo dalla lente. */
+  async _emptyPages(hint, example) {
+    const notebook = this.notebook;
+    if (!notebook) return;
+    let graph = this._graph;
+    if (!graph) {
+      try {
+        graph = await api.getGraph(notebook);
+      } catch {
+        return;
+      }
+      if (notebook !== this.notebook) return;
+      this._graph = graph;
+    }
+    if (!hint.isConnected) return;
+    const pages = (graph.nodes || []).filter((n) => n.path && n.path !== 'index.md');
+    if (!pages.length) return;
+    const shown = [...pages].sort((a, b) => (b.degree || 0) - (a.degree || 0)).slice(0, EMPTY_PAGES);
+    hint.textContent = i18n.t(pages.length === 1 ? 'board.empty.pagesHintOne' : 'board.empty.pagesHint',
+      { count: pages.length });
+    const list = document.createElement('div');
+    list.className = 'home-board-empty-pages';
+    for (const node of shown) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'home-board-empty-page';
+      const icon = document.createElement('i');
+      icon.className = 'ti ti-file-text';
+      icon.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.textContent = node.title || node.label || node.path;
+      row.append(icon, name);
+      row.addEventListener('click', () => this.preview(node.path, null));
+      list.appendChild(row);
+    }
+    if (pages.length > shown.length) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'home-board-empty-more';
+      const rest = pages.length - shown.length;
+      more.textContent = i18n.t(rest === 1 ? 'board.empty.morePagesOne' : 'board.empty.morePages',
+        { count: rest });
+      more.addEventListener('click', () => this.openSearch());
+      list.appendChild(more);
+    }
+    hint.after(list);
+    /* Un tasto nuovo al posto dell'esempio: quello di `_empty` chiede la
+       bacheca da zero. */
+    const ask = i18n.t('board.empty.examplePages');
+    const fresh = example.cloneNode(false);
+    fresh.textContent = `«${ask.trim()}…»`;
+    fresh.addEventListener('click', () => this.onAskJenny?.(ask));
+    example.replaceWith(fresh);
   }
 
   /* ── «Dall'ultima volta» ── */

@@ -4118,6 +4118,35 @@ button.home-wakes-act:active { background: var(--active); }
   cursor: pointer;
 }
 .home-board-empty-example:active { background: var(--active); }
+/* Le pagine di un quaderno senza bacheca (`HomeBoard._emptyPages`): righe da
+   toccare, come i risultati della lente; il tocco scurisce, non rimpicciolisce. */
+.home-board-empty-pages { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
+.home-board-empty-page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.home-board-empty-page i { color: var(--accent); font-size: 18px; flex: none; }
+.home-board-empty-page span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-board-empty-page:active { background: var(--active); }
+.home-board-empty-more {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+}
 
 /* ── Il foglio della bacheca ── */
 
