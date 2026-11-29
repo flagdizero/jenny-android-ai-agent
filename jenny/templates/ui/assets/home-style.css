@@ -7416,8 +7416,9 @@ div.home-memory-text { cursor: default; }
   text-underline-offset: 3px;
   cursor: pointer;
 }
+.home-block .wiki-ref:active { opacity: 0.6; }
 .home-block .wiki-ref:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--accent));
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 3px;
 }

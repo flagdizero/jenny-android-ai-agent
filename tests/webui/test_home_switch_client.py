@@ -663,7 +663,9 @@ def test_the_chat_page_keeps_her_name_inside_a_notebook() -> None:
       const app = home();
       await app.switchConversation(projectKey('piante'));
       assert.deepEqual(app._chatName(), { name: 'Jenny', color: null });
-      assert.equal(app.input.placeholder, 'Scrivi a Jenny, nel quaderno');
+      // Il nome sta nell'intestazione della chat; il campo del quaderno e' corto
+      // e non nomina nessuno, per stare su una riga col tasto ⇄ (29/11/2026).
+      assert.equal(app.input.placeholder, 'Scrivi nel quaderno');
       assert.ok(app.emptyText.textContent.includes('resta qui'), app.emptyText.textContent);
     """)
 
