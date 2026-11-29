@@ -21,7 +21,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import websockets
-from port_alloc import free_port, wait_listening
+from port_alloc import free_port, start_with_remote, wait_listening
 from support.ws_channel import make_ws_channel
 
 from jenny.bus.events import OutboundMessage
@@ -65,10 +65,7 @@ async def _start(ch: WebSocketChannel, remote_port: int) -> asyncio.Task[None]:
         lookup_name=lambda ip: "macbook.tail1a2b3c.ts.net",
         poll_s=3600,
     )
-    task = asyncio.create_task(ch.start())
-    await wait_listening(ch)
-    await ch._remote.apply(enabled=True, key="remote-key")
-    return task
+    return await start_with_remote(ch)
 
 
 async def _next(ws: Any, event: str, timeout: float = 5) -> dict[str, Any]:

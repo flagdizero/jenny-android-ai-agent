@@ -18,7 +18,6 @@ tailnet?» allargato a ``127.0.0.1``, come in ``tests/channels/test_ws_remote.py
 
 from __future__ import annotations
 
-import asyncio
 import gzip
 import inspect
 import re
@@ -41,7 +40,7 @@ from jenny.webui import apps_routes, settings_routes, static_cache, ws_http
 from jenny.webui.phone_only import PHONE_ONLY_ROUTES
 
 sys.path.insert(0, str(ROOT / "tests" / "channels"))
-from port_alloc import free_port, wait_listening  # noqa: E402
+from port_alloc import free_port, start_with_remote  # noqa: E402
 
 
 @pytest.fixture()
@@ -77,13 +76,9 @@ def rig(bus, monkeypatch):
                 return await client.get(base + path, headers=headers)
 
     async def start():
-        task = asyncio.create_task(ch.start())
-        # Si aspetta che la porta risponda, non 0,3 s: su un runner carico non
-        # bastavano, e la prima richiesta trovava la porta chiusa (rosso sulla
-        # CI il 25/11 e il 29/11/2026, ogni volta su una prova diversa).
-        await wait_listening(ch)
-        await ch._remote.apply(enabled=True, key="remote-key")
-        return task
+        # Si aspettano le due porte, non un tempo fisso: v. ``start_with_remote``
+        # (rosso sulla CI il 25/11 e il 29/11/2026, ogni volta su una prova diversa).
+        return await start_with_remote(ch)
 
     r = Rig()
     r.start = start
