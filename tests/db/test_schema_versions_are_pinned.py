@@ -34,7 +34,6 @@ PINNED = {
     "plans": 1,
     "sessions": 1,
     "staged": 1,
-    "store": 1,
     "subagents": 1,
     "taint": 1,
     "token_usage": 1,

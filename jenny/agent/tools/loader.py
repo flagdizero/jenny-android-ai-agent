@@ -65,7 +65,6 @@ _HARDCODED_TOOL_MODULES = [
     "browser",
     "download",
     "location",
-    "store",
     "screen",
     "spawn",
     "subagent_control",

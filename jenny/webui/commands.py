@@ -1554,8 +1554,6 @@ _COMMAND_FAMILIES: dict[str, tuple[str, str]] = {
     "board": ("jenny.webui.board_commands", "BOARD_COMMANDS"),
     # «Elimina» e il cestino delle app.
     "apps": ("jenny.webui.apps_commands", "APPS_COMMANDS"),
-    # La bottega: solo l'interfaccia installa, toglie e rimette.
-    "store": ("jenny.webui.store_commands", "STORE_COMMANDS"),
     # Le bozze dei subagent non fidati: solo l'interfaccia le installa.
     "staged": ("jenny.webui.staged_commands", "STAGED_COMMANDS"),
     # «Usa il telefono»: la modalità e le app su «Sempre».

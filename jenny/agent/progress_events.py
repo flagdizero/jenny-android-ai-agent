@@ -75,7 +75,7 @@ TOOL_FAMILIES: dict[str, str] = {
         "read",
     ),
     # Cerca: non sa ancora dove sia.
-    **dict.fromkeys(("grep", "find_files", "web_search", "find_place", "store"), "search"),
+    **dict.fromkeys(("grep", "find_files", "web_search", "find_place"), "search"),
     # Scrive: lascia un segno.
     **dict.fromkeys(
         (
