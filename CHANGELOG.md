@@ -7,10 +7,20 @@ breaks something you rely on gets a new major number.
 Releases before 1.0 are described only on their
 [GitHub release pages](https://github.com/flagdizero/jenny-android-ai-agent/releases).
 
-## [Unreleased]
+## [2.1.0] — 2026-11-30
+
+One Jenny instead of three workers, and every turn you can take back. Jenny writes what you
+tell her straight away and tidies a place when its conversation goes quiet; she can talk to
+another Jenny of yours, use the other apps on the phone when you let her, and find the exact
+words of past chats. If you used `/goal` or `HEARTBEAT.md`, read "Removed" and "Fixed": the
+first start after the update tells you what changed.
 
 ### Added
 
+- **A notebook that wrote while you were away says so.** When a reminder answers in a
+  notebook's chat, a pill above the message field says which notebook wrote and when, the
+  Notebooks page shows a dot and the notebook's cover a badge. Opening the chat, from the pill,
+  the notification or the cover, shows a "New · while you were away" line above the answers.
 - **Every turn can be taken back.** A reply that changed something says so under it — "Done:
   1 file, 1 reminder" — and a tap lists what changed, with **Back to before this turn**. Files go
   back as they were, the reminders the turn created go away, and an Undo puts it all back.
@@ -93,6 +103,10 @@ Releases before 1.0 are described only on their
 
 ### Fixed
 
+- A reminder for a whole notebook that has no card on its board yet — a notebook you just
+  created — rings in its chat. It failed every time, saying the notebook was gone.
+- Remote access over Tailscale no longer switches itself off when it is turned on while Jenny
+  is starting.
 - A turn that only created a reminder can be taken back too; the button was missing.
 - On first setup (Play Store build) the mini Jenny no longer covers "Restore from backup", and
   the step title no longer shows a white box around it.
