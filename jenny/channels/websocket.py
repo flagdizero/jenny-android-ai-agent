@@ -190,6 +190,9 @@ class WebSocketChannel(OutboundSenderMixin):
         self._remote = RemoteListener(
             serve=self._serve_remote, port=self.config.port, revive=revive_tailscale
         )
+        # Una ``apply_remote_access`` alla volta: lettura della config e
+        # applicazione insieme. V. il metodo.
+        self._remote_apply_lock = asyncio.Lock()
         self._serve_kwargs: dict[str, Any] = {}
         # Le altre Jenny (``jenny.peers``): parlano sul secondo ascoltatore, al
         # percorso ``/peer``. Le connessioni ammesse lì aspettano qui, con
@@ -556,19 +559,29 @@ class WebSocketChannel(OutboundSenderMixin):
 
         Non solleva: un config illeggibile lascia l'ascoltatore com'era, e il
         server della WebView non deve mai cadere per colpa sua.
+
+        **Una alla volta**, lettura e applicazione insieme. La chiamano l'avvio,
+        ``remote.set``/``remote.rotate`` e il collegamento con le altre Jenny, e
+        senza lucchetto vinceva l'ultima a *finire*, non l'ultima a leggere: il
+        giro dell'avvio, con la sua lettura in un thread, poteva rispegnere
+        l'ascoltatore appena acceso da ``remote.set`` (trovato il 30/11/2026, è la
+        stessa corsa che faceva cadere a caso i test, PR #145). In fila, ognuna
+        legge la config dopo che la precedente l'ha applicata, e l'ultima
+        chiamata è anche quella che resta.
         """
         from jenny.config.loader import load_config
 
-        try:
-            config = await asyncio.to_thread(load_config)
-            remote = config.gateway.remote_access
-            await self._remote.apply(
-                enabled=remote.enabled,
-                key=remote.key,
-                peers=self._peer_link is not None and config.peers.enabled,
-            )
-        except Exception:
-            self.logger.opt(exception=True).warning("remote access: could not apply config")
+        async with self._remote_apply_lock:
+            try:
+                config = await asyncio.to_thread(load_config)
+                remote = config.gateway.remote_access
+                await self._remote.apply(
+                    enabled=remote.enabled,
+                    key=remote.key,
+                    peers=self._peer_link is not None and config.peers.enabled,
+                )
+            except Exception:
+                self.logger.opt(exception=True).warning("remote access: could not apply config")
 
     @property
     def peer_link(self) -> Any | None:
