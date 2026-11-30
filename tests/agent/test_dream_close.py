@@ -19,7 +19,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from jenny.agent import dream, turn_work
+from jenny.agent import dream, dream_card, turn_work
 from jenny.agent.journal_cursor import read_cursor, read_journal_delta
 from jenny.agent.loop import AgentLoop
 from jenny.bus.queue import MessageBus
@@ -308,6 +308,20 @@ async def test_a_dropped_name_is_told_and_the_old_text_is_kept(workspace: Path) 
     told = dream.describe(outcome, asked=False)
     assert "Verdello" in told and "page updated" not in told and "pagin" not in told
     assert "Verdello" in dream.describe(outcome)
+    # La parte sparita con le sue parole, non il nome staccato dal suo posto.
+    assert outcome.parts["Ficus benjamina"] == {"items": [{
+        "kind": "text",
+        "head": "Annaffiare ogni dieci giorni. Concime azotato a marzo, comprato da Verdello."}],
+        "more": 0}
+    assert "«Annaffiare ogni dieci giorni." in told
+    found = dream_card.card(place.id, outcome.turn, outcome.lost, outcome.parts)
+    assert found is not None and found["turn"] == outcome.turn and found["place"] == "nb:piante"
+    assert [p["title"] for p in found["pages"]] == ["Ficus benjamina"]
+    # «Prima e dopo» viene dal registro del turno: la frase com'era, segnata.
+    compared = dream_card.compare(workspace, outcome.turn)
+    assert [p["title"] for p in compared] == ["Ficus benjamina"]
+    gone = [r["text"] for r in compared[0]["rows"] if r.get("gone")]
+    assert gone == ["Annaffiare ogni dieci giorni. Concime azotato a marzo, comprato da Verdello."]
 
 
 def test_the_text_from_before_is_kept_for_a_month(workspace: Path) -> None:

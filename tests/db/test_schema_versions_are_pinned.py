@@ -45,6 +45,7 @@ PINNED = {
     "taint": 1,
     "token_usage": 1,
     "transcripts": 2,
+    "turn_kept": 1,        # nuovo, 30/11/2026
     "turn_work": 1,
     "undo": 1,
 }

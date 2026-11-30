@@ -2193,6 +2193,104 @@ button.home-wakes-act:active { background: var(--active); }
 .home-peer-cmd .ti { font-size: 17px; color: var(--text-muted); flex: none; margin-top: 1px; }
 .home-peer-cmd:active { background: var(--active); }
 
+/* Un riordino che ha tolto qualcosa (`home-lost.js`): chi e quando, cosa è
+   sparito con le sue parole, e i tre tasti. Ambra come un avviso, non rossa: non
+   è un errore, è una cosa da guardare. Il rosso è solo il segno di cosa manca. */
+.home-lost {
+  display: grid; gap: 10px; margin: 2px 0 4px; padding: 13px 14px 12px;
+  border-radius: 16px; border: 1px solid color-mix(in oklab, var(--warning) 42%, transparent);
+  background: color-mix(in oklab, var(--warning) 7%, var(--surface));
+}
+.home-lost-kicker {
+  display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--warning);
+}
+.home-lost-kicker.is-muted { color: var(--text-muted); }
+.home-lost-kicker .ti { font-size: 15px; }
+.home-lost-kicker time {
+  margin-left: auto; letter-spacing: 0; font-weight: 400; color: var(--text-muted);
+  text-transform: none; font-family: var(--font-mono); font-size: 11.5px;
+}
+.home-lost-title { font-size: 16px; line-height: 1.35; font-weight: 600; color: var(--heading); }
+.home-lost-ref {
+  display: inline; padding: 0; border: 0; border-bottom: 2px solid currentColor;
+  background: none; color: var(--text-accent); font: inherit; cursor: pointer;
+  overflow-wrap: anywhere; text-align: left;
+}
+.home-lost-why { margin-top: -4px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.home-lost-why.is-note { margin-top: 0; }
+.home-lost-tell { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text); }
+.home-lost-list {
+  list-style: none; margin: 0; padding: 0; display: grid; border-radius: 12px;
+  background: color-mix(in oklab, var(--bg) 55%, transparent); border: 1px solid var(--border);
+}
+.home-lost-list > li + li { border-top: 1px solid var(--border); }
+.home-lost-page {
+  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 7px 11px;
+  font-size: 12px; color: var(--text-muted);
+}
+.home-lost-page .ti { flex: none; font-size: 14px; }
+.home-lost-page span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-lost-item { display: flex; gap: 10px; align-items: flex-start; padding: 9px 11px; }
+.home-lost-minus {
+  flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px;
+  background: color-mix(in oklab, var(--error) 18%, transparent); color: var(--error);
+}
+.home-lost-main { min-width: 0; display: grid; gap: 2px; }
+.home-lost-head {
+  font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.home-lost-head.is-text { font-weight: 400; font-style: italic; }
+.home-lost-ex {
+  font-size: 12.5px; line-height: 1.4; color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.home-lost-more { padding: 8px 11px 9px 41px; font-size: 13px; color: var(--text-muted); }
+.home-lost-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.home-lost-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px;
+  border-radius: 999px; border: 1px solid var(--border-strong); background: transparent;
+  color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+}
+.home-lost-btn .ti { font-size: 17px; }
+.home-lost-btn.is-main { border-color: transparent; background: var(--warning); color: #1a1205; font-weight: 600; }
+.home-lost-btn.is-quiet { border-color: transparent; color: var(--text-muted); padding: 0 8px; }
+.home-lost-btn.is-on { background: var(--active); }
+.home-lost-btn.is-small { margin-left: auto; min-height: 32px; padding: 0 11px; font-size: 13px; flex: none; }
+.home-lost-btn:disabled { opacity: .55; }
+.home-lost-btn:active { background: var(--active); }
+.home-lost-btn.is-main:active { background: color-mix(in oklab, var(--warning) 82%, #000); }
+.home-lost-ref:active { opacity: 0.6; }
+/* «Prima e dopo»: la pagina com'era, in rosso le righe che non ci sono più. */
+.home-lost-diff {
+  border-radius: 12px; border: 1px solid var(--border); overflow: hidden;
+  background: color-mix(in oklab, var(--bg) 60%, transparent); font-size: 13px; line-height: 1.45;
+}
+.home-lost-diff-page {
+  display: flex; align-items: center; gap: 6px; padding: 7px 11px;
+  border-bottom: 1px solid var(--border); font-size: 12px; color: var(--text-muted);
+}
+.home-lost-diff-page .ti { flex: none; font-size: 14px; }
+.home-lost-diff-page span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-lost-diff-row + .home-lost-diff-page { border-top: 1px solid var(--border); }
+.home-lost-diff-row {
+  display: flex; gap: 8px; padding: 2px 11px 2px 0; color: var(--text-faint); overflow-wrap: anywhere;
+}
+.home-lost-diff-row::before { content: ''; flex: none; width: 3px; align-self: stretch; }
+.home-lost-diff-row.is-h { color: var(--text-muted); font-weight: 600; padding-top: 6px; }
+.home-lost-diff-row.is-gone { background: color-mix(in oklab, var(--error) 13%, transparent); color: var(--text); }
+.home-lost-diff-row.is-gone::before { background: var(--error); }
+.home-lost-diff-row.is-gap { font-size: 12px; padding: 4px 11px; }
+.home-lost-diff-row.is-gap::before { display: none; }
+.home-lost-diff-none { padding: 9px 11px; color: var(--text-muted); }
+/* Chiusa: tenuta, rimessa, o troppo vecchia per tornare. */
+.home-lost.is-done { background: transparent; border-color: var(--border); gap: 6px; padding: 10px 14px; }
+.home-lost-done { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.home-lost-done > .ti { flex: none; color: var(--meta); font-size: 17px; }
+.home-lost-done > span { min-width: 0; }
+
 .home-block {
   font-size: 14.5px;
   line-height: 1.45;

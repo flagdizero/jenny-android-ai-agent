@@ -236,6 +236,7 @@ _UI_MANIFEST = [
     "assets/home-peers.js",
     "assets/home-reminders.js",
     "assets/home-did.js",
+    "assets/home-lost.js",
     "assets/home-memory.js",
     "assets/home-model.js",
     "assets/home-pages.js",

@@ -17,6 +17,7 @@ from loguru import logger
 from jenny.bus.events import (
     COORDINATION_FLAGS,
     INTERNAL_CHANNEL,
+    OUTBOUND_META_AGENT_UI,
     QUIET_DELIVERY_META,
     WEBSOCKET_CHANNEL,
     WEBUI_DEFAULT_CHAT_ID,
@@ -265,7 +266,8 @@ class ChannelDeliverer:
             await self._close_webui_turn(primary_chat, metadata)
         await self._publish_mirrors(msg, targets, session_key=session_key)
 
-    async def say_in_chat(self, chat_id: str, content: str, *, turn_id: str | None = None) -> None:
+    async def say_in_chat(self, chat_id: str, content: str, *, turn_id: str | None = None,
+                          agent_ui: dict[str, Any] | None = None) -> None:
         """Un messaggio costruito dal codice nella chat *chat_id* della casa, e basta.
 
         Resta lì ad aspettare: niente notifica (``QUIET_DELIVERY_META``) e
@@ -273,11 +275,16 @@ class ChannelDeliverer:
         così al turno dopo Jenny sa cosa ha detto. *turn_id* è il turno il cui
         lavoro il messaggio racconta: la casa ci aggancia «Ho fatto · Torna a
         prima». Chiude il turno da sé, come ogni avviso che nasce fuori da uno.
+        *agent_ui* è una scheda che la casa disegna al posto del testo (la perdita
+        di un riordino, ``agent.dream_card``); il testo resta, per chi non la
+        disegna e per la sessione.
         """
         if not content.strip():
             return
         turn = turn_id or f"proactive:{uuid.uuid4().hex}"
         metadata: dict[str, Any] = {WEBUI_TURN_METADATA_KEY: turn, QUIET_DELIVERY_META: True}
+        if agent_ui:
+            metadata[OUTBOUND_META_AGENT_UI] = agent_ui
         await self.deliver(
             OutboundMessage(channel=WEBSOCKET_CHANNEL, chat_id=chat_id, content=content,
                             metadata=metadata),

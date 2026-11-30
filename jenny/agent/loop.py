@@ -3281,14 +3281,19 @@ class AgentLoop(
     async def _say_dream(self, place: Any, outcome: Any) -> None:
         """Dice nella chat di *place* quel per cui serve l'utente, col «Torna a prima».
 
-        Solo questo: un passaggio partito da solo non racconta il riordino.
+        Solo questo: un passaggio partito da solo non racconta il riordino. Se ha
+        tolto qualcosa, la casa lo disegna come una scheda (``dream_card``): il
+        testo resta per chi non la disegna, e per la cronologia di Jenny.
         """
-        from jenny.agent import dream
+        from jenny.agent import dream, dream_card
 
         if self.say_in_chat is None:
             return
+        found = dream_card.card(place.id, outcome.turn, outcome.lost, outcome.parts,
+                                outcome.tell)
         await self.say_in_chat(place.chat_id, dream.describe(outcome, asked=False),
-                               turn_id=outcome.turn or None)
+                               turn_id=outcome.turn or None,
+                               agent_ui={dream_card.CARD_KEY: found} if found else None)
 
     def active_session_keys(self) -> tuple[str, ...]:
         """Le sessioni con un turno in volo **adesso**.

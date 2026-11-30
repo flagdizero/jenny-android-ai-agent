@@ -46,7 +46,7 @@ from typing import Any
 
 from loguru import logger
 
-from jenny.agent import anchors
+from jenny.agent import anchors, dream_card
 from jenny.agent.internal_run import (
     internal_run_completed,
     prune_internal_sessions,
@@ -210,6 +210,9 @@ class Outcome:
     pages: tuple[str, ...] = ()
     notes: int = 0
     lost: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    parts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """Per pagina di ``lost``, le parti sparite con le loro parole
+    (``dream_card.lost_parts``): quel che la scheda mostra."""
     tell: str = ""
     turn: str = ""
     shelved: tuple[str, ...] = ()
@@ -627,8 +630,11 @@ def _tell(resp: Any) -> str:
     return " ".join(match.group(1).split())[:_TELL_MAX_CHARS] if match else ""
 
 
-def _work_of(place: Place, turn: str) -> tuple[tuple[str, ...], dict[str, tuple[str, ...]]]:
-    """Le pagine che il passaggio ha cambiato, e i nomi e numeri che ne sono caduti.
+def _work_of(
+    place: Place, turn: str,
+) -> tuple[tuple[str, ...], dict[str, tuple[str, ...]], dict[str, dict[str, Any]]]:
+    """Le pagine che il passaggio ha cambiato, i nomi e numeri che ne sono caduti,
+    e le parti sparite che li portavano (``dream_card.lost_parts``).
 
     Letto dal registro del turno e non dal racconto del modello: il prima è il
     contenuto che il registro ha salvato, il dopo è il file.
@@ -638,12 +644,13 @@ def _work_of(place: Place, turn: str) -> tuple[tuple[str, ...], dict[str, tuple[
 
     pages: list[str] = []
     lost: dict[str, tuple[str, ...]] = {}
+    parts: dict[str, dict[str, Any]] = {}
     try:
         journal = journal_for(place.workspace, turn_journal_key(turn))
         entries = journal.entries()
     except Exception:  # noqa: BLE001 — senza registro si dice meno, non si rompe
         logger.opt(exception=True).warning("dream: the turn's journal could not be read")
-        return (), {}
+        return (), {}, {}
     pages_dir = place.pages_dir.resolve()
     first: dict[str, Any] = {}
     for entry in entries:
@@ -667,7 +674,8 @@ def _work_of(place: Place, turn: str) -> tuple[tuple[str, ...], dict[str, tuple[
         if dropped:
             forms = anchors.surface_forms([before])
             lost[title] = tuple(sorted(forms.get(key, key) for key in dropped))
-    return tuple(pages), lost
+            parts[title] = dream_card.lost_parts(before, after, dropped)
+    return tuple(pages), lost, parts
 
 
 def _facts(text: str) -> str:
@@ -997,20 +1005,22 @@ async def _pass(agent: Any, material: Material, *, manual: bool) -> Outcome:
         return Outcome("failed", str(exc), turn=turn)
     finally:
         _prune(agent)
-    pages, lost = _work_of(place, turn)
+    pages, lost, parts = _work_of(place, turn)
     notes = _notes_of(agent, turn)
     elapsed = time.monotonic() - started
     if limits.yielded:
         logger.info("dream: {} yielded to the user after {:.1f}s ({} pages, {} notes)",
                     place.id, elapsed, len(pages), notes)
-        return Outcome("yielded", pages=pages, notes=notes, lost=lost, turn=turn)
+        return Outcome("yielded", pages=pages, notes=notes, lost=lost, parts=parts,
+                       turn=turn)
     if not internal_run_completed(resp):
         return Outcome("failed", "the pass did not finish", pages=pages, notes=notes,
-                       lost=lost, turn=turn)
+                       lost=lost, parts=parts, turn=turn)
     more = len(limits.pages) >= MAX_PAGES and bool(_waiting_pages(place))
     _commit(agent, material, turn=turn, more=more)
     logger.info("dream: {} — {} pages, {} notes in {:.1f}s", place.id, len(pages), notes, elapsed)
-    return Outcome("done", pages=pages, notes=notes, lost=lost, tell=_tell(resp), turn=turn)
+    return Outcome("done", pages=pages, notes=notes, lost=lost, parts=parts,
+                   tell=_tell(resp), turn=turn)
 
 
 def _prune(agent: Any) -> None:
@@ -1042,8 +1052,7 @@ def describe(outcome: Outcome, *, asked: bool = True) -> str:
     if outcome.status == "yielded":
         return text("dream.yielded")
     if not asked:
-        lines = [text("dream.lost", page=title, names=", ".join(names))
-                 for title, names in outcome.lost.items()]
+        lines = [_lost_line(outcome, title) for title in outcome.lost]
         if outcome.tell:
             lines.append(outcome.tell)
         return "\n\n".join(lines)
@@ -1056,8 +1065,8 @@ def describe(outcome: Outcome, *, asked: bool = True) -> str:
         parts.append(text("dream.notes_one" if outcome.notes == 1 else "dream.notes_many",
                           count=outcome.notes))
     lines = [text("dream.did", what=" · ".join(parts))] if parts else []
-    for title, names in outcome.lost.items():
-        lines.append(text("dream.lost", page=title, names=", ".join(names)))
+    for title in outcome.lost:
+        lines.append(_lost_line(outcome, title))
     if outcome.shelved:
         listed = "; ".join(f"«{fact}»" for fact in outcome.shelved[:_SHELVED_NAMED])
         more = len(outcome.shelved) - _SHELVED_NAMED
@@ -1068,3 +1077,18 @@ def describe(outcome: Outcome, *, asked: bool = True) -> str:
     if outcome.tell:
         lines.append(outcome.tell)
     return "\n\n".join(lines) if lines else text("dream.nothing")
+
+
+def _lost_line(outcome: Outcome, title: str) -> str:
+    """Cosa manca in *title*, con le parole delle parti sparite quando ci sono.
+
+    È il testo del messaggio sotto la scheda: chi non la disegna (la tendina, la
+    cronologia di Jenny) legge «3. Ragù della domenica», non «3».
+    """
+    from jenny.runtime.user_text import say as text
+
+    items = (outcome.parts.get(title) or {}).get("items") or ()
+    heads = [f"«{item['head']}»" for item in items
+             if item.get("kind") != "names" and item.get("head")]
+    names = "; ".join(heads) if heads else ", ".join(outcome.lost.get(title, ()))
+    return text("dream.lost", page=title, names=names)

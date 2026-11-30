@@ -17,6 +17,12 @@ casa, con l'id del turno del verbale (lo stesso ``turn_id`` dei frame).
   (anche quelli dei suoi aiutanti) e toglie i promemoria che il turno ha
   creato. Rifiuta finche' il turno e' in corso (``running``) o un suo aiutante
   lavora (``busy``), e se i file sono cambiati dall'anteprima (``conflict``).
+- ``turn.keep {turn, kept}`` → «Va bene così» sulla scheda di un riordino che
+  ha tolto qualcosa (``agent.dream_card``): la scheda resta chiusa riaprendo la
+  chat. ``kept: false`` la riapre. Non cambia niente nei file.
+- ``turn.compare {turn}`` → «Prima e dopo» di quella scheda: per ogni pagina che
+  il turno ha cambiato e a cui adesso manca qualcosa, le righe di prima con
+  segnate quelle che non ci sono più (``dream_card.compare``).
 - ``turn.redo {turn}`` → l'«Annulla» dell'annulla: i file tornano come il turno
   li aveva lasciati, e i promemoria tornano (``CronService.restore_job``, finche'
   la sua finestra e' aperta).
@@ -185,7 +191,8 @@ async def turn_summaries(ctx: CommandContext, params: Mapping[str, Any]) -> dict
                 continue
             row = read_row(root, turn)
             out[turn] = {**summarize(items), "working": working,
-                         "state": row["state"] if row else "open"}
+                         "state": row["state"] if row else "open",
+                         "kept": bool(row and row["kept_at"])}
         return out
 
     return {"ok": True, "turns": await asyncio.to_thread(read)}
@@ -396,9 +403,35 @@ async def turn_redo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
     return {"ok": True, **result}
 
 
+async def turn_keep(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
+    from jenny.agent.turn_work import mark_kept
+
+    turn = _turn(params)
+    kept = params.get("kept", True)
+    if not isinstance(kept, bool):
+        raise CommandError("bad_request", "kept must be a boolean")
+    await asyncio.to_thread(mark_kept, _root(ctx), turn, kept)
+    return {"ok": True, "kept": kept}
+
+
+async def turn_compare(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
+    from jenny.agent.dream_card import compare
+
+    turn = _turn(params)
+    root = _root(ctx)
+    try:
+        pages = await asyncio.to_thread(compare, root, turn)
+    except Exception as exc:  # noqa: BLE001 — il registro può non esserci più
+        logger.opt(exception=True).warning("Turn {}: before and after not read", turn)
+        raise CommandError("unavailable", "the text from before is not there") from exc
+    return {"ok": True, "pages": pages}
+
+
 TURN_COMMANDS = {
     "turn.summaries": turn_summaries,
     "turn.work": turn_work,
     "turn.undo": turn_undo,
     "turn.redo": turn_redo,
+    "turn.keep": turn_keep,
+    "turn.compare": turn_compare,
 }

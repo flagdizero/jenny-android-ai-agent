@@ -97,6 +97,12 @@ export class HomeDid {
 
   /* La riga di *turn* com'e' adesso: disegnata, o tolta se non ne ha piu'. */
   _show(turn, summary) {
+    /* La scheda di un riordino (`home-lost.js`) dice da sé cosa ha fatto il
+       suo turno e lo rimette com'era: una seconda riga direbbe lo stesso. */
+    if (this._node(turn)?.querySelector('.home-lost')) {
+      this._node(turn)?.querySelector('.home-did')?.remove();
+      return;
+    }
     if (summary && didLabel(summary)) {
       this._paint(turn, summary);
       return;

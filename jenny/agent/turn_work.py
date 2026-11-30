@@ -75,6 +75,20 @@ SCHEMA = Schema("turn_work", (
     """,
 ))
 
+#: Quando l'utente ha detto «Va bene così» alla scheda di un riordino che ha tolto
+#: qualcosa (``agent.dream_card``): riaprendo la chat la scheda resta chiusa. È
+#: una tabella a parte e non una colonna di ``turn_work`` perché alzare la
+#: versione di quello schema farebbe rifiutare ``undo.sqlite`` all'APK di prima
+#: (v. ``tests/db/test_schema_versions_are_pinned.py``); se ne va con la riga.
+KEPT_SCHEMA = Schema("turn_kept", (
+    """
+    CREATE TABLE turn_kept (
+        turn    TEXT PRIMARY KEY,
+        kept_at REAL NOT NULL
+    );
+    """,
+))
+
 TURN = "turn"
 UNDO_TURN = "undo-turn"
 
@@ -233,7 +247,7 @@ def end(ref: TurnRef, journal: Any) -> None:
 def _db(root: Path):
     from jenny import db
 
-    return db.store_database(root, db.UNDO, SCHEMA)
+    return db.store_database(root, db.UNDO, SCHEMA, KEPT_SCHEMA)
 
 
 def _ensure_row(conn: sqlite3.Connection, ref: TurnRef) -> None:
@@ -284,7 +298,9 @@ def _append(ref: TurnRef, column: str, item: Any, *, same: Any = None,
 def read_row(root: Path, turn: str) -> dict[str, Any] | None:
     """La riga di *turn*, con le liste già lette; ``None`` se il turno non ha annotato niente."""
     try:
-        rows = _db(root).read("SELECT * FROM turn_work WHERE turn = ?", (turn,))
+        rows = _db(root).read(
+            "SELECT w.*, k.kept_at FROM turn_work w LEFT JOIN turn_kept k ON k.turn = w.turn"
+            " WHERE w.turn = ?", (turn,))
     except sqlite3.Error:
         return None
     if not rows:
@@ -297,7 +313,7 @@ def read_row(root: Path, turn: str) -> dict[str, Any] | None:
         "journals": [k for k in _loads(row["journals"]) if isinstance(k, str)],
         "jobs": [j for j in _loads(row["jobs"]) if isinstance(j, dict)],
         "notes": [n for n in _loads(row["notes"]) if isinstance(n, dict)],
-        "state": row["state"], "undone_at": row["undone_at"],
+        "state": row["state"], "undone_at": row["undone_at"], "kept_at": row["kept_at"],
         "frozen": _loads(frozen) if frozen is not None else None,
     }
 
@@ -316,6 +332,17 @@ def mark_state(root: Path, turn: str, state: str) -> None:
         conn.execute(
             "UPDATE turn_work SET state = ?, undone_at = ? WHERE turn = ?",
             (state, time.time() if state == STATE_UNDONE else None, turn))
+
+
+def mark_kept(root: Path, turn: str, kept: bool) -> None:
+    """L'utente ha tenuto (o non tiene più) quel che il turno ha fatto: «Va bene così»."""
+    with _db(root).write() as conn:
+        _ensure_row(conn, ref_for(root, turn))
+        if kept:
+            conn.execute("INSERT OR REPLACE INTO turn_kept(turn, kept_at) VALUES (?, ?)",
+                         (turn, time.time()))
+        else:
+            conn.execute("DELETE FROM turn_kept WHERE turn = ?", (turn,))
 
 
 # -- chi annota ---------------------------------------------------------------------
@@ -449,6 +476,7 @@ def turn_view(root: Path, turn: str, *, cron: Any = None, working: bool = False,
         "items": turn_items(root, turn, cron=cron),
         "working": bool(working),
         "state": row["state"] if row is not None else STATE_OPEN,
+        "kept": bool(row is not None and row["kept_at"]),
     }
 
 
@@ -517,6 +545,7 @@ def sweep(root: Path, *, now: float | None = None) -> int:
         if over:
             with database.write() as conn:
                 conn.executemany("DELETE FROM turn_work WHERE turn = ?", [(t,) for t in over])
+                conn.executemany("DELETE FROM turn_kept WHERE turn = ?", [(t,) for t in over])
             drop_journals(root, [k for t in over
                                  for k in (turn_journal_key(t), undo_journal_key(t))])
             touched += len(over)
@@ -540,6 +569,7 @@ __all__ = [
     "MAX_ITEMS",
     "MAX_ROWS",
     "RETENTION_S",
+    "KEPT_SCHEMA",
     "SCHEMA",
     "TurnRef",
     "begin",
