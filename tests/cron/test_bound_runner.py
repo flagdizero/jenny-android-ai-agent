@@ -779,3 +779,25 @@ class TestAZoneArrivalSaysWhereNotWhen:
         job = self._zone_job(entered_ago_ms=25 * 60_000)
         await run_bound_cron_job(job, agent=agent, cron=_FakeCronRecorder())
         assert "25 minutes ago" in agent.received[0].content
+
+
+class TestASilenceIsNotAYes:
+    """Il turno di un job che suona non risponde al posto dell'utente.
+
+    Visto il 30/11/2026 su un telefono: Jenny crea un promemoria fra 2 minuti e
+    chiede «vuoi che diventi ogni due giorni?»; l'utente non risponde, e il
+    turno del promemoria crea da sé il ricorrente («since you said every two
+    days»). Il ``cron`` da un turno di job resta permesso (dall'11/11/2026):
+    la regola sta nel testo che quel turno legge, perché la skill lì non la si
+    apre.
+    """
+
+    @pytest.mark.parametrize("template", ["agent/cron_reminder.md", "agent/cron_zone.md"])
+    @pytest.mark.parametrize("fresh_start", [False, True])
+    def test_the_fired_turn_keeps_an_open_question_open(
+        self, template: str, fresh_start: bool
+    ) -> None:
+        text = render_template(template, strip=True, message="water the tomatoes",
+                               fresh_start=fresh_start, place="Garden", distance="30 m")
+        assert "silence is not a yes" in text
+        assert "only you proposed" in text

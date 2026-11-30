@@ -112,6 +112,8 @@ normal use. The user sees these jobs marked as yours, and how often you wake up,
   away by itself.
 - Prefer one quiet `mode="monitor"` check with an end over many one-time alerts.
 - Do not set again what `action="list"` already shows.
+- A question you asked the user and they have not answered is not a yes: never set
+  what you only offered.
 
 ```
 cron(action="add", name="Flight to Osaka", message="Check delays and the gate of the flight to Osaka; say only what changed", every_seconds=900, mode="monitor", until_date="2026-04-12", until_time="10:35")
