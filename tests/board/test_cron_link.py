@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from jenny.board import cron_link, model
-from jenny.board.store import mutate_board
+from jenny.board.store import board_path, mutate_board
 from jenny.cron.service import CronService, _load_board_link
 from jenny.cron.types import CronSchedule
 
@@ -60,6 +60,19 @@ def test_a_card_in_the_trash_is_not_a_home(notebook) -> None:
     assert not cron_link.link_alive(cron_link.make_link("casa", "annunci"))
     # Il quaderno resta una casa anche senza schede.
     assert cron_link.link_alive(cron_link.make_link("casa", model.NOTEBOOK))
+
+
+def test_a_notebook_without_a_board_file_is_still_a_home(tmp_path: Path, monkeypatch) -> None:
+    """Un quaderno nuovo non ha ``board.json`` finché nessuno ci mette una scheda:
+    il suo promemoria di tutto il quaderno suonava «notebook gone» a ogni giro."""
+    root = tmp_path / "workspace" / "wikis" / "orto"
+    (root / "wiki").mkdir(parents=True)
+    monkeypatch.setattr("jenny.board.cron_link.notebook_root",
+                        lambda name: root if name == "orto" else None)
+    assert not board_path(root).exists()
+
+    assert cron_link.link_alive(cron_link.make_link("orto", model.NOTEBOOK))
+    assert not cron_link.link_alive(cron_link.make_link("orto", "annunci"))
 
 
 def test_the_notebook_placeholder_survives_the_store_loader() -> None:
