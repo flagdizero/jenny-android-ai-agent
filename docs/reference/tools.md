@@ -679,7 +679,7 @@ Keeps one fact, the moment it is said: one line, added by code, that never rewri
 
 Changes a page, named by its title, without ever rewriting it whole.
 
-- `replace_section` rewrites the body of one section. `settles` takes the numbers of the waiting notes the new text has taken in, and removes them from the bottom of the page. The reply lists the names and numbers the new text dropped and the links it broke: a warning, never a refusal.
+- `replace_section` rewrites the body of one section. Text with no headings replaces only the section's opening, and its subsections stay as they are; text with headings replaces the whole section and must carry every subsection, or nothing is written. `settles` takes the numbers of the waiting notes the new text has taken in, and removes them from the bottom of the page. The reply lists the names and numbers the new text dropped and the links it broke: a warning, not a refusal.
 - `create` adds a page, in a notebook under a card you name.
 - `split` moves some sections, word for word, into a new page and leaves a link where they were: the code moves the text.
 - `notebook` names another notebook, with the same rule as `note`.

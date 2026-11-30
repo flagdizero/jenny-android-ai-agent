@@ -509,8 +509,13 @@ class _Limits:
             return "Pages are not split from here: tell the user with a TELL line."
         if params.get("action") == "create" and not (self._loose or self._said):
             return "No note asks for a new page. Nothing was written."
+        # Una pagina che il passaggio ha già riscritto resta sua fino alla fine:
+        # la seconda riscrittura rimette quel che la prima ha perso, come il
+        # risultato di ``page`` invita a fare. Senza questo, chiusa la nota la
+        # riparazione era rifiutata (Titan, 30/11/2026: due passaggi su quattro,
+        # che per passare si sono inventati una nota).
         if (params.get("action") == "replace_section" and not self._loose
-                and not self._has_waiting_notes(name)):
+                and page not in self.pages and not self._has_waiting_notes(name)):
             return ("No note waits on that page, so it is not rewritten from here. "
                     "Nothing was written.")
         if params.get("action") == "replace_section":
