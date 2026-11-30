@@ -41,7 +41,7 @@ _BUDGET = {
     "channels/test_websocket_http_open_timeout.py": 1,
     "channels/test_websocket_integration.py": 3,
     "channels/test_websocket_subagent_activity.py": 1,
-    "channels/test_ws_remote.py": 4,
+    "channels/test_ws_remote.py": 3,
     "cron/test_cron_pause.py": 1,
     "cron/test_cron_service.py": 3,
     "cron/test_cron_timer_pass.py": 1,

@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 import websockets
-from port_alloc import free_port
+from port_alloc import free_port, start_with_remote
 from support.aio import wait_until
 from support.ws_channel import make_ws_channel
 
@@ -309,10 +309,7 @@ async def _start(ch: WebSocketChannel, remote_port: int) -> asyncio.Task[None]:
     ch._remote = RemoteListener(
         serve=ch._serve_remote, port=remote_port, detect=lambda: ("127.0.0.1",), poll_s=3600,
     )
-    task = asyncio.create_task(ch.start())
-    await asyncio.sleep(0.3)
-    await ch._remote.apply(enabled=True, key="remote-key")
-    return task
+    return await start_with_remote(ch)
 
 
 async def _bootstrap(port: int, secret: str) -> int:
