@@ -306,6 +306,8 @@ class App {
         this.actions.push('riletto:' + sessionManager.currentKey);
       },
       scrollToBottom: () => this.actions.push('in fondo'),
+      // Senza una riga «Nuovo» (`markNew`) e' lo stesso: in fondo.
+      scrollToNewOrBottom: () => this.actions.push('in fondo'),
       keepBottom: () => {},
     };
     this.activity = {

@@ -145,3 +145,53 @@ frame({ event: 'notebook_inbox_changed' });
 await tick(50);
 assert.ok(!pill().hidden, 'un gateway che non risponde non spegne i segni');
 """)
+
+
+# jsdom non impagina: il filo ha misure finte, coerenti con lo scroll. La riga
+# «Nuovo» sta a *line* px dall'inizio del filo, alto 3000, in uno schermo di 600.
+_GEOMETRY = """
+const geometry = (line) => {
+  const el = document.getElementById('home-thread');
+  let top = 0;
+  Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => 600 });
+  Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => 3000 });
+  Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => top,
+    set: (v) => { top = Math.max(0, Math.min(v, 2400)); } });
+  const rect = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function () {
+    if (this === el) return { top: 100, bottom: 700, left: 0, right: 400, height: 600, width: 400 };
+    if (this.classList?.contains('home-new')) {
+      const t = 100 + line - top;
+      return { top: t, bottom: t + 20, left: 0, right: 400, height: 20, width: 400 };
+    }
+    return rect.call(this);
+  };
+  return el;
+};
+"""
+
+
+def test_new_answers_taller_than_the_screen_open_on_the_line() -> None:
+    run_home(_HEAD + _GEOMETRY + """
+const app = await boot();
+await until(() => !pill().hidden);
+const el = geometry(2000);   // sotto la riga 1000 px: non stanno in 600
+pill().click();
+await until(() => app.chatOnScreenKey() === 'project:orto' && document.querySelector('#home-thread > .home-new'));
+await tick(50);
+assert.equal(el.scrollTop, 2000 - 24, 'la riga in cima, con un accenno di quel che c\\'era');
+assert.equal(app.chat.following, false, 'stai leggendo piu\\' su: il nuovo non ti trascina in fondo');
+""")
+
+
+def test_new_answers_that_fit_open_at_the_bottom_as_always() -> None:
+    run_home(_HEAD + _GEOMETRY + """
+const app = await boot();
+await until(() => !pill().hidden);
+const el = geometry(2600);   // sotto la riga 400 px: stanno nello schermo
+pill().click();
+await until(() => app.chatOnScreenKey() === 'project:orto' && document.querySelector('#home-thread > .home-new'));
+await tick(50);
+assert.equal(el.scrollTop, 2400, 'in fondo: da li\\' la riga si vede gia\\'');
+assert.equal(app.chat.following, true);
+""")

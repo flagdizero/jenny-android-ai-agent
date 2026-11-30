@@ -2645,7 +2645,9 @@ class HomeApp {
       await this.openNotebook(name);
     }
     if (sessionManager.currentKey !== key) return;   // nel frattempo ti sei mosso
-    if (this.openChatOver({ key })) this.chat.scrollToBottom();
+    /* Sulle risposte nuove, se ce ne sono e non stanno in uno schermo
+       (`_markNew` ha gia' messo la riga, aprendo la chat). */
+    if (this.openChatOver({ key })) this.chat.scrollToNewOrBottom();
   }
 
   /* C'e' ancora? Nel dubbio — la lettura non e' riuscita — si', e si prova:
@@ -3089,7 +3091,11 @@ class HomeApp {
   _markNew() {
     const mark = this._newMark;
     if (!mark || sessionManager.currentKey !== mark.key) return;
-    if (this.chat.markNew(mark.count, i18n.t('home.inbox.divider'))) this._newMark = null;
+    if (!this.chat.markNew(mark.count, i18n.t('home.inbox.divider'))) return;
+    this._newMark = null;
+    /* La riga arrivata col filo letto dopo l'apertura: la chat era in fondo,
+       e si sposta su di lei. Chi intanto ha gia' scorso resta dov'e'. */
+    if (this.chat.following) this.chat.scrollToNewOrBottom();
   }
 
   /* I segni dei quaderni che hanno scritto, fuori dalla pastiglia: il pallino

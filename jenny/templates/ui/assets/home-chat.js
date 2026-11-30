@@ -62,6 +62,9 @@ import { cardOf, peerCardNode } from './shared/peer-card.js';
    Sotto questa soglia il filo insegue i messaggi nuovi; sopra, no — chi sta
    rileggendo qualcosa piu' su non va strappato via da una risposta che arriva. */
 const STICK_PX = 24;
+/* Quanto filo resta sopra la riga «Nuovo» quando la chat si apre su di lei: un
+   accenno di quel che avevi gia' letto, cosi' si capisce dove si e'. */
+const NEW_LINE_MARGIN_PX = 24;
 
 /* Gli eventi che appartengono a un turno, per il suo confine dal vivo: quelli
    che la casa disegna. L'officina ne ha di piu' (i pensieri, le modifiche ai
@@ -1484,6 +1487,30 @@ export class HomeChat {
    *  tocca. Serve a chi cambia l'altezza di quel che sta sotto il filo. */
   keepBottom() {
     this._follow();
+  }
+
+  /** Apre il filo sulla riga «Nuovo» (`markNew`) se quel che le sta sotto non
+   *  sta in uno schermo: si comincia a leggere dall'inizio del nuovo, e il «↓»
+   *  porta in fondo. Se sta in uno schermo, o la riga non c'e', in fondo come
+   *  sempre: da li' la riga si vede gia'. */
+  scrollToNewOrBottom() {
+    const line = this.el.querySelector(':scope > .home-new');
+    const height = this.el.clientHeight;
+    if (!line || !height) {
+      this.scrollToBottom();
+      return;
+    }
+    const top = line.getBoundingClientRect().top - this.el.getBoundingClientRect().top
+      + this.el.scrollTop;
+    if (this.el.scrollHeight - top <= height) {
+      this.scrollToBottom();
+      return;
+    }
+    this.el.scrollTop = Math.max(0, top - NEW_LINE_MARGIN_PX);
+    this._lastTop = this.el.scrollTop;
+    /* Stai leggendo piu' su: quel che arriva non ti trascina in fondo. */
+    this._stick = false;
+    this._paintFab();
   }
 
   scrollToBottom() {
