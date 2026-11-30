@@ -454,7 +454,9 @@ export class WhoPanel {
     const badge = this._badge?.(item.name);
     if (badge) {
       cover.appendChild(badge);
-      cover.setAttribute('aria-label', `${cover.getAttribute('aria-label')}, ${badge.textContent}`);
+      /* `data-label` quando il numero da solo non dice niente («2» → «2 da leggere»). */
+      const said = badge.dataset?.label || badge.textContent;
+      cover.setAttribute('aria-label', `${cover.getAttribute('aria-label')}, ${said}`);
     }
 
     return cover;

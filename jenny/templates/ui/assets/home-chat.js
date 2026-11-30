@@ -966,6 +966,28 @@ export class HomeChat {
     return this._read(true);
   }
 
+  /** La riga «Nuovo · mentre non c'eri» sopra le ultime *count* risposte di
+   *  Jenny: quelle arrivate in un quaderno mentre non lo guardavi
+   *  (`home-inbox.js`). Una sola per filo; torna la riga, o `null` se nel filo
+   *  non ci sono risposte (non ancora letto). Si conta dalla fine, non per ora:
+   *  l'ora di una risposta streammata e' quella del suo inizio, e il registro
+   *  la segna alla fine. */
+  markNew(count, label) {
+    this.el.querySelector(':scope > .home-new')?.remove();
+    const answers = [...this.el.querySelectorAll(':scope > .home-msg-jenny')];
+    const n = Math.max(1, Number(count) || 1);
+    if (!answers.length) return null;
+    const first = answers[Math.max(0, answers.length - n)];
+    const line = document.createElement('div');
+    line.className = 'home-new';
+    line.setAttribute('role', 'separator');
+    const text = document.createElement('span');
+    text.textContent = label;
+    line.appendChild(text);
+    first.before(line);
+    return line;
+  }
+
   /* ── Disegno ── */
 
   _appendUser(text, origin, media, toTop = false, at = null, device = null) {

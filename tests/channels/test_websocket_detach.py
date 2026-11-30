@@ -125,6 +125,10 @@ async def test_a_left_notebook_sends_no_more_frames_over_the_wire() -> None:
             await channel.send(OutboundMessage(
                 channel="websocket", chat_id=WEBUI_DEFAULT_CHAT_ID, content="still here",
             ))
+            # Del quaderno lasciato arriva solo il segno «ha scritto», che va a
+            # ogni finestra (``notebook_inbox_changed``): il messaggio no.
+            frame = json.loads(await asyncio.wait_for(client.recv(), timeout=2))
+            assert frame == {"event": "notebook_inbox_changed", "notebook": "demo"}
             frame = json.loads(await asyncio.wait_for(client.recv(), timeout=2))
             assert frame.get("chat_id") == WEBUI_DEFAULT_CHAT_ID
             assert frame.get("text") == "still here"

@@ -82,6 +82,9 @@ SHELL_WITHOUT_LISTENER = {
         # La linea passata a un'altra Jenny si apre e si legge dalla chat della
         # casa (``home-line.js``); in officina resta il pannello dei permessi.
         "line": "la linea passata e' solo della casa",
+        # «piante ha scritto»: la pastiglia, il pallino e il bollino sono della
+        # casa (``home-inbox.js``); l'officina non ha la pagina Quaderni.
+        "notebook_inbox_changed": "i segni dei quaderni che hanno scritto sono solo della casa",
     },
 }
 
