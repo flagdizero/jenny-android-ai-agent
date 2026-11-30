@@ -749,15 +749,13 @@ class MemoryStore:
     ) -> list[dict[str, Any]]:
         """Return unprocessed history entries safe to inject into a turn prompt.
 
-        La regola e' quaternaria, una risposta per categoria:
+        La regola e' ternaria, una risposta per categoria:
 
         - **progetto**: niente, e non "niente di altrui" ma proprio niente. Questa
           coda e' la contabilita della conversazione personale e la finestra e' il
           suo cursore di Dream; un progetto non condivide ne' l'una ne' l'altro,
           quindi il blocco "Recent History" del suo prompt non esiste invece di
           essere filtrato. Un'assenza non si puo' sbagliare, un filtro si.
-        - **giardiniere**: le proprie voci, e **non** la conversazione personale
-          (T7.8). Vedi sotto: e' l'unico ramo interno con questa restrizione.
         - **interna**: le proprie voci *piu'* la conversazione personale. Il primo
           ramo e' la cura dell'amnesia dei job ricorrenti — un job rilegge i propri run
           — e ha un test che lo nomina
@@ -772,29 +770,12 @@ class MemoryStore:
         a tenerle fuori dal prompt personale e' proprio questa whitelist — il
         primo ramo le toglie al progetto stesso, questo a tutti gli altri.
 
-        **Perche' il giardiniere e' l'eccezione fra gli interni** (T7.8, misurato
-        il 23/08). Il ramo interno esiste perche' un job rilegga *i propri* run;
-        la conversazione personale ci e' dentro perche' un job che gira nella chat
-        personale ne fa parte. Una passata del giardiniere no: gira su **un**
-        progetto, la sua cassetta legge dentro quella cartella e scrive solo in
-        ``wiki/`` (``GardenerStore.build_tools``), e ``agent/gardener.md`` le dice
-        «work only from those» — il diario del progetto, la mappa, l'inventario. Il
-        verso che ne veniva era rovesciato: la **conversazione** di quel progetto
-        non prende niente da questa coda (primo ramo), mentre la passata di
-        manutenzione, che non ha nemmeno un utente con cui parlare, si prendeva la
-        meta' personale. Nessun altro ramo cambia, e il giardiniere continua a
-        rileggere le proprie voci: quel che sparisce e' solo la coda di qualcun
-        altro. Il filtro e non un ``return []`` perche' la semantica vera e'
-        «le sue si', quelle personali no»; oggi la chiave della passata porta
-        l'orologio, quindi il blocco esce comunque vuoto — ma il giorno in cui
-        diventasse stabile un ``return []`` gli negherebbe i propri run in
-        silenzio.
-
-        **E la restrizione e' un cancello davanti a un tool, non una tenda**: la
-        passata puo' comunque *chiedere* la memoria personale — ``recall`` e i tre
-        file di identita' restano dove sono, perche' chi sei viaggia fra
-        progetti, dove altro lavori no. Questo ramo toglie quel che arrivava **non
-        richiesto** dentro il prompt.
+        **Fino alla 2.0.0 c'era un quarto ramo**, il giardiniere: le proprie voci e
+        non la conversazione personale, perche' una passata di manutenzione su un
+        progetto non aveva niente da fare con la meta' personale (T7.8, misurato il
+        23/08). Il giardiniere non c'e' piu' (lo stesso lavoro lo fa Dream alla
+        chiusura, ``agent/dream.py``) e con lui il ramo; le sue vecchie chiavi
+        ``gardener:`` restano interne (``session/keys.py``) e ricadono nel secondo.
         """
         if session_key is not None and is_project_session_key(session_key):
             return []

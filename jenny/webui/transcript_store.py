@@ -283,7 +283,7 @@ def read_transcript_lines(session_key: str) -> list[dict[str, Any]]:
 def iter_transcript_backwards(session_key: str, *, block: int = 200) -> Iterator[dict[str, Any]]:
     """I frame del verbale dal più recente al più vecchio, *block* alla volta.
 
-    Chi vuole la coda (il giardiniere) smette quando ne ha abbastanza, senza
+    Chi vuole la coda (allora il giardiniere) smette quando ne ha abbastanza, senza
     leggere un verbale lungo per intero.
     """
     before: int | None = None

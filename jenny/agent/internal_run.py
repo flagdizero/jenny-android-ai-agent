@@ -23,8 +23,8 @@ async def run_internal_turn(
     agent: Any, prompt: str, *, session_key: str, tools: Any, reporter: Any = None,
     metadata: dict[str, Any] | None = None,
 ) -> Any:
-    """Il turno effimero di una passata interna (Dream, la sua revisione, il
-    giardiniere, la bacheca): con la cassetta della passata, e il progresso alla
+    """Il turno effimero di una passata interna (Dream, la sua revisione):
+    con la cassetta della passata, e il progresso alla
     bolla di lavoro se qualcuno la guarda, a nessuno altrimenti."""
     from jenny.session.turn_visibility import silent_progress
 

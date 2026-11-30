@@ -101,8 +101,8 @@ def _agents_md(title: str, seed: str, wiki_id: str, quoted_seed: str) -> str:
     ``id:`` e ``summary:`` sono gia' compilati e quindi ``_is_template_content``
     non lo riconosce come template. Cioe' arrivava al modello sotto l'intestazione
     «this project's own instructions», congelato alla versione del giorno in cui il
-    progetto e' nato, e in un file che il giardiniere ha il divieto esplicito di
-    riscrivere.
+    progetto e' nato, e in un file che il giardiniere aveva il divieto esplicito
+    di riscrivere.
 
     E non lascia scoperta nessuna promessa: la stessa istruzione la porta
     ``agent/project.md``, viva, alla riga di ``AGENTS.md`` — «this project's own
@@ -139,7 +139,8 @@ summary: {quoted_seed}
 def _index_md(title: str, seed: str) -> str:
     """``wiki/index.md``: **la mappa**, e il posto da cui parte ogni risposta.
 
-    Le quattro sezioni nascono vuote ma nascono: il giardiniere (T4) aggiorna
+    Le quattro sezioni nascono vuote ma nascono: chi tiene la mappa (Jenny nel
+    turno, Dream alla chiusura; allora il giardiniere, T4) aggiorna
     sezioni che esistono invece di inventarsi una struttura ogni volta, che e' il
     modo in cui due sessioni diverse producono due mappe diverse.
 

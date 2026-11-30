@@ -71,7 +71,7 @@ class BoardWriteError(PermissionError):
     """Sollevata quando uno strumento generico prova a scrivere nella bacheca.
 
     ``<quaderno>/board/`` ha i suoi imbuti (``jenny.board.store``, il tool
-    ``board`` dell'editore dei quaderni, gli strumenti del giardiniere): sono loro a tenere il
+    ``board`` di Jenny, dell'editore dei quaderni e di Dream): sono loro a tenere il
     lucchetto, il ``.bak``, la normalizzazione e il controllo di proprieta'
     delle cose dell'utente. Una scrittura diretta li salterebbe tutti, e il
     codice di una micro app riscritto a mano girerebbe senza approvazione.

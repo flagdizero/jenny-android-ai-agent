@@ -1,7 +1,7 @@
 """L'imbuto delle scritture della bacheca.
 
-``board.json`` lo scrivono in due: l'interfaccia (un trascinamento, una sezione,
-una risposta alla busta) e il giardiniere. È il problema che ``config.json`` ha
+``board.json`` lo scrivono in tanti: l'interfaccia (un trascinamento, una
+sezione), i tool, l'orologio e i cron agganciati. È il problema che ``config.json`` ha
 risolto con ``config/store.py::mutate``, e la soluzione è la stessa:
 
 - **un imbuto unico** (:func:`mutate_board`) che
@@ -13,12 +13,12 @@ risolto con ``config/store.py::mutate``, e la soluzione è la stessa:
 - **le chiavi sconosciute si conservano** (lo fa la normalizzazione di
   :mod:`jenny.board.model`).
 
-Senza, un trascinamento fatto mentre il giardiniere gira verrebbe cancellato in
-silenzio dalla sua scrittura.
+Senza, un trascinamento fatto mentre un'altra scrittura è in corso verrebbe
+cancellato in silenzio da quella.
 
 **Il lock è un ``threading.Lock`` e le funzioni sono sincrone**, al contrario di
 ``config/store.py``. Le scritture arrivano dall'event loop (i comandi RPC, gli
-strumenti del giardiniere) ma anche da thread (``asyncio.to_thread``), e il
+strumenti) ma anche da thread (``asyncio.to_thread``), e il
 corpo critico è una lettura e una scrittura di un file piccolo: un lock di
 thread vale per tutti e due i casi e non si lega a un event loop, quindi non
 ha il problema del loop morto che ``reset_config_store_state`` esiste per

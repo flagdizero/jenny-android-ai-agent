@@ -67,8 +67,8 @@ if TYPE_CHECKING:
 #   impronta guardano solo ``wiki/``, quindi una cartella qui non chiede a
 #   nessuno di imparare a non trattarla da pagina.
 # - **Accanto** e non *dentro* il diario, che è la scelta vera: una pagina di
-#   diario è un fatto per riga, append-only, con un cursore di righe che il
-#   giardiniere avanza. Rovesciarci dentro una conversazione intera gli farebbe
+#   diario è un fatto per riga, append-only, con un cursore di righe che
+#   Dream avanza. Rovesciarci dentro una conversazione intera gli farebbe
 #   promuovere un dump a pagina, cioè romperebbe l'unico consumatore del diario
 #   per salvare dei byte che non gli servono.
 #

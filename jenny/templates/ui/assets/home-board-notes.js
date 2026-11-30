@@ -8,7 +8,7 @@
  *  Sulla bacheca le note non ci sono mai.
  *
  *  I dati non cambiano: una nota resta una sezione `note` della scheda (una
- *  riga `[said]` del diario, che il giardiniere porta nella wiki), e si scrive
+ *  riga `[said]` del diario, che Dream porta nella wiki), e si scrive
  *  con le RPC delle sezioni. La vista del cassetto le consegna gia' a parte,
  *  dalla piu' recente (`jenny/board/view.py`, `notes`).
  *

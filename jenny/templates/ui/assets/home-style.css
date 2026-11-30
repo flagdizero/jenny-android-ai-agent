@@ -478,7 +478,7 @@ body.home {
 /* ── Chi lavora: le bolle in fondo al filo ── */
 
 /* Il posto vivo (`HomeChat.live`): sotto i messaggi e sopra la fascia, e dentro le
-   bolle di chi sta lavorando adesso — il giardiniere, Dream, gli aiutanti — e,
+   bolle di chi sta lavorando adesso — Dream, gli aiutanti — e,
    per ultima, quella di Jenny che scrive. Vuoto non c'e': un figlio vuoto del
    filo prenderebbe comunque il suo `gap`. */
 .home-live {

@@ -236,7 +236,7 @@ PROJECT_INIT_COMMAND = "/init"
 # Stessa forma e stessa ragione: `/tidy` **espande**, non risponde. Il valore di
 # questa operazione è tutto nel contesto del turno — le pagine iniettate, la
 # giornata di conversazione, l'utente presente — quindi lanciarla come passata
-# interna (la strada di `/gardener`) sarebbe buttare via esattamente quel che la
+# interna (la strada che era di `/gardener`) sarebbe buttare via esattamente quel che la
 # rende migliore di una passata. V. ``_expand_project_tidy``.
 PROJECT_TIDY_COMMAND = "/tidy"
 
@@ -971,7 +971,7 @@ class AgentLoop(
         """Build the initial message list for the LLM turn.
 
         ``tools`` e il registry *di questo turno*, che non sempre e quello del
-        loop: Dream e il giardiniere ne portano uno proprio. Va passato perche il prompt
+        loop: Dream ne porta uno proprio. Va passato perche il prompt
         dichiari i tool che il modello ricevera davvero — sono la stessa cosa
         detta due volte, e devono venire dalla stessa fonte.
         """
@@ -987,9 +987,9 @@ class AgentLoop(
         return self.context.build_messages(
             available_tools=turn_tools.tool_names,
             # Un registry sostituito non e l'orchestratore: e un altro agente
-            # che passa da qui. Dire a Dream o al giardiniere "non puoi scrivere file,
-            # delega con `spawn`" e falso due volte — scrivere e il loro unico
-            # mestiere, e `spawn` non ce l'hanno.
+            # che passa da qui. Dire a Dream "non puoi scrivere file,
+            # delega con `spawn`" e falso due volte — scrivere e il suo unico
+            # mestiere, e `spawn` non ce l'ha.
             orchestrator=self.orchestrator_mode and (
                 turn_tools is self.tools or getattr(turn_tools, "view_of", None) is self.tools),
             history=history,
@@ -1007,7 +1007,7 @@ class AgentLoop(
             include_memory_recent_history=include_memory_recent_history,
             session_key=session.key,
             # Il richiamo per nome (``agent/facts.py``) è per il messaggio
-            # dell'utente: non per un turno effimero (Dream, giardiniere), non per
+            # dell'utente: non per un turno effimero (Dream), non per
             # quel che arriva da un'altra Jenny su una linea.
             recall_names=(
                 include_memory_recent_history
@@ -1584,7 +1584,7 @@ class AgentLoop(
         # extra che questa installazione monta e' la contabilita' dei token — cioe'
         # «effimero» voleva dire «non misurato». Misurato il 25/08 su
         # ``token-usage.json``: in 27 giorni il bucket ``dream`` non era comparso
-        # **una volta**, mentre Dream gira ogni due ore e il giardiniere su otto
+        # **una volta**, mentre Dream girava ogni due ore e il giardiniere su otto
         # wiki. Non un errore di categoria: lavoro
         # non contato affatto, e proprio quello che l'utente non ha chiesto.
         #
@@ -2947,7 +2947,7 @@ class AgentLoop(
             # chiamare e cosa il prompt gli dichiara di avere. Finche la
             # risoluzione stava solo davanti al runner, chi costruiva il prompt
             # rispondeva da solo alla stessa domanda, e con un registry
-            # sostituito (Dream, il giardiniere) rispondeva diverso.
+            # sostituito (Dream) rispondeva diverso.
             tools=tools or self.tools,
             turn_token=turn_token,
         )
@@ -3044,7 +3044,7 @@ class AgentLoop(
         hanno (o, nel verso opposto, non mostrerebbe niente).
 
         *tools* esiste perché il flag vive in una ContextVar **per istanza**: con un
-        registry sostituito (l'idioma di Dream e del giardiniere) leggere l'istanza di default
+        registry sostituito (l'idioma di Dream) leggere l'istanza di default
         darebbe sempre ``False``. Chi ha il registry del turno lo passa.
         """
         mt = (tools or self.tools).get("message")
@@ -3354,7 +3354,7 @@ class AgentLoop(
         """Process a message directly and return the outbound payload.
 
         Il valore di ritorno resta il *payload*, non il ``TurnOutcome``: qui
-        dentro passano Dream e il giardiniere, che leggono l'outbound come risultato
+        dentro passa Dream, che legge l'outbound come risultato
         interno del proprio run e non come consegna all'utente. Il tipo di esito
         vive dove si prende la decisione di consegna, cioe' in ``_dispatch``.
 

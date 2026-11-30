@@ -93,15 +93,12 @@ def notebook_of_cron_session(key: str) -> str | None:
     return name if name and job and is_valid_project_name(name) else None
 
 
-# Prefisso dei run di Dream (``dream:<timestamp>``, v. ``agent/memory``).
+# Prefisso dei run di Dream (``dream:<posto>:<timestamp>``, v. ``agent/dream``).
 DREAM_SESSION_PREFIX = "dream:"
 
-# Prefisso di una passata del giardiniere
-# (``gardener:<progetto>-<timestamp>``, v. ``agent/gardener``). Il nome del
-# progetto sta nella chiave perche' le passate di due progetti sono lavori
-# distinti; il timestamp perche' **ogni passata parte da zero**: il giardiniere
-# non ha memoria dei propri giri, la sua memoria sono le pagine che ha scritto e
-# il cursore.
+# Prefisso delle passate del giardiniere (``gardener:<progetto>-<timestamp>``),
+# ritirato con la 2.0.0: nessuno conia piu' queste chiavi, ma le righe vecchie
+# restano sul disco e devono continuare a contare come interne.
 GARDENER_SESSION_PREFIX = "gardener:"
 
 # Prefisso del turno interno generico (``internal:direct``): e' il default di
@@ -210,7 +207,8 @@ def session_kind(key: str) -> str:
     categorie non sono una tassonomia per bellezza: rispondono a domande diverse
     e vengono trattate diversamente da chi tiene la memoria.
 
-    - ``internal`` — lavoro del sistema (cron, Dream, il giardiniere, subagent). Non e' conversazione, non compare negli elenchi user-facing, e
+    - ``internal`` — lavoro del sistema (cron, Dream, subagent; le vecchie chiavi
+      del giardiniere). Non e' conversazione, non compare negli elenchi user-facing, e
       rilegge le *proprie* voci in coda di lavoro perche' e' cosi che un job si
       ricorda dei suoi run passati.
     - ``project`` — conversazione con l'utente dentro un progetto. Non alimenta

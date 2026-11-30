@@ -418,7 +418,7 @@ class GatewayContainer:
         """Gli avvisi «la casa è cambiata» vanno sulla WebUI (``runtime/ui_events``).
 
         Una scrittura che non viene dalla bacheca o dallo schermo stesso — l'editore,
-        un'app posata, la passata del giardiniere, un lettore che ricalcola, le
+        un'app posata, una passata di Dream, un lettore che ricalcola, le
         bozze di un subagent — ridisegna quel che è aperto. L'avviso delle bozze
         può arrivare da un thread (le RPC fanno il disco fuori dal loop), quindi
         rientra nel loop con ``call_soon_threadsafe``.

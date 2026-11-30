@@ -207,9 +207,10 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
     # Cambia un quaderno come l'ha chiesto l'utente: pagine, mappa e bacheca (il
     # tool ``board``, scope ``notebook``), cassetti compresi. Nato il 09/10/2026,
     # per decisione dell'utente: un quaderno si modifica tutto su richiesta, da
-    # un editore solo, e il giardiniere resta a fare manutenzione e proposte. Le
-    # sue scritture sulla bacheca valgono come dell'utente, quindi il
-    # giardiniere non le disfa.
+    # un editore solo (allora il giardiniere restava a fare manutenzione e
+    # proposte; dalla 2.0.0 la manutenzione e' di Dream, alla chiusura). Le sue
+    # scritture sulla bacheca valgono come dell'utente, quindi la manutenzione
+    # non le disfa.
     #
     # Niente rete e niente ``python_exec``, come ``writer``: chi scrive il
     # quaderno non va a prendersi contenuto non fidato. Lo scope a parte tiene

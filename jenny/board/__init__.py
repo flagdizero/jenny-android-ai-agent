@@ -8,7 +8,8 @@ promemoria, i fili fra le schede e la busta con le proposte di Jenny.
 Due file, tutti e due dentro la cartella del quaderno (``<quaderno>/board/``):
 
 - ``board.json`` — la forma: schede, posizioni, sezioni dell'utente, fili,
-  busta. Lo scrivono in due, l'interfaccia e il giardiniere, e per questo passa
+  busta. Lo scrivono in tanti — l'interfaccia, i tool, l'orologio e i cron
+  agganciati — e per questo passa
   **sempre** da :func:`jenny.board.store.mutate_board`.
 - ``cards/<id>.json`` — il riassunto di ogni cassetto. **Derivato**: si può
   cancellare e rigenerare dalla wiki in ogni momento.

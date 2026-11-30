@@ -2008,7 +2008,7 @@ class PlanDriver(
         Il diario è append-only e il ritorno non lo tocca mai: quel che Jenny ha
         annotato durante il piano («riordino completato») resta. Senza una riga
         dopo, il diario racconterebbe un lavoro che il quaderno non ha più; con
-        questa, chi lo rilegge — l'utente, il giardiniere — sa che è stato
+        questa, chi lo rilegge — l'utente, Dream — sa che è stato
         disfatto. In coda, come ogni riga del diario.
         """
         from jenny.runtime.user_text import say

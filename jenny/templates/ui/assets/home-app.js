@@ -182,7 +182,7 @@ class HomeApp {
     this.chat.band = new HomeBand(this.chat.bandEl, this.jenny.el);
     /* **Chi lavora, in fondo al filo** (05/10/2026, `home-work.js`). Jenny al
        lavoro e' l'ultima riga del posto vivo; sopra di lei le bolle del lavoro
-       lungo (giardiniere, Dream) e degli aiutanti, che durano oltre la fine del
+       lungo (Dream) e degli aiutanti, che durano oltre la fine del
        turno. Dal 13/10/2026 la sua non e' piu' una bolla ma un divisore
        (`home-activity.js`): come bolla si leggeva come un messaggio. */
     const typing = document.createElement('div');
@@ -1130,7 +1130,7 @@ class HomeApp {
     } catch (err) {
       /* I rifiuti attesi hanno un codice, e vanno detti nella lingua di chi
          legge: `conflict` (qualcuno ci sta scrivendo: un turno, un subagent,
-         una passata del giardiniere, l'autocompact), `name_taken` (il nome
+         una passata di Dream, l'autocompact), `name_taken` (il nome
          nuovo e' gia' di una cartella o di una conversazione), `not_found` (il
          quaderno non c'e' piu'). Il testo inglese del server resta per i log,
          anche per l'errore imprevisto: nel toast italiano era un corpo
@@ -3110,7 +3110,7 @@ class HomeApp {
   }
 
   /* `board_changed`: una bacheca e' cambiata fuori dalla bacheca (l'editore
-     lanciato dalla chat, la passata del giardiniere). Non e' di una
+     lanciato dalla chat, una passata di Dream). Non e' di una
      conversazione: vale per chiunque abbia aperta quella bacheca. */
   _readBoardChanged(msg) {
     if (msg?.event !== 'board_changed' || !msg.notebook) return;

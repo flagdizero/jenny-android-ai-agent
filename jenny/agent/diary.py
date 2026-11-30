@@ -200,7 +200,7 @@ def visible_rows(entries: Sequence[Mapping[str, Any]], session_key: str) -> list
       mano), quelle che parlano di lui (``about``) nate altrove, e i fatti
       sull'utente (:data:`USER_REF`), che viaggiano ovunque. Mai le righe di un
       altro quaderno: «chi sei viaggia, dove altro lavori no»;
-    - tutto il resto (cron, Dream, il giardiniere, i subagent): niente.
+    - tutto il resto (cron, Dream, i subagent): niente.
     """
     kind = session_kind(session_key)
     if kind not in ("personal", "project"):

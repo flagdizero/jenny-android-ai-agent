@@ -198,7 +198,7 @@ function monthLabel(ym, today, locale) {
 
 /** Una riga di «dall'ultima volta», nella lingua di chi guarda.
  *
- *  Le righe le scrive il codice del giardiniere (e quello dei comandi), mai il
+ *  Le righe le scrive il codice (i comandi, l'orologio, i cron agganciati), mai il
  *  modello: raccontano quel che e' stato fatto davvero. Arrivano come tipo e
  *  parametri, e la frase si compone qui. */
 export function sinceText(row) {
@@ -1552,7 +1552,7 @@ export class HomeBoard {
   }
 
   /** La bacheca di *notebook* e' cambiata fuori da qui (l'editore lanciato
-   *  dalla chat, un'app posata, la passata del giardiniere): se e' quella
+   *  dalla chat, un'app posata, una passata di Dream): se e' quella
    *  aperta, si rilegge. */
   refreshNotebook(notebook) {
     if (!this.notebook || notebook !== this.notebook || !this.data) return;
@@ -2075,7 +2075,7 @@ export class HomeBoard {
 
   /** Le prime righe di una pagina che non sta in nessun cassetto, con la
    *  strada per chiederla in bacheca. *from* e' la scheda da cui la si e'
-   *  aperta: il giardiniere, di solito, la aggancia li'. */
+   *  aperta: di solito e' li' che la si aggancia. */
   async preview(path, from) {
     let page;
     try {

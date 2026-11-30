@@ -83,7 +83,7 @@ def append_journal_entry(page: Path, day: date, entry: str) -> int:
 
     Restituisce il numero di righe fisiche del file dopo l'aggiunta, cioè il
     numero della riga appena scritta contato come lo conta il cursore del
-    giardiniere: chi scrive una riga per conto dell'utente (una nota della
+    diario (``agent/journal_cursor.py``): chi scrive una riga per conto dell'utente (una nota della
     bacheca) ci lega «quando questa riga è stata letta».
 
     Append in ``a``, e non "leggi-modifica-riscrivi": il contratto append-only

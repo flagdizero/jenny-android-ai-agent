@@ -335,8 +335,8 @@ class StateHandlersMixin:
         )
 
         # Gli strumenti di questo turno: quelli del loop meno cio' che qui non
-        # serve. Solo sul registro del loop: un registro sostituito (Dream, il
-        # giardiniere) e' gia' quello giusto.
+        # serve. Solo sul registro del loop: un registro sostituito (Dream) e'
+        # gia' quello giusto.
         if ctx.tools is self.tools:
             view = self._turn_tool_view(
                 ctx.msg, ctx.session, ctx.session_key, silent=ctx.silent)

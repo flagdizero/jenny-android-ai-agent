@@ -94,7 +94,7 @@ class AgentDefaults(Base):
     # compito aperto. "medium" limita il thinking senza appiattirlo.
     reasoning_effort: str | None = "medium"
     # Il ragionamento della sola Jenny, l'agente principale; ``None`` vuol dire
-    # «come ``reasoning_effort``». Gli aiutanti, Dream e il giardiniere restano
+    # «come ``reasoning_effort``». Gli aiutanti e Dream restano
     # su quello. Basso perche' delega: il lavoro che vuole pensiero lo fa
     # l'aiutante, e lei sceglie a chi darlo e riassume. Misurato il 28/10/2026
     # sul s22 (stesse tre richieste di app): da 16/10/12 s a 9/8/6 s prima che

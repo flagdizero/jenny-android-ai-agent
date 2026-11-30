@@ -71,7 +71,7 @@ def add_notebook_job(
     """Un job nuovo del quaderno *notebook*, su una scheda (*scope*) o sul quaderno intero.
 
     L'unica porta per crearne uno: il tool ``cron``, la bacheca (RPC), il tool
-    ``board`` e il giardiniere passano tutti di qui. Solleva ``ValueError`` come
+    ``board`` passano tutti di qui. Solleva ``ValueError`` come
     ``CronService.add_job``. Va chiamata sul loop.
     """
     return cron.add_job(
@@ -357,8 +357,8 @@ def follow_renamed_notebook(cron: Any, old: str, new: str) -> list[str]:
 def notebook_jobs_on_disk(notebook: str, workspace: Path | None = None) -> list[dict[str, Any]]:
     """Le istantanee (:func:`job_snapshot`) dei cron del quaderno lette dallo store.
 
-    Sola lettura e fuori dal loop: chi costruisce il prompt di un turno o della
-    passata del giardiniere non ha lo scheduler in mano, e una lettura del
+    Sola lettura e fuori dal loop: chi costruisce il prompt di un turno o di
+    una passata di Dream non ha lo scheduler in mano, e una lettura del
     database non gli tocca lo stato (v. :func:`notebook_jobs` per chi lo ha). I
     job li legge il parser dello scheduler, così sono quelli che vede lui. Restano
     i job vivi, accesi o in pausa; un job ``at`` già scattato è spento e non conta.

@@ -2230,7 +2230,7 @@ export class ChatController {
   }
 
   /* Solo i subagent della conversazione aperta. Senza `sessionKey` il gateway
-     risponde con quelli di tutte le sessioni — heartbeat, Dream, giardiniere,
+     risponde con quelli di tutte le sessioni — Dream, i cron,
      gli altri quaderni — e il poll ogni 5 s li rimetteva nel pannello fra un
      frame e l'altro, che invece sono già filtrati. La chiave e la generazione
      si leggono prima dell'attesa: una risposta che torna dopo un cambio di

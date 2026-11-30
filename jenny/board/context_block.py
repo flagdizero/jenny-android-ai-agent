@@ -96,9 +96,10 @@ def _next_tag(notes: list[dict[str, Any]], scope: str) -> str:
     return f"[next: {nxt['text']}, {note_words(nxt)}{soon}]"
 
 
-# Le intestazioni della sezione «aperto» della mappa, nelle lingue in cui il
-# giardiniere la scrive: e' li' che mette le contraddizioni che non deve
-# risolvere da solo, e con la bacheca la mappa non entra piu' a ogni turno.
+# Le intestazioni della sezione «aperto» della mappa, nelle lingue in cui la
+# si scrive (allora il giardiniere, oggi Jenny e Dream): e' li' che vanno le
+# contraddizioni da non risolvere da soli, e con la bacheca la mappa non entra
+# piu' a ogni turno.
 _OPEN_HEADING = re.compile(
     r"^#{1,4}\s*(open|open questions|aperto|aperti|aperta|aperte|da decidere|"
     r"questioni aperte|domande aperte)\b",

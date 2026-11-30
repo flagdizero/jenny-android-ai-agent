@@ -211,7 +211,7 @@ class CommandsChip {
     const desc = document.createElement('span');
     desc.className = 'commands-menu-desc';
     // Il titolo, non la descrizione: la riga è alta una riga sola, e la
-    // descrizione lunga di `/gardener` la trasformerebbe in un paragrafo.
+    // descrizione lunga di un comando la trasformerebbe in un paragrafo.
     desc.textContent = this._text(spec.command, 'title', spec.title);
     text.appendChild(desc);
 

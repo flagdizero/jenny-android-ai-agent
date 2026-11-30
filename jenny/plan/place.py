@@ -142,7 +142,7 @@ class PlanPlace:
     def never(self, rel: str) -> bool:
         """Il diario di un quaderno non torna mai indietro.
 
-        È append-only, e il giardiniere lo legge come immobile: riscriverlo
+        È append-only, e Dream lo legge come immobile: riscriverlo
         all'indietro ne romperebbe il contratto. Quel che Jenny ha annotato
         durante il piano resta annotato.
         """

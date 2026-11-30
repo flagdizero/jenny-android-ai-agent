@@ -15,7 +15,7 @@ versione che non funziona non tocca l'app di prima (``jenny/apps/drafts.py``).
 
 Lavora per una conversazione con l'utente, personale o di un quaderno: anche
 dall'``app-builder``, che e' un subagent ma porta la sessione da cui e' partito.
-Mai per il giardiniere o un cron. Da un quaderno non si cancellano app.
+Mai per Dream o un cron. Da un quaderno non si cancellano app.
 """
 
 from __future__ import annotations

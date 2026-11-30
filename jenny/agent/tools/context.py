@@ -202,7 +202,7 @@ class ToolContext:
     orchestrator: bool = False
     # La conversazione dell'utente per cui lavora un subagent: dentro il suo giro
     # la sessione di richiesta e' la sua, e il tool ``app`` deve sapere che il
-    # lavoro viene da una chat dell'utente (non da un cron o dal giardiniere).
+    # lavoro viene da una chat dell'utente (non da un cron o da Dream).
     origin_session_key: str | None = None
     # Il lineage del subagent che usa questi tool: l'``app-builder`` lo lascia
     # sull'app che sta cambiando, cosi' un ritocco torna da lui (``spawn``).

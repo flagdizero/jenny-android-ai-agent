@@ -22,7 +22,7 @@ quaderno gira nella sua conversazione (o in una sessione sua con lo stesso
 recinto, ``notebook_cron_session_key``): il suo prompt non è una risposta a un
 piano bloccato, la sua fine non giudica il passo, e i tool del passo non li
 vede. Finché il piano tiene il quaderno gira in sola lettura: per la stessa
-ragione per cui il giardiniere salta i quaderni tenuti (``pick_project``),
+ragione per cui Dream salta i quaderni tenuti (``dream.py::_held_by``),
 quel che scrivesse sopra un file del piano lo terrebbe fuori da «Torna a
 prima».
 
