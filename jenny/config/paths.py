@@ -28,7 +28,8 @@ def set_workspace_dir(path: str | Path) -> None:
     # dentro un progetto: la guardia di ``python_exec`` confronta il percorso
     # dell'operazione col confine (che è risolto), e con le due radici in forme
     # diverse rifiutava anche uno ``stat`` legittimo. Lo stesso allineamento che
-    # ``GardenerStore.__init__`` fa sulle sue due radici, per la stessa ragione.
+    # faceva il giardiniere sulle sue due radici (fino alla 2.0.0), per la stessa
+    # ragione.
     #
     # **Al setter e non all'accessor**: ``resolve()`` fa un ``lstat`` per
     # componente, e ``get_workspace_path`` è chiamata a ogni render di prompt e da

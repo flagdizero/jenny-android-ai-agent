@@ -369,15 +369,15 @@ class ContextBuilder:
         (``agent/frozen_view.py``).
 
         ``available_tools`` sono i tool del *turno*. Passarli esplicitamente e
-        l'unico modo perche l'inventario descriva un registry sostituito (Dream,
-        il giardiniere) invece di quello del loop; la callable del costruttore resta il
+        l'unico modo perche l'inventario descriva un registry sostituito (Dream)
+        invece di quello del loop; la callable del costruttore resta il
         default per chi un registry per-turno non ce l'ha.
 
         ``orchestrator`` e per-turno per lo stesso motivo, e per un difetto
-        gemello: era un flag del costruttore, quindi Dream e il giardiniere — che girano
-        con un registry proprio e con la scrittura come unico mestiere — si
+        gemello: era un flag del costruttore, quindi Dream e il giardiniere — che
+        giravano con un registry proprio e con la scrittura come unico mestiere — si
         vedevano recapitare il blocco che dice "non puoi scrivere file, delega
-        con ``spawn``". Nessuno dei due ha ``spawn``.
+        con ``spawn``". Nessuno dei due aveva ``spawn``, e Dream non ce l'ha.
         """
         orchestrating = self.orchestrator if orchestrator is None else orchestrator
         root = workspace or self.workspace
@@ -708,7 +708,7 @@ class ContextBuilder:
         Tre scelte, e la ragione di ognuna:
 
         - **Niente conteggio pagine.** Costerebbe una camminata su ``wiki/`` per
-          wiki per turno (12 ms su undici wiki, misurato per il giardiniere); il
+          wiki per turno (12 ms su undici wiki, misurato allora per il giardiniere); il
           blocco deve essere piatto nel numero di pagine, come la riga
           dell'archivio. Quel che si legge e' una ``listdir`` piu' un ``AGENTS.md``
           per wiki.
@@ -1134,7 +1134,7 @@ class ContextBuilder:
         """Le formulazioni archiviate che il messaggio richiama per nome, con la testa.
 
         Solo nella chat personale e in quella di un quaderno: mai un turno
-        interno (cron, Dream, giardiniere, aiutanti, altre Jenny). In un quaderno
+        interno (cron, Dream, aiutanti, altre Jenny). In un quaderno
         solo quel che veniva da ``USER.md`` — chi sei viaggia, dove altro lavori
         no — con l'avviso di non metterlo nel journal. Un catalogo non pronto, o
         che solleva, costa le righe e mai il turno.

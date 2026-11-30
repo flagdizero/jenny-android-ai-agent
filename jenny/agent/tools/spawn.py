@@ -232,7 +232,7 @@ class SpawnTool(Tool, ContextAware):
                 "the item marked `web` in the coverage."
             )
         # Le app si scrivono solo per una conversazione con l'utente: un
-        # costruttore lanciato da un cron, dal giardiniere o da Dream non potrebbe
+        # costruttore lanciato da un cron o da Dream non potrebbe
         # comunque scrivere (il tool ``app`` lo rifiuta), quindi lo si dice qui,
         # prima di spendere un giro intero.
         if (agent_type or "") == "app-builder":

@@ -148,15 +148,12 @@ class _FsTool(Tool):
         # costruito da ``create()`` e' comunque ridondante — quella cartella sta
         # dentro la radice dell'installazione, che il lettore ha gia' — quindi
         # l'unico effetto vivo che ha e' allargare una cassetta costruita a mano
-        # con una radice **piu' stretta**. Misurato (T9.10): quella cassetta e'
-        # **una sola**, i tool di sola lettura del gardener, la cui radice e' un
-        # progetto (``wikis/<nome>``) e non contiene i media — e li' l'allargamento
-        # e' contro lo scopo dichiarato, quindi lo si spegne dal costruttore: v.
-        # ``GardenerStore.build_tools``. Dream ha
-        # ``allowed_dir=workspace`` e ``.jenny/media`` sta **dentro** quella
-        # radice, quindi per lui il flag e' inerte e spegnerlo sarebbe un
-        # placebo: farebbe *sembrare* imposto un confine che non cambia. L'unico
-        # consumatore vivo del ramo acceso e'
+        # con una radice **piu' stretta**. Quella cassetta e' **una sola** (T9.10,
+        # allora i tool di sola lettura del giardiniere; dalla 2.0.0 quelli di
+        # Dream, ``agent/dream.py::build_tools``): la sua radice e' un posto (la
+        # cartella di un quaderno) e non contiene i media — e li' l'allargamento
+        # e' contro lo scopo dichiarato, quindi lo si spegne dal costruttore.
+        # L'unico consumatore vivo del ramo acceso e'
         # ``test_filesystem_tools.py::…test_read_allowed_in_media_dir``, cioe' il
         # caso di merito di T4.13 (un subagent a cui si chiede di guardare
         # un'immagine).
@@ -313,10 +310,10 @@ class _FsTool(Tool):
         arriva da ``_installation_read_root``, come radice di **sola** lettura in
         ``extra_read_allowed_dirs`` (passo T4.5). Il posto giusto e' quello e non
         qui: allargare la ``return`` qui sotto cambierebbe il confine anche per
-        chi passa ``allowed_dir`` **uguale** al proprio ``workspace`` — Dream
-        e i tool di sola lettura del gardener, che sono costruiti con
-        ``workspace=allowed_dir=<progetto>`` proprio per non vedere il resto
-        dell'installazione. Quei due cadono su questo stesso ramo: la loro
+        chi passa ``allowed_dir`` **uguale** al proprio ``workspace`` — i tool di
+        sola lettura di Dream (fino alla 2.0.0 anche quelli del giardiniere), che
+        sono costruiti con ``workspace=allowed_dir=<posto>`` proprio per non vedere
+        il resto dell'installazione. Cadono su questo stesso ramo: la loro
         directory e' una scelta del costruttore che qui non si distingue da uno
         scope, e allargarla e' l'unica cosa che il passo T4.5 non doveva fare.
         """
@@ -1215,7 +1212,7 @@ class ListDirTool(_FsTool):
     _scopes = {"core", "orchestrator", "subagent"}
 
     _DEFAULT_MAX = 200
-    # ``.jenny`` e' lo stato interno di Jenny (il segnalibro del giardiniere, gli
+    # ``.jenny`` e' lo stato interno di Jenny (il segnalibro del diario, gli
     # output dei tool salvati su file): non e' materiale da sfogliare. L'11/10/2026
     # la passata della bacheca l'ha trovato con ``find_files`` e ha riletto cinque
     # volte l'output salvato di un tool della chat (500 righe di una skill), per

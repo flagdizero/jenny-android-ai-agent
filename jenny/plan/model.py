@@ -45,7 +45,7 @@ CLOSED_STATUSES: frozenset[str] = frozenset(PLAN_STATUSES) - OPEN_STATUSES
 
 # Partito e non ancora chiuso: il piano *tiene* il quaderno. Finché è in uno di
 # questi stati l'utente non scrive nel quaderno (le RPC rispondono
-# ``plan_running``) e il giardiniere non ci passa: tutto quel che cambia mentre
+# ``plan_running``) e Dream non ci passa (``dream.py::_held_by``): tutto quel che cambia mentre
 # gira dev'essere del piano, così il ritorno non indovina di chi è un file.
 # ``proposed`` ne resta fuori: una proposta non ha ancora scritto niente, e
 # proporre non deve chiudere il quaderno.

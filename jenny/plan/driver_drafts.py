@@ -112,7 +112,7 @@ class StepDraftsMixin:
         andrebbe registrato a ogni ``spawn`` e si perderebbe col riavvio che
         rimette il passo da capo, mentre la regola sul quaderno regge da sola.
         Il quaderno è tenuto dal piano dall'Approva in poi — l'utente non ci
-        scrive, il giardiniere lo salta, un cron ci gira in sola lettura — quindi
+        scrive, Dream lo salta, un cron ci gira in sola lettura — quindi
         una bozza nuova sul quaderno può venire solo dal piano. E un passo non si
         chiude con le sue bozze in attesa, quindi quelle che restano sono del
         passo aperto (o di una sua corsa di prima, interrotta da un riavvio:

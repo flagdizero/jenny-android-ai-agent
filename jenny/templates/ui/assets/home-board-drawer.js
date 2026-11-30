@@ -16,8 +16,8 @@
  *
  *  **Le tue modifiche sono richieste, non scritture.** «Correggi» non riscrive
  *  la riga: apre una segnalazione sulla pagina da cui viene (`board.fix`), e la
- *  riga mostra il tuo testo in corsivo con la graffetta finche' il giardiniere
- *  non l'ha integrato nella wiki — poi «✓ Integrata», e il riassunto che si
+ *  riga mostra il tuo testo in corsivo con la graffetta finche' Dream, alla
+ *  chiusura, non l'ha integrato nella wiki — poi «✓ Integrata», e il riassunto che si
  *  vede torna a essere quello rigenerato dalla wiki.
  *
  *  Le sezioni dell'utente invece sono sue: un promemoria e' un'attesa, una

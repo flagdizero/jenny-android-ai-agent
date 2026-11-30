@@ -80,7 +80,7 @@ export class SessionManager extends EventTarget {
    *  stato toccato per ultimo. Il risultato è la cosa peggiore che questa
    *  vista possa fare: il chip dice `ricette`, la chiave è `bordi`, e il fatto
    *  che l'utente enuncia finisce nel diario dell'altro progetto — dove il
-   *  gardener lo promuove in pagina, cioè in modo durevole e non ritirabile.
+   *  Dream lo promuove in pagina, cioè in modo durevole e non ritirabile.
    *
    *  Chi inizia qualcosa di lungo prende nota della generazione *prima*
    *  dell'attesa e, al ritorno, se non combacia più si ritira senza toccare

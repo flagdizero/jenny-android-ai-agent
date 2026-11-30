@@ -94,7 +94,7 @@ class CommandContext:
     # cioe' l'orfano, di nuovo. Meglio un TypeError all'avvio.
     invalidate_session: Callable[[str], None]
     # Le sessioni sotto cui qualcosa scrive adesso (``AgentLoop.busy_session_keys``):
-    # un turno, un subagent lanciato da li', una passata del giardiniere,
+    # un turno, un subagent lanciato da li', una passata di Dream,
     # l'autocompact. ``project.rename`` e ``project.delete`` le rifiutano:
     # sgomberare la cache non ferma chi la sessione ce l'ha gia' in mano, e a fine
     # lavoro scriverebbe sotto il nome vecchio — una chat senza cartella accanto a
@@ -510,7 +510,7 @@ def _project_delete_refusal(workspace_root: Path, target: Path) -> str | None:
     tutta. Riprodotto sul telefono il 24/08/2026.
 
     Il rifiuto **dice dove**, che e' la forma degli altri rifiuti di questo
-    codice (``command/builtin.py::_gardener_no_target``, il rifiuto di
+    codice (com'era quello di ``/gardener`` senza un progetto, il rifiuto di
     ``journal_append`` fuori da un progetto): su un telefono un divieto che non
     indica la strada e' un vicolo cieco.
 

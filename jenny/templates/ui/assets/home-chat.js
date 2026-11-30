@@ -19,7 +19,7 @@
  *  finisce, mentre il lavoro va avanti per minuti. Senza un segno la
  *  conversazione sembrava ferma. Il segno era un chip fuori dal filo; dal
  *  05/10/2026 e' una bolla di lavoro **dentro** il filo, nel suo posto vivo in
- *  fondo (`this.live`, `home-work.js`), insieme a quelle del giardiniere e di
+ *  fondo (`this.live`, `home-work.js`), insieme a quelle di
  *  Dream. Dice chi lavora, cosa fa e da quanto; il resto — strumenti, Ferma —
  *  resta in officina, e qui non si legge.
  *
@@ -518,8 +518,8 @@ export class HomeChat {
      volta sola, invece di essere filtrati in dieci posti piu' in la'. */
   _buildTurns(messages) {
     const turns = groupTurns(messages, {
-      /* Di un lavoro lungo (`/gardener`, `/dream`) la storia tiene due testi:
-         l'annuncio («Gardening…») e il resoconto. L'annuncio non si mostra mai:
+      /* Di un lavoro lungo (`/dream`; fino alla 2.0.0 anche `/gardener`) la
+         storia tiene due testi: l'annuncio e il resoconto. L'annuncio non si mostra mai:
          o il lavoro e' ancora in corso, e allora e' la bolla a dirlo, o e'
          finito, e allora c'e' il resoconto. */
       skip: (msg) => Boolean(msg.workStart),
@@ -1387,7 +1387,7 @@ export class HomeChat {
   }
 
   /** Mostra o nasconde lo stato vuoto secondo quel che c'e' nel filo. Una
-   *  bolla di lavoro conta: una conversazione nuova in cui il giardiniere sta
+   *  bolla di lavoro conta: una conversazione nuova in cui Dream sta
    *  lavorando non e' vuota. */
   syncEmpty() {
     const empty = document.getElementById('home-empty');

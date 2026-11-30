@@ -10,7 +10,7 @@
  *  **Ogni foto nasce con una nota**, facoltativa: scelta l'immagine, il foglio
  *  si apre sulla polaroid nuova con il campo per scriverla, e si carica solo al
  *  Salva (Annulla non lascia niente). La nota segue le regole di una nota: una
- *  riga `[said]` del diario, che il giardiniere porta nella wiki; senza nota
+ *  riga `[said]` del diario, che Dream porta nella wiki; senza nota
  *  niente diario. Aperta, una foto e' una **pagina d'album**: la polaroid
  *  quadrata con la sua nota e, accanto, la data, lo stato e i comandi —
  *  correggi la nota (nella polaroid stessa), a tutto schermo, togli (la

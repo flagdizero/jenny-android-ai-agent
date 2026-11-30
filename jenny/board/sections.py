@@ -1,11 +1,12 @@
 """Le sezioni che l'utente aggiunge a un cassetto: nota, mini app, foto.
 
-Le sezioni dello scheletro (Vaso, Acqua…) le scrive il giardiniere dalla wiki;
+Le sezioni dello scheletro (Vaso, Acqua…) le scrive Jenny dalla wiki (nel
+turno, o Dream alla chiusura);
 queste sono dell'utente, e ognuna ha la sua verità altrove:
 
 - **nota** — resta sulla scheda come l'hai scritta, e diventa anche una riga di
-  diario ``[said]``: il giardiniere la promuove come ogni altra riga. Quando il
-  suo cursore l'ha passata, la nota è «nella wiki».
+  diario ``[said]``: Dream la legge alla chiusura come ogni altra riga. Quando
+  il cursore del diario l'ha passata, la nota è «nella wiki».
 - (un **promemoria** non è più una sezione: è un job dello scheduler, e il
   cassetto lo mostra nel suo calendario di cura, v. ``jenny/board/cron_link.py``.)
 - **mini app** — un rimando a una Jenny App con la sua vista compatta (il blocco
@@ -15,7 +16,7 @@ queste sono dell'utente, e ognuna ha la sua verità altrove:
 - **foto** — un file in ``raw/photos/``, perché ``raw/`` è il materiale grezzo,
   con la nota dell'utente. La nota segue le regole della nota: una riga
   ``[said]`` del diario, che finisce con ``(photo: <percorso>)``. Una foto
-  senza nota non scrive nel diario: non dà al giardiniere niente da portare.
+  senza nota non scrive nel diario: non dà a Dream niente da portare.
 """
 
 from __future__ import annotations
@@ -29,10 +30,10 @@ PHOTOS_DIR = "raw/photos"
 
 
 def _note_integrated(ref: str, cursor: Mapping[str, int]) -> bool:
-    """Se la riga di diario di una nota è già stata letta dal giardiniere.
+    """Se la riga di diario di una nota è già stata letta da Dream.
 
     *ref* è ``raw/journal/AAAAMMGG.md:<riga>``, la riga fisica come la conta il
-    cursore: passata quella, la nota è entrata nella wiki (o il giardiniere l'ha
+    cursore: passata quella, la nota è entrata nella wiki (o Dream l'ha
     giudicata e lasciata, che per la nota è lo stesso — non è più in attesa).
     """
     path, _, line = ref.rpartition(":")
@@ -212,12 +213,12 @@ def journal_note(project_root: Path, text: str, *, photo: str | None = None,
                  timezone_name: str | None = None) -> str:
     """Scrive la riga ``[said]`` di una nota appena aggiunta; ne restituisce il riferimento.
 
-    La nota resta sulla scheda come l'hai scritta; la riga è quel che il
-    giardiniere promuove. Il riferimento (``raw/journal/AAAAMMGG.md:<riga>``)
+    La nota resta sulla scheda come l'hai scritta; la riga è quel che Dream
+    legge alla chiusura. Il riferimento (``raw/journal/AAAAMMGG.md:<riga>``)
     dice alla scheda quando la nota è entrata nella wiki.
 
     Con *photo* è la nota scritta su una foto, e la riga finisce con
-    ``(photo: raw/photos/…)``: lo stesso in ogni lingua, perché il giardiniere
+    ``(photo: raw/photos/…)``: lo stesso in ogni lingua, perché chi la legge
     la riconosce dalla forma e non dalle parole.
     """
     from jenny.agent.tools.journal import SAID_MARKER, append_journal_line

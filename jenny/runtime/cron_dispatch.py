@@ -57,7 +57,7 @@ class CronCapableAgent(BoundCronAgent, Protocol):
     sessions: "SessionManager"  # con get_or_create / save / list_keys / delete
 
     def active_session_keys(self) -> tuple[str, ...]:
-        """Le sessioni con un turno in volo: il giardiniere non entra li'."""
+        """Le sessioni con un turno in volo: una passata di Dream non entra li'."""
         ...
 
     async def process_direct(

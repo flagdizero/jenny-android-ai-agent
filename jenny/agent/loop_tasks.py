@@ -219,8 +219,8 @@ class LoopTasksMixin:
         **Quattro registri, non tre** (T2.11). ``_file_state_store`` non stava
         qui, e ``AgentLoop`` una voce per chiave di sessione la crea **sempre**,
         a ogni turno (``bind_file_states`` in ``loop.py``): Dream
-        (``dream:<timestamp>``) e il giardiniere (``gardener:<progetto>-<timestamp>``)
-        coniano una chiave nuova per esecuzione, quindi era una voce morta per run per la
+        (``dream:<posto>:<timestamp>``, e fino alla 2.0.0 il giardiniere)
+        conia una chiave nuova per esecuzione, quindi era una voce morta per run per la
         vita del processo. Sono byte — 72 per un ``FileStates`` vuoto, e quelle
         voci non vengono nemmeno usate, perche' quei run portano un
         ``FileStates`` esplicito nella loro cassetta — ma illimitati per
@@ -228,7 +228,8 @@ class LoopTasksMixin:
         qui il tetto e' quello che il chiamante ha gia' scelto (``keep=10``).
 
         Chi conia una chiave per esecuzione **e** non puo' aspettare la potatura
-        se la dimentica da se' alla fine del run: v. ``gardener._prune_sessions``. Il cron (``cron:<job_id>``)
+        se la dimentica da se' alla fine del run: v. ``dream.py``, che pota le
+        proprie con ``prune_internal_sessions``. Il cron (``cron:<job_id>``)
         non entra in questo discorso: le sue chiavi sono
         **stabili**, quindi il suo spazio e' finito da se'.
         """

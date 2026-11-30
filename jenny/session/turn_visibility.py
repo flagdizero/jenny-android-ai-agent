@@ -40,8 +40,8 @@ TURN_VISIBILITY_META = "_turn_visibility"
 async def silent_progress(*_args: Any, **_kwargs: Any) -> None:
     """``on_progress`` muto: un run interno non ha nessuno a cui riferire.
 
-    L'unica copia: Dream, il suo review pass, il giardiniere e i job di sistema
-    del cron ne avevano ognuno una propria.
+    L'unica copia: Dream, il suo review pass, il giardiniere (fino alla 2.0.0) e
+    i job di sistema del cron ne avevano ognuno una propria.
     """
 
 
@@ -81,8 +81,8 @@ def resolve_turn_visibility(
     bisogno di un caso speciale.
 
     Un turno sul canale interno resta VISIBLE: non c'e nessun utente da
-    raggiungere, e il suo outbound e' il valore di ritorno con cui Dream e il giardiniere
-    leggono l'esito del proprio run.
+    raggiungere, e il suo outbound e' il valore di ritorno con cui Dream
+    legge l'esito del proprio run.
     """
     marked = (metadata or {}).get(TURN_VISIBILITY_META)
     if isinstance(marked, str):

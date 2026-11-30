@@ -7,7 +7,7 @@ togliere **il suo** lavoro, e solo il suo, quando l'utente o Jenny lo chiedono
 
 Due foto del quaderno, una all'inizio e una alla fine, direbbero *cosa* è
 cambiato in quel tempo, non *chi* l'ha cambiato: annullerebbero anche quello che
-nel frattempo hanno scritto l'utente, il giardiniere o un altro aiutante. Il
+nel frattempo hanno scritto l'utente, Dream o un altro aiutante. Il
 registro invece lo scrive chi scrive, nei punti da cui ogni scrittura di un
 aiutante passa già.
 
@@ -18,7 +18,8 @@ dell'aiutante. I recinti di scrittura chiamano :meth:`WriteJournal.touch` del
 registro legato subito prima di scrivere (``subagent_policy.check_write`` e
 ``journal_touch``), e il runner chiama :meth:`WriteJournal.settle` dopo ogni
 strumento: lì si misura il «dopo» e si annota la riga. Senza registro legato
-niente di questo modulo gira: il giardiniere, Dream e l'utente non ne hanno.
+niente di questo modulo gira: un turno senza id di trascrizione (una risposta
+da una notifica, la mascotte, l'orologio) non ne ha.
 
 **La chiave è il lineage**, non il tentativo: un aiutante fatto continuare dopo
 un budget, un 429 o un riavvio è lo stesso lavoro, e l'annulla toglie tutto ciò

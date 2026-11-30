@@ -15,7 +15,7 @@
  *  Fino al 25/11/2026 quelli dei quaderni restavano fuori («stanno sulle loro
  *  bacheche»): non c'era un posto solo per vedere cosa fara' Jenny domani, e
  *  l'officina li mostrava gia' tutti. **Cosa resta fuori**: i lavori di sistema
- *  (Dream, il giardiniere), che non sono dell'utente. Un promemoria nuovo si
+ *  (Dream, i job di sistema), che non sono dell'utente. Un promemoria nuovo si
  *  chiede in chat: questa stanza serve a vederli e a fermarli.
  *
  *  I dati sono gli stessi della pastiglia (`/api/webui/cron`), e le righe le

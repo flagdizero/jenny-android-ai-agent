@@ -169,8 +169,8 @@ async def board_move(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str
 async def board_card_add(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
     """Una scheda nuova, dove l'utente l'ha chiesta (``near``) o al centro della vista.
 
-    Nasce vuota: niente pagine (le attacca la passata del giardiniere, una
-    proposta della busta o l'editore), il titolo e il posto sono dell'utente.
+    Nasce vuota: niente pagine (le attacca Jenny col tool ``board`` o
+    l'editore), il titolo e il posto sono dell'utente.
     """
     root = _project(ctx, params)
     app = params.get("app")
@@ -420,7 +420,7 @@ async def _add_photo(root: Path, card_id: str, params: Mapping[str, Any]) -> str
     section = {"kind": "photo", "created": model.now_iso(), "path": rel,
                "caption": model.clean_text(params.get("caption"), model.MAX_TEXT)}
     # Con una nota, la foto è anche una riga [said] del diario (prima della
-    # sezione, come una nota): il giardiniere la porta nella wiki. Senza nota
+    # sezione, come una nota): Dream la porta nella wiki. Senza nota
     # non c'è niente da portare, e nessuna riga.
     if section["caption"]:
         from jenny.board.sections import journal_note

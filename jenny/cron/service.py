@@ -461,7 +461,7 @@ def _refuse_past_one_time(schedule: CronSchedule, now_ms: int) -> None:
     marzo» come ``2026-03``: il marzo gia' passato. Il job e' nato scaduto, e un
     ``at`` scaduto suona al primo giro (e' il recupero di chi era spento): il
     promemoria del rinvaso e' arrivato otto mesi in anticipo, ed e' sparito. Lo
-    dice l'errore, a chiunque scriva — tool, bacheca, giardiniere — cosi' il
+    dice l'errore, a chiunque scriva — tool, bacheca — cosi' il
     modello riprova con l'anno giusto. Solo alla creazione: i job gia' salvati e
     scaduti a telefono spento devono ancora recuperare.
     """
@@ -485,7 +485,7 @@ def _with_turn_taint(origin_metadata: dict | None) -> dict:
     un aiutante, il risultato di un tool) può portarne il testo, e girerà da
     solo: i lavori che i suoi turni avvieranno nascono contaminati
     (``security.subagent_policy``). Sta qui, e non in chi chiama, perché le porte
-    sono tante — il tool ``cron``, la bacheca, il tool ``board``, il giardiniere —
+    sono tante — il tool ``cron``, la bacheca, il tool ``board`` —
     e fino al 01/11/2026 solo la prima lo faceva: un promemoria scritto dalla
     bacheca girava pulito. Fuori da un turno il taint è vuoto e non si tocca
     niente; un ``_taint`` già scritto resta, e il nuovo gli si somma.

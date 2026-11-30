@@ -34,8 +34,10 @@ CARDS_DIR = "cards"
 
 BOARD_VERSION = 1
 
-# Chi possiede un pezzo. Il giardiniere scrive come ``jenny``; l'interfaccia
-# come ``user``.
+# Chi possiede un pezzo. L'orologio (``clock.py``), i cron agganciati
+# (``cron_link.py``) e le posizioni di partenza (``view.py``) scrivono come
+# ``jenny`` (fino alla 2.0.0 anche il giardiniere); l'interfaccia, i tool e
+# l'editore dei quaderni come ``user``.
 USER = "user"
 JENNY = "jenny"
 ACTORS = (USER, JENNY)

@@ -2,7 +2,7 @@
 
 La bacheca si rilegge da sola dopo le scritture che fa lei (le RPC
 ``board.*``). Le altre — l'editore dei quaderni lanciato dalla chat, un'app
-posata, un cron agganciato a un cassetto, la passata del giardiniere — fino al
+posata, un cron agganciato a un cassetto, Dream — fino al
 09/10/2026 non lo dicevano a nessuno, e la bacheca aperta sotto la chat restava
 quella di prima finché non la si riapriva. Il filo è ``runtime/ui_events``.
 """

@@ -5,7 +5,7 @@ non fidato (pagine web, download). Il tipo di agente (``agent_types.py``)
 decide quali tool vede; questo modulo decide cosa quei tool **non** possono
 raggiungere, qualunque sia il tipo. Lo stato vive in una ``ContextVar``
 legata da ``SubagentManager._run_subagent`` per la durata del lavoro: Jenny
-principale, Dream, il giardiniere e il battito non la legano mai, quindi per
+principale e Dream non la legano mai, quindi per
 loro ogni controllo di questo modulo è una no-op.
 
 Classi di path, relative alla radice dell'installazione (non a quella di un

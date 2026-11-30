@@ -59,8 +59,9 @@ _SOURCE_KEYS = ("user", "api", "cron", "dream", "atlas", "gardener", "mascot", "
 _INTERNAL_KIND_TO_SOURCE = {
     "dream": "dream",
     "cron": "cron",
-    # Un bucket suo e non ``cron``, benche' sia il cron a farlo partire: il
-    # giardiniere gira **una volta per progetto**, quindi il suo costo cresce con
+    # Il giardiniere, ritirato con la 2.0.0: il bucket resta perche' i conti gia'
+    # sul disco lo nominano. Era suo e non ``cron``, benche' fosse il cron a farlo
+    # partire: girava **una volta per progetto**, quindi il suo costo cresceva con
     # il numero di wiki e non con il numero di job. Nel secchio del cron quella
     # crescita e' invisibile. Senza questa riga cadrebbe nel fallthrough
     # ``"user"``, cioe' il lavoro di manutenzione verrebbe addebitato alla chat
@@ -375,7 +376,7 @@ class TokenUsageHook(AgentHook):
         """Misurare non e' parlare: v. ``AgentHook.runs_when_ephemeral``.
 
         E' l'unico hook che lo dichiara, e la ragione e' che il lavoro effimero —
-        Dream, la revisione, il giardiniere — e' esattamente quello che
+        Dream, la revisione — e' esattamente quello che
         l'utente non ha chiesto e non vede arrivare, cioe' quello che conviene
         misurare di piu'.
         """

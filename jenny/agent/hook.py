@@ -87,7 +87,7 @@ class AgentHook:
         """Se questo hook va montato anche su un turno **effimero**.
 
         Un turno effimero e' lavoro interno che non lascia traccia nella
-        conversazione — Dream, la revisione, una passata del giardiniere —
+        conversazione — Dream, la revisione —
         e ``AgentLoop`` gli monta il solo hook di progresso, tenendo fuori quelli
         registrati dall'esterno. Giusto per gli hook che *parlano* di un turno:
         un effimero non ha nessuno a cui parlare.

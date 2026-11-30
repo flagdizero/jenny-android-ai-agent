@@ -99,14 +99,16 @@ def is_research_wiki(wiki_root: Path) -> bool:
     (``concepts/``/``entities/``) **e** nessuna pagina di diario.
 
     La forma da sola non basta: un quaderno vissuto puo' avere le pagine
-    nelle cartelle di ricerca e un diario che il giardiniere legge ogni
-    giorno, ed e' proprio il quaderno che una bacheca deve avere. Il diario
+    nelle cartelle di ricerca e un diario che Dream rilegge alla chiusura,
+    ed e' proprio il quaderno che una bacheca deve avere. Il diario
     e' il segno che ci si vive dentro; un archivio di ricerca senza diario
     si apre con la ricerca, e la sua bacheca si decide piu' avanti.
 
-    Sta qui e non nella passata della bacheca perche' la domanda se la fanno in
-    tre — la passata, il blocco di progetto del prompt, la risposta di
-    ``/gardener`` — e tre copie sarebbero tre politiche.
+    Sta qui perche' la domanda se la facevano in tre — la passata della bacheca,
+    il blocco di progetto del prompt, la risposta di ``/gardener`` — e tre copie
+    sarebbero state tre politiche; le prime due sono andate con la 2.0.0, la
+    regola resta per chi riconosce una biblioteca di ricerca dalla struttura su
+    disco (``webui/project_scaffold.py``).
     """
     pages = wiki_root / "wiki"
     if not ((pages / "concepts").is_dir() or (pages / "entities").is_dir()):
@@ -250,7 +252,7 @@ def is_wiki_page_rel(
 #
 # **Il nome del file, per tutti** (T3.12). Chi lo escludeva dall'elenco lo
 # leggeva da qui, ma chi la mappa la *apriva* — ``context.py::_read_map_source``,
-# ``GardenerStore.map_path`` — se lo scriveva a mano: cambiare questa costante
+# e allora il giardiniere — se lo scriveva a mano: cambiare questa costante
 # avrebbe fatto sparire la mappa dal prompt **e** iniettato ``index.md`` come se
 # fosse una pagina, in silenzio e nella stessa mossa. Ora e' un nome solo, e
 # ``tests/utils/test_wiki_paths.py::TestTheIndexFilenameHasOneDefinition`` cade se
@@ -274,9 +276,10 @@ def read_wiki_map(wiki_root: Path) -> str:
 
     L'unico lettore della mappa: il blocco di progetto ci costruisce la mappa e
     l'**ordine** delle pagine (che, con da 1 a 4 pagine nel tetto, è la loro
-    selezione), il giardiniere ci misura se va potata. Due lettori diversi
-    davano due misure: il giardiniere leggeva in UTF-8 stretto e su un indice in
-    latin-1 misurava 0, quindi non lo potava mai, mentre il prompt lo mostrava.
+    selezione), ``/tidy`` e la bacheca ci misurano se va potata. Due lettori
+    diversi davano due misure: il giardiniere (fino alla 2.0.0) leggeva in UTF-8
+    stretto e su un indice in latin-1 misurava 0, quindi non lo potava mai,
+    mentre il prompt lo mostrava.
 
     **Un file che non è UTF-8 non è un errore** (T6.12): si sostituiscono i byte
     guasti invece di buttare la mappa. Degradarla ad «assente» costerebbe la
@@ -326,9 +329,10 @@ def page_chars(text: str) -> int:
 
     E' quella che il tetto di iniezione guarda — il testo *spogliato* ai bordi —
     e vive qui perche' i suoi lettori stanno in due strati che non si importano:
-    ``GardenerStore._page_chars_if_over`` (che annota l'inventario della passata,
-    T3.14) e i tool di scrittura (``_FsTool._wiki_page_ceiling_note``, che
-    avvisano quando una scrittura ha appena reso una pagina non iniettabile). Un
+    :func:`page_chars_if_over` (le misure di ``/tidy``; fino alla 2.0.0 anche
+    l'inventario della passata del giardiniere, T3.14), il controllo del quaderno
+    (``board/notebook_ops.py``) e i tool di scrittura (``_FsTool._wiki_page_ceiling_note``,
+    che avvisano quando una scrittura ha appena reso una pagina non iniettabile). Un
     secondo modo di contare la stessa cosa sarebbe il modo di avvisare su pagine
     che entravano — o di tacere su pagine che non entrano.
 
@@ -362,8 +366,8 @@ def page_chars_if_over(path: Path, ceiling: int) -> int | None:
     pagina, e il testo si legge solo per le candidate. Misurato su ``main`` (52
     pagine, 9 candidate): 0,27 ms contro 0,75 ms della rilettura completa.
 
-    **Era un metodo di ``GardenerStore``**, promosso qui il 26/08 quando `/tidy` è
-    diventato il secondo lettore: la passata annota il proprio inventario e il
+    **Era un metodo del giardiniere**, promosso qui il 26/08 quando `/tidy` è
+    diventato il secondo lettore: la passata annotava il proprio inventario e il
     comando misura la wiki per la conversazione, e due copie di questo conto
     sarebbero due risposte a «questa pagina entra in un turno?».
     """
@@ -441,7 +445,7 @@ def _page_title(path: Path) -> str:
 def wiki_page_files(pages_dir: Path, *, include_index: bool) -> list[tuple[str, Path]]:
     """``(rel, path)`` delle pagine sotto *pages_dir* (``wiki/``), in ordine d'albero.
 
-    L'unica camminata delle pagine: :func:`iter_wiki_pages` (prompt, giardiniere)
+    L'unica camminata delle pagine: :func:`iter_wiki_pages` (prompt, Dream)
     senza l'indice, grafo e ricerca (``webui/wiki.read_pages``, il fingerprint di
     ``wiki_search``) con. **Quali file** lo decide :func:`is_wiki_page_rel`.
 
@@ -499,13 +503,13 @@ def iter_wiki_pages(
     di ricerca cadono qui insieme, e il percorso relativo dice da se' in quale
     delle due si e'.
 
-    Sta in questo strato perche' ha piu' consumatori — l'inventario del
-    giardiniere, l'autocompaction, il blocco di progetto del prompt — e
+    Sta in questo strato perche' ha piu' consumatori — Dream, ``/tidy``, la
+    memoria, il blocco di progetto del prompt — e
     elencare le pagine di una wiki non e' il mestiere di nessuno di loro.
 
     **Perche' il titolo e' opzionale (T3.11).** Estrarlo costa un
-    ``read_text()`` **per pagina**, e chi lo usa e' una minoranza: lo mettono
-    nell'elenco l'inventario del giardiniere, mentre
+    ``read_text()`` **per pagina**, e chi lo usava era una minoranza: lo metteva
+    nell'elenco l'inventario del giardiniere (fino alla 2.0.0), mentre
     ``ContextBuilder._read_project_pages`` lo buttava via — su ogni pagina di
     ogni wiki, dentro ``build_system_prompt``, cioe' **sul loop dell'evento a
     ogni turno**. Misurato il 23/08 sulle 11 wiki vere (471 pagine): elencare le

@@ -8,7 +8,8 @@ dentro i comandi RPC, e l'editore non avrebbe avuto altro modo di riusarla che
 copiarla: qui c'è una volta sola.
 
 Tutto scrive come ``user``: è l'utente che decide, anche quando lo chiede a
-Jenny. Per questo il giardiniere, che scrive come ``jenny``, non può disfarlo
+Jenny. Per questo chi scrive come ``jenny`` (l'orologio, i cron agganciati;
+fino alla 2.0.0 il giardiniere) non può disfarlo
 (:func:`jenny.board.model.ownership_violations`).
 
 Quasi tutte sono funzioni sincrone (I/O su disco, da chiamare fuori dal loop).
@@ -253,9 +254,9 @@ def remove_pages(root: Path, pages: Iterable[str], from_card: str | None = None
       di un piano che rimette le pagine e tiene la bacheca, un file rinominato e
       poi rimesso — la scheda la riprende solo se il riferimento c'è ancora;
     - nell'imbuto di :mod:`jenny.board.store` toglierebbe pagine anche nelle
-      scritture del giardiniere, e :func:`model.ownership_violations` rifiuta
-      ogni sua scrittura che tolga pagine a una scheda: una bacheca con un
-      riferimento morto non accetterebbe più niente da lui;
+      scritture come ``jenny``, e :func:`model.ownership_violations` rifiuta
+      ogni scrittura come ``jenny`` che tolga pagine a una scheda: una bacheca
+      con un riferimento morto non accetterebbe più niente da lì;
     - e vorrebbe una lettura di ``wiki/`` dentro il lock, dove l'imbuto non fa
       I/O lento.
 
@@ -279,9 +280,9 @@ def remove_pages(root: Path, pages: Iterable[str], from_card: str | None = None
         if not taken:
             return False
         # Una pagina vera tolta da ogni scheda diventa orfana, e il giardiniere
-        # assegna gli orfani nuovi alla scheda a cui «appartengono chiaramente»:
-        # cioè quella da cui l'utente l'ha appena tolta. Segnarla come già vista
-        # è quel che fa lui stesso con gli orfani che ha giudicato.
+        # assegnava gli orfani nuovi alla scheda a cui «appartengono chiaramente»:
+        # cioè quella da cui l'utente l'aveva appena tolta. Segnarla come già vista
+        # è quel che faceva lui stesso con gli orfani che aveva giudicato.
         owners = model.page_owners(board)
         dropped = {p for gone in taken.values() for p in gone
                    if p in known and p not in owners}
@@ -298,8 +299,8 @@ def _stale_drawers(root: Path, board: Mapping[str, Any], card_ids: Iterable[str]
                    known: set[str]) -> list[str]:
     """Fra *card_ids*, i cassetti che non dicono più le pagine della loro scheda.
 
-    Si misura con l'impronta salvata, la stessa che usa il giardiniere
-    (``BoardPass.stale_cards``): un riferimento morto tolto non la cambia, una
+    Si misura con l'impronta salvata, la stessa che usa il tool della bacheca
+    (``agent/tools/board.py``, ``pages_fingerprint``): un riferimento morto tolto non la cambia, una
     pagina vera tolta sì, e un cassetto mai scritto va scritto.
     """
     from jenny.board.drawers import page_text, pages_fingerprint
