@@ -27,6 +27,7 @@
  *  non lascia domande aperte.
  */
 
+import { chatTime } from './shared/chat-time.js';
 import { i18n } from './shared/i18n.js';
 import { rpc } from './shared/rpc-client.js';
 import { button, el, icon } from './shared/dom.js';
@@ -44,12 +45,6 @@ const known = new Map();
 export function lostOf(agentUi) {
   const card = agentUi?.dream_lost;
   return card && typeof card === 'object' && Array.isArray(card.pages) ? card : null;
-}
-
-function timeOf(ms) {
-  const n = Number(ms);
-  if (!(n > 0)) return '';
-  return new Date(n).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' });
 }
 
 /* Le pagine della scheda con le loro parti, e quante sono in tutto. */
@@ -93,7 +88,8 @@ function kicker(card, muted = false) {
   const row = el('div', `home-lost-kicker${muted ? ' is-muted' : ''}`);
   row.append(icon('ti-wand'),
     el('span', null, t(card.place === 'personal' ? 'kickerMain' : 'kicker')));
-  const time = timeOf(card.at);
+  // L'ora come sotto un messaggio: a 24 ore, con la data se non è di oggi.
+  const time = chatTime(card.at);
   if (time) row.appendChild(el('time', null, time));
   return row;
 }

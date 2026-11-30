@@ -5,7 +5,7 @@ Pagine inventate: il repo è pubblico.
 
 from __future__ import annotations
 
-from jenny.agent import anchors, dream_card
+from jenny.agent import anchors, dream, dream_card
 
 RICETTE = """# Ricette della nonna
 
@@ -147,3 +147,39 @@ def test_a_whole_section_removed_counts_even_without_a_name() -> None:
              "Soffritto lento, poi il pomodoro.\n"
     parts = dream_card.lost_parts(before, merged, _dropped(before, merged))
     assert [i["head"] for i in parts["items"]] == ["Le ricette della nonna Ada."]
+
+
+def test_a_rewritten_line_and_a_settled_note_are_not_red() -> None:
+    """Il caso di jenny_s22 (30/11): il riordino scrive la nota nell'apertura del
+    ragù con parole sue, e porta via le tre sottosezioni. In «Prima e dopo» la
+    frase riscritta e la nota non sono perse: in rosso solo le sottosezioni."""
+    before = ("# Ricette della nonna\n\n## 2. Ragù della domenica\n\n"
+              "Soffritto lento, poi macinato misto e un bicchiere di latte prima del pomodoro.\n\n"
+              "### Varianti\n\n"
+              "Con la salsiccia della macelleria Bertolini, 300 g per mezzo chilo di macinato.\n\n"
+              "### Conservazione\n\nIn barattoli da 250 ml, si tiene in freezer fino a 3 mesi.\n\n"
+              "## 3. Crostata\n\nMarmellata di albicocche.\n\n<!-- jenny:notes -->\n"
+              "- 2026-11-30 17:29 — [said] Nel ragù la nonna metteva anche un chiodo di "
+              "garofano nel soffritto\n")
+    after = ("# Ricette della nonna\n\n## 2. Ragù della domenica\n\n"
+             "Soffritto lento con un chiodo di garofano, poi macinato misto e un bicchiere di "
+             "latte prima del pomodoro.\n\n## 3. Crostata\n\nMarmellata di albicocche.\n")
+    gone = [r["text"] for r in dream_card.view(before, after) if r.get("gone")]
+    assert gone == ["Varianti",
+                    "Con la salsiccia della macelleria Bertolini, 300 g per mezzo chilo di macinato.",
+                    "Conservazione", "In barattoli da 250 ml, si tiene in freezer fino a 3 mesi."]
+    # Come fa il passaggio (``dream._facts``): l'ora di una nota non è un nome caduto.
+    dropped = anchors.delta(dream._facts(before), dream._facts(after))[0]
+    parts = dream_card.lost_parts(before, after, dropped)
+    assert [i["head"] for i in parts["items"]] == ["Varianti", "Conservazione"]
+
+
+def test_a_rewritten_line_that_lost_a_name_is_still_red() -> None:
+    before = "# Note\n\n## Spesa\n\nPagato 42 euro a Bertolini per la carne.\n\n## Altro\n\nNiente.\n"
+    after = "# Note\n\n## Spesa\n\nPagato 42 euro per la carne.\n\n## Altro\n\nNiente.\n"
+    gone = [r["text"] for r in dream_card.view(before, after) if r.get("gone")]
+    assert gone == ["Pagato 42 euro a Bertolini per la carne."]
+    # Una nota tolta davvero resta rossa anche senza nomi.
+    noted = after + "\n<!-- jenny:notes -->\n- 2026-11-30 10:00 — [said] Comprare il basilico fresco\n"
+    gone = [r["text"] for r in dream_card.view(noted, after) if r.get("gone")]
+    assert gone == ["Comprare il basilico fresco"]

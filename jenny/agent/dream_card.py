@@ -33,6 +33,7 @@ from typing import Any
 from loguru import logger
 
 from jenny.agent import anchors
+from jenny.utils.page_notes import NOTES_MARKER
 
 #: La chiave della scheda in ``agent_ui``. Sta nel verbale: non cambia senza
 #: una migrazione.
@@ -53,6 +54,10 @@ _GAP_HEADINGS = 3
 # Sotto questa lunghezza una riga non si cerca dentro il testo di dopo: «Piantati.»
 # si troverebbe per caso in un'altra frase.
 _INSIDE_CHARS = 16
+# Quanto deve somigliare a una riga di dopo una riga riscritta, e da quante lettere
+# una parola conta per dire che una nota è stata scritta nella pagina.
+_REWRITTEN = 0.6
+_WORD_CHARS = 4
 
 _HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+")
 # Il trattino di una voce, l'ora di una nota in fondo alla pagina e il suo segno
@@ -89,6 +94,15 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
+def _notes_from(lines: list[str]) -> int:
+    """Dove cominciano le note in attesa (``<!-- jenny:notes -->``), o la fine."""
+    return next((i for i, line in enumerate(lines) if line.strip() == NOTES_MARKER), len(lines))
+
+
+def _content_words(text: str) -> set[str]:
+    return {w for w in re.findall(r"\w+", text.casefold()) if len(w) >= _WORD_CHARS}
+
+
 def _gone(before: list[str], after: list[str]) -> list[bool]:
     """Per ogni riga di prima: se adesso non c'è più, né lì né altrove.
 
@@ -96,17 +110,40 @@ def _gone(before: list[str], after: list[str]) -> list[bool]:
     da non trovarsi per caso — se sta dentro il testo di dopo: è il caso di una
     nota in fondo alla pagina che il riordino ha scritto dentro una frase della
     sua sezione («Annaffiare ogni dieci giorni. Rinvasato nel vaso da 30 cm.»).
+
+    C'è ancora anche, se non ha perso nessun nome né numero (``anchors.delta``),
+    una riga **riscritta** — somiglia a una riga di dopo — e una **nota in
+    attesa** di cui almeno metà delle parole stanno nella pagina di dopo: il
+    riordino la scrive con parole sue dentro una frase («Soffritto lento con un
+    chiodo di garofano…»). Il 30/11/2026, su jenny_s22, «Prima e dopo» segnava in
+    rosso tutte e due, come se fossero perse.
     """
     old = [plain(line) for line in before]
     new = [plain(line) for line in after]
     lines = {text.casefold() for text in new if text}
     body = "\n".join(new).casefold()
+    words = _content_words(body)
+    notes = _notes_from(before)
+
+    def kept_anchors(text: str) -> bool:
+        return not anchors.delta(text, body)[0]
+
+    def rewritten(i: int) -> bool:
+        if i >= notes:
+            mine = _content_words(old[i])
+            return bool(mine) and len(mine & words) * 2 >= len(mine)
+        return any(difflib.SequenceMatcher(None, old[i].casefold(), x.casefold()).ratio()
+                   >= _REWRITTEN for x in new if x)
 
     def still(i: int) -> bool:
         text = old[i].casefold().rstrip(" .;:")
         if old[i].casefold() in lines:
             return True
-        return len(text) >= _INSIDE_CHARS and not _level(before[i]) and text in body
+        if _level(before[i]):
+            return False
+        if len(text) < _INSIDE_CHARS:
+            return False
+        return text in body or (rewritten(i) and kept_anchors(old[i]))
 
     gone = [False] * len(before)
     matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
