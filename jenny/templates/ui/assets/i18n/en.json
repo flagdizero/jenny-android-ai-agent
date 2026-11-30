@@ -1708,6 +1708,20 @@
       "move": "Move {name}: left and right arrows",
       "remove": "Remove {name} from the pages"
     },
+    "inbox": {
+      "wrote": "wrote",
+      "more": "+{n}",
+      "oneLabel": "{name} wrote while you were away. Open the notebook",
+      "manyLabel": "{n} new messages in your notebooks: {names}. Open the list",
+      "badge": "{n} to read",
+      "title": "They wrote",
+      "sub": "While you were away",
+      "close": "Close",
+      "newCount": "{n} new",
+      "noText": "An attachment",
+      "divider": "New · while you were away",
+      "stripLabel": "{name}, something to read"
+    },
     "wakes": {
       "pillCount": "{n} wake-ups",
       "pillWhen": "today",

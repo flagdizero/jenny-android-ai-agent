@@ -256,6 +256,9 @@ class OutboundSenderMixin:
             count = msg.metadata.get("count")
             await self.send_staged_changed(count if isinstance(count, int) else 0)
             return []
+        if msg.metadata.get("_notebook_inbox_changed"):
+            await self._broadcast("notebook_inbox_changed")
+            return []
         if msg.metadata.get("_plan_changed"):
             place = msg.metadata.get("place")
             notebook = msg.metadata.get("notebook")
@@ -477,6 +480,12 @@ class OutboundSenderMixin:
                 # (l'utente sta chattando lì): nessuno squillo sul server. Il
                 # `chat_id` porta il quaderno nella notifica (v. notifier).
                 notify_delivery(text, msg.metadata, chat_id=msg.chat_id)
+            if (phase == "answer" and not payload.get("origin")
+                    and not payload.get("session_boundary")):
+                # Anche se silenzioso: un messaggio di Dream che «resta lì ad
+                # aspettare» (``say_in_chat``) è proprio uno da segnare.
+                await self.note_inbox(msg.chat_id, text, msg.metadata,
+                                      has_media=bool(msg.media))
         raw = json.dumps(payload, ensure_ascii=False)
         target_conns = only_conns if only_conns is not None else conns
         if not target_conns:
@@ -1036,6 +1045,34 @@ class OutboundSenderMixin:
         """
         await self._broadcast("plan_changed", notebook=notebook, plan_id=plan_id,
                               place=place or (f"nb:{notebook}" if notebook else None))
+
+    async def note_inbox(
+        self,
+        chat_id: str,
+        text: str,
+        metadata: dict[str, Any] | None,
+        *,
+        has_media: bool = False,
+    ) -> None:
+        """Una risposta consegnata nella chat di un quaderno: la casa la segna.
+
+        Il registro è ``webui.notebook_inbox``; il frame ``notebook_inbox_changed``
+        fa rileggere la casa, che accende la pastiglia o, se quella chat è a
+        schermo, la segna subito come letta. Le altre chat non passano di qui
+        (``note`` torna ``None``). Mai un'eccezione: il messaggio è già
+        consegnato, e un segno perso costa meno di un invio fallito.
+        """
+        if not (text or "").strip() and not has_media:
+            return
+        try:
+            from jenny.webui import notebook_inbox
+
+            noted = await asyncio.to_thread(notebook_inbox.note, chat_id, text, metadata)
+        except Exception:  # noqa: BLE001
+            self.logger.opt(exception=True).warning("notebook inbox: note failed")
+            return
+        if noted:
+            await self._broadcast("notebook_inbox_changed", notebook=noted)
 
     async def send_staged_changed(self, count: int) -> None:
         """Broadcast that the drafts awaiting approval changed (the home card redraws)."""

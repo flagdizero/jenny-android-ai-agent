@@ -1708,6 +1708,20 @@
       "move": "Sposta {name}: frecce sinistra e destra",
       "remove": "Togli {name} dalle pagine"
     },
+    "inbox": {
+      "wrote": "ha scritto",
+      "more": "+{n}",
+      "oneLabel": "{name} ha scritto mentre non c'eri. Apri il quaderno",
+      "manyLabel": "{n} messaggi nuovi nei quaderni: {names}. Apri l'elenco",
+      "badge": "{n} da leggere",
+      "title": "Hanno scritto",
+      "sub": "Mentre non c'eri",
+      "close": "Chiudi",
+      "newCount": "{n} nuovi",
+      "noText": "Un allegato",
+      "divider": "Nuovo · mentre non c'eri",
+      "stripLabel": "{name}, c'è qualcosa da leggere"
+    },
     "wakes": {
       "pillCount": "{n} risvegli",
       "pillWhen": "oggi",

@@ -991,7 +991,7 @@ _NOT_A_FINAL = (
     "_retry_wait", "_turn_end", "_file_edit_events", "_goal_status",
     "_runtime_model_updated", "_app_data_changed", "_board_changed", "_apps_list_changed",
     "_staged_changed", "_plan_changed", "_user_echo", "_subagent_status",
-    "_subagent_activity", "_mirror", "_tool_hint",
+    "_subagent_activity", "_mirror", "_tool_hint", "_notebook_inbox_changed",
 )
 
 

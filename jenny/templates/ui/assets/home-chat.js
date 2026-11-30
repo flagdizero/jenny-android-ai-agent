@@ -62,6 +62,9 @@ import { cardOf, peerCardNode } from './shared/peer-card.js';
    Sotto questa soglia il filo insegue i messaggi nuovi; sopra, no — chi sta
    rileggendo qualcosa piu' su non va strappato via da una risposta che arriva. */
 const STICK_PX = 24;
+/* Quanto filo resta sopra la riga «Nuovo» quando la chat si apre su di lei: un
+   accenno di quel che avevi gia' letto, cosi' si capisce dove si e'. */
+const NEW_LINE_MARGIN_PX = 24;
 
 /* Gli eventi che appartengono a un turno, per il suo confine dal vivo: quelli
    che la casa disegna. L'officina ne ha di piu' (i pensieri, le modifiche ai
@@ -966,6 +969,28 @@ export class HomeChat {
     return this._read(true);
   }
 
+  /** La riga «Nuovo · mentre non c'eri» sopra le ultime *count* risposte di
+   *  Jenny: quelle arrivate in un quaderno mentre non lo guardavi
+   *  (`home-inbox.js`). Una sola per filo; torna la riga, o `null` se nel filo
+   *  non ci sono risposte (non ancora letto). Si conta dalla fine, non per ora:
+   *  l'ora di una risposta streammata e' quella del suo inizio, e il registro
+   *  la segna alla fine. */
+  markNew(count, label) {
+    this.el.querySelector(':scope > .home-new')?.remove();
+    const answers = [...this.el.querySelectorAll(':scope > .home-msg-jenny')];
+    const n = Math.max(1, Number(count) || 1);
+    if (!answers.length) return null;
+    const first = answers[Math.max(0, answers.length - n)];
+    const line = document.createElement('div');
+    line.className = 'home-new';
+    line.setAttribute('role', 'separator');
+    const text = document.createElement('span');
+    text.textContent = label;
+    line.appendChild(text);
+    first.before(line);
+    return line;
+  }
+
   /* ── Disegno ── */
 
   _appendUser(text, origin, media, toTop = false, at = null, device = null) {
@@ -1462,6 +1487,30 @@ export class HomeChat {
    *  tocca. Serve a chi cambia l'altezza di quel che sta sotto il filo. */
   keepBottom() {
     this._follow();
+  }
+
+  /** Apre il filo sulla riga «Nuovo» (`markNew`) se quel che le sta sotto non
+   *  sta in uno schermo: si comincia a leggere dall'inizio del nuovo, e il «↓»
+   *  porta in fondo. Se sta in uno schermo, o la riga non c'e', in fondo come
+   *  sempre: da li' la riga si vede gia'. */
+  scrollToNewOrBottom() {
+    const line = this.el.querySelector(':scope > .home-new');
+    const height = this.el.clientHeight;
+    if (!line || !height) {
+      this.scrollToBottom();
+      return;
+    }
+    const top = line.getBoundingClientRect().top - this.el.getBoundingClientRect().top
+      + this.el.scrollTop;
+    if (this.el.scrollHeight - top <= height) {
+      this.scrollToBottom();
+      return;
+    }
+    this.el.scrollTop = Math.max(0, top - NEW_LINE_MARGIN_PX);
+    this._lastTop = this.el.scrollTop;
+    /* Stai leggendo piu' su: quel che arriva non ti trascina in fondo. */
+    this._stick = false;
+    this._paintFab();
   }
 
   scrollToBottom() {

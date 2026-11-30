@@ -7,6 +7,12 @@ nuova non si tocca), e la via di ritorno non partirebbe nemmeno. Per questo il
 taglio non cambia nessuno schema: le cose nuove stanno in file (il segno della
 migrazione, le correzioni dal cassetto) o in righe che gli schemi avevano già.
 
+Uno schema **nuovo** quella porta non la chiude: la build di prima non lo
+chiede, quindi non lo controlla, e uno snapshot porta il DDL di ogni tabella
+(``jenny/db/shards.build``), anche di quelle che il codice che ripristina non
+conosce. Si aggiunge alla tabella con la data. ``notebook_inbox`` (30/11/2026)
+è il primo.
+
 Chi alza una versione qui sotto lo fa sapendo che chiude quella porta. Quando il
 passaggio è confermato sul telefono dell'utente e la via di ritorno non serve
 più, la tabella si aggiorna e basta.
@@ -30,6 +36,7 @@ PINNED = {
     "memory_locks": 1,
     "memory_themes": 1,
     "migration_runs": 1,
+    "notebook_inbox": 1,   # nuovo, 30/11/2026
     "peers": 4,
     "plans": 1,
     "sessions": 1,

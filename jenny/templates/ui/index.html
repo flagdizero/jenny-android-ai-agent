@@ -220,6 +220,10 @@
       <!-- Gli allegati in attesa di partire. Vuoto non occupa spazio. -->
       <div class="home-pending" id="home-pending" hidden></div>
 
+      <!-- «piante ha scritto»: i quaderni con risposte che non hai letto
+           (`home-inbox.js`). Sopra quella dei risvegli, se ci sono tutte e due. -->
+      <button class="home-inbox" id="home-inbox" type="button" hidden></button>
+
       <!-- «Troppi risvegli»: compare solo quando i job hanno svegliato Jenny
            piu' della soglia nelle ultime 24 ore (`home-wakes.js`). -->
       <button class="home-wakes" id="home-wakes" type="button" hidden></button>
@@ -826,6 +830,11 @@
 
 <!-- Chi sveglia Jenny di piu' (`home-wakes.js`): la forma dei fogli del piano. -->
 <dialog class="oc-sheet home-plan-sheet home-wakes-sheet" id="home-wakes-sheet">
+  <div class="oc-sheet-inner home-plan-sheet-inner"></div>
+</dialog>
+
+<!-- «Hanno scritto» (`home-inbox.js`): un rigo per quaderno con risposte non lette. -->
+<dialog class="oc-sheet home-plan-sheet home-inbox-sheet" id="home-inbox-sheet">
   <div class="oc-sheet-inner home-plan-sheet-inner"></div>
 </dialog>
 

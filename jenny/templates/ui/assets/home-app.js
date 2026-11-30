@@ -37,6 +37,7 @@ import { HomePhone } from './home-phone.js';
 import { HomeModel } from './home-model.js';
 import { HomeUpdates } from './home-updates.js';
 import { HomeWakes } from './home-wakes.js';
+import { HomeInbox, joinBadges } from './home-inbox.js';
 import { HomeReminders } from './home-reminders.js';
 import { HomeMemory } from './home-memory.js';
 import { HomeDid } from './home-did.js';
@@ -390,6 +391,21 @@ class HomeApp {
         this.you.sayReminders(this.remindersRoom.value());
       },
     });
+    /* «piante ha scritto»: la pastiglia dei quaderni con risposte non lette,
+       il pallino su «Quaderni» e il bollino sulle copertine. Le risposte di un
+       quaderno sono lette quando la sua chat e' a schermo e la casa davanti. */
+    this.inbox = new HomeInbox({
+      here: () => (document.visibilityState === 'hidden'
+        ? null : projectNameOf(this.chatOnScreenKey()) || null),
+      current: () => projectNameOf(sessionManager.currentKey) || null,
+      onOpen: (name) => this._openNotebookChat(name),
+      onSeen: (entry, { divider }) => {
+        if (!divider) return;
+        this._newMark = { key: projectKey(entry.name), count: entry.count };
+        this._markNew();
+      },
+      onChange: (entries) => this._paintInbox(entries),
+    });
     /* «Cosa ricorda di te»: la riga dice quante cose sa di te. */
     this.memoryRoom = new HomeMemory({
       onChange: () => this.you.sayMemory(this.memoryRoom.value()),
@@ -504,7 +520,8 @@ class HomeApp {
       /* Dal posto vuoto senza nome, da una ricerca a vuoto col nome cercato
          gia' scritto: e' il giro di sempre, solo con la prima risposta data. */
       onCreate: (name) => this.createNotebook(name),
-      badge: (name) => this.plan?.badgeFor(name) || null,
+      /* Il piano aperto e le risposte non lette, uno accanto all'altro. */
+      badge: (name) => joinBadges(this.plan?.badgeFor(name), this.inbox?.badgeFor(name)),
       search: document.getElementById('home-notebooks-search'),
       searchClear: document.getElementById('home-notebooks-search-clear'),
       plate: document.getElementById('home-notebooks-plate'),
@@ -658,6 +675,8 @@ class HomeApp {
        sempre. In officina lo stesso evento serve alla stessa cosa
        (`mobile-jenny.js`, `_releaseTrackedTurn`). */
     sessionManager.addEventListener('chat:switch', () => this._releaseTurn());
+    /* La riga «Nuovo» e' di un quaderno: cambiata conversazione, non vale piu'. */
+    sessionManager.addEventListener('chat:switch', () => { this._newMark = null; });
     /* E porta fuori dalle stanze del quaderno lasciato: la bacheca, un
        cassetto e il lettore parlano di *un* quaderno, e restarci dopo essere
        passati a un altro vorrebbe dire leggere la bacheca di un posto in cui
@@ -694,6 +713,7 @@ class HomeApp {
       this._readBoardChanged(e.detail);
       this._readRuntimeModel(e.detail);
       this.staged.handleFrame(e.detail);
+      this.inbox.handleFrame(e.detail);
       this.plan.handleFrame(e.detail);
       this.line.handleFrame(e.detail);
       this.chat.handleFrame(e.detail);
@@ -846,6 +866,7 @@ class HomeApp {
       const shown = await (fresh ? this.chat.reload() : this.chat.load());
       if (shown === null) return;  // scavalcata: decide la lettura dopo
       this._offerStarts?.();
+      this._markNew?.();
       /* Una lettura riuscita toglie il messaggio d'errore precedente: se
          restasse, il vuoto di questa conversazione direbbe «non riesco a
          leggerla» di una storia che abbiamo appena letto. */
@@ -2624,7 +2645,9 @@ class HomeApp {
       await this.openNotebook(name);
     }
     if (sessionManager.currentKey !== key) return;   // nel frattempo ti sei mosso
-    if (this.openChatOver({ key })) this.chat.scrollToBottom();
+    /* Sulle risposte nuove, se ce ne sono e non stanno in uno schermo
+       (`_markNew` ha gia' messo la riga, aprendo la chat). */
+    if (this.openChatOver({ key })) this.chat.scrollToNewOrBottom();
   }
 
   /* C'e' ancora? Nel dubbio — la lettura non e' riuscita — si', e si prova:
@@ -2710,6 +2733,8 @@ class HomeApp {
        restarci, e detto al guscio quel passaggio cancellava gli avvisi
        personali non letti (misurato sull'emulatore il 10/10/2026). */
     if (this._holdChatReport || this._placeHeld) return;
+    /* La chat di un quaderno arrivata a schermo: le sue risposte sono lette. */
+    this.inbox?.settle();
     const on = this.chatOnScreenKey();
     if (!on && this._chatReported === '') return;
     this._chatReported = on;
@@ -3060,6 +3085,30 @@ class HomeApp {
     this.work.ingestSubagents(msg);
   }
 
+  /* La riga «Nuovo · mentre non c'eri» nella chat del quaderno appena aperto,
+     sopra le risposte che la pastiglia contava. Se il filo non e' ancora letto
+     resta in attesa, e la mette `_readThread`. */
+  _markNew() {
+    const mark = this._newMark;
+    if (!mark || sessionManager.currentKey !== mark.key) return;
+    if (!this.chat.markNew(mark.count, i18n.t('home.inbox.divider'))) return;
+    this._newMark = null;
+    /* La riga arrivata col filo letto dopo l'apertura: la chat era in fondo,
+       e si sposta su di lei. Chi intanto ha gia' scorso resta dov'e'. */
+    if (this.chat.following) this.chat.scrollToNewOrBottom();
+  }
+
+  /* I segni dei quaderni che hanno scritto, fuori dalla pastiglia: il pallino
+     sulla fila (su «Quaderni», e sulla pagina di un quaderno messo nella fila)
+     e il bollino sulle copertine. */
+  _paintInbox(entries) {
+    const names = new Set((entries || []).map((e) => e.name));
+    this.strip?.setAlerts((entry) => (entry.id === 'notebooks'
+      ? names.size > 0
+      : entry.kind === 'conversation' && names.has(this.homePages.nameOf(entry))));
+    this.who?.render();
+  }
+
   /* `board_changed`: una bacheca e' cambiata fuori dalla bacheca (l'editore
      lanciato dalla chat, la passata del giardiniere). Non e' di una
      conversazione: vale per chiunque abbia aperta quella bacheca. */
@@ -3155,6 +3204,7 @@ class HomeApp {
        transizioni avvenute a socket chiuso non le ridice nessuno. */
     this.work.loadSubagents();
     this.staged?.refresh();
+    this.inbox?.refresh();
     this.plan?.refresh();
     this.plan?.refreshList();
     this.line?.refresh();
@@ -3367,6 +3417,7 @@ class HomeApp {
     this.you?.sayReminders(this.remindersRoom?.value());
     this._appsTrash?.applyTranslations();
     this.staged?.applyTranslations();
+    this.inbox?.applyTranslations();
     this.plan?.applyTranslations();
     this._applyPlanLock();
     this.jennyRoom?.applyTranslations();

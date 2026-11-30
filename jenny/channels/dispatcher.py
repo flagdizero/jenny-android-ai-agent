@@ -593,6 +593,14 @@ class WebSocketDispatcher:
         if not skip_persist and msg.content.strip() and not msg.metadata.get("origin_channel"):
             chat_id = msg.chat_id if msg.channel == WEBSOCKET_CHANNEL else None
             notify_delivery(msg.content, msg.metadata, chat_id=chat_id)
+            # E il segno nella casa, se la chat è di un quaderno: lo stesso
+            # punto, perché è l'unico che vede intera una risposta streammata
+            # (v. ``OutboundSenderMixin.note_inbox``, per quella non streammata).
+            # Solo il canale vero: un canale finto (o un altro canale) non ha il registro.
+            from jenny.channels.ws_sender import OutboundSenderMixin
+
+            if chat_id is not None and isinstance(channel, OutboundSenderMixin):
+                await channel.note_inbox(chat_id, msg.content, msg.metadata)
         return None
 
     def _coalesce_stream_deltas(

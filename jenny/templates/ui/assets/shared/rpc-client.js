@@ -131,6 +131,12 @@ export const rpc = {
     return send(`staged.${method}`, params);
   },
 
+  /** I quaderni che hanno scritto mentre non c'eri (`inbox.list`,
+   *  `inbox.seen`): `jenny/webui/inbox_commands.py`. */
+  inbox(method, params = {}) {
+    return send(`inbox.${method}`, params);
+  },
+
   /** Il piano a lista di un quaderno (`plan.get`, `plan.list`, `plan.approve`,
    *  `plan.stop`, `plan.rollback`, …): `jenny/webui/plan_commands.py`. Come le
    *  bozze, nessun tool del modello le raggiunge: Approva, Ferma e Torna

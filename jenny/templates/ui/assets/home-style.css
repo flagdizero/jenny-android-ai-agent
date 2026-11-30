@@ -1649,6 +1649,182 @@ body.home {
 .home-wakes-go { color: var(--text-muted); }
 .home-wakes-go::after { content: ' \203A'; }
 
+/* ── «piante ha scritto» (`home-inbox.js`) ──
+   La stessa forma e lo stesso posto della pastiglia dei risvegli, neutra: non
+   e' un avviso da tenere d'occhio, e' qualcosa da leggere. Il colore lo danno i
+   quadratini delle copertine. Stretta a sinistra: a destra c'e' Jenny. */
+.home-inbox {
+  flex: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: calc(100% - 120px);
+  min-height: 38px;
+  margin: 0 16px 6px;
+  padding: 0 14px 0 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--overlay-strong) 60%, var(--bg));
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.home-inbox[hidden] { display: none; }
+.home-inbox:active { background: var(--overlay-strong); }
+.home-inbox:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.home-inbox-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-inbox-text b { font-weight: 600; color: var(--heading); }
+.home-inbox-when { flex: none; color: var(--text-muted); white-space: nowrap; }
+.home-inbox-go { flex: none; color: var(--text-muted); }
+.home-inbox-go::after { content: '\203A'; }
+/* Il quadratino di una copertina: il suo colore e la sua iniziale. */
+.home-inbox-mini {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--cover);
+  color: var(--cover-ink);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+.home-inbox-minis { flex: none; display: inline-flex; gap: 3px; }
+.home-inbox-minis .home-inbox-mini { width: 22px; height: 22px; border-radius: 6px; font-size: 12px; }
+.home-inbox-mini.is-big { width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+.home-inbox-count {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+/* Il foglio «Hanno scritto»: un rigo per quaderno. */
+.home-inbox-rows { display: flex; flex-direction: column; margin: 4px 0 6px; }
+.home-inbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.home-inbox-row:last-child { border-bottom: 0; }
+.home-inbox-row:active { opacity: .6; }
+.home-inbox-row .home-inbox-mini { margin-top: 1px; }
+.home-inbox-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.home-inbox-row-top { display: flex; align-items: baseline; gap: 8px; }
+.home-inbox-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.home-inbox-row-when { margin-left: auto; flex: none; font-size: 12px; color: var(--text-muted); }
+.home-inbox-row-text {
+  margin-top: 3px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.home-inbox-row-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+/* Il bollino sulla copertina: l'inchiostro della copertina, cosi' si legge su
+   ogni colore. Col bollino del piano stanno in fila (`.home-who-badges`). */
+.home-inbox-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 13px;
+  background: var(--cover-ink);
+  color: var(--cover);
+  font-size: 13px;
+  font-weight: 800;
+}
+.home-who-badges {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.home-who-badges > * { position: static; }
+/* Il pallino sulla fila: «Quaderni» (o la pagina di un quaderno) ha qualcosa
+   da leggere. */
+.home-strip-entry.has-alert { position: relative; overflow: visible; }
+.home-strip-alert {
+  position: absolute;
+  top: 7px;
+  right: -11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+/* Nella chat del quaderno: il confine fra quel che avevi letto e quel che e'
+   arrivato dopo. */
+.home-new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 4px 10px;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.home-new::before,
+.home-new::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in oklab, var(--accent) 55%, transparent);
+}
+.home-new span { white-space: nowrap; }
+
 .home-wakes-count {
   margin: 6px 4px 0;
   font-family: var(--font-display);

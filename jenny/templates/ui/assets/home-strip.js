@@ -38,9 +38,20 @@ export class HomeStrip {
     this.homePages = homePages;
     this._chatName = chatName || (() => ({ name: DEFAULT_BOT_NAME, color: null }));
     this._onChange = onChange || null;
+    /** Quali voci portano il pallino «c'e' qualcosa da leggere»: `(voce) => bool`
+     *  (`home-inbox.js`, i quaderni che hanno scritto). */
+    this._alert = () => false;
     /** In modalita' ordina: la bozza dell'ordine, finche' non si preme Fatto. */
     this._draft = null;
     this._drag = null;
+  }
+
+  /** Il pallino sulle voci per cui *fn* dice si'; si ridisegna se cambia. */
+  setAlerts(fn) {
+    const before = this.homePages.entries.map((e) => Boolean(this._alert(e))).join();
+    this._alert = typeof fn === 'function' ? fn : () => false;
+    const after = this.homePages.entries.map((e) => Boolean(this._alert(e))).join();
+    if (before !== after && !this.sorting) this.draw();
   }
 
   get sorting() {
@@ -103,6 +114,16 @@ export class HomeStrip {
       name.className = 'home-strip-name';
       name.textContent = this.name(entry);
       b.appendChild(name);
+      /* «C'e' qualcosa da leggere li'»: non sulla pagina dove sei, che lo
+         mostra gia'. Il nome lo dice anche a TalkBack. */
+      if (!on && this._alert(entry)) {
+        const alert = document.createElement('span');
+        alert.className = 'home-strip-alert';
+        alert.setAttribute('aria-hidden', 'true');
+        b.appendChild(alert);
+        b.classList.add('has-alert');
+        b.setAttribute('aria-label', i18n.t('home.inbox.stripLabel', { name: this.name(entry) }));
+      }
       /* Il tocco che segue una pressione lunga non e' un tocco: senza questa
          riga tenere premuto un nome aprirebbe la modalita' ordina **e** ci
          porterebbe sopra. Stessa guardia di ogni pressione lunga della casa. */
