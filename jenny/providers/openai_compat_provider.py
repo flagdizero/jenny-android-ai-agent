@@ -444,7 +444,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
     ) -> dict[str, Any]:
@@ -466,7 +466,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
 
         # GPT-5 and reasoning models (o1/o3/o4) reject temperature when
         # reasoning_effort is active.  Only include it when safe.
-        if self._supports_temperature(model_name, reasoning_effort):
+        if temperature is not None and self._supports_temperature(model_name, reasoning_effort):
             kwargs["temperature"] = temperature
 
         if _requires_max_completion_tokens(model_name):
@@ -637,7 +637,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
     ) -> dict[str, Any]:
@@ -656,7 +656,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
             "stream": False,
         }
 
-        if self._supports_temperature(model_name, reasoning_effort):
+        if temperature is not None and self._supports_temperature(model_name, reasoning_effort):
             body["temperature"] = temperature
 
         if reasoning_effort and reasoning_effort.lower() != "none":
@@ -717,7 +717,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
     ) -> LLMResponse:
@@ -749,7 +749,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
         on_content_delta: Callable[[str], Awaitable[None]] | None = None,
@@ -869,7 +869,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
     ) -> LLMResponse:
@@ -887,7 +887,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
         on_content_delta: Callable[[str], Awaitable[None]] | None = None,
@@ -940,7 +940,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
         tools: list[dict[str, Any]] | None = None,
         model: str | None = None,
         max_tokens: int = 4096,
-        temperature: float = 0.7,
+        temperature: float | None = None,
         reasoning_effort: str | None = None,
         tool_choice: str | dict[str, Any] | None = None,
     ) -> LLMResponse:
@@ -980,7 +980,7 @@ class OpenAICompatProvider(ResponseParsingMixin, LLMProvider):
         tools: list[dict[str, Any]] | None = None,
         model: str | None = None,
         max_tokens: int = 4096,
-        temperature: float = 0.7,
+        temperature: float | None = None,
         reasoning_effort: str | None = None,
         tool_choice: str | dict[str, Any] | None = None,
         on_content_delta: Callable[[str], Awaitable[None]] | None = None,

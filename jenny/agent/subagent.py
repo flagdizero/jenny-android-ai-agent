@@ -1425,12 +1425,10 @@ class SubagentManager(
                     initial_messages=messages,
                     tools=tools,
                     model=atype.model or self.model,
-                    # Una temperatura passata allo spawn e una scelta esplicita
-                    # del chiamante e vince sul default del tipo.
-                    temperature=(
-                        spec.temperature if spec.temperature is not None
-                        else atype.temperature
-                    ),
+                    # ``None`` per ogni aiutante nuovo (lo spawn non la chiede
+                    # piu): vale quella dei default. Un record di prima la porta
+                    # ancora, e la riavvia com'era.
+                    temperature=spec.temperature,
                     max_iterations=max_iterations,
                     max_tool_result_chars=self.max_tool_result_chars,
                     hook=(

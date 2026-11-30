@@ -16,7 +16,6 @@ from jenny.agent.tools.context import ContextAware, RequestContext, current_requ
 from jenny.agent.tools.schema import (
     BooleanSchema,
     IntegerSchema,
-    NumberSchema,
     StringSchema,
     tool_parameters_schema,
 )
@@ -96,15 +95,6 @@ if TYPE_CHECKING:
             ),
             minimum=1,
             maximum=60,
-        ),
-        temperature=NumberSchema(
-            description=(
-                "Optional sampling temperature for the subagent "
-                "(0.0 = deterministic, higher = more creative). "
-                "Defaults to the agent type's temperature."
-            ),
-            minimum=0.0,
-            maximum=2.0,
         ),
         required=["task"],
     )
@@ -188,7 +178,6 @@ class SpawnTool(Tool, ContextAware):
         self,
         task: str,
         label: str | None = None,
-        temperature: float | None = None,
         agent_type: str | None = None,
         quick: bool = False,
         app: str | None = None,
@@ -279,7 +268,6 @@ class SpawnTool(Tool, ContextAware):
                 origin_chat_id=self._origin_chat_id.get(),
                 session_key=self._session_key.get(),
                 origin_message_id=self._origin_message_id.get(),
-                temperature=temperature,
                 workspace_scope=scope,
                 agent_type=agent_type or DEFAULT_AGENT_TYPE,
                 quick=bool(quick),

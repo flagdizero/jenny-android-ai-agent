@@ -550,3 +550,12 @@ async def test_no_helper_enters_from_outside_a_notebook_held_by_a_plan(
 
     assert "a plan is running there" in out
     assert not mgr.spawn.await_count
+
+
+def test_spawn_no_longer_offers_a_temperature() -> None:
+    """Dal 30/11/2026: i modelli che ragionano la ignorano, e il modello la
+    sceglieva a caso. Un record di prima la porta ancora (``SubagentSpec``)."""
+    from jenny.agent.tools.spawn import SpawnTool
+
+    params = SpawnTool(MagicMock()).parameters
+    assert "temperature" not in params["properties"]

@@ -59,6 +59,7 @@ from jenny.agent.journal_cursor import (
     read_journal_delta,
     write_cursor,
 )
+from jenny.agent.turn_types import MAX_ITERATIONS_META
 from jenny.bus.events import WEBUI_TURN_METADATA_KEY
 from jenny.session.history_meta import INJECTED_EVENT_META, is_undone_row
 from jenny.session.keys import DREAM_SESSION_PREFIX
@@ -100,6 +101,10 @@ REPLACED_KEPT_DAYS = 30
 # passaggio legge. Le prende ``agent/turn_origin.py``, perché una nota scritta
 # qui su quelle parole è «detta da te» come una scritta nel turno.
 DREAM_SAID_META = "_dream_said"
+# Le chiamate al modello di una passata: cinque pagine, le loro letture e le
+# note stanno larghe in 40. Il tetto della chat (200) lasciava a un modello che
+# gira a vuoto un'ora di passata da pagare.
+MAX_ITERATIONS = 40
 
 # Un messaggio più corto di così non porta un fatto da tenere («ok», «grazie»,
 # «sì dai»): un tratto fatto solo di quelli non vale una chiamata al modello.
@@ -990,7 +995,8 @@ async def _pass(agent: Any, material: Material, *, manual: bool) -> Outcome:
             _passes_today(agent, place, count=True)
         resp = await run_internal_turn(
             agent, build_prompt(material), session_key=session_key, tools=tools,
-            metadata={WEBUI_TURN_METADATA_KEY: turn, DREAM_SAID_META: material.user_texts},
+            metadata={WEBUI_TURN_METADATA_KEY: turn, DREAM_SAID_META: material.user_texts,
+                      MAX_ITERATIONS_META: MAX_ITERATIONS},
         )
     except Exception as exc:  # noqa: BLE001 — l'esito viaggia nell'Outcome
         logger.exception("dream: the pass over {} failed", place.id)

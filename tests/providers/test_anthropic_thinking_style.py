@@ -15,7 +15,7 @@ from jenny.providers.anthropic_provider import AnthropicProvider, _thinking_styl
 MESSAGES = [{"role": "user", "content": "ciao"}]
 
 
-def _kwargs(model: str, effort: str | None, temperature: float = 0.1) -> dict:
+def _kwargs(model: str, effort: str | None, temperature: float | None = 0.1) -> dict:
     provider = AnthropicProvider(api_key="k", api_base="https://api.example.com")
     return provider._build_kwargs(MESSAGES, None, model, 4096, temperature, effort, None)
 
@@ -69,5 +69,12 @@ def test_older_and_unknown_models_keep_the_budget() -> None:
     for model in ("claude-sonnet-4-6", "claude-haiku-4-5", "minimax-m3"):
         kwargs = _kwargs(model, "medium")
         assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": 4096}
-        assert kwargs["temperature"] == 1.0
+        # Col thinking la temperatura non si manda (fino al 30/11/2026: 1.0).
+        assert "temperature" not in kwargs
         assert "output_config" not in kwargs
+
+
+def test_without_thinking_an_unset_temperature_is_not_sent() -> None:
+    kwargs = _kwargs("claude-haiku-4-5", None, temperature=None)
+    assert "thinking" not in kwargs and "temperature" not in kwargs
+    assert _kwargs("claude-haiku-4-5", None, temperature=0.4)["temperature"] == 0.4

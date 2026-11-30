@@ -83,6 +83,21 @@ async def test_temperature_zero_is_persisted(config_path) -> None:
     assert load_config(config_path).agents.defaults.temperature == 0.0
 
 
+async def test_temperature_empty_clears_it(config_path) -> None:
+    """Il campo svuotato vuol dire «decide il provider»: si scrive ``None``."""
+    await update_agent_settings({"temperature": ["0.7"]})
+    await update_agent_settings({"temperature": [""]})
+
+    assert load_config(config_path).agents.defaults.temperature is None
+
+
+async def test_temperature_survives_an_unrelated_update(config_path) -> None:
+    await update_agent_settings({"temperature": ["0.7"]})
+    await update_agent_settings({"max_tokens": ["8192"]})
+
+    assert load_config(config_path).agents.defaults.temperature == 0.7
+
+
 # --- reasoning_effort ----------------------------------------------------------
 
 

@@ -20,6 +20,21 @@ if TYPE_CHECKING:
     from jenny.session.manager import Session
 
 
+# Il tetto di chiamate al modello di un turno che ne vuole uno piu basso di
+# ``max_tool_iterations`` (200, pensato per la chat): una passata di Dream o la
+# risposta a un'altra Jenny non hanno motivo di arrivarci, e se ci arrivano e
+# un giro a vuoto che si paga. Un intero positivo; vale solo se piu basso.
+MAX_ITERATIONS_META = "_max_iterations"
+
+
+def turn_max_iterations(metadata: dict[str, Any] | None, default: int) -> int:
+    """Il tetto del turno: quello di *metadata* se e piu basso di *default*."""
+    cap = (metadata or {}).get(MAX_ITERATIONS_META)
+    if isinstance(cap, int) and not isinstance(cap, bool) and 0 < cap < default:
+        return cap
+    return default
+
+
 class AgentLoopRun(tuple):
     """Il ritorno di ``AgentLoop._run_agent_loop``: la quintupla di sempre, più ``error_kind``.
 

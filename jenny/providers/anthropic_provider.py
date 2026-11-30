@@ -211,7 +211,7 @@ class AnthropicProvider(AnthropicConversionMixin, LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
     ) -> dict[str, Any]:
@@ -266,7 +266,6 @@ class AnthropicProvider(AnthropicConversionMixin, LLMProvider):
             # Supported on claude-sonnet-4-6 and claude-opus-4-6.
             # Also auto-enables interleaved thinking between tool calls.
             kwargs["thinking"] = {"type": "adaptive"}
-            kwargs["temperature"] = 1.0
         elif thinking_enabled:
             # ``high`` prende tutto lo spazio che il ``max_tokens`` configurato
             # lascia al testo (4096), non il ``max_tokens`` intero: con quello il
@@ -277,8 +276,10 @@ class AnthropicProvider(AnthropicConversionMixin, LLMProvider):
             budget = budget_map.get(reasoning_effort.lower(), 4096)
             kwargs["thinking"] = {"type": "enabled", "budget_tokens": budget}
             kwargs["max_tokens"] = max(max_tokens, budget + 4096)
-            kwargs["temperature"] = 1.0
-        elif not adaptive_only:
+        elif not adaptive_only and temperature is not None:
+            # Col thinking la temperatura non si manda: l'API vuole 1 o niente,
+            # e niente vale 1 senza rischiare il 400 di un gateway che la
+            # rifiuta del tutto. Fino al 30/11/2026 si forzava 1.0.
             kwargs["temperature"] = temperature
 
         # ``tool_choice: "none"`` si rispetta togliendo i tool dal body: l'unico
@@ -432,7 +433,7 @@ class AnthropicProvider(AnthropicConversionMixin, LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
     ) -> LLMResponse:
@@ -457,7 +458,7 @@ class AnthropicProvider(AnthropicConversionMixin, LLMProvider):
         tools: list[dict[str, Any]] | None,
         model: str | None,
         max_tokens: int,
-        temperature: float,
+        temperature: float | None,
         reasoning_effort: str | None,
         tool_choice: str | dict[str, Any] | None,
         on_content_delta: Callable[[str], Awaitable[None]] | None = None,
@@ -689,7 +690,7 @@ class AnthropicProvider(AnthropicConversionMixin, LLMProvider):
         tools: list[dict[str, Any]] | None = None,
         model: str | None = None,
         max_tokens: int = 4096,
-        temperature: float = 0.7,
+        temperature: float | None = None,
         reasoning_effort: str | None = None,
         tool_choice: str | dict[str, Any] | None = None,
     ) -> LLMResponse:
@@ -707,7 +708,7 @@ class AnthropicProvider(AnthropicConversionMixin, LLMProvider):
         tools: list[dict[str, Any]] | None = None,
         model: str | None = None,
         max_tokens: int = 4096,
-        temperature: float = 0.7,
+        temperature: float | None = None,
         reasoning_effort: str | None = None,
         tool_choice: str | dict[str, Any] | None = None,
         on_content_delta: Callable[[str], Awaitable[None]] | None = None,
