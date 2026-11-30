@@ -99,8 +99,15 @@ async def start_with_remote(
 
     channel.apply_remote_access = apply_and_mark
     task = asyncio.create_task(channel.start())
-    await asyncio.wait_for(applied.wait(), timeout)
-    del channel.apply_remote_access  # torna il metodo della classe
+    try:
+        await asyncio.wait_for(applied.wait(), timeout)
+    except BaseException:
+        # Il canale non e' partito (bind fallito, tempo scaduto): niente task
+        # vivo ne' metodo avvolto lasciati al test dopo.
+        task.cancel()
+        raise
+    finally:
+        del channel.apply_remote_access  # torna il metodo della classe
     await channel._remote.apply(enabled=True, key=key)
     await wait_port("127.0.0.1", channel._remote.port, timeout=timeout)
     return task

@@ -493,3 +493,43 @@ async def test_the_webview_listener_rebinds_when_its_sockets_stop_listening(
     finally:
         await ch.stop()
         await task
+
+
+async def test_two_applies_at_once_end_with_the_latest_config(monkeypatch) -> None:
+    """Due ``apply_remote_access`` sovrapposte finiscono con la config piu' recente.
+
+    Senza lucchetto vinceva l'ultima a *finire*: il giro dell'avvio, che legge
+    ``config.json`` in un thread, poteva rispegnere l'ascoltatore appena acceso da
+    ``remote.set`` (la stessa corsa che faceva cadere i test, PR #145).
+    """
+    import jenny.config.loader as loader
+
+    ch = make_ws_channel(
+        WebSocketConfig.model_validate({"enabled": True, "allowFrom": ["*"], "port": free_port()}),
+        MagicMock(),
+    )
+    applied: list[bool] = []
+
+    class Listener:
+        async def apply(self, *, enabled: bool, key: str | None, peers: bool) -> None:
+            applied.append(enabled)
+
+    ch._remote = Listener()
+    reads = iter([(0.2, False), (0.0, True)])
+    loader_calls: list[bool] = []
+
+    def fake_load_config():
+        import time
+
+        delay, enabled = next(reads)
+        time.sleep(delay)
+        loader_calls.append(enabled)
+        return MagicMock(gateway=MagicMock(remote_access=MagicMock(enabled=enabled, key="k")),
+                         peers=MagicMock(enabled=False))
+
+    monkeypatch.setattr(loader, "load_config", fake_load_config)
+    stale = asyncio.create_task(ch.apply_remote_access())  # l'avvio, con la lettura lenta
+    await asyncio.sleep(0.05)
+    await ch.apply_remote_access()  # remote.set, dopo aver scritto «acceso»
+    await stale
+    assert applied[-1] is True, applied
