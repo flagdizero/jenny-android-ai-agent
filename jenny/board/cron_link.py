@@ -117,15 +117,18 @@ def link_alive(link: dict[str, Any]) -> bool:
 
     Una scheda nel cestino non è una casa: il suo cron non gira (lo mette in
     pausa ``edit._pause_trashed``, e questo è il controllo di riserva).
+
+    Un quaderno senza ``board.json`` è una bacheca vuota, non un quaderno
+    sparito: un quaderno nuovo non ne ha una finché nessuno ci mette una scheda,
+    e un promemoria di tutto il quaderno chiesto lì falliva con «notebook gone»
+    a ogni giro. Senza bacheca, solo una scheda manca.
     """
     from jenny.board.store import read_board
 
     root = notebook_root(link.get("notebook"))
     if root is None:
         return False
-    board = read_board(root)
-    if board is None:
-        return False
+    board = read_board(root) or {}
     return model.scope_state(board, scope_of(link)) != model.SCOPE_HIDDEN
 
 
