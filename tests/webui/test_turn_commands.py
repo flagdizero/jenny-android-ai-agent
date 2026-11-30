@@ -93,7 +93,8 @@ def _do_a_turn(w, *, write=True, job=True, search=True) -> str | None:
 async def test_a_turn_that_touched_things_gets_its_counts(world) -> None:
     _do_a_turn(world)
     out = await dispatch_command(world.ctx, "turn.summaries", {"turns": [TURN, "t-other"]})
-    assert out["turns"] == {TURN: {"files": 1, "jobs": 1, "others": 1, "working": False, "state": "open"}}
+    assert out["turns"] == {TURN: {"files": 1, "jobs": 1, "others": 1, "working": False,
+                                   "state": "open", "kept": False}}
 
 
 async def test_a_turn_that_only_searched_gets_no_row(world) -> None:
@@ -291,3 +292,38 @@ async def test_a_file_written_after_a_reminder_only_preview_is_a_conflict(world)
     assert err.value.code == "conflict"
     assert world.cron.get_job(job_id) is not None
     assert (world.root / "notes" / "a.md").read_text(encoding="utf-8") == "after"
+
+
+async def test_that_is_fine_is_kept_on_the_turns_row(world) -> None:
+    """«Va bene così» sulla scheda di un riordino: la chat riaperta domani la trova chiusa."""
+    _do_a_turn(world)
+    await dispatch_command(world.ctx, "turn.keep", {"turn": TURN, "kept": True})
+    out = await dispatch_command(world.ctx, "turn.summaries", {"turns": [TURN]})
+    assert out["turns"][TURN]["kept"] is True
+    assert (await dispatch_command(world.ctx, "turn.work", {"turn": TURN}))["kept"] is True
+    await dispatch_command(world.ctx, "turn.keep", {"turn": TURN, "kept": False})
+    out = await dispatch_command(world.ctx, "turn.summaries", {"turns": [TURN]})
+    assert out["turns"][TURN]["kept"] is False
+    with pytest.raises(CommandError) as err:
+        await dispatch_command(world.ctx, "turn.keep", {"turn": TURN, "kept": "yes"})
+    assert err.value.code == "bad_request"
+
+
+async def test_before_and_after_shows_only_the_pages_of_a_place(world) -> None:
+    """«Prima e dopo»: la pagina com'era, dal registro del turno; un file fuori
+    dalle pagine di un posto (qui ``notes/a.md``) non c'entra."""
+    page = world.root / "wikis" / "piante" / "wiki" / "ficus.md"
+    page.parent.mkdir(parents=True)
+    page.write_text("# Ficus\n\n## Cure\n\nAnnaffiare poco.\n\n## Vaso\n\nDa 30 cm.\n",
+                    encoding="utf-8")
+    ref = turn_work.ref_for(world.root, TURN, session="websocket:default", chat="websocket:default")
+    with turn_work.bound(ref), bind_journal(journal_for(world.root, turn_work.turn_journal_key(TURN))):
+        for path, text in ((page, "# Ficus\n\n## Cure\n\nAnnaffiare poco.\n"),
+                           (world.root / "notes" / "a.md", "after")):
+            check_write(path)
+            path.write_text(text, encoding="utf-8")
+            settle_writes("write_file")
+    out = await dispatch_command(world.ctx, "turn.compare", {"turn": TURN})
+    assert [p["title"] for p in out["pages"]] == ["Ficus"]
+    assert [(r["text"], r["h"]) for r in out["pages"][0]["rows"] if r.get("gone")] == [
+        ("Vaso", True), ("Da 30 cm.", False)]

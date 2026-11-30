@@ -57,6 +57,7 @@ import { originBadge } from './shared/origin.js';
 import { copyWithToast, latencyText, renderReplyExtras } from './shared/reply.js';
 import { groupTurns, turnBoundary, turnIdOf } from './shared/turns.js';
 import { cardOf, peerCardNode } from './shared/peer-card.js';
+import { lostCardNode, lostOf } from './home-lost.js';
 
 /* Quanto lontano dal fondo si puo' essere e continuare a essere "in fondo".
    Sotto questa soglia il filo insegue i messaggi nuovi; sopra, no — chi sta
@@ -449,7 +450,7 @@ export class HomeChat {
           if (turn.boundary) this._appendBoundary();
           else if (turn.user) this._appendUser(turn.text, turn.origin, turn.media, false, turn.at, turn.device);
           else this._appendAssistant(turn.content, turn.media, false, turn.latencyMs, turn.at, turn.error,
-            turn.journal, turn.moves, turn.peer, turn.turnId);
+            turn.journal, turn.moves, turn.peer, turn.turnId, turn.lost);
         }
       });
     } finally {
@@ -484,7 +485,7 @@ export class HomeChat {
         if (turn.boundary) this._appendBoundary(true);
         else if (turn.user) this._appendUser(turn.text, turn.origin, turn.media, true, turn.at, turn.device);
         else this._appendAssistant(turn.content, turn.media, true, turn.latencyMs, turn.at, null,
-          turn.journal, turn.moves, turn.peer, turn.turnId);
+          turn.journal, turn.moves, turn.peer, turn.turnId, turn.lost);
       }
     });
     this.onThreadChange?.();
@@ -548,12 +549,18 @@ export class HomeChat {
           current.peer = msg.peerAnswer;
           return;
         }
+        /* Un riordino che ha tolto qualcosa: la scheda (`home-lost.js`) al posto
+           della frase, come per un'altra Jenny. */
+        if (msg.dreamLost) {
+          current.lost = msg.dreamLost;
+          return;
+        }
         const text = msg.text || msg.content || '';
         if (text) current.content += (current.content ? '\n\n' : '') + text;
       },
     });
     // Un turno senza niente da mostrare non e' una bolla vuota: non e' niente.
-    return turns.filter((t) => t.boundary || t.user || t.content || t.peer || t.media.length);
+    return turns.filter((t) => t.boundary || t.user || t.content || t.peer || t.lost || t.media.length);
   }
 
   /* ── Frame dal vivo ── */
@@ -698,7 +705,7 @@ export class HomeChat {
       if (step || (msg.text && !msg.error)) this._dropPassing();
       else this._keepPassing();
     }
-    const peerCard = peerCardNode(cardOf(msg.agent_ui));
+    const peerCard = lostCardNode(lostOf(msg.agent_ui)) || peerCardNode(cardOf(msg.agent_ui));
     if (peerCard) {
       this._ensureTurn().appendChild(peerCard);
     } else if (msg.text) {
@@ -1052,11 +1059,11 @@ export class HomeChat {
   }
 
   _appendAssistant(content, media, toTop = false, latencyMs = null, at = null, error = null,
-    journal = null, moves = null, peer = null, turnId = null) {
+    journal = null, moves = null, peer = null, turnId = null, lost = null) {
     const node = document.createElement('div');
     node.className = 'home-msg home-msg-jenny';
     if (turnId && node.dataset) node.dataset.turn = turnId;
-    const card = peer ? peerCardNode(peer) : null;
+    const card = (lost ? lostCardNode(lost) : null) || (peer ? peerCardNode(peer) : null);
     if (card) {
       node.appendChild(card);
     } else if (content) {

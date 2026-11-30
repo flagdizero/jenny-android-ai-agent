@@ -404,3 +404,16 @@ def test_a_line_before_a_file_that_was_deleted_stays() -> None:
     ]
     messages = replay_transcript_to_ui_messages(lines, augment_assistant_media=lambda _p: [])
     assert _answers(messages) == ["ecco la ricerca: luce filtrata"]
+
+
+def test_the_replay_hands_a_tidy_up_card_to_the_house() -> None:
+    """Un riordino che ha tolto qualcosa (``agent.dream_card``): riaprendo la chat
+    la casa riceve la scheda, e il testo resta come ripiego."""
+    card = {"turn": "td1", "place": "personal", "at": 1,
+            "pages": [{"title": "Ricette", "items": [{"kind": "text", "head": "x"}], "more": 0}]}
+    lines = [{"event": "message", "chat_id": "default", "text": "In [[Ricette]] non c'è più: x.",
+              "agent_ui": {"dream_lost": card}, "turn_id": "td1", "turn_phase": "answer"}]
+    messages = replay_transcript_to_ui_messages(lines)
+    assert messages[-1]["dreamLost"] == card
+    assert messages[-1]["content"] == "In [[Ricette]] non c'è più: x."
+    assert "peerAnswer" not in messages[-1]
