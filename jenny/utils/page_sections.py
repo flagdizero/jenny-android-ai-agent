@@ -10,6 +10,14 @@ prossimo titolo dello stesso livello o più alto. Per il titolo di primo livello
 qualunque: altrimenti «sostituisci la sezione col titolo della pagina» sarebbe
 una riscrittura intera travestita. I titoli dentro un blocco di codice non
 contano, e l'intestazione YAML non è corpo.
+
+Le sottosezioni sono sezioni a loro volta. Sostituire una sezione con un testo
+senza titoli ne cambia solo l'apertura, fino alla prima sottosezione: le
+sottosezioni restano com'erano. Sul Titan (30/11/2026) un passaggio di Dream
+ha riscritto «Il protocollo» di una pagina con i soli quattro paragrafi
+d'apertura, convinto che i cinque blocchi `###` sotto restassero: sono spariti
+tre volte in un giorno. Un testo che i titoli li ha riscrive tutta la sezione,
+ma deve portarle tutte (:class:`SubsectionsDroppedError`).
 """
 
 from __future__ import annotations
@@ -23,10 +31,12 @@ __all__ = [
     "Section",
     "append_section",
     "SectionNotFoundError",
+    "SubsectionsDroppedError",
     "find_section",
     "headings",
     "replace_section",
     "sections",
+    "subsections",
     "take_sections",
 ]
 
@@ -52,6 +62,20 @@ class SectionNotFoundError(LookupError):
         super().__init__(heading)
         self.heading = heading
         self.near = near
+
+
+class SubsectionsDroppedError(ValueError):
+    """Il testo nuovo ha dei titoli, ma non tutte le sottosezioni della sezione.
+
+    ``missing`` sono i titoli lasciati fuori. Non si toglie una sezione per
+    omissione: si riscrive solo l'apertura (testo senza titoli) o si riscrivono
+    tutte.
+    """
+
+    def __init__(self, heading: str, missing: list[str]) -> None:
+        super().__init__(heading)
+        self.heading = heading
+        self.missing = missing
 
 
 def _key(title: str) -> str:
@@ -92,6 +116,26 @@ def sections(text: str) -> list[Section]:
     return out
 
 
+def _children(found: list[Section]) -> list[Section]:
+    """Le sottosezioni dirette fra *found* (in ordine): ognuna finisce dove
+    comincia un titolo di livello uguale o più alto del suo."""
+    out: list[Section] = []
+    for section in found:
+        if not out or section.level <= out[-1].level:
+            out.append(section)
+    return out
+
+
+def _subsections_of(text: str, section: Section) -> list[Section]:
+    inner = [s for s in sections(text) if section.body_start <= s.start < section.end]
+    return _children(inner)
+
+
+def subsections(text: str, heading: str) -> list[str]:
+    """I titoli delle sottosezioni dirette della sezione *heading*."""
+    return [s.title for s in _subsections_of(text, find_section(text, heading))]
+
+
 def headings(text: str) -> list[str]:
     return [section.title for section in sections(text)]
 
@@ -128,13 +172,27 @@ def replace_section(text: str, heading: str, new_body: str) -> tuple[str, str]:
     """*text* col corpo della sezione *heading* sostituito; torna anche il corpo di prima.
 
     Il titolo resta com'è scritto. Tutto il resto della pagina — intestazione,
-    altre sezioni, ciò che segue — non si tocca di un byte.
+    altre sezioni, ciò che segue — non si tocca di un byte. Un *new_body* senza
+    titoli sostituisce solo l'apertura della sezione e le sue sottosezioni
+    restano; uno con dei titoli sostituisce tutto, e se lascia fuori una
+    sottosezione alza :class:`SubsectionsDroppedError` senza cambiare niente.
     """
     section = find_section(text, heading)
     lines = text.split("\n")
-    old = "\n".join(lines[section.body_start:section.end]).strip("\n")
     body = _clean_body(new_body, section.title)
-    tail = lines[section.end:]
+    kids = _subsections_of(text, section)
+    stop = section.end
+    if kids:
+        given = _children(sections("\n".join(body)))
+        if not given:
+            stop = kids[0].start
+        else:
+            have = {_key(s.title) for s in given}
+            missing = [s.title for s in kids if _key(s.title) not in have]
+            if missing:
+                raise SubsectionsDroppedError(section.title, missing)
+    old = "\n".join(lines[section.body_start:stop]).strip("\n")
+    tail = lines[stop:]
     block = ["", *body, ""] if body else [""]
     # In fondo alla pagina non resta una riga vuota in più: il file finisce con
     # un solo a capo, come prima.

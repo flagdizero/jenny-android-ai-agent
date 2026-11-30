@@ -273,6 +273,68 @@ async def test_a_page_no_note_asks_about_is_not_rewritten(workspace: Path) -> No
     assert "No note waits on that page" in _tool_results(requests)[0]
 
 
+PROTOCOL = """# Diario del ficus
+
+## Protocollo
+
+Due settimane, una foto al giorno.
+
+### 1. Foto
+
+Alle 9, dalla finestra a est, con la luce spenta.
+
+### 2. Misura
+
+Altezza in cm, dal bordo del vaso da 30 cm.
+"""
+
+
+async def test_rewriting_the_opening_of_a_section_keeps_its_blocks(workspace: Path) -> None:
+    """Il passaggio del 30/11/2026 sul Titan: scrisse la nota nell'apertura di
+    «Il protocollo» e i cinque blocchi sotto sparirono, col messaggio di nomi
+    e numeri caduti."""
+    page = workspace / "wikis" / "piante" / "wiki" / "diario.md"
+    page.write_text(f"{PROTOCOL}\n{NOTES_MARKER}\n- 2026-11-30 15:57 — [said] "
+                    "Primo giorno: due foto\n", encoding="utf-8")
+    loop, _ = _loop(workspace, _call(
+        "page", action="replace_section", page="Diario del ficus", heading="Protocollo",
+        text="Due settimane, una foto al giorno. Primo giorno: due foto.", settles=[1]))
+    _talk(loop, "project:piante", ("user", "Oggi ho fatto due foto al ficus."))
+    said: list[Any] = []
+
+    async def say(where: Any, outcome: Any) -> None:
+        said.append(outcome)
+
+    outcome = await dream.run_dream(loop, notebook_place(workspace, "piante"), say=say)
+
+    after = page.read_text(encoding="utf-8")
+    assert "Primo giorno: due foto." in after and not pending_notes(after)
+    assert "### 1. Foto" in after and "dal bordo del vaso da 30 cm" in after
+    assert outcome.lost == {} and said == []
+
+
+async def test_the_pass_may_put_back_what_its_own_rewrite_dropped(workspace: Path) -> None:
+    """Chiusa la nota, la riscrittura che ripara era rifiutata («No note waits»):
+    sul Titan due passaggi si inventarono una nota per poterla fare."""
+    _note_on_ficus(workspace, "- 2026-11-26 18:02 — [said] Rinvasato nel vaso da 30 cm")
+    whole = "Annaffiare ogni dieci giorni. Concime azotato a marzo, comprato da Verdello. " \
+            "Rinvasato nel vaso da 30 cm."
+    loop, requests = _loop(
+        workspace,
+        _call("page", action="replace_section", page="Ficus benjamina", heading="Cure",
+              text="Annaffiare ogni dieci giorni. Rinvasato nel vaso da 30 cm.", settles=[1]),
+        _call("page", action="replace_section", page="Ficus benjamina", heading="Cure",
+              text=whole),
+    )
+    _talk(loop, "project:piante", ("user", SAID))
+
+    outcome = await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    assert "rewritten" in _tool_results(requests)[-1]
+    assert whole in (workspace / "wikis" / "piante" / "wiki" / "ficus.md").read_text("utf-8")
+    assert outcome.lost == {}
+
+
 async def test_the_pass_stays_in_its_place(workspace: Path) -> None:
     (workspace / "wikis" / "orto" / "wiki").mkdir(parents=True)
     loop, requests = _loop(workspace, _call(

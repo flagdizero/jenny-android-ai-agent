@@ -98,6 +98,39 @@ async def test_what_the_new_text_dropped_comes_back_as_a_warning_not_a_refusal(
     assert "Arrivato nel 2019." in _ficus(workspace).read_text("utf-8")
 
 
+async def test_text_without_headings_keeps_the_subsections_and_says_so(
+    tool: PageTool, turn, workspace: Path
+) -> None:
+    page = FICUS.replace("Concime azotato a marzo.",
+                         "Concime azotato a marzo.\n\n### Rinvaso\n\nNel vaso da 30 cm.")
+    _ficus(workspace).write_text(page, encoding="utf-8")
+    with turn("piante"):
+        out = await tool.execute(
+            action="replace_section", page="Ficus benjamina", heading="Cure",
+            text="Annaffiare ogni settimana. Concime azotato a marzo.")
+
+    assert "its subsections stay as they were («Rinvaso»)" in out
+    assert "No longer in this section" not in out
+    assert _ficus(workspace).read_text("utf-8") == page.replace(
+        "ogni dieci giorni", "ogni settimana")
+
+
+async def test_text_with_headings_that_drops_a_subsection_writes_nothing(
+    tool: PageTool, turn, workspace: Path
+) -> None:
+    page = FICUS.replace("Concime azotato a marzo.",
+                         "Concime azotato a marzo.\n\n### Rinvaso\n\nNel vaso da 30 cm.")
+    _ficus(workspace).write_text(page, encoding="utf-8")
+    with turn("piante"):
+        out = await tool.execute(
+            action="replace_section", page="Ficus benjamina", heading="Cure",
+            text="Annaffiare.\n\n### Potatura\n\nA febbraio.")
+
+    assert out.startswith("Nothing was written")
+    assert "«Rinvaso»" in out and "send text with no headings" in out
+    assert _ficus(workspace).read_text("utf-8") == page
+
+
 async def test_settled_notes_leave_the_bottom_of_the_page(
     tool: PageTool, turn, workspace: Path
 ) -> None:

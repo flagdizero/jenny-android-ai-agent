@@ -6,10 +6,12 @@ import pytest
 
 from jenny.utils.page_sections import (
     SectionNotFoundError,
+    SubsectionsDroppedError,
     append_section,
     find_section,
     headings,
     replace_section,
+    subsections,
     take_sections,
 )
 
@@ -67,6 +69,39 @@ def test_replacing_a_middle_section_keeps_what_follows() -> None:
     out, _ = replace_section(PAGE, "Concime", "Azotato, a marzo e a giugno.")
 
     assert out == PAGE.replace("Azotato, a marzo.", "Azotato, a marzo e a giugno.")
+
+
+def test_text_without_headings_replaces_only_the_opening() -> None:
+    """Il caso del Titan (30/11/2026): «Il protocollo» riscritto con i soli
+    paragrafi d'apertura, e i cinque blocchi `###` sotto spariti."""
+    out, old = replace_section(PAGE, "Cure", "Annaffiare ogni settimana.")
+
+    assert old == "Annaffiare ogni dieci giorni."
+    assert out == PAGE.replace("Annaffiare ogni dieci giorni.", "Annaffiare ogni settimana.")
+
+
+def test_text_with_every_subsection_replaces_the_whole_section() -> None:
+    out, old = replace_section(
+        PAGE, "Cure", "Annaffiare ogni settimana.\n\n### Concime\n\nAzotato, a giugno.")
+
+    assert "### Concime" in old
+    assert out == PAGE.replace("Annaffiare ogni dieci giorni.", "Annaffiare ogni settimana.") \
+        .replace("Azotato, a marzo.", "Azotato, a giugno.")
+
+
+def test_text_with_headings_cannot_drop_a_subsection() -> None:
+    with pytest.raises(SubsectionsDroppedError) as caught:
+        replace_section(PAGE, "Cure", "Annaffiare.\n\n### Rinvaso\n\nOgni due anni.")
+
+    assert caught.value.heading == "Cure"
+    assert caught.value.missing == ["Concime"]
+
+
+def test_the_subsections_of_a_section_are_only_its_direct_ones() -> None:
+    page = PAGE.replace("Azotato, a marzo.", "Azotato, a marzo.\n\n#### Dosi\n\nPoco.")
+
+    assert subsections(page, "Cure") == ["Concime"]
+    assert subsections(page, "Storia") == []
 
 
 def test_a_heading_repeated_in_the_new_body_is_not_doubled() -> None:

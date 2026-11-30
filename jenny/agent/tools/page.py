@@ -6,7 +6,8 @@ pagina decade (un modello piccolo la rimpasta, ed era stato misurato), quindi
 qui si può soltanto:
 
 - ``replace_section`` — sostituire il corpo di **una** sezione. Il resto della
-  pagina non cambia di un byte. Le note in fondo (``utils/page_notes.py``) che
+  pagina non cambia di un byte, e le sottosezioni nemmeno quando il testo nuovo
+  non ha titoli (``utils/page_sections.py``). Le note in fondo (``utils/page_notes.py``) che
   il testo nuovo ha assorbito si dichiarano con ``settles``, e il codice le
   toglie solo se i loro nomi e numeri ci sono davvero. Un titolo che non c'è
   diventa una sezione nuova in fondo.
@@ -16,7 +17,9 @@ qui si può soltanto:
 
 Ciò che si perde in una sostituzione torna nel risultato come **avviso**, mai
 come rifiuto: un rifiuto che non si può soddisfare è come un turno finisce a
-girare in tondo.
+girare in tondo. L'unico rifiuto è un testo coi suoi titoli che lascia fuori
+una sottosezione: lì non si perde un nome ma un blocco intero, e la via per
+passare c'è sempre (solo l'apertura, senza titoli, o tutte le sottosezioni).
 """
 
 from __future__ import annotations
@@ -48,8 +51,11 @@ from jenny.utils.page_notes import (
 )
 from jenny.utils.page_sections import (
     SectionNotFoundError,
+    SubsectionsDroppedError,
     append_section,
+    headings,
     replace_section,
+    subsections,
     take_sections,
 )
 from jenny.utils.wiki_paths import resolve_wikilink, slugify
@@ -64,8 +70,9 @@ _WIKILINK = re.compile(r"\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]")
 _PARAMETERS = tool_parameters_schema(
     action=StringSchema(
         "replace_section (page, heading, text, settles?): put `text` in place of the body "
-        "under `heading`; nothing else on the page changes. A heading that is not there is "
-        "added as a new section at the bottom. "
+        "under `heading`; nothing else on the page changes. Text with no headings replaces "
+        "only the opening of the section, and its subsections stay as they are. A heading "
+        "that is not there is added as a new section at the bottom. "
         "create (page, text, card?): a new page titled `page`, on the board card `card`. "
         "split (page, headings, title): move those sections, word for word, into a new page "
         "titled `title`.",
@@ -183,8 +190,16 @@ class PageTool(Tool):
         whole = path.read_text(encoding="utf-8")
         body, _ = split_notes(whole)
         added = False
+        stayed: list[str] = []
         try:
             new_body, old = replace_section(body, heading, text)
+            stayed = _kept_subsections(body, heading, text)
+        except SubsectionsDroppedError as exc:
+            listed = ", ".join(f"«{title}»" for title in exc.missing)
+            return (f"Nothing was written: the new text has headings of its own but leaves out "
+                    f"these subsections of «{exc.heading}»: {listed}. To rewrite only the "
+                    "opening of the section, send text with no headings — its subsections "
+                    "stay as they are. To change a subsection, use its own heading.")
         except SectionNotFoundError as exc:
             if exc.near:
                 listed = ", ".join(f"«{title}»" for title in exc.near)
@@ -201,6 +216,9 @@ class PageTool(Tool):
 
         title = page_title(place.root, path)
         lines = [f"Section «{heading}» of [[{title}]] {'added' if added else 'rewritten'}."]
+        if stayed:
+            lines.append("Only its opening: its subsections stay as they were ("
+                         + ", ".join(f"«{k}»" for k in stayed) + ").")
         if settled:
             lines.append(f"Notes settled: {len(settled)}.")
         if kept:
@@ -343,6 +361,12 @@ def _fact_of(note: str) -> str:
     for marker in ("[said]", "[inferred]", "[recovered]"):
         fact = fact.removeprefix(marker).strip()
     return fact
+
+
+def _kept_subsections(body: str, heading: str, text: str) -> list[str]:
+    """Le sottosezioni che il testo nuovo non ha riscritto, quindi rimaste."""
+    given = {" ".join(h.casefold().split()) for h in headings(text)}
+    return [k for k in subsections(body, heading) if " ".join(k.casefold().split()) not in given]
 
 
 def _dropped(old: str, new: str) -> list[str]:
