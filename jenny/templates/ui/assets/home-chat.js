@@ -394,6 +394,12 @@ export class HomeChat {
     const key = sessionManager.currentKey;
     const switched = key !== this._shownKey;
     this._shownKey = key;
+    /* La riga «Nuovo» e' del filo in cui sta: di un'altra conversazione se ne
+       va con lei. Rileggendo la stessa, si ricorda quante risposte aveva
+       sotto e si rimette li' a storia disegnata: lasciata dov'era, i messaggi
+       riletti le entravano tutti sotto e finiva in cima al filo. */
+    const newBelow = fresh && !switched ? this._answersBelowNew() : 0;
+    if (switched) this.el.querySelector(':scope > .home-new')?.remove();
     if (fresh && switched) {
       /* Tutto, compreso quel che era nato dal vivo: era dell'altra. */
       this.el.querySelectorAll(THREAD_NODES).forEach((n) => n.remove());
@@ -432,6 +438,7 @@ export class HomeChat {
       this.el.querySelectorAll(THREAD_NODES).forEach((n) => {
         if (!this._live.has(n)) n.remove();
       });
+      this.el.querySelector(':scope > .home-new')?.remove();
     }
     const messages = thread?.messages || [];
     /* La storia va prima del primo nodo nato dal vivo. */
@@ -453,6 +460,7 @@ export class HomeChat {
     if (!this._reading) this._live = new WeakSet();
     this._empty = !this.el.querySelector(THREAD_NODES);
     this.syncEmpty();
+    if (newBelow) this._placeNew(newBelow);
     this.pager.adopt(thread?.page);
     /* Dove eri rimasto, o in fondo (v. `restorePlace`): la prima parte e'
        sincrona, e `ensureReach` qui sotto misura gia' il filo al suo posto. */
@@ -976,7 +984,30 @@ export class HomeChat {
    *  l'ora di una risposta streammata e' quella del suo inizio, e il registro
    *  la segna alla fine. */
   markNew(count, label) {
+    /* Solo sul filo della conversazione attuale, gia' letto. Col tocco sulla
+       pastiglia il «letto» arriva a conversazione gia' cambiata ma col filo
+       della personale ancora a schermo: la riga messa li' sopravviveva alla
+       lettura, in cima al filo del quaderno, e la risposta nuova restava
+       senza segno. Rifiutata, la rimette `_readThread` a lettura finita. */
+    if (this._shownKey !== sessionManager.currentKey || this._reading) return null;
+    this._newLabel = label;
+    return this._placeNew(count);
+  }
+
+  /* Quante risposte stanno sotto la riga «Nuovo», o 0 se non c'e'. */
+  _answersBelowNew() {
+    const line = this.el.querySelector(':scope > .home-new');
+    if (!line) return 0;
+    let n = 0;
+    for (let node = line.nextElementSibling; node; node = node.nextElementSibling) {
+      if (node.classList.contains('home-msg-jenny')) n += 1;
+    }
+    return n;
+  }
+
+  _placeNew(count) {
     this.el.querySelector(':scope > .home-new')?.remove();
+    const label = this._newLabel || '';
     const answers = [...this.el.querySelectorAll(':scope > .home-msg-jenny')];
     const n = Math.max(1, Number(count) || 1);
     if (!answers.length) return null;

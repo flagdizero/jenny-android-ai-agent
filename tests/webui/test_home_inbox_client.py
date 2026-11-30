@@ -10,9 +10,15 @@ ci si entra.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from support.home_dom import requires_jsdom, run_home
 
 pytestmark = requires_jsdom
+
+_SESSION_JS = (Path(__file__).resolve().parents[2]
+               / "jenny/templates/ui/assets/shared/session-manager.js")
 
 _HEAD = """
 import assert from 'node:assert/strict';
@@ -61,6 +67,57 @@ const line = document.querySelector('#home-thread > .home-new');
 assert.ok(line, 'la riga «Nuovo»');
 assert.equal(line.textContent, I.divider);
 assert.match(text(line.nextElementSibling), /il basilico ha sete/, 'sopra l\\'ultima risposta, la nuova');
+""")
+
+
+def test_from_a_busy_personal_chat_the_line_lands_in_the_notebook_thread() -> None:
+    # Il «letto» arriva con la conversazione già del quaderno ma il filo a
+    # schermo ancora della personale: la riga messa lì restava in cima al filo
+    # del quaderno, sopra i suoi messaggi vecchi, e la risposta nuova senza segno.
+    run_home(_HEAD + """
+threads['websocket:default'] = { messages: [
+  { role: 'user', text: 'p1', at: 100 }, { role: 'assistant', text: 'r1', turnId: 'p1', at: 110 },
+  { role: 'user', text: 'p2', at: 200 }, { role: 'assistant', text: 'r2', turnId: 'p2', at: 210 },
+  { role: 'user', text: 'p3', at: 300 }, { role: 'assistant', text: 'r3', turnId: 'p3', at: 310 },
+] };
+inbox = [];
+const app = await boot();
+await until(() => document.querySelectorAll('#home-thread > .home-msg-jenny').length === 3,
+  { msg: 'la personale a schermo, con le sue risposte' });
+/* L'ordine del tocco vero sull'emulatore: il «letto» del quaderno (`onSeen`)
+   arriva col cambio di conversazione, prima che parta la lettura del filo.
+   In jsdom il «letto» arriva dopo, e il difetto non si vedrebbe. */
+const { sessionManager } = await import(__SESSION__);
+sessionManager.addEventListener('chat:switch', () => {
+  if (sessionManager.currentKey !== 'project:orto') return;
+  app._newMark = { key: 'project:orto', count: 1 };
+  app._markNew();
+});
+app.openChat('project:orto');
+await until(() => app.chatOnScreenKey() === 'project:orto'
+  && /il basilico ha sete/.test(text(document.getElementById('home-thread'))));
+await tick(50);
+const lines = document.querySelectorAll('#home-thread > .home-new');
+assert.equal(lines.length, 1, 'una riga sola');
+assert.match(text(lines[0].nextElementSibling), /il basilico ha sete/,
+  'sopra la risposta nuova, non in cima al filo');
+assert.doesNotMatch(text(document.getElementById('home-thread')), /\\br[123]\\b/,
+  'nessun messaggio della personale nel filo del quaderno');
+""".replace("__SESSION__", json.dumps(_SESSION_JS.as_uri())))
+
+
+def test_a_reread_of_the_same_notebook_keeps_the_line_in_place() -> None:
+    run_home(_HEAD + """
+const app = await boot();
+await until(() => !pill().hidden);
+pill().click();
+await until(() => app.chatOnScreenKey() === 'project:orto' && document.querySelector('#home-thread > .home-new'));
+await tick(30);
+await app.chat.reload();
+const lines = document.querySelectorAll('#home-thread > .home-new');
+assert.equal(lines.length, 1);
+assert.match(text(lines[0].nextElementSibling), /il basilico ha sete/,
+  'una rilettura non la manda in cima');
 """)
 
 
