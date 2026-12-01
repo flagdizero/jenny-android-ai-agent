@@ -88,7 +88,13 @@ class AgentDefaults(Base):
     # aggiorna, e lo sposta la migrazione v4 di ``Config._migrate_by_version``.
     context_window_tokens: int = 131072
     context_block_limit: int | None = None
-    temperature: float = 0.1
+    # Vuota = non si manda: decide il provider. Dal 30/11/2026, prima 0.1. I
+    # modelli che ragionano la ignorano o la rifiutano (Claude con il thinking,
+    # gpt-5, o-series), e su quelli che la usano 0.1 rendeva le risposte piu
+    # piatte senza renderle piu giuste: i fornitori consigliano il loro default
+    # per l'uso agentico. Chi la vuole la mette qui o in un preset; la sposta
+    # dal vecchio 0.1 la migrazione v7 di ``Config._migrate_by_version``.
+    temperature: float | None = None
     # Esplicito invece di lasciare il default del provider: un reasoning model a
     # briglia sciolta consuma tutto il budget di output in ragionamento su un
     # compito aperto. "medium" limita il thinking senza appiattirlo.
@@ -887,7 +893,7 @@ class ModelPresetConfig(Base):
 
 # Versione corrente dello schema del config. Alzala di uno ogni volta che
 # aggiungi un ramo a ``Config._migrate_by_version``, mai altrimenti.
-CURRENT_CONFIG_VERSION = 6
+CURRENT_CONFIG_VERSION = 7
 
 # Migrazioni gia annunciate in questo processo. Solo per il log: la migrazione
 # resta idempotente e rigira a ogni parse finche il file non viene riscritto (lo
@@ -1135,6 +1141,22 @@ class Config(BaseSettings):
                     web = {**web, "search": {**search, "timeout": new_value}}
                     data = {**data, "tools": {**tools, web_key: web}}
                     break
+
+        # v7: la temperatura di ``agents.defaults`` passa da 0.1 a vuota (v. il
+        # commento sul campo). Solo il vecchio default: un valore scelto resta.
+        if version < 7:
+            agents = data.get("agents")
+            if isinstance(agents, dict):
+                defaults = agents.get("defaults")
+                if isinstance(defaults, dict) and defaults.get("temperature") == 0.1:
+                    if 7 not in _ANNOUNCED_MIGRATIONS:
+                        _ANNOUNCED_MIGRATIONS.add(7)
+                        logger.warning(
+                            "Config migration v7: temperature 0.1 -> unset (the provider's "
+                            "default; set it back explicitly to keep 0.1)"
+                        )
+                    defaults = {**defaults, "temperature": None}
+                    data = {**data, "agents": {**agents, "defaults": defaults}}
         return data
 
     @model_validator(mode="after")

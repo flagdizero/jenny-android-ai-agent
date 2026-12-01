@@ -710,6 +710,11 @@ class Consolidator:
                     ],
                     tools=None,
                     tool_choice=None,
+                    # Riassumere non chiede ragionamento: con l'effort dei
+                    # default (medium) il modello pensava a lungo prima di un
+                    # testo che sa scrivere di getto, e la sessione restava
+                    # ferma ad aspettarlo.
+                    reasoning_effort="low",
                 )
                 response = await (
                     asyncio.wait_for(call, timeout=timeout_s) if timeout_s > 0 else call

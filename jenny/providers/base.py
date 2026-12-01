@@ -307,9 +307,13 @@ def stream_truncated_response(partial_content: str | None = None) -> LLMResponse
 
 @dataclass(frozen=True)
 class GenerationSettings:
-    """Default generation settings."""
+    """Default generation settings.
 
-    temperature: float = 0.7
+    ``temperature`` ``None`` = non si manda, decide il provider (v. il commento
+    su ``AgentDefaults.temperature``).
+    """
+
+    temperature: float | None = None
     max_tokens: int = 4096
     reasoning_effort: str | None = None
 
@@ -359,6 +363,12 @@ class LLMProvider(ABC):
     # ``providers/request_slots.py``).
     max_concurrent_requests: int | None = None
     _request_slots: Any = None
+    # Per modello, i parametri che il provider ha rifiutato con un 400 (v.
+    # ``_refused_param``): da li in poi non si mandano piu a quel modello. Solo
+    # in memoria: al riavvio costa un 400 per modello, e un modello che impara
+    # ad accettarli torna a riceverli. Creato al primo rifiuto, perche' non
+    # tutte le sottoclassi chiamano ``__init__``.
+    _refused_params: dict[str, set[str]] | None = None
 
     def __init__(self, api_key: str | None = None, api_base: str | None = None):
         self.api_key = api_key
@@ -386,7 +396,7 @@ class LLMProvider(ABC):
         tools: list[dict[str, Any]] | None = None,
         model: str | None = None,
         max_tokens: int = 4096,
-        temperature: float = 0.7,
+        temperature: float | None = None,
         reasoning_effort: str | None = None,
         tool_choice: str | dict[str, Any] | None = None,
     ) -> LLMResponse:
@@ -528,7 +538,7 @@ class LLMProvider(ABC):
         tools: list[dict[str, Any]] | None = None,
         model: str | None = None,
         max_tokens: int = 4096,
-        temperature: float = 0.7,
+        temperature: float | None = None,
         reasoning_effort: str | None = None,
         tool_choice: str | dict[str, Any] | None = None,
         on_content_delta: Callable[[str], Awaitable[None]] | None = None,
@@ -589,6 +599,9 @@ class LLMProvider(ABC):
             temperature = self.generation.temperature
         if reasoning_effort is self._SENTINEL:
             reasoning_effort = self.generation.reasoning_effort
+        temperature, reasoning_effort = self._without_refused(
+            model, temperature, reasoning_effort,
+        )
 
         has_streamed_content = False
         # Text (never tool-call JSON, see on_tool_call_delta) streamed in the
@@ -708,8 +721,9 @@ class LLMProvider(ABC):
         so callers no longer need to thread temperature / max_tokens /
         reasoning_effort through every layer. Explicit ``None`` is also
         normalized to the provider's generation defaults so that downstream
-        ``_build_kwargs`` never sees ``None`` for ``max_tokens`` / ``temperature``
-        (which would crash ``max(1, max_tokens)``).
+        ``_build_kwargs`` never sees ``None`` for ``max_tokens`` (which would
+        crash ``max(1, max_tokens)``); ``temperature`` may still end up ``None``
+        when no default is configured, and then it is not sent.
         """
         if max_tokens is self._SENTINEL or max_tokens is None:
             max_tokens = self.generation.max_tokens
@@ -717,6 +731,9 @@ class LLMProvider(ABC):
             temperature = self.generation.temperature
         if reasoning_effort is self._SENTINEL:
             reasoning_effort = self.generation.reasoning_effort
+        temperature, reasoning_effort = self._without_refused(
+            model, temperature, reasoning_effort,
+        )
 
         kw: dict[str, Any] = dict(
             messages=messages, tools=tools, model=model,
@@ -886,6 +903,58 @@ class LLMProvider(ABC):
         async with slots.hold(background):
             yield
 
+    # Le parole con cui un 400 nomina il parametro rifiutato. ``effort`` copre
+    # ``reasoning_effort``, ``reasoning.effort`` (Responses) e
+    # ``output_config.effort`` (Anthropic). Non ``thinking``: lo nomina anche un
+    # 400 sui blocchi di ragionamento della cronologia, e toglierebbe il
+    # ragionamento a quel modello per sempre.
+    _REFUSAL_WORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+        ("temperature", ("temperature",)),
+        ("reasoning_effort", ("effort",)),
+    )
+
+    @classmethod
+    def _refused_param(cls, response: LLMResponse, kw: dict[str, Any]) -> str | None:
+        """Il parametro che *response* rifiuta, se e uno che si puo togliere.
+
+        Temperatura ed effort non hanno un elenco affidabile di chi li accetta
+        (provato il 30/11/2026 su OpenCode Go: le tabelle pubbliche sbagliano in
+        tutte e due le direzioni), quindi si mandano e, se un 400/422 ne nomina
+        uno, si riprova senza e ci si ricorda la scelta per quel modello. Solo un
+        parametro che la richiesta portava davvero: senza, il 400 e un altro.
+        """
+        if response.error_status_code not in (400, 422):
+            return None
+        text = (response.content or "").lower()
+        for param, words in cls._REFUSAL_WORDS:
+            if kw.get(param) is not None and any(w in text for w in words):
+                return param
+        return None
+
+    def _remember_refused(self, model: Any, param: str) -> None:
+        key = model if isinstance(model, str) and model else self.get_default_model()
+        if self._refused_params is None:
+            self._refused_params = {}
+        self._refused_params.setdefault(key, set()).add(param)
+        logger.warning(
+            "Model {} refused {}: retrying without it, and not sending it again",
+            key, param,
+        )
+
+    def _without_refused(
+        self, model: Any, temperature: Any, reasoning_effort: Any,
+    ) -> tuple[Any, Any]:
+        """Toglie i parametri che *model* ha gia rifiutato in questo processo."""
+        if not self._refused_params:
+            return temperature, reasoning_effort
+        key = model if isinstance(model, str) and model else self.get_default_model()
+        refused = self._refused_params.get(key) or ()
+        if "temperature" in refused:
+            temperature = None
+        if "reasoning_effort" in refused:
+            reasoning_effort = None
+        return temperature, reasoning_effort
+
     async def _run_with_retry_loop(
         self,
         call: Callable[..., Awaitable[LLMResponse]],
@@ -945,6 +1014,14 @@ class LLMProvider(ABC):
                 identical_error_count = 1 if error_key else 0
 
             if not self._is_transient_response(response):
+                refused = self._refused_param(response, kw)
+                if refused is not None:
+                    self._remember_refused(kw.get("model"), refused)
+                    kw[refused] = None
+                    # Il tentativo senza il parametro non consuma un retry: il
+                    # primo non era un guasto, era una domanda sbagliata.
+                    attempt -= 1
+                    continue
                 stripped = strip_image_content(original_messages)
                 if stripped is not None and stripped != kw["messages"]:
                     logger.warning(

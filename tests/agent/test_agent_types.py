@@ -450,7 +450,8 @@ async def test_run_subagent_uses_type_defaults_and_prompt(tmp_path: Path) -> Non
     )
     await mgr._run_subagent("s1", spec, status)
 
-    assert seen["temperature"] == AGENT_TYPES["analyst"].temperature
+    # Il tipo non porta piu' una temperatura: vale quella dei default.
+    assert seen["temperature"] is None
     assert seen["max_iterations"] == AGENT_TYPES["analyst"].max_iterations
     assert "web_search" not in seen["tools"]
     assert "Role: analyst" in str(seen["system"])
@@ -463,7 +464,7 @@ async def test_run_subagent_uses_type_defaults_and_prompt(tmp_path: Path) -> Non
 
 
 @pytest.mark.asyncio
-async def test_explicit_temperature_beats_type_default(tmp_path: Path) -> None:
+async def test_a_records_temperature_still_reaches_the_run(tmp_path: Path) -> None:
     import time
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, MagicMock

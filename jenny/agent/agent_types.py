@@ -51,9 +51,11 @@ class AgentType:
 
     ``tools`` e l'allowlist per nome passata a ``ToolLoader.load(allow=...)``;
     ``None`` significa "tutto lo scope subagent" e non e la stessa cosa di un
-    set vuoto. ``temperature``/``max_iterations``/``model`` sono default: se
-    ``None`` vale quello del manager, e un valore esplicito passato allo spawn
-    vince sempre su quello del tipo.
+    set vuoto. ``max_iterations``/``model`` sono default: se ``None`` vale
+    quello del manager, e un valore esplicito passato allo spawn vince sempre
+    su quello del tipo. La temperatura non e piu del tipo (fino al 30/11/2026
+    lo era, da 0.0 a 0.5): i modelli che ragionano la ignorano, e sugli altri
+    il default del fornitore e quello per cui sono tarati.
 
     ``requires`` sono i tool senza i quali il tipo non ha piu senso: se
     *nessuno* di questi e disponibile, lo spawn viene rifiutato invece di far
@@ -73,7 +75,6 @@ class AgentType:
 
     name: str
     tools: frozenset[str] | None
-    temperature: float | None = None
     max_iterations: int | None = None
     # I passi quando chi lancia non ne chiede (``spawn steps``); ``None`` = il
     # tetto. Il tetto resta ``max_iterations``: ``steps`` non lo supera mai.
@@ -107,7 +108,6 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
             "browser_open", "browser_snapshot", "browser_do", "browser_read", "browser_close",
             *_FS_READ, "write_file",
         )),
-        temperature=0.2,
         # 60 è il tetto, non l'obiettivo: il 04/11/2026 un piano «3 telefoni sotto
         # 300 €» ha fatto 24-55 passi per aiutante e 163 pagine. Il budget lo
         # sceglie chi lancia (``spawn steps``), proporzionato alla domanda.
@@ -121,7 +121,6 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
     AgentType(
         name="writer",
         tools=frozenset((*_FS_READ, "write_file", "apply_patch")),
-        temperature=0.5,
         max_iterations=40,
         requires=frozenset(("read_file", "write_file")),
     ),
@@ -141,7 +140,6 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
             "find_files",
             "grep",
         )),
-        temperature=0.1,
         max_iterations=120,
         requires=frozenset(("read_file", "write_file")),
     ),
@@ -152,7 +150,6 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
     AgentType(
         name="analyst",
         tools=frozenset(("python_exec", *_FS_READ, "write_file")),
-        temperature=0.1,
         max_iterations=60,
         requires=frozenset(("python_exec", "read_file")),
     ),
@@ -181,7 +178,6 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
             *_FS_READ,
             "write_file",
         )),
-        temperature=0.0,
         max_iterations=60,
         scopes=("subagent", "remote"),
         requires=frozenset(("ssh_hosts", "ssh_exec", "ssh_job", "ssh_transfer")),
@@ -199,7 +195,6 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
     AgentType(
         name="app-builder",
         tools=frozenset(("app", *_FS_READ, "grep")),
-        temperature=0.1,
         max_iterations=40,
         scopes=("subagent", "apps"),
         requires=frozenset(("app",)),
@@ -221,7 +216,6 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
     AgentType(
         name="notebook-editor",
         tools=frozenset(("board", "notebook", *_FS_ALL, "apply_patch", "grep")),
-        temperature=0.2,
         max_iterations=60,
         scopes=("subagent", "notebook"),
         requires=frozenset(("board",)),

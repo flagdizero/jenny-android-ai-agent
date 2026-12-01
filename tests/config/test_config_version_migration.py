@@ -296,3 +296,35 @@ def test_v6_leaves_a_tools_block_of_the_wrong_shape_to_the_validator() -> None:
     for tools in ({"androidWeb": None}, {"androidWeb": {"search": "x"}}, []):
         data = {"configVersion": 5, "tools": tools}
         assert Config._migrate_by_version(data) == data
+
+
+# ── v7: temperatura 0.1 -> vuota ─────────────────────────────────────────────
+
+
+def test_v7_clears_the_old_temperature_default_and_nothing_else() -> None:
+    """Dal 30/11/2026 la temperatura vuota lascia decidere il provider: chi
+    aveva ancora lo 0.1 di prima lo perde, chi ne ha scelta un'altra no."""
+    moved = Config.model_validate({"configVersion": 6,
+                                   "agents": {"defaults": {"temperature": 0.1}}})
+    assert moved.agents.defaults.temperature is None
+    chosen = Config.model_validate({"configVersion": 6,
+                                    "agents": {"defaults": {"temperature": 0.7}}})
+    assert chosen.agents.defaults.temperature == 0.7
+    stamped = Config.model_validate({"configVersion": CURRENT_CONFIG_VERSION,
+                                     "agents": {"defaults": {"temperature": 0.1}}})
+    assert stamped.agents.defaults.temperature == 0.1
+
+
+def test_v7_leaves_the_presets_alone() -> None:
+    """Un preset con 0.1 e una scelta: lo 0.1 di default stava solo in ``defaults``."""
+    cfg = Config.model_validate({
+        "configVersion": 6,
+        "agents": {"defaults": {"temperature": 0.1}},
+        "modelPresets": {"fast": {"model": "m", "temperature": 0.1}},
+    })
+    assert cfg.agents.defaults.temperature is None
+    assert cfg.model_presets["fast"].temperature == 0.1
+
+
+def test_a_fresh_config_sends_no_temperature() -> None:
+    assert Config().agents.defaults.temperature is None

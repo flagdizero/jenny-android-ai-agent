@@ -650,8 +650,15 @@ def _parse_max_tokens(value: str | None) -> int | None:
     return parsed
 
 
-def _parse_temperature(value: str | None) -> float | None:
+def _parse_temperature(value: str | None) -> float | None | _Unset:
+    """Valida la temperatura; il campo vuoto la toglie (decide il provider).
+
+    Come per l'effort, ``_UNSET`` e il campo assente dalla richiesta, ``None``
+    il campo svuotato.
+    """
     if value is None:
+        return _UNSET
+    if not value.strip():
         return None
     # Un ``input type=number`` su locale italiano può arrivare con la virgola
     # come separatore decimale; rifiutarlo trasformerebbe un campo legittimo in
@@ -1156,7 +1163,7 @@ def _apply_agent_settings(config: Config, query: QueryParams) -> tuple[bool, boo
         changed = True
 
     temperature = _parse_temperature(query_first(query, "temperature"))
-    if temperature is not None and defaults.temperature != temperature:
+    if not isinstance(temperature, _Unset) and defaults.temperature != temperature:
         defaults.temperature = temperature
         changed = True
 

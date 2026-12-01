@@ -62,6 +62,7 @@ from jenny.agent.turn_types import (
     TurnContext,
     TurnOutcome,
     TurnState,
+    turn_max_iterations,
 )
 from jenny.agent.turn_types import (
     StateTraceEntry as StateTraceEntry,
@@ -1800,7 +1801,7 @@ class AgentLoop(
                 tools=tools or self.tools,
                 model=self.model,
                 reasoning_effort=self._turn_reasoning_effort((tools or self.tools).tool_names),
-                max_iterations=self.max_iterations,
+                max_iterations=turn_max_iterations(metadata, self.max_iterations),
                 max_tool_result_chars=self.max_tool_result_chars,
                 hook=hook,
                 concurrent_tools=True,

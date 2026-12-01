@@ -177,7 +177,7 @@
     "maxTokens": "Max Tokens",
     "maxTokensPlaceholder": "e.g. 4096",
     "temperature": "Temperature",
-    "temperaturePlaceholder": "0.0 – 2.0",
+    "temperaturePlaceholder": "Empty = provider default (0.0 – 2.0)",
     "reasoningEffort": "Reasoning Effort",
     "mainReasoningEffort": "Jenny's reasoning",
     "mainReasoningEffortSame": "Same as the mini-mes",

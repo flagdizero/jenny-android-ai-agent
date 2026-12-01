@@ -65,3 +65,14 @@ def test_the_wire_carries_the_temperature_with_an_effort() -> None:
         [{"role": "user", "content": "x"}], None, "gpt-4o", 100, 0.3, "medium", None,
     )
     assert kwargs["temperature"] == 0.3
+
+
+def test_an_unset_temperature_is_not_sent() -> None:
+    """Dal 30/11/2026 la temperatura dei default e vuota: decide il provider."""
+    provider = OpenAICompatProvider(
+        api_key="k", api_base="https://openrouter.ai/api/v1", default_model="gpt-4o",
+    )
+    kwargs = provider._build_kwargs(
+        [{"role": "user", "content": "x"}], None, "gpt-4o", 100, None, "medium", None,
+    )
+    assert "temperature" not in kwargs

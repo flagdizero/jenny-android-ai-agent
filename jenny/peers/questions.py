@@ -49,6 +49,8 @@ MAX_FILES = 3
 # Quanto può durare un turno di risposta. Una domanda è «guarda e dimmi»: se in
 # quattro minuti non è finita, la risposta è che non ce l'ha fatta.
 TURN_TIMEOUT_S = 240.0
+# Le chiamate al modello di una risposta (v. dove si gira il turno).
+ANSWER_MAX_ITERATIONS = 25
 # Ogni quanto si guardano le domande rimaste senza risposta.
 EXPIRE_EVERY_S = 600.0
 # La sessione ``peer:<id>`` tiene solo una coda corta: le domande passate di
@@ -640,6 +642,7 @@ class PeerQuestions:
 
     async def _run_turn(self, agent: Any, peer: Any, text: str) -> tuple[str, list[Path]]:
         """Il turno di risposta: sola lettura, strumenti chiusi, contaminato."""
+        from jenny.agent.turn_types import MAX_ITERATIONS_META
         from jenny.bus.events import WEBSOCKET_CHANNEL
         from jenny.security.workspace_access import WORKSPACE_READONLY_METADATA_KEY
         from jenny.session.keys import PEER_SESSION_PREFIX
@@ -674,6 +677,9 @@ class PeerQuestions:
                     metadata={
                         WORKSPACE_READONLY_METADATA_KEY: True,
                         "_taint": [f"peer:{peer.name}"],
+                        # Una risposta in sola lettura: leggere e rispondere
+                        # stanno in 25 chiamate, il tetto della chat (200) no.
+                        MAX_ITERATIONS_META: ANSWER_MAX_ITERATIONS,
                     },
                 )
         finally:

@@ -954,10 +954,10 @@ async def test_chat_with_retry_normalizes_explicit_none_max_tokens() -> None:
     )
 
     assert response.content == "ok"
-    # Generation settings default to 4096 / 0.7; explicit None should
-    # have been replaced before reaching chat().
+    # Generation settings default to 4096 / no temperature; explicit None
+    # max_tokens must have been replaced before reaching chat().
     assert provider.last_kwargs["max_tokens"] == 4096
-    assert provider.last_kwargs["temperature"] == 0.7
+    assert provider.last_kwargs["temperature"] is None
 
 
 @pytest.mark.asyncio
@@ -1023,7 +1023,7 @@ async def test_chat_stream_with_retry_normalizes_explicit_none_max_tokens() -> N
 
     assert response.content == "ok"
     assert provider.last_kwargs["max_tokens"] == 4096
-    assert provider.last_kwargs["temperature"] == 0.7
+    assert provider.last_kwargs["temperature"] is None
 
 
 @pytest.mark.asyncio
