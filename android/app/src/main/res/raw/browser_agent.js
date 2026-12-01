@@ -185,6 +185,20 @@
     return t.slice(0, 3).join(', ') + ' … ' + t[t.length - 1] + ' (' + t.length + ')';
   }
 
+  // Una tendina si trova anche per ciò che offre. Le ore di Trainline sono una
+  // <select> senza etichetta, quindi senza nome: con filter="17" l'aiutante
+  // trovava solo il 17 del calendario e concludeva che l'ora non si poteva
+  // scegliere (01/12/2026). Uguale per i testi corti, contenuto dai tre
+  // caratteri: "1" non deve tirar fuori ogni tendina con un 10 dentro.
+  function offers(el, filter) {
+    if (!el.options || !filter) return false;
+    for (var i = 0; i < el.options.length; i++) {
+      var t = clean(el.options[i].text).toLowerCase();
+      if (t === filter || (filter.length >= 3 && t.indexOf(filter) >= 0)) return true;
+    }
+    return false;
+  }
+
   function state(el, r) {
     var bits = [];
     if (el.getAttribute('aria-expanded')) bits.push('expanded=' + el.getAttribute('aria-expanded'));
@@ -311,7 +325,8 @@
       // ricevere le intestazioni e' quello che chiunque si aspetta, e senza
       // questo il modello ci prova comunque e trova il vuoto.
       var wanted = filter
-        ? (it.name.toLowerCase().indexOf(filter) >= 0 || it.role === filter)
+        ? (it.name.toLowerCase().indexOf(filter) >= 0 || it.role === filter ||
+           (it.role === 'combobox' && offers(it.el, filter)))
         : it.inView;
       if (!wanted) { deferred[it.role] = (deferred[it.role] || 0) + 1; continue; }
       if (!push(it)) { deferred[it.role] = (deferred[it.role] || 0) + 1; }
@@ -323,9 +338,10 @@
     for (var k in deferred) if (deferred[k]) rest.push(deferred[k] + ' ' + k);
     var trailer = '';
     if (rest.length) {
-      trailer = (filter ? '… without "' + filter + '" in the name: ' : '… off screen: ') +
+      trailer = (filter ? '… without "' + filter + '" in the name or options: ' : '… off screen: ') +
         rest.sort().join(', ') +
-        (filter ? '.' : ' — use filter="<text>" to reach them, or scroll.');
+        (filter ? ' — a role works as a filter too (filter="combobox").'
+                : ' — use filter="<text>" to reach them, or scroll.');
     }
     if (truncated) {
       trailer = (trailer ? trailer + '\n' : '') +
@@ -368,6 +384,7 @@
       text: diff !== null ? diff : text,
       mode: diff !== null ? 'diff' : 'full',
       wall: botWall(),
+      popups: takePopups(),
     };
   }
 
@@ -593,6 +610,16 @@
       if (r.width >= 100 && r.height >= 60) return h;
     }
     return '';
+  }
+
+  // Le finestre che la pagina ha provato ad aprire dall'ultimo snapshot, e
+  // che la WebView non ha aperto: le annota `browser_popup_watch.js`, iniettato
+  // a inizio documento. Si ritirano (l'elenco si svuota) perché il modello le
+  // senta una volta, dopo l'azione che le ha causate.
+  function takePopups() {
+    var seen = window.__jennyPopups;
+    if (!seen || typeof seen.splice !== 'function' || !seen.length) return [];
+    return seen.splice(0, seen.length).map(function (u) { return String(u).slice(0, 300); });
   }
 
   // ---------------------------------------------------------------- lettura

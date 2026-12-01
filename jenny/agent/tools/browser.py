@@ -679,6 +679,28 @@ def _wall_line(data: dict[str, Any]) -> str:
     )
 
 
+def _popup_line(data: dict[str, Any]) -> str:
+    """La riga che dice al modello delle finestre che la pagina non ha potuto aprire.
+
+    La WebView non apre finestre dagli script, e lo fa in silenzio: su Trainline
+    (01/12/2026) la casella delle offerte faceva aprire al bottone Cerca una
+    finestra, la ricerca non partiva e il modello vedeva una pagina uguale a
+    prima. Gli indirizzi vengono dalla pagina: si mostrano, non si aprono.
+    """
+    popups = data.get("popups")
+    if not isinstance(popups, list):
+        return ""
+    urls = [u[:200] or "(no address)" for u in popups if isinstance(u, str)][:3]
+    if not urls:
+        return ""
+    return (
+        "⚠ the page tried to open a new window, which this browser does not open: "
+        f"{', '.join(urls)}. If the page did not change, that window was part of what the "
+        "last action does: look for an option that makes it (an offer or a box to tick) "
+        "and turn it off, or browser_open the address if it is the page you need."
+    )
+
+
 def _render_snapshot(session: _Session, data: dict[str, Any]) -> str:
     """Compone lo snapshot per il modello, e aggiorna l'indice dei ref della sessione."""
     # I ref si accumulano dentro lo stesso documento, quindi l'indice si somma
@@ -705,6 +727,8 @@ def _render_snapshot(session: _Session, data: dict[str, Any]) -> str:
         head.append(f"title: {data['title']}")
     if wall := _wall_line(data):
         head.append(wall)
+    if popup := _popup_line(data):
+        head.append(popup)
     refs = data.get("refs", 0)
     total = data.get("total", 0)
     mode = data.get("mode", "full")

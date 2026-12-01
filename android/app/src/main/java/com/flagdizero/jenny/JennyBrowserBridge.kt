@@ -307,6 +307,32 @@ class JennyBrowserBridge(context: Context, slot: Int) {
                 .bufferedReader().use { it.readText() }
                 .also { networkGuardSource = it }
 
+        // Lo script che annota le finestre bloccate (v. installPopupWatchOnMain),
+        // letto una volta come la guardia.
+        private var popupWatchSource: String? = null
+
+        private fun popupWatchJs(context: Context): String =
+            popupWatchSource ?: context.applicationContext.resources
+                .openRawResource(R.raw.browser_popup_watch)
+                .bufferedReader().use { it.readText() }
+                .also { popupWatchSource = it }
+
+        /**
+         * La WebView non apre le finestre chieste dagli script, e non lo dice a
+         * nessuno: `res/raw/browser_popup_watch.js`, iniettato a inizio
+         * documento, ne annota l'indirizzo e lo snapshot lo riferisce al modello.
+         * Solo la sessione di browser: alla ricerca e al fetch nessuno lo legge.
+         * Senza `DOCUMENT_START_SCRIPT` le finestre restano mute, come prima.
+         */
+        internal fun installPopupWatchOnMain(wv: WebView, context: Context) {
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+            try {
+                WebViewCompat.addDocumentStartJavaScript(wv, popupWatchJs(context), setOf("*"))
+            } catch (e: Exception) {
+                Log.e(TAG, "Browser popup watch not installed", e)
+            }
+        }
+
         /**
          * La domanda che la guardia lato pagina fa prima di aprire un WebSocket (o
          * un WebTransport): questo host sta dentro la rete del telefono? È lo
@@ -456,6 +482,7 @@ class JennyBrowserBridge(context: Context, slot: Int) {
             }
         }
         installNetworkGuardOnMain(wv, appContext)
+        installPopupWatchOnMain(wv, appContext)
         webView = wv
     }
 
