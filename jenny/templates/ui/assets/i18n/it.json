@@ -694,7 +694,8 @@
     "delete": "Elimina"
   },
   "dialog": {
-    "confirm": "Conferma"
+    "confirm": "Conferma",
+    "irreversible": "Non si può annullare"
   },
   "workspace": {
     "root": "workspace",

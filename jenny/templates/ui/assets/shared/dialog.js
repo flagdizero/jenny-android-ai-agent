@@ -60,25 +60,29 @@ function closeThenResolve(dialog, resolve, value) {
  *  sbagliata fino al cambio di lingua successivo.
  */
 const MARKUP = `
-<dialog class="oc-dialog" id="oc-confirm-dialog">
+<dialog class="oc-dialog" id="oc-confirm-dialog" aria-labelledby="oc-confirm-title">
   <div class="oc-dialog-inner">
+    <i class="oc-dialog-grab" aria-hidden="true"></i>
+    <p class="oc-dialog-kicker" id="oc-confirm-kicker" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i><span data-i18n="dialog.irreversible">Can't be undone</span></p>
+    <h2 class="oc-dialog-question" id="oc-confirm-title"></h2>
     <p class="oc-dialog-message" id="oc-confirm-message"></p>
     <div class="oc-dialog-buttons">
-      <button class="oc-btn oc-btn-cancel" id="oc-confirm-cancel" data-i18n="common.cancel">Cancel</button>
       <button class="oc-btn oc-btn-confirm" id="oc-confirm-ok" data-i18n="dialog.confirm">Confirm</button>
+      <button class="oc-btn oc-btn-cancel" id="oc-confirm-cancel" data-i18n="common.cancel">Cancel</button>
     </div>
   </div>
 </dialog>
 
-<dialog class="oc-dialog" id="oc-prompt-dialog">
+<dialog class="oc-dialog" id="oc-prompt-dialog" aria-labelledby="oc-prompt-message">
   <div class="oc-dialog-inner">
-    <p class="oc-dialog-message" id="oc-prompt-message"></p>
+    <i class="oc-dialog-grab" aria-hidden="true"></i>
+    <h2 class="oc-dialog-question" id="oc-prompt-message"></h2>
     <input type="text" class="oc-dialog-input" id="oc-prompt-input" />
     <p class="oc-dialog-hint" id="oc-prompt-hint" hidden></p>
     <p class="oc-dialog-error" id="oc-prompt-error" role="alert" hidden></p>
     <div class="oc-dialog-buttons">
-      <button class="oc-btn oc-btn-cancel" id="oc-prompt-cancel" data-i18n="common.cancel">Cancel</button>
       <button class="oc-btn oc-btn-confirm" id="oc-prompt-ok" data-i18n="dialog.confirm">Confirm</button>
+      <button class="oc-btn oc-btn-cancel" id="oc-prompt-cancel" data-i18n="common.cancel">Cancel</button>
     </div>
   </div>
 </dialog>
@@ -106,37 +110,141 @@ function mountDialogs() {
 
 mountDialogs();
 
+/** La domanda in grande, il resto sotto: `{ title, body }`.
+ *
+ *  I messaggi delle conferme sono frasi intere, scritte prima che il foglio
+ *  avesse un titolo («Esci senza salvare? Le modifiche a questa pagina si
+ *  perdono.»), e chi chiama resta com'e' (proposta A, 01/12/2026). Il titolo e'
+ *  la **prima frase che finisce con `?`**, ovunque stia: «Jenny ha cambiato
+ *  questa pagina… La ricarico? Quel che hai scritto si perde.» ha per titolo
+ *  «La ricarico?», e il resto, nell'ordine, fa da spiegazione.
+ *
+ *  Senza una domanda: un messaggio corto e' tutto titolo («Nuovo nome:»), uno
+ *  lungo tutto spiegazione — una frase di tre righe nel carattere dei titoli
+ *  e' un muro. Una domanda lunga resta spiegazione per la stessa ragione. */
+const TITLE_MAX = 90;
+
+function splitQuestion(message) {
+  const text = String(message ?? '').trim();
+  // Una frase finisce col punto (o ? ! …), anche dentro una virgoletta che si
+  // chiude: «Togliere «pane»?» sì, «il quaderno «cucina» per sempre» no.
+  const sentences = text.split(/(?<=[.!?…][»"')\]]*)\s+/);
+  const at = sentences.findIndex((s) => /\?[»"')\]]*$/.test(s));
+  if (at >= 0 && sentences[at].length <= TITLE_MAX) {
+    const rest = sentences.filter((_, i) => i !== at).join(' ');
+    return { title: sentences[at], body: rest };
+  }
+  if (text.length <= TITLE_MAX && sentences.length === 1) return { title: text, body: '' };
+  return { title: '', body: text };
+}
+
+/** Apre una domanda **sotto Jenny**, e restituisce chi la rimette a posto.
+ *
+ *  `showModal()` mette il `<dialog>` nel top layer, sopra ogni `z-index`: anche
+ *  sopra Jenny, che nella casa sta sopra a tutto (19/09/2026). Il foglio dal
+ *  basso lascia lo spazio a destra apposta per lei, quindi qui si apre con
+ *  `show()` e il velo e' il `<dialog>` stesso, a un livello sotto il suo
+ *  (`.oc-dialog` in mobile-style.css). Quel che `showModal()` dava gratis si
+ *  rifà a mano: il resto della pagina diventa `inert` (niente tocchi, niente
+ *  fuoco, TalkBack non ci entra; Jenny si vede e non si tocca) ed Esc manda il
+ *  `cancel` annullabile, come Indietro con `dismissTopDialog`.
+ *
+ *  **Sopra un altro modale si torna a `showModal()`**: quello rende inerte tutto
+ *  il resto del documento, e una domanda fuori dal top layer resterebbe sotto
+ *  il suo velo, intoccabile. Lì Jenny e' già coperta dal foglio di sotto.
+ *
+ *  Si riappende in coda al `body` prima di aprirsi: «più in alto» per
+ *  `dismissTopDialog` è l'ultimo nell'ordine del documento, e una conferma
+ *  chiesta da un modulo costruito al volo veniva prima di lui — Indietro
+ *  chiudeva il modulo e lasciava la domanda.
+ *
+ *  Il ritorno e' idempotente e gira anche dal `close` del dialog: chi lo
+ *  smonta senza aspettare l'evento (`formDialog`) lo chiama da sé, perché una
+ *  pagina lasciata `inert` è una casa morta. */
+function openQuestion(dialog) {
+  document.body.appendChild(dialog);
+  let modalOpen = false;
+  try { modalOpen = Boolean(document.querySelector('dialog:modal')); } catch { /* :modal ignoto */ }
+  if (modalOpen) {
+    dialog.showModal();
+    return () => {};
+  }
+  dialog.show();
+  const asleep = [];
+  for (const el of Array.from(document.body.children)) {
+    if (el === dialog || el.inert || el.localName === 'script' || el.localName === 'style') continue;
+    el.inert = true;
+    asleep.push(el);
+  }
+  const onKey = (e) => {
+    if (e.key !== 'Escape' || !dialog.open) return;
+    e.preventDefault();
+    if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+  };
+  document.addEventListener('keydown', onKey, true);
+  let done = false;
+  const release = () => {
+    if (done) return;
+    done = true;
+    for (const el of asleep) el.inert = false;
+    document.removeEventListener('keydown', onKey, true);
+    dialog.removeEventListener('close', release);
+  };
+  dialog.addEventListener('close', release);
+  return release;
+}
+
 /** *danger*: il si' fa qualcosa che non si annulla (eliminare per sempre). Il
  *  bottone e' rosso, non dell'accento: lo stesso colore della conferma di
  *  tutti i giorni diceva che era una domanda come le altre (giro UX del
- *  10/10/2026). */
+ *  10/10/2026). Sopra il titolo lo dice anche una riga rossa, «Non si può
+ *  annullare». */
 export function confirmDialog(message, okText, cancelText, { danger = false } = {}) {
   okText = okText || i18n.t('dialog.confirm');
   cancelText = cancelText || i18n.t('common.cancel');
   const dialog = document.getElementById('oc-confirm-dialog');
   if (!dialog) return Promise.resolve(false);
   // Dialog condiviso: una seconda apertura (doppio tap) mentre è già aperto
-  // farebbe throware showModal(); si tratta come "annullato".
+  // ripartirebbe sui listener della prima; si tratta come "annullato".
   if (dialog.open) return Promise.resolve(false);
 
   const msgEl = document.getElementById('oc-confirm-message');
+  const titleEl = document.getElementById('oc-confirm-title');
+  const kickerEl = document.getElementById('oc-confirm-kicker');
   const okBtn = document.getElementById('oc-confirm-ok');
   const cancelBtn = document.getElementById('oc-confirm-cancel');
 
   if (!msgEl || !okBtn || !cancelBtn) return Promise.resolve(false);
 
-  msgEl.textContent = message;
+  const { title, body } = titleEl ? splitQuestion(message) : { title: '', body: message };
+  if (titleEl) {
+    titleEl.textContent = title;
+    titleEl.hidden = !title;
+  }
+  msgEl.textContent = body;
+  msgEl.hidden = !body;
+  if (kickerEl) {
+    kickerEl.hidden = !danger;
+    // Dal dizionario a ogni apertura: la casa non ripassa i `data-i18n`.
+    const words = kickerEl.querySelector('span');
+    if (words) words.textContent = i18n.t('dialog.irreversible');
+  }
   okBtn.textContent = okText;
   cancelBtn.textContent = cancelText;
   okBtn.classList.toggle('oc-btn-danger', danger);
 
   return new Promise((resolve) => {
     let settled = false;
+    let release = () => {};
     const cleanup = (value) => {
       if (settled) return;
       settled = true;
+      // Prima di risolvere: chi aspetta può aprire subito un'altra domanda,
+      // e la troverebbe con la pagina sotto ancora addormentata da questa.
+      release();
       okBtn.removeEventListener('click', onOk);
       cancelBtn.removeEventListener('click', onCancel);
+      dialog.removeEventListener('click', onVeil);
       dialog.removeEventListener('close', onClose);
       dialog.removeEventListener('cancel', onCancel);
       closeThenResolve(dialog, resolve, value);
@@ -145,13 +253,17 @@ export function confirmDialog(message, okText, cancelText, { danger = false } = 
     const onOk = () => cleanup(true);
     const onCancel = () => cleanup(false);
     const onClose = () => cleanup(false);
+    // Il tocco sul velo: e' un no. Una conferma chiede il permesso di fare,
+    // e chi tocca fuori non l'ha dato. (Il prompt no: perderebbe il testo.)
+    const onVeil = (e) => { if (e.target === dialog) cleanup(false); };
 
     okBtn.addEventListener('click', onOk);
     cancelBtn.addEventListener('click', onCancel);
+    dialog.addEventListener('click', onVeil);
     dialog.addEventListener('close', onClose);
     dialog.addEventListener('cancel', onCancel);
 
-    dialog.showModal();
+    release = openQuestion(dialog);
   });
 }
 
@@ -271,9 +383,11 @@ export function promptDialog(message, {
 
   return new Promise((resolve) => {
     let settled = false;
+    let release = () => {};
     const cleanup = (val) => {
       if (settled) return;
       settled = true;
+      release();
       okBtn.removeEventListener('click', onOk);
       cancelBtn.removeEventListener('click', onCancel);
       inputEl.removeEventListener('keydown', onKey);
@@ -304,7 +418,7 @@ export function promptDialog(message, {
     dialog.addEventListener('close', onClose);
     dialog.addEventListener('cancel', onCancel);
 
-    dialog.showModal();
+    release = openQuestion(dialog);
     setTimeout(() => inputEl.focus(), 30);
   });
 }
@@ -320,7 +434,7 @@ export function promptDialog(message, {
  *
  *  - `bodyHtml` è markup già escapato da chi chiama; titolo ed etichette
  *    entrano come testo.
- *  - `setup(dialog)` gira montata la finestra e prima di `showModal`: i
+ *  - `setup(dialog)` gira montata la finestra e prima di aprirla: i
  *    listener dei campi.
  *  - `onOk(dialog)` può essere asincrona. Quel che restituisce chiude la
  *    finestra e risolve la Promise; `undefined` la lascia aperta (un campo da
@@ -343,11 +457,12 @@ export function formDialog({
   if (id) dialog.id = id;
   dialog.innerHTML = `
     <div class="oc-dialog-inner">
+      <i class="oc-dialog-grab" aria-hidden="true"></i>
       <h3 class="oc-dialog-title"></h3>
       ${bodyHtml}
       <div class="oc-dialog-buttons">
-        ${cancellable ? '<button class="oc-btn oc-btn-cancel" type="button" data-form-cancel></button>' : ''}
         <button class="oc-btn oc-btn-confirm" type="button" data-form-ok></button>
+        ${cancellable ? '<button class="oc-btn oc-btn-cancel" type="button" data-form-cancel></button>' : ''}
       </div>
     </div>`;
   dialog.querySelector('.oc-dialog-title').textContent = title;
@@ -359,9 +474,13 @@ export function formDialog({
 
   return new Promise((resolve) => {
     let settled = false;
+    let release = () => {};
     const done = (value) => {
       if (settled) return;
       settled = true;
+      // Qui il dialog si smonta subito dopo: il suo `close` potrebbe non
+      // arrivare a nessuno, e la pagina sotto resterebbe addormentata.
+      release();
       dialog.querySelectorAll('input[type="password"]').forEach((input) => { input.value = ''; });
       if (dialog.open) dialog.close();
       dialog.remove();
@@ -396,7 +515,7 @@ export function formDialog({
     });
     dialog.addEventListener('close', () => done(null));
     setup?.(dialog);
-    dialog.showModal();
+    release = openQuestion(dialog);
   });
 }
 
@@ -407,12 +526,13 @@ export function formDialog({
  *  di id scritti a mano: la casa ne teneva cinque, e il foglio «Fermala»
  *  (`home-work-sheet`), che in nessuno c'era, Indietro lo saltava e chiudeva la
  *  chat sotto (02/11/2026). Fogli, dialoghi, la foto a tutto schermo, le
- *  finestre delle estensioni: sono tutti `<dialog>` con `showModal()`.
+ *  finestre delle estensioni: sono tutti `<dialog>`, con `showModal()` o — le
+ *  domande, che restano sotto Jenny — con `show()` (`openQuestion`).
  *
  *  «Più in alto» è l'ultimo nell'ordine del documento: i fogli fissi stanno
- *  nell'HTML, i dialoghi condivisi si montano in coda al `body` all'import, e chi
- *  si costruisce al volo (la foto della galleria, la passphrase del backup) si
- *  appende quando si apre, cioè sopra il foglio da cui è partito.
+ *  nell'HTML, e chi si apre sopra di loro si appende in coda al `body` quando si
+ *  apre — le domande (`openQuestion`), la foto della galleria — cioè sopra il
+ *  foglio da cui è partito.
  *
  *  L'evento `cancel`, annullabile, e `close()` solo se nessuno l'ha rifiutato:
  *  chi aspettava una risposta riceve un no, e chi non vuole chiudersi (il

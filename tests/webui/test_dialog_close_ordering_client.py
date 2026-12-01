@@ -86,6 +86,7 @@ class FakeDialog extends FakeEl {
     this.opens = 0;
   }
   showModal() { this.open = true; this.opens++; }
+  show() { this.open = true; this.opens++; }
   close() {
     if (!this.open) return;          // come il vero: su un dialog chiuso è un no-op
     this.open = false;
@@ -94,7 +95,15 @@ class FakeDialog extends FakeEl {
 }
 
 let els = {};
-const document = { getElementById: (id) => els[id] || null };
+/* Quel che `openQuestion` tocca: il `body` in cui si riappende e i cui figli
+   addormenta, nessun altro modale aperto, il tasto Esc. */
+const document = {
+  getElementById: (id) => els[id] || null,
+  body: { children: [], appendChild() {} },
+  querySelector: () => null,
+  addEventListener() {},
+  removeEventListener() {},
+};
 
 function mountPrompt(deliverMs) {
   const dialog = new FakeDialog('oc-prompt-dialog', deliverMs);
@@ -125,6 +134,7 @@ function within(ms, promise) {
 }
 
 __CLOSE_THEN_RESOLVE__
+__OPEN_QUESTION__
 __PROMPT_DIALOG__
 """
 
@@ -133,6 +143,7 @@ def _harness() -> str:
     src = _source()
     return (
         _HARNESS.replace("__CLOSE_THEN_RESOLVE__", function(src, "closeThenResolve"))
+        .replace("__OPEN_QUESTION__", function(src, "openQuestion"))
         .replace("__PROMPT_DIALOG__", function(src, "promptDialog"))
     )
 
