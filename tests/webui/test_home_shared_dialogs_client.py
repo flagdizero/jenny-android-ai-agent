@@ -2,7 +2,8 @@
 
 «Elimina quaderno?», «Nuovo nome per …» e il dettaglio sono i `<dialog>` di
 ``shared/dialog.js`` (``oc-confirm``, ``oc-prompt``, ``oc-detail``): stanno
-nel top layer, sopra tutto. La casa chiudeva i suoi fogli e non questi, quindi
+sopra la casa (il dettaglio nel top layer, le domande sotto la sola Jenny,
+v. ``test_question_sheet_client.py``). La casa chiudeva i suoi fogli e non questi, quindi
 Indietro portava via la pagina **sotto** la domanda e la domanda restava
 aperta sopra un'altra pagina — un «Conferma» che cancellava un quaderno da
 una stanza in cui non eri piu'. E la chat che ci stava

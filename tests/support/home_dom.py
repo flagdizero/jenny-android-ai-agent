@@ -10,7 +10,7 @@ costruisce la casa sul markup vero.
 
 Finti restano i confini: ``fetch`` (una tabella di rotte, piu' un gancio per
 fallire o rallentare una rotta), il ``WebSocket`` (ricorda cosa gli si manda,
-e ``frame()`` gli fa arrivare un frame), e ``showModal`` dove jsdom non l'ha.
+e ``frame()`` gli fa arrivare un frame), e ``showModal``/``show`` dove jsdom non li ha.
 Gli script che la casa carica su richiesta (``ensureVendor``) arrivano dalla
 cartella della UI, come dall'APK.
 
@@ -75,6 +75,8 @@ for (const k of ['document', 'navigator', 'location', 'history', 'localStorage',
 globalThis.CSS = w.CSS || { escape: (s) => String(s) };
 if (!w.HTMLDialogElement.prototype.showModal) {
   w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  // Le domande si aprono con `show()`, sotto Jenny (`openQuestion` in dialog.js).
+  w.HTMLDialogElement.prototype.show = function () { this.setAttribute('open', ''); };
   w.HTMLDialogElement.prototype.close = function () {
     if (!this.hasAttribute('open')) return;
     this.removeAttribute('open');

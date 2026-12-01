@@ -4123,78 +4123,191 @@ dialog.image-lightbox::backdrop { background: transparent; }
   }
 }
 
-/* ── Confirm Dialog ── */
+/* ── Le domande: conferma, prompt, modulo (dialog.js) ──
+   Un foglio che sale dal basso, come gli altri della casa (proposta A,
+   01/12/2026): era una scheda a meta' schermo con testo a 13 px e due bottoni
+   da 36 px attaccati a destra, «come su un computer».
+
+   **Il velo e' il `<dialog>` stesso**, a tutto schermo, e il foglio e'
+   `.oc-dialog-inner`, in fondo. Il livello 118 sta sotto quello di Jenny
+   (`.jenny-duo`, 120) e sopra la lightbox (115): `openQuestion` apre con
+   `show()` apposta, perche' il top layer di `showModal()` le passerebbe
+   davanti. Sopra un altro modale si apre ancora con `showModal()`; il velo
+   resta lo stesso, e lo `::backdrop` del browser si spegne per non farne due.
+
+   Si apre senza uscita animata: lo stesso elemento serve due domande di
+   seguito (il nome, poi la riga di un quaderno), e una chiusura che dura
+   300 ms se la troverebbe davanti. */
 .oc-dialog {
-  border: 0.5px solid var(--border-strong);
-  padding: 0;
-  border-radius: 16px;
-  background:
-    radial-gradient(ellipse 80% 60% at 50% 30%, rgba(var(--accent-rgb), 0.04), transparent 60%),
-    var(--surface-2);
-  color: var(--text);
-  max-width: 360px;
-  width: 85vw;
-  box-shadow:
-    0 24px 64px rgba(0,0,0,0.45),
-    0 4px 16px rgba(0,0,0,0.2),
-    inset 0 0.5px 0 rgba(255,255,255,0.08);
-  margin: auto;
-  inset: 0;
   position: fixed;
-  height: fit-content;
+  inset: 0;
+  z-index: 118;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* Solo trasparenza: `backdrop-filter` qui e' vietato (v. test_ui_manifest),
+     e sfocare la pagina con `filter` sfocherebbe anche Jenny, che ci sta
+     dentro. Il velo e' piu' fitto per non farla leggere sotto il foglio. */
+  background: color-mix(in oklab, var(--bg) 72%, transparent);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.24s ease;
 }
-.oc-dialog::backdrop {
-  background: rgba(0,0,0,0.55);
+.oc-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.oc-dialog::backdrop { background: transparent; }
+@starting-style {
+  .oc-dialog[open] { opacity: 0; }
 }
 .oc-dialog-inner {
-  padding: 22px 24px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 22px calc(26px + env(safe-area-inset-bottom, 0px));
+  border-radius: 28px 28px 0 0;
+  border-top: 1px solid var(--border-strong);
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(var(--accent-rgb), 0.05), transparent 60%),
+    var(--surface-2);
+  box-shadow: 0 -18px 50px rgba(0,0,0,0.45);
+  transform: translateY(0);
+  transition: transform 0.42s cubic-bezier(0.32, 1.28, 0.5, 1);  /* la molla di `.oc-sheet` */
 }
-.oc-dialog-message {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text);
-  margin: 0 0 18px;
+@starting-style {
+  .oc-dialog[open] .oc-dialog-inner { transform: translateY(100%); }
+}
+.oc-dialog-inner > * { flex: none; margin: 0; }
+/* La maniglia: dice «foglio», non si trascina. */
+.oc-dialog-grab {
+  align-self: center;
+  width: 42px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  margin-bottom: 4px;
+}
+/* «Non si può annullare», sopra una conferma `danger`. */
+.oc-dialog-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--error);
+}
+.oc-dialog-kicker[hidden] { display: none; }
+.oc-dialog-kicker .ti { font-size: 17px; }
+/* La domanda, nel carattere dei quaderni; `.oc-dialog-title` e' quella del
+   modulo. */
+.oc-dialog-question,
+.oc-dialog-title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--heading, var(--text));
   word-break: break-word;
 }
+.oc-dialog-question[hidden],
+.oc-dialog-message[hidden] { display: none; }
+.oc-dialog-kicker:not([hidden]) + .oc-dialog-question { margin-top: -4px; }
+.oc-dialog-message {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+.oc-dialog-question:not([hidden]) + .oc-dialog-message { margin-top: -6px; }
 .oc-dialog-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 8px 10px;
-  margin: 0 0 16px;
+  height: 54px;
+  padding: 0 16px;
   font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--text);
-  background: var(--surface-2);
-  border: 0.5px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--heading, var(--text));
+  background: color-mix(in oklab, var(--bg) 70%, transparent);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 16px;
 }
-.oc-dialog-input:focus { outline: none; border-color: var(--focus-ring); box-shadow: 0 0 0 1px var(--focus-ring); }
-/* La regola sotto il campo e l'errore che tiene aperto il dialog: il margine
-   del campo passa a loro, cosi' i bottoni restano alla stessa distanza. */
-.oc-dialog-input:has(~ .oc-dialog-hint:not([hidden])),
-.oc-dialog-input:has(~ .oc-dialog-error:not([hidden])) { margin-bottom: 6px; }
+.oc-dialog-input:focus {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 1px var(--focus-ring),
+    0 0 0 5px color-mix(in oklab, var(--focus-ring) 18%, transparent);
+}
+/* La regola sotto il campo e l'errore che tiene aperto il dialog stanno
+   attaccati al campo, non alla distanza fra le righe del foglio. */
+.oc-dialog-input + .oc-dialog-hint,
+.oc-dialog-input + .oc-dialog-hint[hidden] + .oc-dialog-error,
+.oc-dialog-hint + .oc-dialog-error { margin-top: -6px; }
 .oc-dialog-hint,
 .oc-dialog-error {
-  margin: 0 0 10px;
-  font-size: 12px;
+  padding: 0 4px;
+  font-size: 12.5px;
   line-height: 1.4;
 }
-.oc-dialog-hint { color: var(--text-faint); }
+.oc-dialog-hint { color: var(--text-muted); }
 .oc-dialog-error { color: var(--error); }
-.oc-dialog-hint:not([hidden]) + .oc-dialog-error:not([hidden]) { margin-top: -4px; }
-.oc-dialog-input[aria-invalid="true"] { border-color: var(--error); }
+.oc-dialog-input[aria-invalid="true"] {
+  border-color: var(--error);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--error) 18%, transparent);
+}
+/* A destra il posto di Jenny, che sta al bordo sopra il foglio: quanto di lei
+   entra nello schermo quando e' venuta fuori (il caso piu' largo). Il
+   personaggio finisce al 72,5% del suo quadrato (il 45% centrale, v.
+   `DOCK_RATIO` in shared/mascot.js), e il quadrato sporge di `--jenny-out`:
+   a 120 px sono 57 px, piu' un respiro. Lo lasciano libero le cose che si
+   toccano, i bottoni e i campi; il testo puo' passarle sotto. A che altezza
+   stia lei dipende dalla tastiera (con il campo aperto il foglio sale e Jenny
+   con lui, all'altezza del campo), quindi vale per tutte e due. */
+.oc-dialog-inner {
+  --oc-jenny-room: calc(var(--jenny-size, 120px) * (0.725 - var(--jenny-out, 0.25)) + 8px);
+}
+.oc-dialog-inner :is(input, select, textarea) {
+  max-width: calc(100% - var(--oc-jenny-room));
+}
+/* Il bottone pieno a sinistra, sotto il pollice. */
 .oc-dialog-buttons {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
+  margin-top: 6px;
+  padding-right: var(--oc-jenny-room);
 }
-/* Il modulo in una finestra (`formDialog`): il titolo, una riga di spiegazione
-   sotto, e i bottoni staccati dai campi. Erano cinque stili in linea uguali. */
-.oc-dialog-title { margin: 0 0 16px; font-size: 15px; font-weight: 600; }
-.oc-dialog-title:has(+ .oc-dialog-note) { margin-bottom: 8px; }
-.oc-dialog-note { margin: 0 0 12px; font-size: 12px; color: var(--text-faint); }
-.oc-dialog-form .oc-dialog-buttons { margin-top: 16px; }
-.oc-dialog-form .oc-dialog-note + .oc-dialog-buttons { margin-top: 0; }
+.oc-dialog .oc-btn {
+  min-height: 50px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.oc-dialog .oc-btn-confirm { flex: 1; box-shadow: none; }
+.oc-dialog .oc-btn-confirm:hover { box-shadow: none; }
+.oc-dialog .oc-btn-cancel {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  color: var(--text);
+}
+/* Il modulo in una finestra (`formDialog`): sotto il titolo una riga di
+   spiegazione, poi i campi di chi chiama. */
+.oc-dialog-title:has(+ .oc-dialog-note) { margin-bottom: -6px; }
+.oc-dialog-note { font-size: 13px; line-height: 1.45; color: var(--text-muted); }
 .oc-btn {
   padding: 8px 16px;
   border-radius: var(--radius-sm);
