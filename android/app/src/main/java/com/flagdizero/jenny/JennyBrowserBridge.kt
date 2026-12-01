@@ -721,7 +721,10 @@ class JennyBrowserBridge(context: Context, slot: Int) {
                 wv.evaluateJavascript(js) { v -> out.set(v ?: ""); done.countDown() }
             } catch (e: Exception) {
                 // Sul main thread un'eccezione senza `try` abbatte il processo.
+                // La risposta vuota resta di chi non ha WebView (Python la legge
+                // come «nessuna pagina aperta»): questa dice cos'e' successo.
                 Log.e(TAG, "evaluateJavascript failed on the main thread", e)
+                out.set(errorJson("the page could not run the script: ${e.javaClass.simpleName}"))
                 done.countDown()
             }
         }

@@ -46,6 +46,18 @@ object HiddenWebView {
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.userAgentString = USER_AGENT_MOBILE
             visibility = View.GONE
+            // Mai agganciata a una finestra, nessuno la misura: senza queste righe
+            // la pagina vede un viewport di 0×0 (`innerWidth` 0), tutto ciò che ha
+            // una larghezza in percentuale nasce largo zero e lo snapshot lo scarta
+            // come invisibile. Misurato il 01/12/2026 su Trainline: i giorni del
+            // calendario c'erano, larghi 0, e la data non si poteva scegliere.
+            // Le misure sono quelle dello schermo, come la pagina vista dall'utente.
+            val screen = context.resources.displayMetrics
+            measure(
+                View.MeasureSpec.makeMeasureSpec(screen.widthPixels, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(screen.heightPixels, View.MeasureSpec.EXACTLY),
+            )
+            layout(0, 0, screen.widthPixels, screen.heightPixels)
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(msg: ConsoleMessage?): Boolean {
                     val where = if (logSource) {
