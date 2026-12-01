@@ -20,11 +20,39 @@ import android.webkit.WebView
  */
 object HiddenWebView {
 
-    /** Un telefono qualunque: certi siti servono una pagina diversa, o un
-     *  muro, a uno User-Agent da WebView. */
-    const val USER_AGENT_MOBILE =
-        "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
+    /** La versione di Chrome da dire quando quella della WebView non si legge. */
+    private const val FALLBACK_CHROME_MAJOR = "140"
+
+    @Volatile private var userAgent: String? = null
+
+    /**
+     * Lo User-Agent di Chrome per Android, ridotto come lo manda Chrome stesso
+     * (`Android 10; K`, versione `N.0.0.0`), con il numero di versione vero della
+     * WebView. Certi siti servono una pagina diversa, o un muro, a uno User-Agent
+     * da WebView (`; wv`, `Version/4.0`).
+     *
+     * Fino al 01/12/2026 era una stringa fissa che diceva Chrome/125 su una
+     * WebView 158: bahn.de rispondeva «browser non testato», e un numero di
+     * versione che non torna con quel che il motore sa fare è un segnale in più
+     * per chi cerca i robot.
+     */
+    fun mobileUserAgent(defaultUserAgent: String?): String {
+        val major = defaultUserAgent
+            ?.let { Regex("""Chrome/(\d+)\.""").find(it)?.groupValues?.get(1) }
+            ?: FALLBACK_CHROME_MAJOR
+        return "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/$major.0.0.0 Mobile Safari/537.36"
+    }
+
+    private fun userAgent(context: Context): String =
+        userAgent ?: mobileUserAgent(
+            try {
+                WebSettings.getDefaultUserAgent(context)
+            } catch (e: Exception) {
+                Log.w("HiddenWebView", "Default user agent not readable", e)
+                null
+            },
+        ).also { userAgent = it }
 
     /**
      * JS acceso, niente immagini né zoom, niente finestre aperte dagli script,
@@ -44,7 +72,7 @@ object HiddenWebView {
             settings.mediaPlaybackRequiresUserGesture = true
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.userAgentString = USER_AGENT_MOBILE
+            settings.userAgentString = userAgent(context)
             visibility = View.GONE
             // Mai agganciata a una finestra, nessuno la misura: senza queste righe
             // la pagina vede un viewport di 0×0 (`innerWidth` 0), tutto ciò che ha

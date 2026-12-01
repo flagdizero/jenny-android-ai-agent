@@ -242,6 +242,23 @@ class TestDropdownsSayWhatTheyHold:
             ['value="30"', 'options="00, 15, 30, 45"'],
         ]
 
+    def test_a_dropdown_is_found_by_what_it_offers(self):
+        """filter="17" deve trovare le ore, non solo il 17 del calendario."""
+        out = json.loads(run_js(_SELECTS + _js_functions("clean", "offers") + f"""
+        const hours = sel({json.dumps(_HOURS)}, '11');
+        const cities = sel(['Milano Centrale', 'Roma Termini'], 'Roma Termini');
+        console.log(JSON.stringify([
+          offers(hours, '17'), offers(hours, '1'), offers(hours, '99'),
+          offers(cities, 'termini'), offers(cities, 'ro'), offers(cities, ''),
+        ]));
+        """))
+        assert out == [True, False, False, True, False, False]
+
+    def test_the_snapshot_filter_asks_the_options(self):
+        snapshot = member(_JS.read_text(encoding="utf-8"), "snapshot", prefixes=("function ",))
+        assert "(it.role === 'combobox' && offers(it.el, filter))" in snapshot
+        assert 'a role works as a filter too (filter="combobox")' in snapshot
+
     def test_a_wrong_select_lists_the_options_that_exist(self):
         out = self._run("""
         const minutes = sel(['00', '15', '30', '45'], '30');
