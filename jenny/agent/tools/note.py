@@ -66,9 +66,22 @@ from jenny.session.places import Place, main_place, notebook_place
 from jenny.utils.clock import local_now
 from jenny.utils.page_notes import add_note, format_note
 from jenny.utils.path import atomic_write
-from jenny.utils.wiki_paths import fold
+from jenny.utils.wiki_paths import (
+    fold,
+    is_private_notebook,
+    private_flag_at_risk,
+    private_flag_refusal,
+)
 
-__all__ = ["NOTE_ALIASES", "NoteTool", "RULES_MARKER", "add_rule", "said_by_the_user", "user_named"]
+__all__ = [
+    "NOTE_ALIASES",
+    "NoteTool",
+    "PRIVATE_NOTEBOOK_REFUSAL",
+    "RULES_MARKER",
+    "add_rule",
+    "said_by_the_user",
+    "user_named",
+]
 
 # I nomi con cui lo strumento si lasciava chiamare. Le conversazioni dei
 # quaderni hanno mesi di ``journal_append`` in cronologia, e un modello imita la
@@ -88,6 +101,15 @@ _ABOUT = ("here", "user", "rules")
 RULES_MARKER = "<!-- jenny:rules -->"
 
 _USER_FILE = "USER.md"
+
+# La risposta a ``about="user"`` in un quaderno privato (``private: true``
+# nell'``AGENTS.md``): non si scrive niente, né in ``USER.md`` né in bozza. La
+# usa anche la passata di Dream (``agent/dream.py``), con le stesse parole.
+PRIVATE_NOTEBOOK_REFUSAL = (
+    "Not kept: this notebook is private, and nothing said here is kept about the user. "
+    "Nothing was written. If they ask you to keep it, keep it in this notebook with "
+    "about='here'."
+)
 
 _PARAMETERS = tool_parameters_schema(
     text=StringSchema(
@@ -396,6 +418,10 @@ class NoteTool(Tool):
     # ── about="user" ─────────────────────────────────────────────────────────
 
     def _about_user(self, fact: str, replaces: str, choice: str) -> str:
+        # Prima di tutto, bozza compresa: da un quaderno privato non esce niente
+        # verso ``USER.md``. Lo decide il segno nel file, non il modello.
+        if is_private_notebook(current_place()):
+            return PRIVATE_NOTEBOOK_REFUSAL
         workspace = self._root()
         if workspace is None:
             return "No memory to keep this in: nothing was written."
@@ -471,6 +497,10 @@ class NoteTool(Tool):
             after = add_rule(before, fact)
             if after == before:
                 return "That rule is already there: nothing to add."
+            # ``add_rule`` scrive in coda e non tocca la frontmatter: il recinto
+            # c'è lo stesso, perché è lo stesso degli strumenti dei file.
+            if private_flag_at_risk(path, after):
+                return private_flag_refusal(path)
             journal_touch(path)
             path.parent.mkdir(parents=True, exist_ok=True)
             atomic_write(path, after)
@@ -500,6 +530,8 @@ class NoteTool(Tool):
     def _draft(self, workspace: Path, target_rel: str, fact: str, op: dict[str, Any]) -> str:
         from jenny.agent.staged_writes import StagingFullError, stage
 
+        if target_rel == _USER_FILE and is_private_notebook(current_place()):
+            return PRIVATE_NOTEBOOK_REFUSAL
         turn = current_turn_id() or "turn"
         digest = hashlib.sha1(f"{target_rel}\n{fact}".encode()).hexdigest()[:8]
         try:

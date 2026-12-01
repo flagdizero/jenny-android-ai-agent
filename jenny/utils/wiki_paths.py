@@ -714,6 +714,76 @@ def keep_wiki_id(path: Path, new_text: str) -> str:
     return settle_wiki_id_lines(new_text, current)
 
 
+# ── Il quaderno privato ──────────────────────────────────────────────────────
+
+# La chiave di frontmatter dell'``AGENTS.md`` di un quaderno che lo dichiara
+# privato: niente di quel che si dice lì arriva a ``USER.md`` (``note about=user``
+# rifiuta, anche nella passata di Dream) né al diario della chat personale.
+PRIVATE_KEY = "private"
+_PRIVATE_TRUE = frozenset({"true", "yes"})
+
+
+def private_flag_in_text(text: str) -> bool:
+    """Se un ``AGENTS.md`` con questo testo dichiara privato il suo quaderno.
+
+    Solo ``true``/``yes`` (maiuscole indifferenti): ogni altro valore, o la
+    chiave assente, vale «non privato». Letto come lo scope, con
+    :func:`_frontmatter_scalar` e non con YAML: una riga storta altrove nella
+    frontmatter non deve far cadere il segno insieme a lei.
+    """
+    value = _frontmatter_scalar(text, PRIVATE_KEY)
+    return value is not None and value.strip().lower() in _PRIVATE_TRUE
+
+
+def is_private_notebook(place_or_dir: Any) -> bool:
+    """Se il quaderno (un ``Place`` o la cartella di un quaderno) è privato.
+
+    Il principale non lo è mai. Un file assente o illeggibile vale «non
+    privato»: è il segno scritto che rende privato un quaderno, non la sua
+    mancanza.
+    """
+    if place_or_dir is None:
+        return False
+    is_notebook = getattr(place_or_dir, "is_notebook", None)
+    if is_notebook is not None:
+        if not is_notebook:
+            return False
+        root = Path(place_or_dir.root)
+    else:
+        root = Path(place_or_dir)
+    schema = wiki_schema_file(root)
+    if schema is None:
+        return False
+    try:
+        return private_flag_in_text(schema.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def private_flag_at_risk(path: Path, new_text: str) -> bool:
+    """Se scrivere *new_text* in *path* toglierebbe a un quaderno il segno di privato.
+
+    Riguarda solo un ``AGENTS.md`` che oggi dichiara ``private: true``: una
+    scrittura che lo tiene (o che rende privato un quaderno che non lo era)
+    passa. Il segno lo toglie l'utente, dall'editor; il modello no.
+    """
+    if path.name != WIKI_SCHEMA_FILENAME:
+        return False
+    if not is_private_notebook(path.parent):
+        return False
+    return not private_flag_in_text(new_text)
+
+
+def private_flag_refusal(path: Path) -> str:
+    """Il rifiuto per una scrittura del modello che toglierebbe il segno di privato."""
+    return (
+        f"Error: not written. {path.name} must keep the line `{PRIVATE_KEY}: true` in its "
+        "frontmatter: it marks this notebook as private, and only the user can change "
+        "that. Write your change again leaving that line exactly as it is; any other "
+        "change to the file is fine."
+    )
+
+
 def find_wiki_by_id(wikis_dir: Path, target: str) -> Path | None:
     """La cartella della wiki che dichiara *target*, o ``None``.
 

@@ -46,7 +46,12 @@ from jenny.security.workspace_policy import (
 )
 from jenny.utils.helpers import build_image_content_blocks, detect_image_mime
 from jenny.utils.path import atomic_write
-from jenny.utils.wiki_paths import wiki_id_at_risk, wiki_id_refusal
+from jenny.utils.wiki_paths import (
+    private_flag_at_risk,
+    private_flag_refusal,
+    wiki_id_at_risk,
+    wiki_id_refusal,
+)
 
 
 def _journal_guard(path: Path, text: str) -> str | None:
@@ -83,7 +88,14 @@ def _wiki_id_guard(path: Path, text: str) -> str | None:
     all'aiutante, prima della bozza, e il rifiuto gli dice cosa rifare.
     """
     current = wiki_id_at_risk(path, text)
-    return None if current is None else wiki_id_refusal(path, current)
+    if current is not None:
+        return wiki_id_refusal(path, current)
+    # Nello stesso gancio, perché vale per lo stesso file e sugli stessi
+    # percorsi (``apply_patch`` compreso, anche a secco): il segno di quaderno
+    # privato in ``AGENTS.md`` lo toglie l'utente, mai una scrittura del modello.
+    if private_flag_at_risk(path, text):
+        return private_flag_refusal(path)
+    return None
 
 # Gancio pre-scrittura: riceve il path risolto e il testo esatto che finirebbe su
 # disco, ritorna ``None`` per lasciar passare o un messaggio di rifiuto da
