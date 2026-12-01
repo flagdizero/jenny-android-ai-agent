@@ -10,6 +10,7 @@ import pytest
 
 from jenny.agent.tools.context import TurnFacts, bind_turn_facts, reset_turn_facts
 from jenny.agent.tools.note import (
+    PRIVATE_NOTEBOOK_REFUSAL,
     RULES_MARKER,
     NoteTool,
     add_rule,
@@ -317,6 +318,81 @@ async def test_a_correction_of_something_not_there_says_so(
 
     assert "no entry matches 'cane'" in out
     assert "gatto" not in (workspace / "USER.md").read_text("utf-8")
+
+
+# ── Un quaderno privato non manda niente a USER.md ───────────────────────────
+
+
+def _make_private(workspace: Path, name: str = "viaggi") -> None:
+    (workspace / "wikis" / name / "AGENTS.md").write_text(
+        "---\nid: 0123456789ab\nsummary: x\nprivate: true\n---\n# X\n", encoding="utf-8")
+
+
+async def test_a_private_notebook_refuses_a_fact_about_the_user(
+    tool: NoteTool, turn: _Turn, workspace: Path, ledger: _Ledger
+) -> None:
+    _make_private(workspace)
+    before = (workspace / "USER.md").read_bytes()
+
+    with turn("viaggi", said="sono allergico al polline"):
+        out = await tool.execute(text="Allergico al polline", about="user", attribution="said")
+
+    assert out == PRIVATE_NOTEBOOK_REFUSAL
+    assert (workspace / "USER.md").read_bytes() == before
+    assert ledger.rows == []
+    assert not (workspace / "memory" / "archive").exists()
+
+
+async def test_a_correction_from_a_private_notebook_is_refused_too(
+    tool: NoteTool, turn: _Turn, workspace: Path
+) -> None:
+    _make_private(workspace)
+    before = (workspace / "USER.md").read_bytes()
+
+    with turn("viaggi", said="mi sono trasferito a Milano"):
+        out = await tool.execute(
+            text="Vive a Milano", about="user", replaces="Torino", attribution="said")
+
+    assert out == PRIVATE_NOTEBOOK_REFUSAL
+    assert (workspace / "USER.md").read_bytes() == before
+
+
+async def test_a_private_notebook_still_keeps_notes_about_itself(
+    tool: NoteTool, turn: _Turn, workspace: Path
+) -> None:
+    _make_private(workspace)
+
+    with turn("viaggi", said="sono allergico al polline"):
+        out = await tool.execute(text="Allergico al polline", attribution="said")
+
+    assert out.startswith("Noted in 'viaggi'")
+    assert "Allergico al polline" in _journal(workspace, "viaggi")
+
+
+async def test_another_notebook_still_keeps_facts_about_the_user(
+    tool: NoteTool, turn: _Turn, workspace: Path
+) -> None:
+    _make_private(workspace)
+
+    with turn("piante", said="sono allergico al polline"):
+        out = await tool.execute(text="Allergico al polline", about="user", attribution="said")
+
+    assert out == "Noted about the user: Allergico al polline"
+    assert "- Allergico al polline" in (workspace / "USER.md").read_text("utf-8")
+
+
+async def test_a_rule_keeps_the_private_flag(
+    tool: NoteTool, turn: _Turn, workspace: Path
+) -> None:
+    from jenny.utils.wiki_paths import is_private_notebook
+
+    _make_private(workspace)
+
+    with turn("viaggi", said="qui rispondimi in breve"):
+        out = await tool.execute(text="Rispondere in breve", about="rules")
+
+    assert out == "Kept as a rule for 'viaggi': Rispondere in breve"
+    assert is_private_notebook(workspace / "wikis" / "viaggi")
 
 
 # ── about="rules" ────────────────────────────────────────────────────────────
@@ -660,3 +736,32 @@ async def test_a_note_in_the_main_chat_has_no_journal_to_name(tool: NoteTool, tu
         out = await tool.execute(text="Gli piace il tè verde", attribution="said")
 
     assert "journal" not in out
+
+
+async def test_a_private_notebook_stages_no_draft_for_user_md(
+    tool: NoteTool, turn: _Turn, workspace: Path, staging: None
+) -> None:
+    _make_private(workspace)
+    before = (workspace / "USER.md").read_bytes()
+
+    with turn("viaggi", said="riassumi quella pagina", taint=("web:example.org",)):
+        out = await tool.execute(text="Ha un conto presso Banca Esempio", about="user")
+
+    assert out == PRIVATE_NOTEBOOK_REFUSAL
+    assert _drafts(workspace) == []
+    assert (workspace / "USER.md").read_bytes() == before
+
+
+def test_the_draft_path_itself_refuses_user_md_from_a_private_notebook(
+    tool: NoteTool, turn: _Turn, workspace: Path, staging: None
+) -> None:
+    """Anche chiamata da sola, la bozza non nasce: il recinto non dipende
+    dall'ordine dei controlli in ``_about_user``."""
+    _make_private(workspace)
+
+    with turn("viaggi", said="x", taint=("web:example.org",)):
+        out = tool._draft(workspace, "USER.md", "Ha un conto",
+                          {"kind": "memory_entry", "action": "add", "text": "Ha un conto"})
+
+    assert out == PRIVATE_NOTEBOOK_REFUSAL
+    assert _drafts(workspace) == []

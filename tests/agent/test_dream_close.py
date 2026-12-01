@@ -347,6 +347,56 @@ async def test_the_pass_stays_in_its_place(workspace: Path) -> None:
     assert not (workspace / "wikis" / "orto" / "raw").exists()
 
 
+async def test_a_private_notebook_pass_keeps_nothing_about_the_user(workspace: Path) -> None:
+    """Un quaderno privato (``private: true``): il prompt non chiede i fatti
+    sulla persona, e se il modello ci prova lo stesso il recinto rifiuta e
+    ``USER.md`` resta identico, byte per byte."""
+    from jenny.agent.tools.note import PRIVATE_NOTEBOOK_REFUSAL
+
+    (workspace / "wikis" / "piante" / "AGENTS.md").write_text(
+        "---\nid: 0123456789ab\nsummary: piante\nprivate: true\n---\n# Piante\n",
+        encoding="utf-8")
+    user_md = workspace / "USER.md"
+    before = user_md.read_bytes() if user_md.exists() else None
+    loop, requests = _loop(workspace, _call(
+        "note", text="Allergico al polline", about="user", attribution="said"))
+    _talk(loop, "project:piante", ("user", "Sono allergico al polline, quindi niente fiori."))
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    prompt = _prompt(requests)
+    assert "Keep what was said and nobody kept" in prompt
+    assert 'about="user"' not in prompt and "replaces" not in prompt
+    assert _tool_results(requests)[0].startswith(PRIVATE_NOTEBOOK_REFUSAL)
+    assert (user_md.read_bytes() if user_md.exists() else None) == before
+
+
+async def test_a_notebook_that_is_not_private_still_asks_for_facts_about_the_user(
+    workspace: Path,
+) -> None:
+    loop, requests = _loop(workspace)
+    _talk(loop, "project:piante", ("user", SAID))
+
+    await dream.run_dream(loop, notebook_place(workspace, "piante"))
+
+    assert 'about="user"' in _prompt(requests)
+
+
+def test_the_limits_refuse_about_user_in_a_private_notebook(workspace: Path) -> None:
+    """Il recinto da solo, senza il modello: ``note about=user`` rifiutata nel
+    quaderno privato, ``about=here`` no; nel quaderno non privato, nessuna."""
+    from jenny.agent.tools.note import PRIVATE_NOTEBOOK_REFUSAL
+
+    place = notebook_place(workspace, "piante")
+    material = dream.Material(place=place)
+    assert dream._Limits(material, None).refusal(
+        "note", {"text": "x", "about": "user"}) is None
+    (place.root / "AGENTS.md").write_text("---\nprivate: yes\n---\n", encoding="utf-8")
+    limits = dream._Limits(material, None)
+    assert limits.refusal("note", {"text": "x", "about": "User"}) == PRIVATE_NOTEBOOK_REFUSAL
+    assert limits.refusal("note", {"text": "x", "about": "here"}) is None
+
+
 async def test_a_dropped_name_is_told_and_the_old_text_is_kept(workspace: Path) -> None:
     _note_on_ficus(workspace, "- 2026-11-26 18:02 — [said] Rinvasato nel vaso da 30 cm")
     loop, _ = _loop(workspace, _call(

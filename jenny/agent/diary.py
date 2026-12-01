@@ -31,12 +31,17 @@ nuove sono diventate troppe.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Collection, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from jenny.session.keys import project_name, session_kind
+from jenny.session.keys import (
+    DREAM_SESSION_PREFIX,
+    notebook_of_cron_session,
+    project_name,
+    session_kind,
+)
 
 #: Lo stato della vista congelata, nei metadata della sessione:
 #: ``{"cursor": int, "at": "AAAA-MM-GG HH:MM", "seen": "AAAA-MM-GG HH:MM"}``.
@@ -189,7 +194,24 @@ def _place(row: Mapping[str, Any]) -> str:
     return "chat"
 
 
-def visible_rows(entries: Sequence[Mapping[str, Any]], session_key: str) -> list[Mapping[str, Any]]:
+def _origin_notebook(key: Any) -> str | None:
+    """Il quaderno in cui è nata una riga, dalla sua chiave di sessione, o ``None``.
+
+    La chat del quaderno, un suo cron, una passata di Dream su di lui
+    (``dream:nb:<nome>:<timbro>``): le tre chiavi che scrivono note in un quaderno.
+    """
+    if not isinstance(key, str):
+        return None
+    name = project_name(key) or notebook_of_cron_session(key)
+    if name:
+        return name
+    if key.startswith(DREAM_SESSION_PREFIX + "nb:"):
+        return key[len(DREAM_SESSION_PREFIX + "nb:"):].partition(":")[0] or None
+    return None
+
+
+def visible_rows(entries: Sequence[Mapping[str, Any]], session_key: str, *,
+                 private: Collection[str] = ()) -> list[Mapping[str, Any]]:
     """Le righe del diario che *session_key* vede.
 
     - la chat personale: tutte, tranne quelle ``untrusted`` nate altrove (il
@@ -201,6 +223,10 @@ def visible_rows(entries: Sequence[Mapping[str, Any]], session_key: str) -> list
       sull'utente (:data:`USER_REF`), che viaggiano ovunque. Mai le righe di un
       altro quaderno: «chi sei viaggia, dove altro lavori no»;
     - tutto il resto (cron, Dream, i subagent): niente.
+
+    *private* sono i nomi dei quaderni privati (``private: true``
+    nell'``AGENTS.md``): le righe nate lì, o che parlano di uno di loro, restano
+    al quaderno stesso e non arrivano in nessun'altra conversazione.
     """
     kind = session_kind(session_key)
     if kind not in ("personal", "project"):
@@ -215,12 +241,23 @@ def visible_rows(entries: Sequence[Mapping[str, Any]], session_key: str) -> list
         own = row.get("session_key") == session_key
         if row.get("untrusted") and not own:
             continue
+        if private and not own and _from_private(row, private, notebook):
+            continue
         if notebook is not None and not (
             own or row.get("about") == notebook or row.get("ref") == USER_REF
         ):
             continue
         rows.append(row)
     return rows
+
+
+def _from_private(row: Mapping[str, Any], private: Collection[str], viewer: str | None) -> bool:
+    """Se *row* è di un quaderno privato che non è quello che guarda (*viewer*)."""
+    about = row.get("about")
+    for name in (_origin_notebook(row.get("session_key")), about if isinstance(about, str) else None):
+        if name and name in private and name != viewer:
+            return True
+    return False
 
 
 def _line(row: Mapping[str, Any]) -> str:
@@ -280,7 +317,8 @@ def _in_history(line: str, history: Sequence[Mapping[str, Any]]) -> bool:
 def diary_turn(entries: Sequence[Mapping[str, Any]], session_key: str | None,
                state_holder: MutableMapping[str, Any] | None,
                history: Sequence[Mapping[str, Any]], *, now: datetime,
-               dates: Sequence[Upcoming] = ()) -> DiaryTurn | None:
+               dates: Sequence[Upcoming] = (),
+               private: Collection[str] = ()) -> DiaryTurn | None:
     """Il diario di un turno, e lo stato della vista aggiornato in *state_holder*.
 
     *entries* sono le voci di ``history.jsonl``; *history* la cronologia che il
@@ -299,7 +337,7 @@ def diary_turn(entries: Sequence[Mapping[str, Any]], session_key: str | None,
     """
     if not session_key or session_kind(session_key) not in ("personal", "project"):
         return None
-    rows = visible_rows(entries, session_key)
+    rows = visible_rows(entries, session_key, private=private)
     personal = session_kind(session_key) == "personal"
     window = {d.id: _date_line(d) for d in dates} if personal else {}
     current = dict(list(window.items())[:MAX_COMING_UP])

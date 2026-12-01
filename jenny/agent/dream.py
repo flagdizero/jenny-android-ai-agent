@@ -69,7 +69,7 @@ from jenny.utils.helpers import content_text
 from jenny.utils.page_notes import page_body, pending_notes
 from jenny.utils.path import atomic_write
 from jenny.utils.prompt_templates import render_template
-from jenny.utils.wiki_paths import iter_wiki_pages
+from jenny.utils.wiki_paths import is_private_notebook, iter_wiki_pages
 
 # Quante pagine può cambiare un passaggio. Cinque sono una conversazione
 # ricca; il resto aspetta la chiusura dopo, e si dice.
@@ -459,6 +459,9 @@ def build_prompt(material: Material) -> str:
         loose="\n".join(loose),
         has_board=_has_board(place),
         max_pages=MAX_PAGES,
+        # Un quaderno privato non manda niente a ``USER.md``: il passo che chiede
+        # i fatti sulla persona non c'è, e ``_Limits`` rifiuta comunque.
+        private=is_private_notebook(place),
     )
 
 
@@ -473,6 +476,9 @@ class _Limits:
         self._loose = bool(material.loose)
         self._said = material.spoke
         self._user_is_back = user_is_back
+        # Letto una volta: il segno sta nell'``AGENTS.md`` del quaderno, che il
+        # passaggio non può scrivere.
+        self._private = is_private_notebook(material.place)
         self.pages: set[str] = set()
         self.yielded = False
         # I nomi e i numeri di ogni nota che c'è già: quelle senza pagina e
@@ -508,6 +514,10 @@ class _Limits:
             return ("This pass works only in the place it was started for. Nothing was "
                     "written: leave `notebook` empty.")
         if name == "note":
+            if self._private and str(params.get("about") or "").strip().lower() == "user":
+                from jenny.agent.tools.note import PRIVATE_NOTEBOOK_REFUSAL
+
+                return PRIVATE_NOTEBOOK_REFUSAL
             return self._already_noted(str(params.get("text") or ""))
         if name != "page":
             return None

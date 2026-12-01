@@ -83,6 +83,33 @@ def test_a_fact_about_the_user_is_seen_in_every_notebook() -> None:
         said_in_main, said_in_plants]
 
 
+def test_a_private_notebook_keeps_its_rows_to_itself() -> None:
+    """Un quaderno privato: le sue righe — dalla sua chat, da un suo cron, da
+    una passata di Dream — e quelle che parlano di lui nate altrove non arrivano
+    né alla chat personale né a un altro quaderno. Lui le vede ancora."""
+    own = _row(1, 1, "Litigato con mia sorella", about="diario")
+    cron = {**_row(2, 1, "Promemoria letto", about="diario"),
+            "session_key": "cron:nb:diario/settimanale"}
+    dreamt = {**_row(3, 1, "Passata", about="diario"),
+              "session_key": "dream:nb:diario:20261011-1800"}
+    sent_here = {**_row(4, 1, "Detto da piante", about="diario"),
+                 "session_key": "project:piante"}
+    sent_away = {**_row(5, 1, "Detto dal diario", about="piante"),
+                 "session_key": "project:diario"}
+    from_chat = {**_row(6, 1, "Scritto dalla chat", about="diario"), "session_key": PERSONAL}
+    public = _row(7, 1, "Lady Vendetta visto")
+    rows = [own, cron, dreamt, sent_here, sent_away, from_chat, public]
+    private = {"diario"}
+
+    assert visible_rows(rows, PERSONAL, private=private) == [from_chat, public]
+    # Un altro quaderno vede solo quel che ha scritto lui stesso.
+    assert visible_rows(rows, "project:piante", private=private) == [sent_here]
+    assert visible_rows(rows, "project:diario", private=private) == [
+        own, cron, dreamt, sent_here, sent_away, from_chat]
+    # Senza quaderni privati, tutto come prima.
+    assert visible_rows(rows, PERSONAL) == rows
+
+
 def test_system_work_sees_no_diary() -> None:
     rows = [_row(1, 1, "Lady Vendetta visto")]
     assert visible_rows(rows, "cron:reminders") == []
@@ -217,6 +244,24 @@ def test_a_notebook_does_not_see_another_notebook(tmp_path: Path, monkeypatch) -
                                       session_key="project:piante", session_metadata={})
     assert "Lady Vendetta" not in messages[0]["content"]
     assert "Lady Vendetta" not in messages[-1]["content"]
+
+
+def test_the_personal_chat_does_not_see_a_private_notebook(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(context_module, "datetime", _Clock)
+    workspace = tmp_path / "workspace"
+    (workspace / "wikis" / "film" / "wiki").mkdir(parents=True)
+    (workspace / "wikis" / "film" / "AGENTS.md").write_text(
+        "---\nid: 0123456789ab\nprivate: true\n---\n# Film\n", encoding="utf-8")
+    _store_with_film(workspace)
+    builder = ContextBuilder(workspace)
+    messages = builder.build_messages(history=[], current_message="cosa vedo stasera?",
+                                      session_key=PERSONAL, session_metadata={})
+    assert "Lady Vendetta" not in messages[0]["content"]
+    assert "Lady Vendetta" not in messages[-1]["content"]
+    # Nel suo quaderno la riga resta.
+    own = builder.build_messages(history=[], current_message="ciao",
+                                 session_key="project:film", session_metadata={})
+    assert "Lady Vendetta" in own[0]["content"] + str(own[-1]["content"])
 
 
 def test_a_diary_row_is_not_repeated_in_recent_history(tmp_path: Path) -> None:

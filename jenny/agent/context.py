@@ -53,6 +53,7 @@ from jenny.utils.wiki_paths import (
     WIKI_MAP_MAX_CHARS,
     WIKI_SCHEMA_FILENAME,
     discover_wiki_roots,
+    is_private_notebook,
     iter_wiki_pages,
     read_wiki_scope,
     wiki_schema_file,
@@ -1176,17 +1177,20 @@ class ContextBuilder:
         e per questo solo quando sono il dizionario vero della sessione. Un
         diario illeggibile non fa fallire il turno: e' un di piu'.
         """
-        if not session_key:
+        if not session_key or session_kind(session_key) not in ("personal", "project"):
             return None
         holder = session_metadata if isinstance(session_metadata, MutableMapping) else None
         try:
             now = datetime.now()
             entries = self.memory.read_unprocessed_history(since_cursor=0)
+            roots = discover_wiki_roots(self.workspace / self.wikis_dir_name)
             dates = upcoming_dates(
-                self.cron_service, discover_wiki_roots(self.workspace / self.wikis_dir_name),
-                now=now, tz_name=self.timezone,
+                self.cron_service, roots, now=now, tz_name=self.timezone,
             ) if self.cron_service is not None and session_kind(session_key) == "personal" else []
-            return diary_turn(entries, session_key, holder, history, now=now, dates=dates)
+            # Le righe di un quaderno privato restano a lui (``diary.visible_rows``).
+            private = {name for name, root in roots.items() if is_private_notebook(root)}
+            return diary_turn(entries, session_key, holder, history, now=now, dates=dates,
+                              private=private)
         except Exception as exc:  # noqa: BLE001 — v. la docstring
             logger.warning("diary: cannot build the view for {}: {}", session_key, exc)
             return None
