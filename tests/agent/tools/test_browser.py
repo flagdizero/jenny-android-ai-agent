@@ -158,6 +158,18 @@ class TestDecode:
     def test_nothing_from_the_bridge(self):
         assert "error" in _decode(None)
 
+    def test_an_empty_answer_says_no_page_is_open(self):
+        """Kotlin risponde vuoto quando la WebView non c'e' (nessun ``browser_open``).
+
+        Prima era «undecodable response from the bridge: », e un aiutante ripreso
+        con la sessione chiusa ha ritentato ``browser_do`` fino a finire il budget
+        degli errori (01/12/2026).
+        """
+        out = _decode("")
+        assert "undecodable" not in out["error"]
+        assert "no page is open" in out["error"] and "browser_open" in out["error"]
+        assert "filled in again" in out["error"]
+
 
 class TestOpen:
     async def test_invalid_url_does_not_touch_the_bridge(self, monkeypatch):

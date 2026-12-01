@@ -56,10 +56,13 @@
   // Solo ruoli su cui si può agire, più le intestazioni (che orientano) e i
   // landmark (che dividono). Tutto il resto — presentation, none, rowgroup,
   // document — è rumore: misurato il 29/08, arrivava fino a un terzo delle righe.
+  // `gridcell` è il giorno di un calendario: Trainline (01/12/2026) li scrive
+  // come `<button role="gridcell" aria-label="Seleziona mercoledì, dicembre 2…">`,
+  // e senza questa voce la data di un viaggio non si poteva scegliere.
   var ACTIONABLE = {
     link: 1, button: 1, textbox: 1, searchbox: 1, checkbox: 1, radio: 1,
     combobox: 1, listbox: 1, option: 1, slider: 1, spinbutton: 1, switch: 1,
-    tab: 1, menuitem: 1, password: 1,
+    tab: 1, menuitem: 1, password: 1, gridcell: 1,
   };
   var LANDMARK = {
     navigation: 1, main: 1, search: 1, form: 1, banner: 1,
@@ -77,12 +80,15 @@
     // di scriverci (che guarda il ruolo) non scattava.
     if (isPassword(el)) return 'password';
     var explicit = el.getAttribute('role');
+    var t = el.tagName.toLowerCase();
     if (explicit) {
       var first = explicit.split(/\s+/)[0].toLowerCase();
       if (ACTIONABLE[first] || LANDMARK[first] || first === 'heading') return first;
-      return null;
+      // Un ruolo che non conosciamo non toglie le mani a un elemento che si usa
+      // da sé: un <button role="row"> resta un bottone. Gli altri tag con un
+      // ruolo ignoto restano fuori, come prima.
+      if (!/^(a|button|input|select|textarea|summary)$/.test(t)) return null;
     }
-    var t = el.tagName.toLowerCase();
     if (t === 'a') return el.hasAttribute('href') ? 'link' : null;
     if (t === 'button') return 'button';
     if (t === 'summary') return 'button';
@@ -134,6 +140,12 @@
     n = clean(el.getAttribute('placeholder')); if (n) return n;
     n = clean(el.getAttribute('alt')); if (n) return n;
     n = clean(el.getAttribute('title')); if (n) return n;
+    // Un menu a tendina senza etichetta resta senza nome: il valore scelto è già
+    // nello stato e il testo sono tutte le opzioni in fila. Usare il valore come
+    // nome lo faceva sembrare un'altra cosa — su Trainline (01/12/2026) l'ora era
+    // `combobox "11"`, mentre «Partenza alle» stava, per errore della pagina, sui
+    // minuti: il modello ha mandato l'ora 17 alla tendina dei minuti.
+    if (el.tagName.toLowerCase() === 'select') return '';
     // Il valore è un nome solo per i controlli che non sono segreti.
     if (r !== 'password' && el.value && typeof el.value === 'string') {
       n = clean(el.value); if (n) return n;
@@ -164,6 +176,15 @@
     return n || clean(f.getAttribute('aria-label')) || clean(f.getAttribute('name')) || 'form';
   }
 
+  // Le opzioni di un <select> in una riga: tutte se sono al massimo *max*,
+  // altrimenti le prime tre, l'ultima e quante sono.
+  function optionsHint(el, max) {
+    var t = [];
+    for (var i = 0; i < el.options.length; i++) t.push(clean(el.options[i].text).slice(0, 20));
+    if (t.length <= max) return t.join(', ');
+    return t.slice(0, 3).join(', ') + ' … ' + t[t.length - 1] + ' (' + t.length + ')';
+  }
+
   function state(el, r) {
     var bits = [];
     if (el.getAttribute('aria-expanded')) bits.push('expanded=' + el.getAttribute('aria-expanded'));
@@ -175,6 +196,11 @@
     if (r === 'combobox' && el.options && el.selectedIndex >= 0) {
       var o = el.options[el.selectedIndex];
       if (o) bits.push('value=' + JSON.stringify(clean(o.text).slice(0, 30)));
+    }
+    // Cosa offre la tendina, in breve: è ciò che distingue le ore dai minuti
+    // quando i nomi non bastano (o mentono, v. accessibleName).
+    if (r === 'combobox' && el.options && el.options.length) {
+      bits.push('options=' + JSON.stringify(optionsHint(el, 6)));
     }
     if (r === 'textbox' || r === 'searchbox') {
       var v = clean(el.value);
@@ -341,6 +367,7 @@
       index: index,
       text: diff !== null ? diff : text,
       mode: diff !== null ? 'diff' : 'full',
+      wall: botWall(),
     };
   }
 
@@ -363,6 +390,59 @@
 
   function fire(el, type) {
     el.dispatchEvent(new Event(type, { bubbles: true }));
+  }
+
+  // Il setter di `value` del prototipo, non quello dell'elemento. React mette
+  // sull'elemento un `value` suo che ricorda l'ultimo valore scritto: assegnare
+  // `el.value` aggiorna anche quel ricordo, e all'evento `input` React vede
+  // «niente di nuovo» e lo butta. Misurato il 01/12/2026 sul campo stazione di
+  // Trainline: con l'assegnazione i suggerimenti restavano Milano/Roma, con il
+  // setter del prototipo diventavano Bologna Centrale, Bologna (qualsiasi)…
+  function protoSetter(el) {
+    var C = el.tagName.toLowerCase() === 'textarea'
+      ? window.HTMLTextAreaElement : window.HTMLInputElement;
+    var d = C && Object.getOwnPropertyDescriptor(C.prototype, 'value');
+    return d && d.set ? d.set : null;
+  }
+
+  // Scrive *text* come lo scriverebbe una tastiera, e torna il testo che il
+  // campo tiene dopo, con `kept` se è quello chiesto. Gli autocomplete ascoltano chi `input` (React, Vue), chi
+  // i tasti (i widget vecchi): arrivano tutti e due, col tasto dell'ultimo
+  // carattere. Un contenteditable non ha `value`: lì scrive il browser stesso
+  // (`insertText`), che manda da sé beforeinput e input.
+  function typeInto(el, text) {
+    var tag = el.tagName.toLowerCase();
+    el.focus();
+    if (tag !== 'input' && tag !== 'textarea') {
+      var sel = window.getSelection && window.getSelection();
+      if (sel && document.createRange) {
+        var range = document.createRange();
+        range.selectNodeContents(el);
+        sel.removeAllRanges(); sel.addRange(range);
+      }
+      var done = false;
+      try { done = document.execCommand('insertText', false, text); } catch (e) { done = false; }
+      if (!done) { el.textContent = text; fire(el, 'input'); }
+      var shown = clean(el.innerText || el.textContent);
+      return { value: shown, kept: shown === clean(text) };
+    }
+    var last = text.slice(-1);
+    function key(type) {
+      if (last) el.dispatchEvent(new KeyboardEvent(type, { key: last, bubbles: true }));
+    }
+    key('keydown');
+    var set = protoSetter(el);
+    if (set) set.call(el, text); else el.value = text;
+    var ev;
+    try {
+      ev = new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text });
+    } catch (e) {
+      ev = new Event('input', { bubbles: true });
+    }
+    el.dispatchEvent(ev);
+    key('keyup');
+    fire(el, 'change');
+    return { value: String(el.value), kept: String(el.value) === text };
   }
 
   function act(args) {
@@ -436,16 +516,14 @@
                 'look for one in the snapshot, or click this first if it opens a field.';
               results.push(r); break;
             }
-            el.focus();
-            el.value = st.text || '';
-            fire(el, 'input'); fire(el, 'change');
+            var got = typeInto(el, String(st.text || ''));
             // Verifica invece di fidarsi: un campo controllato da un framework
             // puo' rimettersi come prima appena lo si tocca.
-            if (String(el.value) !== String(st.text || '')) {
+            if (!got.kept) {
               r.error = 'the field did not keep the text (the page rewrites it)';
               results.push(r); break;
             }
-            r.ok = true; r.value = String(el.value).slice(0, 60);
+            r.ok = true; r.value = got.value.slice(0, 60);
           } else if (a === 'select') {
             if (el.tagName.toLowerCase() !== 'select') {
               r.error = 'not a dropdown: ' + (role(el) || el.tagName.toLowerCase());
@@ -459,7 +537,7 @@
                   clean(opt.text).toLowerCase() === want) { picked = o; break; }
             }
             if (picked < 0) {
-              r.error = 'no option "' + st.value + '" in this list';
+              r.error = 'no option "' + st.value + '" in this list; it has: ' + optionsHint(el, 12);
               results.push(r); break;
             }
             el.selectedIndex = picked;
@@ -478,6 +556,43 @@
     }
     var failed = results.length && !results[results.length - 1].ok;
     return { results: results, failed: failed, navHint: navHint, done: results.length };
+  }
+
+  // ---------------------------------------------------------------- muro anti-robot
+
+  // Un captcha sta quasi sempre in un iframe di chi lo fornisce, e il testo della
+  // pagina sotto non lo dice: su Trainline (01/12/2026) DataDome ha risposto 403
+  // alla ricerca e aperto il suo iframe, la pagina scriveva «Nessun biglietto
+  // disponibile» e l'aiutante l'ha riferito come vero. Qui si guarda solo chi
+  // c'e' e se si vede: un reCAPTCHA invisibile (il bollino in basso di tante
+  // pagine qualsiasi) non conta, uno grande abbastanza da chiedere qualcosa si'.
+  var WALL_HOSTS = ['captcha-delivery.com', 'hcaptcha.com', 'challenges.cloudflare.com',
+    'arkoselabs.com', 'funcaptcha.com', 'recaptcha.net', 'geetest.com'];
+
+  function wallHost(src) {
+    var host;
+    try { host = new URL(src, location.href).hostname; } catch (e) { return ''; }
+    for (var i = 0; i < WALL_HOSTS.length; i++) {
+      var h = WALL_HOSTS[i];
+      if (host === h || host.slice(-h.length - 1) === '.' + h) return h;
+    }
+    try {
+      if (/(^|\.)google\.com$/.test(host) && new URL(src, location.href).pathname.indexOf('/recaptcha/') === 0) {
+        return 'recaptcha';
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function botWall() {
+    var frames = document.querySelectorAll('iframe[src]');
+    for (var i = 0; i < frames.length; i++) {
+      var h = wallHost(frames[i].getAttribute('src'));
+      if (!h) continue;
+      var r = frames[i].getBoundingClientRect();
+      if (r.width >= 100 && r.height >= 60) return h;
+    }
+    return '';
   }
 
   // ---------------------------------------------------------------- lettura
@@ -520,6 +635,7 @@
       chars: txt.length,
       truncated: txt.length > maxChars,
       text: txt.slice(0, maxChars),
+      wall: botWall(),
     };
   }
 

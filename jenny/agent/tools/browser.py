@@ -194,6 +194,15 @@ def _no_slot_error(max_sessions: int, waited_s: float) -> str:
     )
 
 
+# Una frase che dice anche cosa si e' perso: chi aveva riempito un modulo deve
+# sapere che ricomincia da capo, non solo che manca una pagina.
+_NO_PAGE = (
+    "no page is open: this browser session was closed (browser_close, idle, or the end "
+    "of an earlier run). Call browser_open with the address again; the page starts over, "
+    "so anything filled in before has to be filled in again."
+)
+
+
 # Verbi che cambiano il mondo di chi legge: soldi, distruzione, identita'. Un
 # click su uno di questi non parte da solo.
 #
@@ -413,6 +422,13 @@ def _decode(raw: Any) -> dict[str, Any]:
     if raw is None:
         return {"error": "the bridge returned nothing"}
     data: Any = str(raw)
+    # Vuoto e' la risposta di Kotlin quando la WebView non c'e': solo
+    # ``browser_open`` la fa nascere, e chi chiama prima trovava «undecodable
+    # response from the bridge». Visto il 01/12/2026 su un aiutante ripreso con
+    # ``subagent_send``: la sua sessione si era chiusa a fine corsa, il modello
+    # ha ritentato ``browser_do`` quattro volte e finito il budget degli errori.
+    if data == "":
+        return {"error": _NO_PAGE}
     for _ in range(2):
         if isinstance(data, dict):
             return data
@@ -643,6 +659,26 @@ _NOT_ISOLATED_NOTICE = (
 )
 
 
+def _wall_line(data: dict[str, Any]) -> str:
+    """La riga che dice al modello di un captcha in pagina, o niente.
+
+    Il testo della pagina sotto un captcha mente: su Trainline (01/12/2026) la
+    ricerca aveva preso un 403 dal servizio anti-robot e la pagina diceva
+    «Nessun biglietto disponibile», che l'aiutante ha riferito come vero. Il
+    captcha non si risolve e non si aggira: si dice all'utente che quel sito, da
+    qui, non risponde.
+    """
+    wall = data.get("wall")
+    if not isinstance(wall, str) or not wall:
+        return ""
+    return (
+        f"⚠ bot check on this page ({wall[:40]}): the site has taken this browser for a "
+        "robot and is not showing its real content. What the page says now (no results, "
+        "an error, an empty list) is not an answer. Do not solve or work around the "
+        "check: report that the site refused the request from here."
+    )
+
+
 def _render_snapshot(session: _Session, data: dict[str, Any]) -> str:
     """Compone lo snapshot per il modello, e aggiorna l'indice dei ref della sessione."""
     # I ref si accumulano dentro lo stesso documento, quindi l'indice si somma
@@ -667,6 +703,8 @@ def _render_snapshot(session: _Session, data: dict[str, Any]) -> str:
     ]
     if data.get("title"):
         head.append(f"title: {data['title']}")
+    if wall := _wall_line(data):
+        head.append(wall)
     refs = data.get("refs", 0)
     total = data.get("total", 0)
     mode = data.get("mode", "full")
@@ -1040,7 +1078,9 @@ class BrowserReadTool(_BrowserToolBase):
             tail = f"\n\n… chars {offset}–{end} of {total}; continue with offset={end}."
         elif offset:
             tail = f"\n\n(chars {offset}–{end} of {total}: the end of the region.)"
-        return f"{_UNTRUSTED_BANNER}\nurl: {out.get('url', '')}\n\n{text}{tail}"
+        wall = _wall_line(out)
+        wall = f"\n{wall}" if wall else ""
+        return f"{_UNTRUSTED_BANNER}\nurl: {out.get('url', '')}{wall}\n\n{text}{tail}"
 
 
 @tool_parameters(tool_parameters_schema())

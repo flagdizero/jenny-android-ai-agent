@@ -292,6 +292,25 @@ class TestClosingAtTheEndOfAHelper:
         await _snap("ab12cd34")
         assert len(holder["all"]) == 2 and holder["all"][1].closed == 0
 
+    async def test_a_resumed_helper_is_told_to_open_the_page_again(self, monkeypatch):
+        """Come il bridge vero: senza ``open`` la WebView non c'e' e lo script torna vuoto."""
+
+        class NoPageYet(FakeBridge):
+            def __init__(self, context=None):
+                super().__init__(context)
+                self.opened = False
+
+            def open(self, url, timeout):
+                self.opened = True
+                return super().open(url, timeout)
+
+            def snapshot(self, *args):
+                return super().snapshot(*args) if self.opened else ""
+
+        _install(monkeypatch, NoPageYet)
+        out = await _snap("ab12cd34")
+        assert "no page is open" in str(out) and "browser_open" in str(out)
+
     async def test_a_call_waiting_on_the_retired_session_uses_a_new_one(self, monkeypatch):
         holder = _install(monkeypatch)
         await _snap("ab12cd34")
