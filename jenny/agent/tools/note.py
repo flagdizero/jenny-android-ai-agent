@@ -120,8 +120,7 @@ _PARAMETERS = tool_parameters_schema(
     about=StringSchema(
         "'here' (default): something about this place's subject. 'user': a fact about the "
         "person themselves — who they are, what they like, their people; it travels "
-        "everywhere, so never their health (body or mind), sex, money troubles or faith "
-        "unless they ask you to keep it: those stay in the conversation. "
+        "everywhere, so not their health, sex, money troubles or faith unless they ask. "
         "'rules': how they want you to work in this place.",
         enum=list(_ABOUT),
     ),

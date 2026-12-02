@@ -775,4 +775,4 @@ def test_the_model_is_told_delicate_facts_do_not_travel_with_the_user() -> None:
     from jenny.agent.tools.note import _PARAMETERS
 
     about = _PARAMETERS["properties"]["about"]["description"]
-    assert "never their health" in about and "unless they ask you to keep it" in about
+    assert "not their health, sex, money troubles or faith unless they ask" in about
