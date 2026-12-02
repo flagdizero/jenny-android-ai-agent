@@ -189,11 +189,27 @@ class ToolboxMixin:
         loader = ToolLoader()
         if agent_type is None:
             loader.load(ctx, registry, scope="subagent", allow=None)
-            return registry
-        for scope, allow in split_allow_by_scope(loader, agent_type).items():
-            loader.load(ctx, registry, scope=scope, allow=allow)
-        self._log_unavailable(loader, agent_type, ctx)
+        else:
+            for scope, allow in split_allow_by_scope(loader, agent_type).items():
+                loader.load(ctx, registry, scope=scope, allow=allow)
+            self._log_unavailable(loader, agent_type, ctx)
+        self._add_app_tools(registry)
         return registry
+
+    def _add_app_tools(self, registry: ToolRegistry) -> None:
+        """``use_app`` anche all'aiutante, fuori dal loader come per Jenny.
+
+        Fino al 02/12/2026 ce l'aveva solo il turno di Jenny: un aiutante mandato a
+        guardare il diario di «Come sto» ne leggeva a mano i file interni, prendeva una
+        lettura per un check-in e il controllo della sera taceva a torto. È una
+        fotografia per corsa, come il resto della cassetta, con la radice
+        dell'installazione (le app stanno lì, non nella cartella del quaderno). Cosa un
+        aiutante può fare con un'app lo decide ``subagent_policy`` (letture sempre,
+        scritture e rete secondo cosa ha letto).
+        """
+        from jenny.agent.tools.app_actions import AppToolsSyncer
+
+        AppToolsSyncer(Path(self.workspace)).sync(registry)
 
     def _tool_context(self, root: Path, cfg: ToolsConfig,
                       origin_session_key: str | None = None,

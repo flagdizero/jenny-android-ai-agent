@@ -85,9 +85,11 @@ _NOT_JOURNALED: dict[str, str] = {
     "agent/tools/ssh_jobs.py": "stato locale dei job SSH, non un file del lavoro",
     "agent/tools/ssh_transport.py": "stato locale del trasporto SSH",
     "apps/storage.py": (
-        "i dati delle app li scrivono le azioni delle app (``use_app``), che ha solo il "
-        "turno di Jenny: sono lo stato dell'app, che l'utente cambia anche da sé, e "
-        "rimetterli indietro cancellerebbe i suoi tocchi. Restano dopo il ritorno di un piano"
+        "i dati delle app li scrivono le azioni delle app (``use_app``, di Jenny e dal "
+        "02/12/2026 anche dei suoi aiutanti puliti): sono lo stato dell'app, che l'utente "
+        "cambia anche da sé, e rimetterli indietro cancellerebbe i suoi tocchi. Restano dopo "
+        "il ritorno di un piano e lo stop di un aiutante; si vedono fra le cose non "
+        "annullabili del turno che li ha chiesti"
     ),
     "apps/executor.py": (
         "chiede alla sola lettura per le azioni http, che non scrivono file sul telefono; "

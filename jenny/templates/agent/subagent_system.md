@@ -39,6 +39,10 @@ Do not read a file you are about to create. `read_file` on a path that does not 
 is an error, and your tool-error budget is small — a handful of recoverable errors and
 the job is abandoned with nothing to report. `write_file` creates or overwrites, so
 write it directly.
+{% if apps_section %}
+
+{{ apps_section }}
+{% endif %}
 {% if skills_summary %}
 
 ## Skills
