@@ -367,6 +367,10 @@ async def test_a_private_notebook_pass_keeps_nothing_about_the_user(workspace: P
     prompt = _prompt(requests)
     assert "Keep what was said and nobody kept" in prompt
     assert 'about="user"' not in prompt and "replaces" not in prompt
+    # Nel quaderno privato «Come sto» (prova del 02/12/2026) Dream scriveva alla
+    # persona «si stanno accumulando note su studio e possibile ADHD senza una
+    # pagina»: le pagine non sono affar suo, e il TELL non le propone.
+    assert "has no page" not in prompt and "never tell them about organising" in prompt
     assert _tool_results(requests)[0].startswith(PRIVATE_NOTEBOOK_REFUSAL)
     assert (user_md.read_bytes() if user_md.exists() else None) == before
 
@@ -379,7 +383,9 @@ async def test_a_notebook_that_is_not_private_still_asks_for_facts_about_the_use
 
     await dream.run_dream(loop, notebook_place(workspace, "piante"))
 
-    assert 'about="user"' in _prompt(requests)
+    prompt = _prompt(requests)
+    assert 'about="user"' in prompt
+    assert "has no page" in prompt and "never as a report on the notebook" in prompt
 
 
 def test_the_limits_refuse_about_user_in_a_private_notebook(workspace: Path) -> None:
