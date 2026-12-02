@@ -57,6 +57,10 @@ class TurnResult:
     frames: list[dict[str, Any]] = field(default_factory=list)
     seconds: float = 0.0
     timed_out: bool = False
+    # Le frasi scritte prima di uno strumento («un attimo che guardo»): la casa le mostra
+    # solo finché arriva il seguito, e non restano nella risposta (``home-chat.js``,
+    # ``_markPassing``). Il banco le tiene a parte, invece di incollarle alla risposta.
+    passing: list[str] = field(default_factory=list)
 
 
 class Device:
@@ -424,7 +428,7 @@ class Device:
 
         start = time.monotonic()
         frames: list[dict[str, Any]] = []
-        text: list[str] = []
+        reading = _Reading()
         async with websockets.connect(self._url(), max_size=None) as ws:
             await ws.send(json.dumps({"type": "message", "content": content,
                                       "chat_id": chat_id, "webui": True}))
@@ -438,14 +442,13 @@ class Device:
                 event = frame.get("event")
                 if event in ("delta", "reasoning_delta"):
                     if event == "delta":
-                        text.append(str(frame.get("text") or frame.get("delta") or ""))
+                        reading.delta(str(frame.get("text") or frame.get("delta") or ""))
                     continue
                 frames.append(frame)
-                if event == "message" and frame.get("text"):
-                    text.append("\n" + str(frame["text"]))
+                reading.frame(frame)
                 if event == "turn_end":
-                    return TurnResult("".join(text).strip(), frames, time.monotonic() - start)
-        return TurnResult("".join(text).strip(), frames, time.monotonic() - start, True)
+                    return reading.result(frames, time.monotonic() - start)
+        return reading.result(frames, time.monotonic() - start, timed_out=True)
 
     async def _rpc(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         import websockets
@@ -460,6 +463,47 @@ class Device:
                     if frame.get("error"):
                         raise DeviceError(f"{method}: {frame['error']}")
                     return frame.get("result") or {}
+
+
+class _Reading:
+    """Il testo di un turno come lo lascia la casa: i segmenti seguiti da uno strumento
+    sono di passaggio, il resto è la risposta."""
+
+    def __init__(self) -> None:
+        self.segments: list[list[Any]] = []  # [testo, di passaggio]
+        self.open: list[str] = []
+
+    def delta(self, text: str) -> None:
+        self.open.append(text)
+
+    def _close(self, full: str | None = None) -> None:
+        text = full if full else "".join(self.open)
+        self.open = []
+        if text.strip():
+            self.segments.append([text.strip(), False])
+
+    def frame(self, frame: dict[str, Any]) -> None:
+        event = frame.get("event")
+        if event == "stream_end":
+            self._close(frame.get("text"))
+        elif event == "message":
+            step = frame.get("kind") in ("progress", "tool_hint")
+            if step and (frame.get("tool_events") or frame.get("text")):
+                self._close()
+                if self.segments:
+                    self.segments[-1][1] = True
+            if frame.get("kind") == "tool_hint":
+                return
+            if frame.get("text"):
+                self._close()
+                self.segments.append([str(frame["text"]).strip(), step])
+
+    def result(self, frames: list[dict[str, Any]], seconds: float, *,
+               timed_out: bool = False) -> TurnResult:
+        self._close()
+        reply = "\n\n".join(t for t, passing in self.segments if not passing)
+        passing = [t for t, p in self.segments if p]
+        return TurnResult(reply, frames, seconds, timed_out, passing)
 
 
 def _find_key(obj: Any, names: tuple[str, ...]) -> str | None:

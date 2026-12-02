@@ -424,3 +424,14 @@ def test_a_filled_memory_md_is_no_longer_injected(tmp_path) -> None:
 
     assert "## Long-term Memory" not in prompt
     assert "User prefers dark mode" not in prompt
+
+
+def test_identity_forbids_guessing_gender(tmp_path) -> None:
+    """Jenny non indovina il genere di nessuno: in italiano «sei esausta» lo decide al posto
+    dell'utente (banco «Come sto», 02/12/2026: «da sola», «sfinita» a chi non l'aveva detto).
+    La regola sta nell'identità perché vale in ogni chat, dal primo messaggio, prima di
+    qualsiasi skill."""
+    workspace = _make_workspace(tmp_path)
+    identity = ContextBuilder(workspace)._get_identity(channel=None)
+    assert "Do not guess anyone's gender" in identity
+    assert "USER.md say it" in identity
