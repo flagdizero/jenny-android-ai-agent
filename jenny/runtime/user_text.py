@@ -307,6 +307,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "peer.what_download": "download from {target}",
         "peer.what_browser": "use the open web page",
         "peer.what_ssh": "run commands on your server {target}",
+        "peer.what_app": "run the app action {target}",
         # Il corpo ripete cosa e dove: è il solo punto della notifica che va a
         # capo, il titolo Android lo taglia a una riga.
         "peer.confirm_body": "{peer} wants to {what}.\nIt is part of a request from {peer}. Allow it?",
@@ -591,6 +592,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "peer.what_download": "scaricare da {target}",
         "peer.what_browser": "usare la pagina web aperta",
         "peer.what_ssh": "eseguire comandi sul tuo server {target}",
+        "peer.what_app": "eseguire l'azione dell'app {target}",
         "peer.confirm_body": "{peer} vuole {what}.\nFa parte di una sua richiesta. Lo consenti?",
         "peer.done_title": "{peer} mi ha chiesto una cosa",
         "peer.done_body": "«{text}» — fatto",

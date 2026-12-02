@@ -120,9 +120,12 @@ class PeerActs:
         name = self.name(peer_id)
         key = {
             "open": "peer.what_open", "download": "peer.what_download", "ssh": "peer.what_ssh",
+            "app": "peer.what_app",
         }.get(action, "peer.what_browser")
-        # Per un server il cancello tiene ``ssh:<alias>``: all'utente si dice l'alias.
-        what = say(key, target=target.removeprefix("ssh:") if action == "ssh" else target)
+        # Per un server il cancello tiene ``ssh:<alias>``, per un'app ``app:<app>.<azione>``:
+        # all'utente si dice il nome, senza il prefisso.
+        what = say(key, target=target.removeprefix("ssh:").removeprefix("app:")
+                   if action in ("ssh", "app") else target)
         ok = await self.confirmations.ask(peer=peer_id, peer_name=name, qid=qid, what=what)
         await asyncio.to_thread(
             self.store.log, peer_id, "sys", "confirm",

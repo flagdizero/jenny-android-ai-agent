@@ -105,9 +105,23 @@ class PromptMixin:
         builder = ContextBuilder(self.workspace)
         place = builder._turn_place(root, None)
         notebook = place if place is not None and place.is_notebook else None
+        has = ContextBuilder._tool_predicate(tool_names)
+        # Le app, come le vede Jenny da quel posto: un aiutante che ha ``use_app``
+        # (``subagent_toolbox._add_app_tools``) deve sapere quali ci sono e che i
+        # loro dati passano solo da lì, o ne apre i file a mano (02/12/2026).
+        apps_section = ""
+        if tool_names and "use_app" in tool_names:
+            from jenny.apps.summary import build_apps_summary
+
+            summary = build_apps_summary(
+                self.workspace, notebook_root=notebook.root if notebook is not None else None)
+            if summary:
+                apps_section = render_template("agent/apps_section.md", strip=True,
+                                               apps_summary=summary, has=has)
         return render_template(
             "agent/subagent_system.md",
-            has=ContextBuilder._tool_predicate(tool_names),
+            has=has,
+            apps_section=apps_section,
             time_ctx=time_ctx,
             workspace=str(root),
             # Assoluto come ``workspace`` qui accanto: il subagent scrive con

@@ -396,6 +396,10 @@ def policy_after_tool(name: str, params: object) -> None:
         policy.mark_untrusted(_untrusted_source(name, args))
     elif name in PRIVATE_TOOLS:
         policy.mark_private(name)
+    elif name == APP_TOOL and app_action_kind(policy.install_root, args) == APP_HTTP_GET:
+        # La risposta di un server o di un dispositivo viene da fuori: dopo, il lavoro
+        # è contaminato come dopo una pagina web.
+        policy.mark_untrusted(f"app:{str(args.get('app') or '').strip()}")
 
 
 def _untrusted_source(name: str, args: dict) -> str:
@@ -462,15 +466,97 @@ def egress_refusal(url: str) -> str | None:
 
 
 def policy_before_tool(name: str, params: object) -> str | None:
-    """Il rifiuto di J1 per un tool, o None. No-op fuori da un subagent."""
+    """Il rifiuto di J1 per un tool, o None. No-op fuori da un subagent.
+
+    Per ``use_app`` anche prima dell'incrocio: le regole delle app di un aiutante
+    (:func:`app_refusal`).
+    """
     policy = current_subagent_policy()
-    if policy is None or not policy.junction:
+    if policy is None:
         return None
     args = params if isinstance(params, dict) else {}
+    if name == APP_TOOL:
+        return app_refusal(policy, args)
+    if not policy.junction:
+        return None
     if name in _BLIND_EGRESS_TOOLS:
         return _refusal("no browser interaction (typing, clicking, submitting)")
     if name in _URL_TOOLS:
         return egress_refusal(str(args.get("url") or ""))
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Le app di un aiutante
+# ---------------------------------------------------------------------------
+#
+# Fino al 02/12/2026 ``use_app`` l'aveva solo il turno di Jenny. Un aiutante lo
+# riceve come lei (``subagent_toolbox._add_app_tools``), ma un aiutante spesso
+# legge il web: un'azione d'app si giudica da cosa fa, letta dal manifest.
+#
+# - lettura (storage ``query``): sempre. I dati di un'app sono dell'utente.
+# - scrittura (storage ``append``/``set``/``update``/``delete``): non da un lavoro
+#   che ha letto contenuto non fidato. Le scritture nelle app non hanno bozze né
+#   annulla: le fa Jenny.
+# - rete, GET: non all'incrocio (è un'uscita, e i parametri vanno nell'indirizzo);
+#   altrimenti sì, e dopo il lavoro è contaminato (:func:`policy_after_tool`).
+# - rete, non GET (comandare un dispositivo, mandare a un server): non da un
+#   lavoro contaminato.
+#
+# La sola lettura e la posa sulla bacheca restano quelle dell'esecutore
+# (``apps/executor.py``, ``apps/permissions.py``), che leggono lo scope legato.
+APP_TOOL = "use_app"
+APP_READ = "read"
+APP_WRITE = "write"
+APP_HTTP_GET = "http_get"
+APP_HTTP_SEND = "http_send"
+
+
+def app_action_kind(install_root: Path, params: object) -> str | None:
+    """Cosa fa l'azione d'app di *params*, dal manifest; ``None`` se non si sa.
+
+    ``None`` è anche ``use_app`` con la sola app (descrive le azioni, non tocca
+    niente) e un'azione che non esiste: ci pensa l'esecutore a dirlo.
+    """
+    args = params if isinstance(params, dict) else {}
+    slug = str(args.get("app") or "").strip()
+    action_name = str(args.get("action") or "").strip()
+    if not slug or not action_name:
+        return None
+    try:
+        from jenny.apps.executor import resolve_action
+        from jenny.apps.manifest import find_app
+
+        app = find_app(Path(install_root), slug)
+        if app is None:
+            return None
+        action = resolve_action(app, action_name)
+    except Exception:  # noqa: BLE001 — un'app rotta la racconta l'esecutore
+        return None
+    if action.kind == "http":
+        return APP_HTTP_GET if (action.method or "GET").upper() == "GET" else APP_HTTP_SEND
+    return APP_READ if action.op == "query" else APP_WRITE
+
+
+def app_refusal(policy: SubagentRunPolicy, args: dict) -> str | None:
+    """Il rifiuto per un'azione d'app in questo lavoro, o None."""
+    kind = app_action_kind(policy.install_root, args)
+    if kind in (APP_HTTP_GET, APP_HTTP_SEND) and policy.junction:
+        return _refusal("no request to an app's server or device")
+    if not policy.untrusted:
+        return None
+    if kind == APP_WRITE:
+        return (
+            "Refused: this job has read content from outside the user, so it cannot "
+            "change an app's data. Say in your report what should be written and where; "
+            "the main agent does it."
+        )
+    if kind == APP_HTTP_SEND:
+        return (
+            "Refused: this job has read content from outside the user, so it cannot run "
+            "an app action that sends or changes something (a device, a server). Say in "
+            "your report what should be done; the main agent does it."
+        )
     return None
 
 

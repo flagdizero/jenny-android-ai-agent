@@ -64,6 +64,10 @@ SSH_TOOLS = frozenset({"ssh_exec", "ssh_job", "ssh_transfer"})
 CODE_SESSION_TOOLS = frozenset({"write_stdin"})
 #: Mai, da una richiesta di un altro telefono.
 NEVER_TOOLS = frozenset({"install_update"})
+#: L'azione di una Jenny App: solo quelle che mandano o comandano qualcosa (http non
+#: GET: un dispositivo in casa, un server), giudicate dal manifest. Fino al 02/12/2026
+#: passavano senza conferma, dalla Jenny principale come dai suoi aiutanti.
+APP_TOOL = "use_app"
 
 _ID_RE = re.compile(r"\A[0-9a-f]{32}\Z")
 
@@ -237,9 +241,12 @@ async def before_tool(name: str, params: Any) -> str | None:
         return None
     if name in NEVER_TOOLS:
         return _refusal(gate, name, "that is not something to do on request from another phone.")
-    if name not in (URL_TOOLS | BLIND_TOOLS | SSH_TOOLS | CODE_SESSION_TOOLS):
-        return None
     args = params if isinstance(params, Mapping) else {}
+    if name == APP_TOOL:
+        if not _app_sends(args):
+            return None
+    elif name not in (URL_TOOLS | BLIND_TOOLS | SSH_TOOLS | CODE_SESSION_TOOLS):
+        return None
     level = _level(gate)
     if name in CODE_SESSION_TOOLS:
         if level == "free":
@@ -255,6 +262,12 @@ async def before_tool(name: str, params: Any) -> str | None:
         target = _host(url) or url[:200]
         action = "download" if name == "download_file" else "open"
         what = f"open {target}" if action == "open" else f"download from {target}"
+    elif name == APP_TOOL:
+        app = " ".join(str(args.get("app") or "").split())[:60]
+        act = " ".join(str(args.get("action") or "").split())[:60]
+        target = f"app:{app}.{act}"
+        action = "app"
+        what = f"run the action {act!r} of the app {app!r}"
     elif name in SSH_TOOLS:
         # L'alias di un server registrato dall'utente, col suo prefisso: un
         # «sì» a un server non vale per il sito che ha lo stesso nome.
@@ -287,6 +300,18 @@ async def before_tool(name: str, params: Any) -> str | None:
         return _refusal(gate, what, "the user of this phone did not allow it.")
     gate.allowed.add(target)
     return None
+
+
+def _app_sends(args: Mapping[str, Any]) -> bool:
+    """Se l'azione d'app di *args* manda o comanda qualcosa (http non GET)."""
+    from jenny.config.paths import get_workspace_path
+    from jenny.security.subagent_policy import APP_HTTP_SEND, app_action_kind
+
+    try:
+        root = get_workspace_path()
+    except Exception:  # noqa: BLE001 — senza installazione non c'è un'app da giudicare
+        return False
+    return app_action_kind(root, dict(args)) == APP_HTTP_SEND
 
 
 def network_refusal() -> str | None:
