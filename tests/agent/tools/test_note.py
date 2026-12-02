@@ -765,3 +765,14 @@ def test_the_draft_path_itself_refuses_user_md_from_a_private_notebook(
 
     assert out == PRIVATE_NOTEBOOK_REFUSAL
     assert _drafts(workspace) == []
+
+
+def test_the_model_is_told_delicate_facts_do_not_travel_with_the_user() -> None:
+    """USER.md è in ogni chat: nella prova di «Come sto» (02/12/2026), dalla chat personale,
+    Jenny ci ha scritto «non dorme da settimane, da quando hanno trovato quella cosa a papà».
+    La regola sta nella descrizione di ``about``, l'unico testo che il modello legge sempre
+    quando decide dove tenere un fatto, in ogni posto e prima di qualsiasi skill."""
+    from jenny.agent.tools.note import _PARAMETERS
+
+    about = _PARAMETERS["properties"]["about"]["description"]
+    assert "never their health" in about and "unless they ask you to keep it" in about
