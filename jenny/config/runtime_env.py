@@ -201,6 +201,34 @@ def resolve_first_output_timeout_s(
     return _resolve_timeout_s(FIRST_OUTPUT_TIMEOUT_ENV, env_value, default, maximum)
 
 
+SILENT_MODEL_DEADLINE_ENV = "JENNY_SILENT_MODEL_DEADLINE_S"
+DEFAULT_SILENT_MODEL_DEADLINE_S = 600.0
+DEFAULT_LOCAL_SILENT_MODEL_DEADLINE_S = 1800.0
+MAX_SILENT_MODEL_DEADLINE_S = 7200.0
+
+
+def resolve_silent_model_deadline_s(
+    *,
+    local: bool = False,
+    env_value: str | None = None,
+) -> float:
+    """Quanto un turno con l'utente aspetta il *primo* output, sommando i tentativi.
+
+    Il budget del primo token vale per un tentativo; questo vale per tutta la
+    richiesta, attese fra un tentativo e l'altro comprese. Il 02/12/2026 su un
+    provider instabile un turno è rimasto muto più di 30 minuti: ogni tentativo
+    aspettava gli header della risposta (la read di httpx) e poi il primo token,
+    e i tentativi erano quattro. Scaduto questo tempo senza che il modello abbia
+    detto niente, il turno finisce con un errore e i messaggi in coda ripartono.
+
+    Env: ``JENNY_SILENT_MODEL_DEADLINE_S`` (default 600, 1800 in loopback).
+    """
+    default = DEFAULT_LOCAL_SILENT_MODEL_DEADLINE_S if local else DEFAULT_SILENT_MODEL_DEADLINE_S
+    return _resolve_timeout_s(
+        SILENT_MODEL_DEADLINE_ENV, env_value, default, MAX_SILENT_MODEL_DEADLINE_S,
+    )
+
+
 # ── Sandbox del workspace ────────────────────────────────────────────────────
 # Solo i *nomi*: la lettura resta in ``security/workspace_access.py``, che prende
 # un ``environ`` iniettabile e ha una semantica sua (marker, provider, alias

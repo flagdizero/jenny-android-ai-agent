@@ -15,6 +15,7 @@ import httpx
 import json_repair
 from loguru import logger
 
+from jenny.config.runtime_env import resolve_silent_model_deadline_s
 from jenny.providers import retry_notice
 from jenny.providers.message_repair import (
     strip_image_content,
@@ -230,6 +231,11 @@ def stream_timeout_response(waited_s: float, saw_output: bool) -> LLMResponse:
         finish_reason="error",
         error_kind="timeout",
     )
+
+
+def _silent_model_response(waited_s: float) -> LLMResponse:
+    """Il modello è rimasto muto per tutto il tempo della richiesta: non si ritenta."""
+    return replace(stream_timeout_response(waited_s, saw_output=False), error_should_retry=False)
 
 
 # Tipo d'errore arrivato *dentro* uno stream → lo status HTTP che lo stesso
@@ -640,39 +646,70 @@ class LLMProvider(ABC):
         attempt_no = 0
         thinking_attempt: int | None = None
         tool_call_attempt: int | None = None
+        # Un turno con l'utente non resta muto oltre questo tempo, tentativi
+        # compresi (``resolve_silent_model_deadline_s``). Gli aiutanti
+        # (``background``) e chi ha scelto ``persistent`` tengono la loro pazienza.
+        silence_s = (
+            resolve_silent_model_deadline_s(local=bool(getattr(self, "_is_local", False)))
+            if retry_mode == "standard" else None
+        )
+        loop = asyncio.get_running_loop()
+        silence_deadline = loop.time() + silence_s if silence_s is not None else None
+        model_spoke = False
 
         async def _attempt(**call_kw: Any) -> LLMResponse:
             nonlocal attempt_no
             attempt_no += 1
-            return await self._safe_chat_stream(**call_kw)
+            if silence_deadline is None:
+                return await self._safe_chat_stream(**call_kw)
+            return await self._within_silence_deadline(
+                self._safe_chat_stream(**call_kw),
+                deadline=silence_deadline, waited_s=silence_s or 0.0,
+                spoke=lambda: model_spoke,
+            )
 
         async def _first_attempt_thinking(text: str) -> None:
-            nonlocal thinking_attempt
-            if thinking_attempt not in (None, attempt_no):
+            nonlocal thinking_attempt, model_spoke
+            if text:
+                model_spoke = True
+            if on_thinking_delta is None or thinking_attempt not in (None, attempt_no):
                 return
             if text:
                 thinking_attempt = attempt_no
-            assert on_thinking_delta is not None
             await on_thinking_delta(text)
 
         async def _first_attempt_tool_call(delta: dict[str, Any]) -> None:
-            nonlocal tool_call_attempt
-            if tool_call_attempt not in (None, attempt_no):
+            nonlocal tool_call_attempt, model_spoke
+            model_spoke = True
+            if on_tool_call_delta is None or tool_call_attempt not in (None, attempt_no):
                 return
             tool_call_attempt = attempt_no
-            assert on_tool_call_delta is not None
             await on_tool_call_delta(delta)
 
+        async def _spoken_delta(text: str) -> None:
+            nonlocal model_spoke
+            if text:
+                model_spoke = True
+            # Senza una callback del chiamante il testo non va mostrato né contato
+            # come «già mostrato»: il retry resta quello di prima.
+            if on_content_delta is not None:
+                await _tracking_delta(text)
+
+        # Le tre callback ci sono sempre quando c'è una scadenza: servono a sapere
+        # se il modello ha detto qualcosa. Chi non le ha chieste non riceve niente.
+        watching = silence_deadline is not None
         kw: dict[str, Any] = dict(
             messages=messages, tools=tools, model=model,
             max_tokens=max_tokens, temperature=temperature,
             reasoning_effort=reasoning_effort, tool_choice=tool_choice,
-            on_content_delta=_tracking_delta if on_content_delta is not None else None,
+            on_content_delta=(
+                _spoken_delta if (on_content_delta is not None or watching) else None
+            ),
             on_thinking_delta=(
-                _first_attempt_thinking if on_thinking_delta is not None else None
+                _first_attempt_thinking if (on_thinking_delta is not None or watching) else None
             ),
             on_tool_call_delta=(
-                _first_attempt_tool_call if on_tool_call_delta is not None else None
+                _first_attempt_tool_call if (on_tool_call_delta is not None or watching) else None
             ),
         )
         response = await self._run_with_retry(
@@ -822,6 +859,48 @@ class LLMProvider(ABC):
         if response.retry_after is not None and response.retry_after > 0:
             return response.retry_after
         return cls._extract_retry_after(response.content)
+
+    @staticmethod
+    async def _within_silence_deadline(
+        attempt: Awaitable[LLMResponse],
+        *,
+        deadline: float,
+        waited_s: float,
+        spoke: Callable[[], bool],
+    ) -> LLMResponse:
+        """Il tentativo, interrotto se arriva *deadline* e il modello non ha detto niente.
+
+        Appena il modello parla (testo, ragionamento o una tool call) la
+        scadenza non vale più: uno stream sano e lungo non si taglia. Scaduta
+        nel silenzio, il tentativo si cancella e la risposta d'errore dice di non
+        ritentare: il tempo per questa richiesta è finito, tentativi compresi.
+        """
+        loop = asyncio.get_running_loop()
+        if not spoke() and loop.time() >= deadline:
+            close = getattr(attempt, "close", None)
+            if close is not None:
+                close()
+            return _silent_model_response(waited_s)
+        task = asyncio.ensure_future(attempt)
+        try:
+            while not spoke():
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError, Exception):
+                        await task
+                    logger.warning(
+                        "LLM silent for {:g}s across attempts: giving up on this request",
+                        waited_s,
+                    )
+                    return _silent_model_response(waited_s)
+                done, _pending = await asyncio.wait({task}, timeout=remaining)
+                if done:
+                    return task.result()
+            return await task
+        except asyncio.CancelledError:
+            task.cancel()
+            raise
 
     async def _sleep_with_heartbeat(
         self,
