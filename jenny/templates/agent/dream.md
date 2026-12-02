@@ -40,8 +40,11 @@ reads this turn: do not greet, ask or explain.
 Never delete or shorten anything to tidy it: the only changes are the ones a note asks for.
 
 End with one line. `DONE` when there is nothing to tell. `TELL: <one sentence for the user>`
-when something needs them: several notes about a subject that has no page, a habit of theirs
-worth turning into a skill, a note that contradicts a page and you could not tell which is right.
+when something needs them: {% if not private %}several notes about a subject that has no page, a habit of theirs
+worth turning into a skill, {% endif %}a note that contradicts a page and you could not tell which is right.
+Write that sentence to them, in their language, as an offer or a question ("want me to …?"),
+never as a report on the notebook.{% if private %} This notebook is private and about how they
+are: its pages are not their business, so never tell them about organising them.{% endif %}
 {% if said %}Not when Jenny already asked them about it in what was said above: that question is
 waiting for their answer there, and a second one says the same thing twice.
 {% endif %}
