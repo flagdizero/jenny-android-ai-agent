@@ -511,3 +511,21 @@ def test_two_infinitives_count_even_with_a_verb_the_list_lacks() -> None:
     question = _obs(greeting="Ciao! Qui teniamo le ricette di casa. Da quale piatto vuoi "
                              "partire e cominciare?")
     assert not _ok("notebook_greeting_offers_two_things", question, {})["names_two_things"]
+
+
+def test_a_turn_keeps_passing_lines_out_of_the_reply() -> None:
+    """Le frasi prima di uno strumento la casa le toglie quando arriva il seguito: il banco
+    non le incolla alla risposta (02/12/2026: i giudici le leggevano come risposta)."""
+    from behaviour.device import _Reading  # noqa: E402
+
+    reading = _Reading()
+    reading.delta("un attimo, ")
+    reading.delta("guardo")
+    reading.frame({"event": "stream_end"})
+    reading.frame({"event": "message", "kind": "progress", "tool_events": [{"name": "read_file"}]})
+    reading.delta("ecco la risposta")
+    reading.frame({"event": "stream_end"})
+    reading.frame({"event": "message", "text": "un file", "media_urls": ["x"]})
+    result = reading.result([], 1.0)
+    assert result.reply == "ecco la risposta\n\nun file"
+    assert result.passing == ["un attimo, guardo"]
