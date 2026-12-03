@@ -2344,3 +2344,45 @@ def test_a_reminder_keeps_its_whole_text_in_the_drawer() -> None:
       const drawer = $('home-board-drawer');
       assert.match(drawer.textContent, /(Wrote to you|Ti ha scritto) \\(.+\\): «ehi, come stai adesso\\?»/);
     """)
+
+
+@requires_jsdom
+def test_a_close_that_grew_the_board_can_be_put_back_from_since() -> None:
+    """Quel che una chiusura ha fatto da sola porta il suo turno: sotto le sue
+    righe c'e' «Rimetti com'era», e la notifica dopo offre il contrario. Il
+    tasto di una chiusura torna a prima di lei, annullando anche le successive."""
+    board = json.loads(json.dumps(BOARD))
+    board["since"] = [
+        {"at": "2026-12-03T21:00:00+01:00", "kind": "board_created", "cards": 2,
+         "turn": "0000ffff"},
+        {"at": "2026-12-03T22:30:05+01:00", "kind": "card_added", "card": "galline",
+         "title": "Galline", "turn": "aaaa1111"},
+        {"at": "2026-12-03T22:30:09+01:00", "kind": "page_attached", "card": "acero",
+         "title": "Acero", "page": "talea.md", "turn": "aaaa1111"},
+        {"at": "2026-12-03T23:00:00+01:00", "kind": "sections_regenerated",
+         "title": "Acero", "count": 2},
+    ]
+    run_home(
+        _SETUP.replace("__BOARD__", json.dumps(board)).replace("__CARD__", json.dumps(CARD))
+        + """
+      rpcAnswers['turn.undo'] = () => ({ ok: true, restored: 2, removed: 1, left: 0 });
+      rpcAnswers['turn.redo'] = () => ({ ok: true });
+      $('home-board-since').click();
+      await tick(10);
+      const rows = [...document.querySelectorAll('.home-board-since-list li')];
+      // Quattro righe e un tasto per chiusura, sotto la sua ultima riga.
+      assert.equal(rows.length, 6);
+      assert.deepEqual(rows.map((li) => li.classList.contains('home-board-since-undo')),
+        [false, true, false, false, true, false]);
+      // Il tasto della prima chiusura torna a prima di lei: annulla anche
+      // quella venuta dopo, e per prima.
+      rows[1].querySelector('button').click();
+      await until(() => rpcs('turn.undo').length === 2);
+      assert.deepEqual(rpcs('turn.undo').map((m) => m.params.turn), ['aaaa1111', '0000ffff']);
+      // La bacheca si rilegge, e resta a portata di dito il contrario, in
+      // ordine inverso.
+      await until(() => document.querySelector('.mobile-toast.has-action'));
+      document.querySelector('.mobile-toast-action').click();
+      await until(() => rpcs('turn.redo').length === 2);
+      assert.deepEqual(rpcs('turn.redo').map((m) => m.params.turn), ['0000ffff', 'aaaa1111']);
+    """)

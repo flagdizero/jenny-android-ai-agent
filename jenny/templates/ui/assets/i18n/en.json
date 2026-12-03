@@ -2187,6 +2187,12 @@
       "row": "Since you last looked · {count} new",
       "title": "Since you last looked",
       "note": "Every line is written by code, not by the model: it tells what was actually done.",
+      "undo": "Put it back as it was",
+      "undone": "The board is back as it was. Those pages stay off it until you ask.",
+      "undonePartly": "Put back as it was, except what was changed afterwards.",
+      "redo": "Undo",
+      "undoGone": "This was already put back.",
+      "undoFailed": "It didn't work. Nothing was changed.",
       "kind": {
         "board_created": "The board was born, with {cards} cards.",
         "card_added": "{title} has a place on the board.",

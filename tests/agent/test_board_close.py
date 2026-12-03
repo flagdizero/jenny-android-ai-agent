@@ -201,7 +201,10 @@ async def test_a_notebook_gets_its_first_board_when_the_conversation_closes(
     assert [c["title"] for c in board["cards"]] == ["Pomodori", "Acqua e conti"]
     assert all(c["titleBy"] == model.JENNY for c in board["cards"])
     assert board["skeleton"] == ["Stato", "Deciso"]
-    assert read_card_summary(place.root, "pomodori")["brief"] == "12 San Marzano e 6 Cuore di bue."
+    # I due cassetti si scrivono insieme, e quale domanda arrivi prima al modello
+    # non è fisso: il copione risponde in ordine, quindi si guardano tutti e due.
+    assert {read_card_summary(place.root, c)["brief"] for c in ("pomodori", "acqua-e-conti")} == {
+        "12 San Marzano e 6 Cuore di bue.", "Quattro linee e 197,80 euro spesi."}
     assert read_card_summary(place.root, "acqua-e-conti")["sections"][0]["sources"] == [
         "irrigazione.md", "spese.md"]
     assert board["since"][-1]["kind"] == "board_created"
@@ -487,6 +490,73 @@ async def test_a_growth_the_user_undid_is_not_done_again(workspace: Path) -> Non
     board = read_board(place.root)
     assert model.card_by_id(board, "compost")["pages"] == ["compost.md"]
     assert "compost.md" not in board["orphansSeen"]
+
+
+async def test_a_growth_is_undone_from_the_board_after_the_user_looked(workspace: Path) -> None:
+    """La casa, aprendo la bacheca, ci timbra «visto» e la riscrive: è da lì
+    che l'utente annulla, col turno che la riga di novità porta."""
+    from jenny.board.store import mutate_board
+    from jenny.webui.turn_commands import turn_redo, turn_undo
+
+    loop, script = _loop(workspace)
+    place = notebook_place(workspace, "orto")
+    _board(place.root)
+    _page(place.root, "compost.md", "# Compost\n\n- Compostiera in legno da 1 m³\n")
+    _page(place.root, "peronospora.md", "# Peronospora\n\n- Rame ogni 10 giorni\n")
+    script.place += ["NEW Compost", "CARD pomodori"]
+    script.drawer += [_drawer("Una compostiera.", Stato="Compostiera in legno."),
+                      _drawer("Pomodori e peronospora.", Stato="Rame ogni 10 giorni.")]
+    outcome = await dream.run_dream(loop, place, manual=True)
+
+    rows = [r for r in read_board(place.root)["since"] if r.get("turn")]
+    assert {r["kind"] for r in rows} == {"card_added", "page_attached"}
+    assert {r["turn"] for r in rows} == {outcome.turn}
+
+    mutate_board(place.root, lambda b: b.__setitem__("lastSeen", "2099-01-01T00:00:00+00:00"))
+    await turn_undo(_commands(workspace), {"turn": rows[0]["turn"]})
+
+    board = read_board(place.root)
+    assert model.card_by_id(board, "compost") is None
+    assert model.card_by_id(board, "pomodori")["pages"] == ["pomodori.md"]
+    assert board["lastSeen"].startswith("2099")
+    assert {"compost.md", "peronospora.md"} <= set(board["orphansSeen"])
+    assert not [r for r in board["since"] if r.get("turn")]
+
+    await turn_redo(_commands(workspace), {"turn": outcome.turn})
+    assert model.card_by_id(read_board(place.root), "compost")
+
+
+async def test_a_first_board_is_undone_whole_after_the_user_looked(workspace: Path) -> None:
+    """Una bacheca nata da una chiusura e poi timbrata «vista» dalla casa non è
+    più il file di quella chiusura: il registro la lascia. Restavano le schede
+    senza cassetti; ora si tolgono dalle righe del turno."""
+    from jenny.board.store import mutate_board
+    from jenny.webui.turn_commands import turn_redo, turn_undo
+
+    loop, script = _loop(workspace)
+    place = notebook_place(workspace, "orto")
+    script.first.append(json.dumps({"cards": [
+        {"title": "Pomodori", "pages": ["pomodori.md"]},
+        {"title": "Acqua e conti", "pages": ["irrigazione.md", "spese.md"]}]}))
+    script.drawer += [_drawer("a", Stato="t"), _drawer("b", Stato="t")]
+    outcome = await dream.run_dream(loop, place, manual=True)
+    row = read_board(place.root)["since"][-1]
+    assert row["kind"] == "board_created" and row["turn"] == outcome.turn
+    assert sorted(row["ids"]) == ["acqua-e-conti", "pomodori"]
+
+    mutate_board(place.root, lambda b: b.__setitem__("lastSeen", "2099-01-01T00:00:00+00:00"))
+    done = await turn_undo(_commands(workspace), {"turn": outcome.turn})
+
+    board = read_board(place.root)
+    assert board["cards"] == [] and not [r for r in board["since"] if r.get("turn")]
+    assert read_card_summary(place.root, "pomodori") is None
+    assert done["left"] == 0 and done["restored"] + done["removed"] >= 1
+    # Annullata, il quaderno resta senza bacheca finché l'utente non la chiede.
+    assert dream.due(loop, place) is False
+
+    await turn_redo(_commands(workspace), {"turn": outcome.turn})
+    assert [c["id"] for c in read_board(place.root)["cards"]] == ["pomodori", "acqua-e-conti"]
+    assert read_card_summary(place.root, "pomodori") is not None
 
 
 async def test_a_first_board_the_user_undid_is_not_made_again(workspace: Path) -> None:

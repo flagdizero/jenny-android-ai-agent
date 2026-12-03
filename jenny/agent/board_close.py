@@ -237,10 +237,11 @@ class _Step:
     """Un passo sulla bacheca di un quaderno: le domande e quel che ne segue."""
 
     def __init__(self, agent: Any, root: Path, session_key: str,
-                 stop: Callable[[], bool] | None) -> None:
+                 stop: Callable[[], bool] | None, turn: str | None = None) -> None:
         self.agent = agent
         self.root = root
         self.session_key = session_key
+        self.turn = turn
         self._stop = stop
         # Le schede a cui scrivere il cassetto: nate qui, o che hanno preso una pagina.
         self.touched: list[str] = []
@@ -292,7 +293,7 @@ class _Step:
             await asyncio.to_thread(_count_first_try, self.root)
             return
         self._check()
-        made = await asyncio.to_thread(grow.first_board, self.root, skeleton, groups, off=off)
+        made = await asyncio.to_thread(grow.first_board, self.root, skeleton, groups, off=off, turn=self.turn)
         for card in made:
             self._touch(card["id"])
         self.born = len(made)
@@ -326,14 +327,14 @@ class _Step:
                 if kind == "none":
                     await asyncio.to_thread(grow.leave_off, self.root, [rel])
                 elif kind == "card":
-                    card = await asyncio.to_thread(grow.attach, self.root, rel, value)
+                    card = await asyncio.to_thread(grow.attach, self.root, rel, value, turn=self.turn)
                     self._touch(card["id"])
                     self.placed.append(titles[rel])
                 elif len(self.cards) >= MAX_NEW_CARDS:
                     continue  # aspetta la chiusura dopo
                 else:
                     card = await asyncio.to_thread(
-                        grow.new_card, self.root, value, [rel], glyph=glyph)
+                        grow.new_card, self.root, value, [rel], glyph=glyph, turn=self.turn)
                     self._touch(card["id"])
                     self.cards.append(card["title"])
             except edit.BoardEditError as exc:
@@ -466,7 +467,7 @@ async def grow_board(
         return Growth()
     if not todo.asks_a_model:
         return Growth()
-    step = _Step(agent, root, session_key, stop)
+    step = _Step(agent, root, session_key, stop, turn)
     drawn, stopped = 0, False
     journal = journal_for(place.workspace, turn_work.turn_journal_key(turn))
     try:

@@ -2187,6 +2187,12 @@
       "row": "Dall'ultima volta · {count} novità",
       "title": "Dall'ultima volta",
       "note": "Ogni riga la scrive il codice, non il modello: racconta quello che è stato fatto davvero.",
+      "undo": "Rimetti com'era",
+      "undone": "La bacheca è tornata com'era. Quelle pagine restano fuori finché non lo chiedi.",
+      "undonePartly": "Rimesso com'era, tranne quello che è cambiato dopo.",
+      "redo": "Annulla",
+      "undoGone": "Era già stato rimesso com'era.",
+      "undoFailed": "Non è riuscito. Non è cambiato niente.",
       "kind": {
         "board_created": "La bacheca è nata, con {cards} schede.",
         "card_added": "{title} ha un posto in bacheca.",

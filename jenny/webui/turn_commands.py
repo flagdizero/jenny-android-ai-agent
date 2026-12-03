@@ -299,12 +299,17 @@ def _turn_rows(ctx: CommandContext, session: str, turn: str, *, undone: bool) ->
 
 
 def _board_stays_as_undone(
-    root: Path, turn: str, row: Mapping[str, Any] | None, counts: Mapping[str, Any],
+    root: Path, turn: str, row: Mapping[str, Any] | None, counts: dict[str, Any],
 ) -> None:
     """Annullata una chiusura che aveva fatto crescere la bacheca di un quaderno,
     le pagine tornate senza scheda restano fuori: la chiusura dopo non le rimette.
 
-    La scrittura entra nel registro dell'annulla, così «rimetti» la toglie
+    Prima, se il registro non ha potuto rimettere la bacheca (cambiata dopo:
+    basta che la casa l'abbia aperta), quel che la chiusura ci aveva messo si
+    toglie dalle sue righe (:func:`jenny.board.grow.take_back`), e la bacheca
+    passa da «lasciata» a «rimessa» in *counts*.
+
+    Le scritture entrano nel registro dell'annulla, così «rimetti» le toglie
     insieme al resto e ritrova la bacheca com'era dopo la chiusura.
     """
     from jenny.agent.turn_work import undo_journal_key
@@ -313,9 +318,9 @@ def _board_stays_as_undone(
     from jenny.session.places import place_of_session
 
     session = str((row or {}).get("session") or "")
-    touched = [*counts.get("restored", ()), *counts.get("removed", ())]
+    lists = [counts.get(key) or [] for key in ("restored", "removed", "left")]
     if not session.startswith("dream:") or not any(
-            str(p).endswith("board/board.json") for p in touched):
+            str(p).endswith("board/board.json") for paths in lists for p in paths):
         return
     try:
         place = place_of_session(root, session)
@@ -324,9 +329,17 @@ def _board_stays_as_undone(
         journal = journal_for(root, undo_journal_key(turn))
         with bind_journal(journal):
             try:
+                took = grow.take_back(place.root, turn)
                 grow.undone(place.root)
             finally:
                 journal.settle("board")
+        left = counts.get("left")
+        if took and isinstance(left, list):
+            # Col ``.bak``: è la copia di rotazione della stessa bacheca, e segue lei.
+            mine = ("board/board.json", "board/board.json.bak")
+            for path in [p for p in left if str(p).endswith(mine)]:
+                left.remove(path)
+                counts.setdefault("restored", []).append(path)
     except Exception:  # noqa: BLE001 — l'annulla è fatto: questo è solo il seguito
         logger.opt(exception=True).warning("Turn {}: the board's growth not held back", turn)
 
