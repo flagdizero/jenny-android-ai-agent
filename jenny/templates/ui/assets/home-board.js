@@ -817,20 +817,97 @@ export class HomeBoard {
   openSince() {
     const data = this.data;
     if (!data) return;
-    const rows = data.since.map(sinceText);
     const body = document.createElement('div');
     const list = document.createElement('ul');
     list.className = 'home-board-since-list';
-    for (const row of rows) {
+    /* Quel che Jenny ha fatto da sola alla chiusura di una conversazione porta
+       il suo turno: sotto l'ultima riga di ogni chiusura c'e' «Rimetti
+       com'era», che torna a prima di quella chiusura. Per farlo annulla anche
+       le chiusure venute dopo, dall'ultima all'indietro (`turn.undo`): una
+       chiusura di prima, annullata da sola con un'altra sopra, lasciava la
+       bacheca com'era e toglieva i cassetti (provato sull'emulatore il
+       03/12/2026). */
+    const order = [];
+    const last = new Map();
+    data.since.forEach((row, at) => {
+      if (!row?.turn) return;
+      if (!last.has(row.turn)) order.push(row.turn);
+      last.set(row.turn, at);
+    });
+    data.since.forEach((row, at) => {
       const li = document.createElement('li');
-      li.textContent = row;
+      li.textContent = sinceText(row);
       list.appendChild(li);
-    }
+      if (row?.turn && last.get(row.turn) === at) {
+        list.appendChild(this._sinceUndo(order.slice(order.indexOf(row.turn)).reverse()));
+      }
+    });
     const note = document.createElement('p');
     note.className = 'home-board-muted';
     note.textContent = i18n.t('board.since.note');
     body.append(list, note);
     this.sheet.open(i18n.t('board.since.title'), body);
+  }
+
+  /** La riga «Rimetti com'era» di una chiusura: toglie quel che quel turno e
+   *  quelli dopo hanno fatto alla bacheca (schede nate, pagine attaccate,
+   *  cassetti), e lascia a portata di dito il contrario. *turns* sono i turni
+   *  da annullare, dal piu' recente. */
+  _sinceUndo(turns) {
+    const li = document.createElement('li');
+    li.className = 'home-board-since-undo';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'home-board-since-undo-btn';
+    btn.textContent = i18n.t('board.since.undo');
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      const notebook = this.notebook;
+      /* Dal piu' recente all'indietro, e ci si ferma al primo che non torna:
+         quelli prima di lui poggiano su di lui. */
+      const done = [];
+      let left = 0;
+      let failed = null;
+      for (const turn of turns) {
+        let out;
+        try {
+          out = await rpc.turn('undo', { turn });
+        } catch (err) {
+          console.warn('home.board: undo of a close failed', err);
+          failed = err?.code === 'bad_state' ? 'board.since.undoGone' : 'board.since.undoFailed';
+          break;
+        }
+        if (!((out?.restored || 0) + (out?.removed || 0))) {
+          /* Niente e' tornato com'era (tutto cambiato dopo): il turno non
+             resta segnato «annullato» per una cosa che non e' successa. */
+          await rpc.turn('redo', { turn }).catch(() => {});
+          failed = 'board.since.undoFailed';
+          break;
+        }
+        done.push(turn);
+        left += out.left || 0;
+      }
+      if (!done.length) {
+        btn.disabled = false;
+        showToast(i18n.t(failed), 'error');
+        return;
+      }
+      this.sheet.close();
+      await this.load(notebook);
+      const partly = left || failed;
+      showUndo(i18n.t(partly ? 'board.since.undonePartly' : 'board.since.undone'), async () => {
+        try {
+          for (const turn of [...done].reverse()) await rpc.turn('redo', { turn });
+        } catch (err) {
+          console.warn('home.board: redo of a close failed', err);
+          showToast(i18n.t('board.since.undoFailed'), 'error');
+        }
+        await this.load(notebook);
+      }, { label: i18n.t('board.since.redo') });
+    });
+    li.appendChild(btn);
+    return li;
   }
 
   /* ── Gli oggetti ── */

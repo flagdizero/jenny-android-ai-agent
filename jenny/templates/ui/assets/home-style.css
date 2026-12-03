@@ -4488,6 +4488,20 @@ button.home-wakes-act:active { background: var(--active); }
   background: var(--board-new);
 }
 
+.home-board-since-list li.home-board-since-undo { justify-content: flex-end; padding: 6px 0 12px; }
+.home-board-since-list li.home-board-since-undo::before { content: none; }
+.home-board-since-undo-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+.home-board-since-undo-btn:active { background: var(--active); }
+.home-board-since-undo-btn:disabled { opacity: 0.5; }
+
 .home-board-search-input,
 .home-board-input {
   width: 100%;

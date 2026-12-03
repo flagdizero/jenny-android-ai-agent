@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from jenny.board import edit, model
-from jenny.board.store import mutate_board, read_board
+from jenny.board.store import delete_card_summary, mutate_board, read_board
 from jenny.utils.wiki_paths import iter_wiki_pages
 
 # Sotto queste pagine un quaderno non ha ancora di che fare una bacheca: una
@@ -125,6 +125,52 @@ def start(root: Path) -> int:
     return len(left)
 
 
+def take_back(root: Path, turn: str) -> bool:
+    """Toglie dalla bacheca di *root* quel che la chiusura *turn* ci ha messo,
+    letto dalle sue righe di «dall'ultima volta». Torna se ha tolto qualcosa.
+
+    È il seguito dell'annulla di quel turno, per quando il registro non ha
+    potuto rimettere ``board.json`` com'era: la casa, aprendo la bacheca, la
+    timbra «vista», e una bacheca nata da quella chiusura e poi timbrata non è
+    più il file che la chiusura aveva lasciato — restavano le schede, senza i
+    cassetti (provato sull'emulatore il 03/12/2026). Se il registro la bacheca
+    l'ha già rimessa, le righe del turno non ci sono più e qui non succede
+    niente.
+
+    Le schede nate lì si tolgono per intero (non vanno nel cestino: non le ha
+    buttate l'utente), le pagine attaccate lì tornano senza scheda.
+    """
+    born: set[str] = set()
+    took: list[bool] = []
+
+    def apply(board: dict[str, Any]) -> bool | None:
+        rows = [r for r in board["since"] if r.get("turn") == turn]
+        if not rows:
+            return False
+        took.append(True)
+        for row in rows:
+            if row.get("kind") == "card_added" and isinstance(row.get("card"), str):
+                born.add(row["card"])
+            elif row.get("kind") == "board_created":
+                born.update(i for i in row.get("ids") or () if isinstance(i, str))
+        for row in rows:
+            if row.get("kind") != "page_attached":
+                continue
+            card = model.card_by_id(board, str(row.get("card") or ""))
+            if card is not None and row.get("page") in card["pages"]:
+                card["pages"].remove(row["page"])
+        board["cards"] = [c for c in board["cards"] if c["id"] not in born]
+        board["connections"] = [c for c in board["connections"]
+                                if c.get("a") not in born and c.get("b") not in born]
+        board["since"] = [r for r in board["since"] if r.get("turn") != turn]
+        return None
+
+    mutate_board(root, apply)
+    for card_id in born:
+        delete_card_summary(root, card_id)
+    return bool(took)
+
+
 def undone(root: Path) -> int:
     """L'utente ha annullato una crescita della bacheca di *root*: le pagine
     senza scheda di adesso restano fuori, e non si richiede dove vanno.
@@ -166,7 +212,7 @@ def leave_off(root: Path, pages: Iterable[str]) -> None:
     mutate_board(root, apply)
 
 
-def attach(root: Path, page: str, card_ref: str) -> dict[str, Any]:
+def attach(root: Path, page: str, card_ref: str, *, turn: str | None = None) -> dict[str, Any]:
     """*page* entra nel cassetto di *card_ref*. Torna la scheda.
 
     Solo una pagina che non sta ancora su nessuna scheda: questa strada non ne
@@ -177,12 +223,12 @@ def attach(root: Path, page: str, card_ref: str) -> dict[str, Any]:
         raise edit.BoardEditError("conflict", f"{page} is already on a card")
     card = edit.need_card(board, card_ref)
     edit.move_pages(root, [page], card["id"])
-    _since(root, "page_attached", card=card["id"], title=card["title"], page=page)
+    _since(root, "page_attached", card=card["id"], title=card["title"], page=page, turn=turn)
     return card
 
 
 def new_card(root: Path, title: Any, pages: Sequence[str], *, glyph: str = "",
-             near_card: str | None = None) -> dict[str, Any]:
+             near_card: str | None = None, turn: str | None = None) -> dict[str, Any]:
     """Una scheda nata da una pagina senza posto, col nome e il posto di Jenny."""
     board = read_board(root) or model.empty_board()
     owners = model.page_owners(board)
@@ -191,12 +237,12 @@ def new_card(root: Path, title: Any, pages: Sequence[str], *, glyph: str = "",
         raise edit.BoardEditError("conflict", f"{', '.join(taken)} already on a card")
     made, _ = edit.add_card(root, title, glyph=_glyph(glyph), pages=pages,
                             near_card=near_card, by=model.JENNY)
-    _since(root, "card_added", card=made["id"], title=made["title"])
+    _since(root, "card_added", card=made["id"], title=made["title"], turn=turn)
     return made
 
 
 def first_board(root: Path, skeleton: Sequence[str], groups: Sequence[Mapping[str, Any]],
-                *, off: Iterable[str] = ()) -> list[dict[str, Any]]:
+                *, off: Iterable[str] = (), turn: str | None = None) -> list[dict[str, Any]]:
     """La prima bacheca di un quaderno: lo scheletro, le schede, le pagine lasciate fuori.
 
     *groups* sono ``{"title", "pages", "glyph"?}`` già validati da chi chiama
@@ -216,7 +262,8 @@ def first_board(root: Path, skeleton: Sequence[str], groups: Sequence[Mapping[st
 
     def apply(board: dict[str, Any]) -> None:
         board[model.GROWS_SINCE] = model.now_iso()
-        model.add_since(board, "board_created", cards=len(made))
+        model.add_since(board, "board_created", cards=len(made), turn=turn,
+                        ids=[card["id"] for card in made] if turn else None)
 
     mutate_board(root, apply)
     leave_off(root, off)
@@ -227,5 +274,7 @@ def _glyph(value: Any) -> str:
     return value if isinstance(value, str) and value in model.GLYPHS else ""
 
 
+# Una riga di «dall'ultima volta» porta il turno che l'ha scritta: da lì la
+# casa offre «Rimetti com'era», che è l'annulla di quel turno.
 def _since(root: Path, kind: str, **params: Any) -> None:
     mutate_board(root, lambda board: model.add_since(board, kind, **params))
