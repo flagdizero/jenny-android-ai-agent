@@ -66,14 +66,33 @@ APP_CORS_HEADERS = [
 # (``data/media/``). Il trattino basso lo separa dai file di ``app/``.
 APP_MEDIA_PREFIX = "_media"
 
-APP_SANDBOX_CSP = (
-    "Content-Security-Policy",
-    "sandbox allow-scripts; default-src 'self'; "
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; "
-    "connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; "
-    "form-action 'self'; base-uri 'none'",
+# **E l'origine detta anche per nome** (``app_sandbox_csp``). WebKit — Safari,
+# e ogni browser su iPhone e iPad — in un documento sandboxato confronta
+# ``'self'`` con l'origine opaca, che non combacia con niente: le ``fetch``
+# dell'SDK morivano su ``connect-src`` e l'app restava senza dati. Sul telefono
+# non si vede (la WebView e' Chromium); da un altro dispositivo via Tailscale
+# si' (provato il 03/12/2026 con WebKit, anche su loopback). L'origine si legge
+# dall'``Host`` della richiesta, che e' giusto su tutti e due i listener, e si
+# aggiunge a ``'self'``: non apre niente che ``'self'`` non apra gia'.
+_APP_CSP_TEMPLATE = (
+    "sandbox allow-scripts; default-src {self}; "
+    "script-src {self} 'unsafe-inline' 'unsafe-eval'; style-src {self} 'unsafe-inline'; "
+    "img-src {self} data: blob:; font-src {self} data:; media-src {self} data: blob:; "
+    "connect-src {self}; frame-src {self}; worker-src {self} blob:; "
+    "form-action {self}; base-uri 'none'"
 )
+# Un nome o un IPv4 con la porta, e nient'altro: l'``Host`` finisce dentro un
+# header, e un ``;`` o uno spazio vi aggiungerebbero una direttiva. Un IPv6 fra
+# quadre non e' una sorgente CSP valida: li' resta il solo ``'self'``.
+_CSP_HOST_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252}[A-Za-z0-9])?(?::[0-9]{1,5})?")
+
+
+def app_sandbox_csp(host: str | None) -> tuple[str, str]:
+    """La CSP dello schermo di un'app, per la richiesta arrivata a *host*."""
+    own = "'self'"
+    if host and _CSP_HOST_RE.fullmatch(host.strip()):
+        own = f"'self' http://{host.strip()}"
+    return ("Content-Security-Policy", _APP_CSP_TEMPLATE.format(self=own))
 
 
 class AppsRoutes:
@@ -388,7 +407,7 @@ class AppsRoutes:
 
         # Le foto dell'app: ``/apps/<slug>/_media/<nome>`` serve
         # ``data/media/<nome>``, la stessa cartella del blocco Foto della casa.
-        # Da quando lo schermo parla solo col gateway (``APP_SANDBOX_CSP``) una
+        # Da quando lo schermo parla solo col gateway (``app_sandbox_csp``) una
         # foto presa dal web non si mostra piu' per indirizzo: si salva qui
         # (``download_file`` con ``app``) e si legge da qui. Solo immagini,
         # solo file diretti, con lo stesso tetto della casa.
@@ -422,6 +441,9 @@ class AppsRoutes:
             body,
             status=200,
             content_type=ctype,
-            extra_headers=[("Cache-Control", "no-store"), APP_SANDBOX_CSP],
+            extra_headers=[
+                ("Cache-Control", "no-store"),
+                app_sandbox_csp(request.headers.get("Host")),
+            ],
         )
 

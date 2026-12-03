@@ -193,6 +193,51 @@ class TestAppStatic:
         assert directives["connect-src"] == ["'self'"]
         assert directives["base-uri"] == ["'none'"]
 
+    async def test_the_app_screen_names_its_origin_for_webkit(self, tmp_path):
+        """Accanto a ``'self'`` c'è l'origine della richiesta, scritta per nome.
+
+        WebKit (Safari, ogni browser su iPhone) in un documento sandboxato non fa
+        combaciare ``'self'`` con niente: senza l'origine per nome le ``fetch``
+        dell'SDK muoiono su ``connect-src`` e l'app aperta da un altro
+        dispositivo resta senza dati. L'origine è quella dell'``Host``, quindi
+        giusta sia sul listener della WebView sia su quello di Tailscale.
+        """
+        handler = _make_handler(tmp_path)
+        workspace = _make_workspace(tmp_path)
+
+        def policy_for(host: str | None) -> dict[str, list[str]]:
+            headers = [("Host", host)] if host is not None else None
+            with patch.object(handler, "_get_workspace_root", return_value=workspace):
+                response = handler.apps_routes._static(
+                    make_request(f"/apps/note/index.html?token={AUTH_SECRET}", headers=headers),
+                    "/apps/note/index.html",
+                )
+            assert response.headers.get_all("Content-Security-Policy") == [
+                response.headers["Content-Security-Policy"]
+            ]
+            return {
+                part.split()[0]: part.split()[1:]
+                for part in (p.strip() for p in
+                             response.headers["Content-Security-Policy"].split(";")) if part
+            }
+
+        for host in ("100.70.131.33:18790", "127.0.0.1:18790", "titan.example.ts.net:18790"):
+            directives = policy_for(host)
+            assert directives["connect-src"] == ["'self'", f"http://{host}"]
+            for name in ("default-src", "script-src", "style-src", "img-src", "font-src",
+                         "media-src", "frame-src", "worker-src", "form-action"):
+                assert directives[name][:2] == ["'self'", f"http://{host}"], name
+            assert directives["sandbox"] == ["allow-scripts"]
+
+        # Un ``Host`` che non è un nome con la porta non entra nell'header: un
+        # ``;`` vi aggiungerebbe una direttiva, uno spazio un'altra sorgente.
+        for host in (None, "", "evil.example; connect-src *", "a b", "evil.example *",
+                     "[fd7a:115c:a1e0::1]:18790", "http://x", "x/y", "x:", "x:123456"):
+            directives = policy_for(host)
+            assert directives["connect-src"] == ["'self'"], host
+            assert directives["default-src"] == ["'self'"], host
+            assert directives["base-uri"] == ["'none'"], host
+
     async def test_the_screen_reads_the_apps_photos_from_the_gateway(self, tmp_path):
         """``/apps/<slug>/_media/<nome>``: le foto di ``data/media/``, e nient'altro."""
         handler = _make_handler(tmp_path)
