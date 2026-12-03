@@ -270,7 +270,7 @@ async def test_a_new_page_goes_on_the_card_that_is_about_it(workspace: Path) -> 
     # La domanda porta le schede con quel che dicono, e la pagina.
     asked = script.of("place")[0]
     assert "- `pomodori` «Pomodori» — pages: Pomodori — 12 San Marzano e 6 Cuore di bue" in asked
-    assert "PAGE: «Peronospora»" in asked and "Rame ogni 10 giorni" in asked
+    assert "PAGE: `peronospora.md` «Peronospora»" in asked and "Rame ogni 10 giorni" in asked
     # Il cassetto si aggiorna col suo testo di adesso davanti, e le due pagine.
     drawer = script.of("drawer")[0]
     assert "DRAWER NOW:" in drawer and "[Stato] 12 San Marzano dal vivaio Bertoli" in drawer
@@ -552,13 +552,13 @@ def test_the_close_tells_dream_to_keep_what_the_drawer_still_says(workspace: Pat
 
 def test_the_three_questions_are_in_english_and_carry_their_limits() -> None:
     place = render_template("agent/board_place.md", strip=True, icons="leaf, tree")
-    first = render_template("agent/board_first.md", strip=True, max_cards=8, icons="leaf")
+    first = render_template("agent/board_first.md", strip=True, max_cards=12, icons="leaf")
     drawer = render_template("agent/board_drawer.md", strip=True, skeleton=["Stato"],
                              has_drawer=True, section_chars=320, brief_chars=240)
     free = render_template("agent/board_drawer.md", strip=True, skeleton=[],
                            has_drawer=False, section_chars=320, brief_chars=240)
 
     assert "Prefer a card that is already there" in place and "ICONS: leaf, tree" in place
-    assert "at most 8" in first
+    assert "at most 12" in first
     assert "SECTIONS ALLOWED" in drawer and "DRAWER NOW was true" in drawer
     assert "DRAWER NOW" not in free and "a short title of your own" in free

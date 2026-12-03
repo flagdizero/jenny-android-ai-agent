@@ -54,6 +54,7 @@ _PAGE_EXCERPT_CHARS = 1200
 _FIRST_HINT_CHARS = 110
 _DRAWER_PAGE_CHARS = 6000
 _DRAWER_TOTAL_CHARS = 24000
+_DRAWER_PAGE_FLOOR = 800
 _DRAWERS_AT_ONCE = 3
 
 _LINE_RE = re.compile(r"^\s*(CARD|NEW|NONE)\b[\s:—-]*(.*)$", re.IGNORECASE)
@@ -307,7 +308,7 @@ class _Step:
                 continue
             ids = [c["id"] for c in board["cards"] if not c.get("app")]
             user = (f"CARDS:\n{_cards_block(self.root, board, titles) or '(none)'}\n\n"
-                    f"PAGE: «{titles[rel]}»\n{await asyncio.to_thread(_page, self.root, rel, _PAGE_EXCERPT_CHARS)}")
+                    f"PAGE: `{rel}` «{titles[rel]}»\n{await asyncio.to_thread(_page, self.root, rel, _PAGE_EXCERPT_CHARS)}")
             try:
                 kind, value, glyph = await self._ask_twice(
                     system, user, lambda a, ids=ids: parse_place(a, ids))
@@ -375,13 +376,13 @@ class _Step:
         parts = [f"CARD: «{card['title']}»"]
         if skeleton:
             parts.append("SECTIONS ALLOWED: " + " · ".join(skeleton))
-        left = _DRAWER_TOTAL_CHARS
+        # Ogni pagina dà il suo inizio: con tante pagine, leggere le prime per
+        # intero e le altre per niente faceva un cassetto che parlava di una
+        # cosa sola (visto su una scheda di 17 pagine).
+        share = max(_DRAWER_PAGE_FLOOR, min(_DRAWER_PAGE_CHARS, _DRAWER_TOTAL_CHARS // len(pages)))
         blocks = []
         for rel in pages:
-            if left <= 0:
-                break
-            text = await asyncio.to_thread(_page, self.root, rel, min(_DRAWER_PAGE_CHARS, left))
-            left -= len(text)
+            text = await asyncio.to_thread(_page, self.root, rel, share)
             blocks.append(f"--- {rel}\n{text}")
         parts.append("PAGES:\n\n" + "\n\n".join(blocks))
         if has_drawer:

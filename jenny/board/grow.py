@@ -42,7 +42,7 @@ from jenny.utils.wiki_paths import iter_wiki_pages
 FIRST_BOARD_MIN_PAGES = 3
 # Quante schede può avere la bacheca alla nascita. Oltre, il raggruppamento non
 # ha raggruppato: si rifiuta, e si riprova alla chiusura dopo.
-FIRST_BOARD_MAX_CARDS = 8
+FIRST_BOARD_MAX_CARDS = 12
 
 FIRST = "first"
 PLACE = "place"
