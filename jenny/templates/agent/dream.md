@@ -34,7 +34,10 @@ reads this turn: do not greet, ask or explain.
    it stays in the diary. Only sections the page already has; at most {{ max_pages }} pages, and
    never a section no note touches.
 {% endif %}{% if has_board %}{{ "3" if said and (waiting or loose) else "2" if said or waiting or loose else "1" }}. **Keep the board true.** When a page you changed sits on a card, look at the card
-   (`board action=show`) and bring its drawer up to date with `board action=write_drawer`.
+   (`board action=show`, which prints its drawer as it is now) and bring it up to date with
+   `board action=write_drawer`: keep each sentence of the drawer word for word when the page still
+   says so, change only what the page now contradicts, add what is new and matters. Pass every
+   section, also the ones you do not change.
 {% endif %}
 
 Never delete or shorten anything to tidy it: the only changes are the ones a note asks for.

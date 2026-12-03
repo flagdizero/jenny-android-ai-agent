@@ -117,6 +117,26 @@ def _plain_links(root: Path) -> Callable[[Any], Any]:
     return lambda value: model.plain_wikilinks(value, title_of)
 
 
+def over_limit(root: Path, brief: Any, sections: Any) -> list[str]:
+    """Quel che :func:`write_drawer` taglierebbe: una riga per testo troppo lungo.
+
+    Un taglio toglie la coda di una frase, cioè fatti: chi scrive il cassetto
+    lo deve sapere prima, e ridirlo più corto.
+    """
+    plain = _plain_links(root)
+    out: list[str] = []
+    size = len(model.clean_block(plain(brief), 20 * MAX_BRIEF_CHARS))
+    if size > MAX_BRIEF_CHARS:
+        out.append(f"the brief is {size} characters (limit {MAX_BRIEF_CHARS})")
+    for raw in as_list(sections):
+        item = as_dict(raw)
+        size = len(model.clean_block(plain(item.get("text")), 20 * MAX_SECTION_CHARS))
+        if size > MAX_SECTION_CHARS:
+            title = model.clean_text(item.get("title"), model.MAX_TITLE)
+            out.append(f"`{title}` is {size} characters (limit {MAX_SECTION_CHARS})")
+    return out
+
+
 def write_drawer(
     root: Path,
     card_id: str,

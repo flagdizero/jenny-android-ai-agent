@@ -11,6 +11,11 @@ si chiude, un passaggio su **quel posto** che
 2. scrive nelle pagine le note che aspettano in fondo;
 3. porta la bacheca al pari delle pagine toccate.
 
+In coda, fuori dal turno del modello, **la bacheca cresce**
+(``agent/board_close.py``): le pagine nuove trovano una scheda, e un quaderno
+che non ne ha riceve la sua prima bacheca. È un passo a parte perché un compito
+in più nel prompt qui sopra è un compito che un modello piccolo sbaglia.
+
 **Cosa non può fare, per costruzione.** La cassetta è chiusa
 (:func:`build_tools`): leggere, ``note``, ``page``, e della bacheca solo
 ``show`` e ``write_drawer``. Niente aiutanti, niente web, niente codice, niente
@@ -46,7 +51,7 @@ from typing import Any
 
 from loguru import logger
 
-from jenny.agent import anchors, dream_card
+from jenny.agent import anchors, board_close, dream_card
 from jenny.agent.internal_run import (
     internal_run_completed,
     prune_internal_sessions,
@@ -60,6 +65,7 @@ from jenny.agent.journal_cursor import (
     write_cursor,
 )
 from jenny.agent.turn_types import MAX_ITERATIONS_META
+from jenny.board import grow
 from jenny.bus.events import WEBUI_TURN_METADATA_KEY
 from jenny.session.history_meta import INJECTED_EVENT_META, is_undone_row
 from jenny.session.keys import DREAM_SESSION_PREFIX
@@ -183,6 +189,10 @@ class Material:
     delta: JournalDelta | None = None
     history_cursor: int | None = None
 
+    board: grow.Pending = grow.Pending()
+    """Quel che la bacheca del quaderno aspetta: pagine nuove senza scheda, o
+    la prima bacheca."""
+
     @property
     def user_texts(self) -> list[str]:
         return [text for who, text in self.said if who == "user"]
@@ -197,8 +207,13 @@ class Material:
         return bool(self.waiting or self.loose)
 
     @property
-    def has_work(self) -> bool:
+    def reads(self) -> bool:
+        """Se c'è qualcosa da far leggere al modello nel suo turno."""
         return self.spoke or self.has_notes
+
+    @property
+    def has_work(self) -> bool:
+        return self.reads or self.board.asks_a_model
 
 
 @dataclass(frozen=True)
@@ -222,6 +237,8 @@ class Outcome:
     turn: str = ""
     shelved: tuple[str, ...] = ()
     """Le frasi su di te uscite dalla mano in questa chiusura (solo nel registro)."""
+    board: board_close.Growth = board_close.Growth()
+    """Quel che è cambiato in bacheca: schede nate, pagine entrate in una scheda."""
 
     @property
     def closed(self) -> bool:
@@ -230,7 +247,7 @@ class Outcome:
 
     @property
     def changed(self) -> bool:
-        return bool(self.pages or self.notes or self.shelved)
+        return bool(self.pages or self.notes or self.shelved or self.board.changed)
 
     @property
     def needs_the_user(self) -> bool:
@@ -385,13 +402,37 @@ def due(agent: Any, place: Place) -> bool:
         if any(who == "user" and len(text) >= _WORTH_READING_CHARS for who, text in said):
             return True
     if place.is_notebook:
-        return journal_has_news(place.root)
+        return journal_has_news(place.root) or _board_waits(place)
     memory = getattr(getattr(agent, "context", None), "memory", None)
     try:
         return memory is not None and (
             memory.current_history_cursor() > memory.get_last_dream_cursor())
     except Exception:  # noqa: BLE001 — nel dubbio si guarda
         return True
+
+
+def _board_waits(place: Place) -> bool:
+    """Se la bacheca del quaderno aspetta qualcosa: non apre pagine."""
+    try:
+        return bool(board_close.waiting(place.root))
+    except Exception:  # noqa: BLE001 — una bacheca illeggibile non fa partire un passaggio
+        logger.opt(exception=True).debug("dream: the board of {} could not be read", place.id)
+        return False
+
+
+def _board_of(place: Place) -> grow.Pending:
+    """Quel che la bacheca aspetta dal modello. Una bacheca che non è mai
+    cresciuta da sola qui viene solo segnata (:func:`jenny.board.grow.start`):
+    le pagine che ha già fuori restano dove sono, e non c'è niente da chiedere."""
+    try:
+        todo = board_close.waiting(place.root)
+        if todo.kind == grow.START:
+            grow.start(place.root)
+            todo = board_close.waiting(place.root)
+        return todo if todo.asks_a_model else grow.Pending()
+    except Exception:  # noqa: BLE001
+        logger.opt(exception=True).warning("dream: the board of {} was not looked at", place.id)
+        return grow.Pending()
 
 
 def gather(agent: Any, place: Place) -> Material:
@@ -409,17 +450,19 @@ def gather(agent: Any, place: Place) -> Material:
     on_pages = {_bare(note) for _, _, notes in waiting for note in notes}
     delta: JournalDelta | None = None
     history_cursor: int | None = None
+    board = grow.Pending()
     if place.is_notebook:
         delta = read_journal_delta(place.root, read_cursor(place.root))
         loose = tuple(
             line for day in delta.files for line in day.lines if _bare(line) not in on_pages
         )
+        board = _board_of(place)
     else:
         memory = getattr(getattr(agent, "context", None), "memory", None)
         loose, history_cursor = _main_ledger(memory) if memory is not None else ((), None)
     return Material(
         place=place, said=said, span_end=span_end, last_message=last, waiting=waiting,
-        loose=loose, delta=delta, history_cursor=history_cursor,
+        loose=loose, delta=delta, history_cursor=history_cursor, board=board,
     )
 
 
@@ -1007,41 +1050,47 @@ async def _pass(agent: Any, material: Material, *, manual: bool) -> Outcome:
     place = material.place
     turn = uuid.uuid4().hex
     session_key = dream_session_key(place)
-    limits = _Limits(
-        material,
-        None if manual else (lambda: place.session_key in set(_active(agent))),
-    )
+    user_is_back = None if manual else (lambda: place.session_key in set(_active(agent)))
+    limits = _Limits(material, user_is_back)
     started = time.monotonic()
-    try:
-        tools = build_tools(agent, material, limits)
-        if not manual:
-            _passes_today(agent, place, count=True)
-        resp = await run_internal_turn(
-            agent, build_prompt(material), session_key=session_key, tools=tools,
-            metadata={WEBUI_TURN_METADATA_KEY: turn, DREAM_SAID_META: material.user_texts,
-                      MAX_ITERATIONS_META: MAX_ITERATIONS},
-        )
-    except Exception as exc:  # noqa: BLE001 — l'esito viaggia nell'Outcome
-        logger.exception("dream: the pass over {} failed", place.id)
-        return Outcome("failed", str(exc), turn=turn)
-    finally:
-        _prune(agent)
+    resp: Any = None
+    if not manual:
+        _passes_today(agent, place, count=True)
+    if material.reads:
+        try:
+            tools = build_tools(agent, material, limits)
+            resp = await run_internal_turn(
+                agent, build_prompt(material), session_key=session_key, tools=tools,
+                metadata={WEBUI_TURN_METADATA_KEY: turn, DREAM_SAID_META: material.user_texts,
+                          MAX_ITERATIONS_META: MAX_ITERATIONS},
+            )
+        except Exception as exc:  # noqa: BLE001 — l'esito viaggia nell'Outcome
+            logger.exception("dream: the pass over {} failed", place.id)
+            return Outcome("failed", str(exc), turn=turn)
+        finally:
+            _prune(agent)
     pages, lost, parts = _work_of(place, turn)
     notes = _notes_of(agent, turn)
-    elapsed = time.monotonic() - started
     if limits.yielded:
         logger.info("dream: {} yielded to the user after {:.1f}s ({} pages, {} notes)",
-                    place.id, elapsed, len(pages), notes)
+                    place.id, time.monotonic() - started, len(pages), notes)
         return Outcome("yielded", pages=pages, notes=notes, lost=lost, parts=parts,
                        turn=turn)
-    if not internal_run_completed(resp):
+    if material.reads and not internal_run_completed(resp):
         return Outcome("failed", "the pass did not finish", pages=pages, notes=notes,
                        lost=lost, parts=parts, turn=turn)
     more = len(limits.pages) >= MAX_PAGES and bool(_waiting_pages(place))
     _commit(agent, material, turn=turn, more=more)
-    logger.info("dream: {} — {} pages, {} notes in {:.1f}s", place.id, len(pages), notes, elapsed)
+    # Dopo i segnalibri: quel che il turno ha letto è al sicuro anche se la
+    # bacheca non cresce. Le pagine le guarda da capo, perché il turno può
+    # averne appena fatta una.
+    growth = await board_close.grow_board(
+        agent, place, turn=turn, session_key=session_key, stop=user_is_back)
+    logger.info("dream: {} — {} pages, {} notes, board {}+{}+{} in {:.1f}s", place.id,
+                len(pages), notes, growth.born, len(growth.cards), len(growth.placed),
+                time.monotonic() - started)
     return Outcome("done", pages=pages, notes=notes, lost=lost, parts=parts,
-                   tell=_tell(resp), turn=turn)
+                   tell=_tell(resp), turn=turn, board=growth)
 
 
 def _prune(agent: Any) -> None:
@@ -1085,6 +1134,7 @@ def describe(outcome: Outcome, *, asked: bool = True) -> str:
     if outcome.notes:
         parts.append(text("dream.notes_one" if outcome.notes == 1 else "dream.notes_many",
                           count=outcome.notes))
+    parts.extend(_board_parts(outcome.board))
     lines = [text("dream.did", what=" · ".join(parts))] if parts else []
     for title in outcome.lost:
         lines.append(_lost_line(outcome, title))
@@ -1098,6 +1148,24 @@ def describe(outcome: Outcome, *, asked: bool = True) -> str:
     if outcome.tell:
         lines.append(outcome.tell)
     return "\n\n".join(lines) if lines else text("dream.nothing")
+
+
+def _board_parts(growth: board_close.Growth) -> list[str]:
+    """Cosa è cambiato in bacheca, per il messaggio di chi ha chiesto ``/dream``."""
+    from jenny.runtime.user_text import say as text
+
+    parts: list[str] = []
+    if growth.born:
+        parts.append(text("dream.board_born", count=growth.born))
+    if growth.cards:
+        listed = ", ".join(f"«{title}»" for title in growth.cards)
+        parts.append(text("dream.cards_one" if len(growth.cards) == 1 else "dream.cards_many",
+                          count=len(growth.cards), cards=listed))
+    if growth.placed:
+        listed = ", ".join(f"[[{title}]]" for title in growth.placed)
+        parts.append(text("dream.placed_one" if len(growth.placed) == 1 else "dream.placed_many",
+                          count=len(growth.placed), pages=listed))
+    return parts
 
 
 def _lost_line(outcome: Outcome, title: str) -> str:
