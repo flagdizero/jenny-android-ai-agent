@@ -140,8 +140,13 @@ def add_card(
     pages: Iterable[str] = (),
     near: tuple[float, float] | None = None,
     near_card: str | None = None,
+    by: str = model.USER,
 ) -> tuple[dict[str, Any], list[str]]:
     """Una scheda nuova dell'utente, con le sue pagine se ne ha.
+
+    *by* dice di chi sono il nome e il posto: ``jenny`` per una scheda nata
+    alla chiusura di una conversazione (:mod:`jenny.board.grow`), che l'utente
+    non ha né chiamato né messo lì.
 
     Le pagine che stavano su un'altra scheda **passano** a questa. *near* è un
     punto del muro (il centro della vista, dall'interfaccia); *near_card* una
@@ -169,8 +174,8 @@ def add_card(
         x, y = model.free_slot(board, notes, near=target)
         sources.extend(_take_pages(board, wanted, card_id))
         card = model.normalize_board({"cards": [{
-            "id": card_id, "title": title, "titleBy": model.USER, "pages": wanted,
-            "pos": {"x": x, "y": y, "by": model.USER}, "glyph": glyph,
+            "id": card_id, "title": title, "titleBy": by, "pages": wanted,
+            "pos": {"x": x, "y": y, "by": by}, "glyph": glyph,
             "userSections": [], "created": model.now_iso(),
         }]})["cards"][0]
         board["cards"].append(card)

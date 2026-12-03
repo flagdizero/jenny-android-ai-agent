@@ -51,6 +51,7 @@ _SYSTEM_PROMPT_TEMPLATES = [
     "agent/peer_request.md",
     "agent/line_trace.md",
     "agent/memory_themes.md",
+    "agent/board_place.md", "agent/board_first.md", "agent/board_drawer.md",
     "agent/_snippets/untrusted_content.md",
     "agent/types/researcher.md", "agent/types/writer.md", "agent/types/coder.md",
     "agent/types/analyst.md", "agent/types/sysadmin.md", "agent/types/operator.md",

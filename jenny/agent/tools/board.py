@@ -62,6 +62,10 @@ _ON_THE_LOOP = ("remove_card", "restore_card", "remove_section",
                 "add_reminder", "attach_reminder", "update_reminder", "close_reminder",
                 "drop_reminder")
 
+# Di quante schede non aggiornate ``show`` stampa il cassetto: una bacheca intera
+# rimasta indietro non deve diventare un muro di testo nel turno.
+_DRAWERS_SHOWN = 8
+
 _SECTION = ObjectSchema(
     title=StringSchema("One of the board's skeleton sections, spelled exactly as `show` lists it."),
     text=StringSchema("At most two short sentences: what the pages say about this, now."
@@ -88,7 +92,8 @@ _SECTION = ObjectSchema(
         "close_reminder (id): done, noted in the journal; drop_reminder (id). "
         "remove_section (card, id). "
         "set_skeleton (skeleton): the drawer sections, only while the board has no cards. "
-        "write_drawer (card, brief, sections): rewrite a drawer from its pages.",
+        "write_drawer (card, brief, sections): bring a drawer up to date with its pages — "
+        "every section, also the ones that stay as they are.",
         enum=list(_ACTIONS),
     ),
     card=StringSchema("A card's id or title."),
@@ -154,8 +159,10 @@ class BoardTool(Tool):
         return (
             "A notebook's board, changed exactly as the user asked: cards, which pages each "
             "holds, threads, notes, reminders, drawers. Every write counts as the "
-            "user's own. Start with action=show. When a card's pages change, the reply lists "
-            "the drawers to rewrite: rewrite each with action=write_drawer, from its pages."
+            "user's own. Start with action=show: it prints the drawers that are out of date. "
+            "When a card's pages change, the reply lists the drawers to rewrite: rewrite each "
+            "with action=write_drawer, keeping the sentences its pages still say and changing "
+            "only what they now contradict."
         )
 
     async def execute(self, action: str = "", notebook: str = "", **kw: Any) -> str:
@@ -285,11 +292,13 @@ class BoardTool(Tool):
         card = edit.need_card(board, ref)
         if not card["pages"]:
             raise edit.BoardEditError("conflict", f"«{card['title']}» has no pages to write from")
+        before = read_card_summary(root, card["id"])
         sections, changed, problems = write_drawer(
             root, card["id"], pages=card["pages"], skeleton=board["skeleton"],
             brief=kw.get("brief"), sections=kw.get("sections"),
         )
         note = f" Skipped: {'; '.join(problems)}." if problems else ""
+        note += _dropped(root, card, before)
         return f"Drawer of «{card['title']}» written: {len(sections)} sections, {changed} changed.{note}"
 
 
@@ -410,6 +419,7 @@ def show(root: Path) -> str:
         "",
         "Cards:",
     ]
+    shown = 0
     for card in board["cards"]:
         if card.get("app"):
             lines.append(f"- `{card['id']}` «{card['title']}» — the app `{card['app']['slug']}`")
@@ -426,6 +436,13 @@ def show(root: Path) -> str:
             + f"; drawer: {_drawer_state(root, card, titles)}"
             + (f"; sections: {sections}" if sections else "")
         )
+        if shown < _DRAWERS_SHOWN and _drawer_state(root, card, titles) == "out of date":
+            # Il cassetto di adesso, davanti a chi lo deve aggiornare. Senza,
+            # «out of date» voleva dire riscriverlo da capo: su un emulatore, il
+            # 03/12/2026, un modello piccolo teneva il 53% dei nomi e dei numeri
+            # che le pagine dicevano ancora; col cassetto in vista, il 97%.
+            lines += _drawer_lines(root, card["id"])
+            shown += 1
     if board["connections"]:
         lines += ["", "Threads:"]
         lines += [f"- `{c['a']}` — `{c['b']}`" + (f": {c['label']}" if c["label"] else "")
@@ -473,6 +490,44 @@ def _off_board(board: dict[str, Any], scope: str) -> str:
 def _where(scope: str) -> str:
     """Dove sta un promemoria o un cron: su una scheda, o su tutto il quaderno."""
     return "on the whole notebook" if scope == model.NOTEBOOK else f"on `{scope}`"
+
+
+def _drawer_lines(root: Path, card_id: str) -> list[str]:
+    """Il cassetto di una scheda com'è scritto adesso, rientrato sotto la sua riga."""
+    summary = read_card_summary(root, card_id) or {}
+    if not summary.get("sections"):
+        return []
+    return [f"    its drawer now — brief: {summary.get('brief') or '(none)'}",
+            *(f"    [{sec['title']}] {sec['text']}" for sec in summary["sections"])]
+
+
+def _drawer_text(summary: dict[str, Any] | None) -> str:
+    """Le frasi di un cassetto una per riga: per contarne i nomi e i numeri."""
+    summary = summary or {}
+    lines = [str(summary.get("brief") or ""),
+             *(str(sec.get("text") or "") for sec in summary.get("sections") or [])]
+    return "\n".join(f"- {line}" for line in lines if line)
+
+
+def _dropped(root: Path, card: dict[str, Any], before: dict[str, Any] | None) -> str:
+    """I nomi e i numeri che il cassetto di prima aveva, le pagine dicono ancora
+    e quello nuovo non ha più — come ``page`` fa per una sezione riscritta."""
+    from jenny.agent import anchors
+
+    if not before or not before.get("sections"):
+        return ""
+    old, new = _drawer_text(before), _drawer_text(read_card_summary(root, card["id"]))
+    lost, _ = anchors.delta(old, new)
+    if not lost:
+        return ""
+    pages = "\n".join(page_text(root, p) for p in card["pages"])
+    still = lost & anchors.extract(pages)
+    if not still:
+        return ""
+    forms = anchors.surface_forms([old])
+    named = ", ".join(sorted(forms.get(key, key) for key in still)[:12])
+    return (f" No longer in the drawer, though its pages still say them: {named}. Write the "
+            "drawer again with them if they still matter.")
 
 
 def _drawer_state(root: Path, card: dict[str, Any], titles: dict[str, str]) -> str:

@@ -40,6 +40,8 @@ BOARD_VERSION = 1
 # l'editore dei quaderni come ``user``.
 USER = "user"
 JENNY = "jenny"
+# In ``board.json``: l'ora da cui le pagine nuove trovano posto da sole.
+GROWS_SINCE = "growsSince"
 ACTORS = (USER, JENNY)
 
 # ── Le soglie ────────────────────────────────────────────────────────────────
@@ -502,6 +504,10 @@ def normalize_board(raw: Any) -> dict[str, Any]:
     }
     if isinstance(data.get("lastSeen"), str):
         known["lastSeen"] = data["lastSeen"]
+    # Da quando la bacheca cresce da sola alla chiusura (``jenny/board/grow.py``):
+    # manca su una bacheca che non l'ha ancora mai fatto.
+    if isinstance(data.get(GROWS_SINCE), str):
+        known[GROWS_SINCE] = data[GROWS_SINCE]
     # Il post-it e l'etichetta di tutto il quaderno, se l'utente li ha spostati:
     # come quelli di una scheda, senza il posto lo calcola la vista.
     for key in NOTEBOOK_POS_KEYS:

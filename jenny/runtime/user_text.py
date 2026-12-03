@@ -169,6 +169,11 @@ _TEXT: dict[str, dict[str, str]] = {
         "dream.pages_many": "{count} pages updated ({pages})",
         "dream.notes_one": "1 note kept",
         "dream.notes_many": "{count} notes kept",
+        "dream.board_born": "this notebook has a board now, with {count} cards",
+        "dream.cards_one": "a new card on the board ({cards})",
+        "dream.cards_many": "{count} new cards on the board ({cards})",
+        "dream.placed_one": "1 page put on its card ({pages})",
+        "dream.placed_many": "{count} pages put on their cards ({pages})",
         "dream.lost": (
             "On [[{page}]] these are no longer there: {names}. Ask me and I put the page "
             "back as it was."
@@ -460,6 +465,11 @@ _TEXT: dict[str, dict[str, str]] = {
         "dream.pages_many": "{count} pagine aggiornate ({pages})",
         "dream.notes_one": "1 nota tenuta",
         "dream.notes_many": "{count} note tenute",
+        "dream.board_born": "questo quaderno ora ha una bacheca, con {count} schede",
+        "dream.cards_one": "una scheda nuova in bacheca ({cards})",
+        "dream.cards_many": "{count} schede nuove in bacheca ({cards})",
+        "dream.placed_one": "1 pagina messa sulla sua scheda ({pages})",
+        "dream.placed_many": "{count} pagine messe sulle loro schede ({pages})",
         "dream.lost": (
             "In [[{page}]] non ci sono più: {names}. Chiedimelo e rimetto la pagina "
             "com'era."
