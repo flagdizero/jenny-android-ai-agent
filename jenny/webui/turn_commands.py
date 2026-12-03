@@ -298,6 +298,39 @@ def _turn_rows(ctx: CommandContext, session: str, turn: str, *, undone: bool) ->
         return 0
 
 
+def _board_stays_as_undone(
+    root: Path, turn: str, row: Mapping[str, Any] | None, counts: Mapping[str, Any],
+) -> None:
+    """Annullata una chiusura che aveva fatto crescere la bacheca di un quaderno,
+    le pagine tornate senza scheda restano fuori: la chiusura dopo non le rimette.
+
+    La scrittura entra nel registro dell'annulla, così «rimetti» la toglie
+    insieme al resto e ritrova la bacheca com'era dopo la chiusura.
+    """
+    from jenny.agent.turn_work import undo_journal_key
+    from jenny.agent.write_journal import bind_journal, journal_for
+    from jenny.board import grow
+    from jenny.session.places import place_of_session
+
+    session = str((row or {}).get("session") or "")
+    touched = [*counts.get("restored", ()), *counts.get("removed", ())]
+    if not session.startswith("dream:") or not any(
+            str(p).endswith("board/board.json") for p in touched):
+        return
+    try:
+        place = place_of_session(root, session)
+        if place is None or not place.is_notebook:
+            return
+        journal = journal_for(root, undo_journal_key(turn))
+        with bind_journal(journal):
+            try:
+                grow.undone(place.root)
+            finally:
+                journal.settle("board")
+    except Exception:  # noqa: BLE001 — l'annulla è fatto: questo è solo il seguito
+        logger.opt(exception=True).warning("Turn {}: the board's growth not held back", turn)
+
+
 async def turn_undo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
     from jenny.agent.turn_work import (
         STATE_OPEN,
@@ -343,6 +376,7 @@ async def turn_undo(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str,
         report = undo_journals(root, journals_of(root, turn), undo_journal_key(turn),
                                token=undo_token)
         counts = report.outcomes() if report is not None else {}
+        _board_stays_as_undone(root, turn, row, counts)
         mark_state(root, turn, "undone")
         return {"restored": len(counts.get("restored", ())), "removed": len(counts.get("removed", ())),
                 "left": len(counts.get("left", ())), "jobs": 0}

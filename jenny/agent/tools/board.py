@@ -43,7 +43,14 @@ from jenny.board.cron_link import (
     notes_on_disk,
     snapshot_is_note,
 )
-from jenny.board.drawers import DrawerError, as_list, page_text, pages_fingerprint, write_drawer
+from jenny.board.drawers import (
+    DrawerError,
+    as_list,
+    over_limit,
+    page_text,
+    pages_fingerprint,
+    write_drawer,
+)
 from jenny.board.store import read_board, read_card_summary
 from jenny.cron.session_turns import is_cron_turn
 from jenny.security.workspace_access import READONLY_TOOL_REFUSAL, current_turn_is_readonly
@@ -292,6 +299,15 @@ class BoardTool(Tool):
         card = edit.need_card(board, ref)
         if not card["pages"]:
             raise edit.BoardEditError("conflict", f"«{card['title']}» has no pages to write from")
+        # Un testo troppo lungo verrebbe tagliato, e la coda di una frase sono
+        # fatti: non si scrive, e chi scrive lo ridice più corto.
+        long = over_limit(root, kw.get("brief"), kw.get("sections"))
+        if long:
+            raise edit.BoardEditError(
+                "bad_request",
+                "nothing written, it would be cut: " + "; ".join(long) + ". Say it in fewer "
+                "words — keep the names and the numbers, drop the filler — or move part of it "
+                "to another section, then call write_drawer again")
         before = read_card_summary(root, card["id"])
         sections, changed, problems = write_drawer(
             root, card["id"], pages=card["pages"], skeleton=board["skeleton"],

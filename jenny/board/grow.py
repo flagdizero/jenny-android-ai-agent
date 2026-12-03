@@ -125,6 +125,31 @@ def start(root: Path) -> int:
     return len(left)
 
 
+def undone(root: Path) -> int:
+    """L'utente ha annullato una crescita della bacheca di *root*: le pagine
+    senza scheda di adesso restano fuori, e non si richiede dove vanno.
+
+    Senza, la chiusura dopo rifarebbe quel che è stato appena tolto. Vale anche
+    per la prima bacheca: annullata, il quaderno resta senza finché l'utente
+    non la chiede. Torna quante pagine ha segnato.
+    """
+    names = _page_names(root)
+    left: list[str] = []
+
+    def apply(board: dict[str, Any]) -> bool | None:
+        owners = model.page_owners(board)
+        seen = set(board["orphansSeen"])
+        left.extend(p for p in names if p not in owners and p not in seen)
+        if not left and board.get(model.GROWS_SINCE):
+            return False
+        board["orphansSeen"] = sorted(seen | set(left))
+        board[model.GROWS_SINCE] = board.get(model.GROWS_SINCE) or model.now_iso()
+        return None
+
+    mutate_board(root, apply)
+    return len(left)
+
+
 def leave_off(root: Path, pages: Iterable[str]) -> None:
     """*pages* restano fuori bacheca e non si chiede più dove vanno."""
     wanted = {p for p in pages if isinstance(p, str) and p}

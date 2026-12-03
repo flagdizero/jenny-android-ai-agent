@@ -456,6 +456,88 @@ async def test_a_drawer_rewritten_poorer_is_told_what_it_dropped(workspace: Path
     assert "Bertoli" in reply and "Marzano" in reply
 
 
+def _commands(workspace: Path) -> Any:
+    from jenny.webui.commands import CommandContext
+
+    return CommandContext(get_workspace_root=lambda: workspace,
+                          invalidate_session=lambda _key: None, busy_session_keys=lambda: ())
+
+
+async def test_a_growth_the_user_undid_is_not_done_again(workspace: Path) -> None:
+    from jenny.webui.turn_commands import turn_redo, turn_undo
+
+    loop, script = _loop(workspace)
+    place = notebook_place(workspace, "orto")
+    _board(place.root)
+    _page(place.root, "compost.md", "# Compost\n\n- Compostiera in legno da 1 m³\n")
+    script.place.append("NEW Compost")
+    script.drawer.append(_drawer("Una compostiera.", Stato="Compostiera in legno."))
+    outcome = await dream.run_dream(loop, place, manual=True)
+    assert model.card_by_id(read_board(place.root), "compost")
+
+    await turn_undo(_commands(workspace), {"turn": outcome.turn})
+
+    board = read_board(place.root)
+    assert model.card_by_id(board, "compost") is None
+    assert "compost.md" in board["orphansSeen"]
+    assert dream.due(loop, place) is False and not script.place
+
+    # «Rimetti»: la bacheca torna com'era dopo la chiusura, scheda compresa.
+    await turn_redo(_commands(workspace), {"turn": outcome.turn})
+    board = read_board(place.root)
+    assert model.card_by_id(board, "compost")["pages"] == ["compost.md"]
+    assert "compost.md" not in board["orphansSeen"]
+
+
+async def test_a_first_board_the_user_undid_is_not_made_again(workspace: Path) -> None:
+    from jenny.webui.turn_commands import turn_undo
+
+    loop, script = _loop(workspace)
+    place = notebook_place(workspace, "orto")
+    script.first.append(json.dumps({"cards": [
+        {"title": "Orto", "pages": ["pomodori.md", "irrigazione.md", "spese.md"]}]}))
+    script.drawer.append(_drawer("Tutto l'orto.", Stato="Pomodori, acqua e conti."))
+    outcome = await dream.run_dream(loop, place, manual=True)
+
+    await turn_undo(_commands(workspace), {"turn": outcome.turn})
+
+    assert not (read_board(place.root) or {}).get("cards")
+    assert grow.pending(place.root).kind == "" and dream.due(loop, place) is False
+
+
+async def test_a_section_that_would_be_cut_is_not_written(workspace: Path) -> None:
+    place = notebook_place(workspace, "orto")
+    _board(place.root)
+    tool = BoardTool(workspace=workspace, actions=("show", "write_drawer"))
+    before = read_card_summary(place.root, "pomodori")
+
+    with enter_workspace_scope(scope_for_notebook(place)):
+        reply = await tool.execute(
+            action="write_drawer", card="pomodori", brief="Pomodori.",
+            sections=[{"title": "Stato", "text": "Trapiantati il 9 maggio. " * 20,
+                       "sources": ["pomodori.md"]}])
+
+    assert "nothing written, it would be cut" in reply and "`Stato` is" in reply
+    assert read_card_summary(place.root, "pomodori") == before
+
+
+async def test_a_drawer_too_long_is_asked_again_shorter(workspace: Path) -> None:
+    loop, script = _loop(workspace)
+    place = notebook_place(workspace, "orto")
+    _board(place.root)
+    _page(place.root, "compost.md", "# Compost\n\n- Compostiera da un metro cubo\n")
+    script.place.append("NEW Compost")
+    script.drawer += [_drawer("Compost.", Stato="La compostiera sta dietro il capanno. " * 12),
+                      _drawer("Compost.", Stato="Compostiera da un metro cubo.")]
+
+    await dream.run_dream(loop, place, manual=True)
+
+    asked = script.of("drawer")
+    assert len(asked) == 2 and "YOUR LAST ANSWER WAS TOO LONG" in asked[1]
+    assert read_card_summary(place.root, "compost")["sections"][0]["text"] == (
+        "Compostiera da un metro cubo.")
+
+
 def test_the_close_tells_dream_to_keep_what_the_drawer_still_says(workspace: Path) -> None:
     from jenny.agent.dream import Material, build_prompt
 

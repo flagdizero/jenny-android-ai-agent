@@ -391,8 +391,20 @@ class _Step:
         system = render_template(
             "agent/board_drawer.md", strip=True, skeleton=skeleton, has_drawer=has_drawer,
             section_chars=drawers.MAX_SECTION_CHARS, brief_chars=drawers.MAX_BRIEF_CHARS)
-        brief, sections = await self._ask_twice(
-            system, "\n\n".join(parts), lambda a: parse_drawer(a, pages))
+        user = "\n\n".join(parts)
+        brief, sections = await self._ask_twice(system, user, lambda a: parse_drawer(a, pages))
+        long = await asyncio.to_thread(drawers.over_limit, self.root, brief, sections)
+        if long:
+            # Tagliato perderebbe la coda di una frase: lo si richiede più corto,
+            # una volta. Se è ancora lungo, un cassetto che c'è resta com'è;
+            # una scheda che non ne ha prende quello tagliato, meglio di niente.
+            again = (f"{user}\n\nYOUR LAST ANSWER WAS TOO LONG: {'; '.join(long)}. Write it "
+                     "again shorter: keep the names and the numbers, drop the filler.")
+            brief, sections = await self._ask_twice(
+                system, again, lambda a: parse_drawer(a, pages))
+            if has_drawer and await asyncio.to_thread(
+                    drawers.over_limit, self.root, brief, sections):
+                raise _UnreadableError("a drawer still over its limits")
         self._check()
         try:
             await asyncio.to_thread(
