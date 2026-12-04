@@ -1787,6 +1787,13 @@ class HomeApp {
    *  `then`, se c'e', e' il resto del gesto che ha chiesto di uscire — Home, un
    *  avviso — e parte al posto del solo cambio di stanza: anche lui aspetta la
    *  risposta, e con un no non succede niente. */
+  async _confirmLeaveWorkshopFile(target, then = null) {
+    if (!(await this.workshopRoom.leaveFile())) return;
+    if (this.view !== 'workshop') return;  // uscito da un'altra strada nel frattempo
+    if (then) then();
+    else this._setView(target);
+  }
+
   async _confirmLeaveReader(target, then = null) {
     this.reader.blurEditor();
     const ok = await confirmDialog(i18n.t('home.reader.discardConfirm'));
@@ -2109,6 +2116,11 @@ class HomeApp {
        strada» e le strade erano tre. */
     if (this.view === 'reader' && this.reader?.isDirty()) {
       this._confirmLeaveReader(view, then);
+      return false;
+    }
+    /* Lo stesso per un file dell'officina aperto in modifica. */
+    if (this.view === 'workshop' && this.workshopRoom?.hasUnsavedFile()) {
+      this._confirmLeaveWorkshopFile(view, then);
       return false;
     }
     /* Editor aperto ma intonso: si chiude senza chiedere. Lasciarlo aperto

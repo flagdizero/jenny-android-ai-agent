@@ -126,3 +126,38 @@ async def test_on_must_be_said(tmp_path: Path) -> None:
     out = await SkillSwitchTool(tmp_path).execute(name="attrezzi")
 
     assert out.startswith("Error:")
+
+
+async def test_a_skill_whose_frontmatter_cannot_be_read_keeps_its_file(tmp_path: Path) -> None:
+    """Due punti non fra virgolette in una descrizione bastano a rendere il
+    frontmatter illeggibile. Riscriverlo partendo da niente lasciava nel file il
+    solo ``disabled: true``: nome e descrizione persi per aver spento una skill.
+    """
+    path = tmp_path / "skills" / "orto" / "SKILL.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "---\nname: orto\ndescription: Use when: the user asks about a made-up garden\n---\n\nBody.\n",
+        encoding="utf-8",
+    )
+    before = path.read_text(encoding="utf-8")
+    tool = SkillSwitchTool(tmp_path, live=SkillsLoader(tmp_path))
+
+    out = await tool.execute(name="orto", on=False)
+
+    assert out.startswith("Error:") and "frontmatter" in out
+    assert "is off" not in out, "dice spenta una skill che non ha spento"
+    assert path.read_text(encoding="utf-8") == before
+
+
+async def test_the_name_is_the_folder_as_written_on_disk(tmp_path: Path) -> None:
+    """Dove il disco non distingue le maiuscole ``ATTREZZI`` apre lo stesso file
+    di ``attrezzi``, ma non è un nome dell'elenco: una skill dell'app scritta
+    così passerebbe per una dell'utente, e il segno finirebbe nel file che il
+    prossimo avvio ri-estrae."""
+    path = _skill(tmp_path, "attrezzi")
+    tool = SkillSwitchTool(tmp_path, live=SkillsLoader(tmp_path))
+
+    out = await tool.execute(name="ATTREZZI", on=False)
+
+    assert out.startswith("Error: there is no skill named 'ATTREZZI'")
+    assert "disabled" not in path.read_text(encoding="utf-8")

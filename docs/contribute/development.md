@@ -54,7 +54,7 @@ The high-level data flow: an async `MessageBus` (`jenny/bus/queue.py`) decouples
 | Sessions | `jenny/session/` | History persistence, context compaction, the plan probe (`plan_probe.py`); TTL-based auto-compaction lives next door in `jenny/agent/autocompact.py` (`AutoCompact`). The user conversation is a single unified session (`unified:default`, see `keys.py`), except that a project chat on the WebSocket channel gets its own `project:<name>` session; internal work (cron, Dream) uses separate internal keys via `session_key_override`. |
 | Config | `jenny/config/schema.py`, `loader.py` | Pydantic-*style* config (`jenny/pydantic_compat/` — a stdlib-only reimplementation, see `FORK_BOUNDARY.md`) loaded from `workspace/config.json`. Supports camelCase aliases for JSON compatibility. |
 | WebUI (frontend) | `jenny/templates/ui/` | The mobile-first SPA. Talks to the gateway over the same WebSocket used for chat, plus HTTP routes under `/api/`. |
-| WebUI (backend) | `jenny/webui/` | The `/api/` route handlers backing the SPA — apps, settings, media, skills, transcript, token usage, workspaces, file preview — plus gateway service/token wiring. |
+| WebUI (backend) | `jenny/webui/` | The `/api/` route handlers backing the SPA — apps, settings, media, transcript, token usage, workspaces — plus gateway service/token wiring. |
 | Jenny Apps | `jenny/apps/` | Runtime for user-authored mini-apps: `manifest.py`, `executor.py`, `storage.py`, `summary.py`, `http.py`, `proxy.py`, `token.py`. See [Write a mini-app](write-a-mini-app.md). |
 | Command router | `jenny/command/` | Slash command routing and built-in command handlers. |
 | Skills | `jenny/skills/` | Built-in skill definitions loaded into agent context. |

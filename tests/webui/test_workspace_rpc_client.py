@@ -3,7 +3,7 @@
 ``api.deleteWorkspace``/``renameWorkspace``/
 ``copyWorkspace`` mandavano una GET a ``/api/workspace/*`` che scriveva sul
 disco. Ora sono i comandi RPC ``workspace.delete``/``rename``/``copy``, con la
-stessa firma — ``mobile-workspace.js`` li chiama da ``rpc`` — e un errore
+stessa firma, chiamati da ``rpc``, e un errore
 lanciato col messaggio del server.
 
 Secondo pezzo: ``rpc-client.js`` apre il socket se nessuno l'ha ancora aperto.

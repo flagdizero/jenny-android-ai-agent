@@ -137,8 +137,8 @@ any connection.
 The SPA is served from the gateway to a local WebView. Defenses, in order of
 what they stop:
 
-- **Content-Security-Policy** enforced on the shell documents (`index.html`,
-  `workshop.html` and `onboarding.html`):
+- **Content-Security-Policy** enforced on the shell documents (`index.html`
+  and `onboarding.html`):
   `default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'`,
   plus `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`,
   `font-src 'self'`, `connect-src 'self'` (which covers the WebSocket to the

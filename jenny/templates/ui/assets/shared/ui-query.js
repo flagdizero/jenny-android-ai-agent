@@ -9,8 +9,7 @@
  *
  *  Qui c'e' il giro del filo (domanda → raccolta → `ui_result`), la potatura
  *  dell'HTML e la domanda a una cornice di Jenny App. **Cosa** descrivere lo
- *  decide ogni guscio nel suo `_collect`: `mobile-ui-query.js` e
- *  `home-ui-query.js`. La forma del risultato e' quella che legge
+ *  decide la casa nel suo `_collect`: `home-ui-query.js`. La forma del risultato e' quella che legge
  *  `jenny/agent/tools/ui_view.py`: `{view, drawer, html, app?}`.
  */
 
