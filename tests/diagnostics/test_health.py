@@ -34,7 +34,7 @@ def _log(stamp: float, level: str, where: str, text: str) -> str:
 
 async def test_a_slow_or_broken_check_is_a_line_not_a_hole():
     async def slow() -> list[Finding]:
-        await asyncio.sleep(5)
+        await asyncio.Event().wait()  # non arriva mai: lo ferma il tempo massimo
         return []
 
     async def broken() -> list[Finding]:
