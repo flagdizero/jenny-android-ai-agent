@@ -201,7 +201,7 @@ All three are **subagent-only** in the default orchestrator mode. Reading untrus
 
 Searches the web with Bing, through the hidden WebView.
 
-- `query` is required; `count` defaults to `tools.androidWeb.search.maxResults` (8), max 10.
+- `query` is required; `count` defaults to `tools.androidWeb.search.maxResults` (8), which is also its ceiling: a call that asks for more gets that many.
 - Kotlin-side timeout is `tools.androidWeb.search.timeout` (15s by default), with a 10-second asyncio backstop on top (so a stuck WebView never blocks the gateway indefinitely).
 - Bing occasionally serves a CAPTCHA/verification page instead of results. The tool detects this and returns a clear "Bing returned a verification/CAPTCHA page" error rather than garbage output — there's no automatic bypass; retrying later is the only real remedy.
 

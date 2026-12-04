@@ -230,7 +230,7 @@ Defaults — allowed: `os`, `sys`, `pathlib`, `json`, `re`, `math`, `datetime`, 
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `tools.androidWeb.enable` | bool | `true` | Registers `web_search`, `web_fetch` **and the five `browser_*` tools**. It is the only switch: there is no per-half toggle — `search.enable` / `fetch.enable` do not exist in the schema, so writing them changes nothing. **Settings → Workshop → Web search** sets it; the chat sees the change from the next start, new helpers at once. |
-| `tools.androidWeb.search.maxResults` | int | `8` | Results per search. The UI validates 1–10. |
+| `tools.androidWeb.search.maxResults` | int | `8` | Results per search, 1–10: the default and the most a search returns, whatever the model asks for. |
 | `tools.androidWeb.search.timeout` | int | `15` | Seconds per search. The UI validates 1–120. After a search runs out of time, every search gives up at once for the next minute. |
 | `tools.androidWeb.fetch.timeout` | int | `15` | Seconds per page read; a page that does not arrive in time is retried in the browser. |
 | `tools.androidWeb.fetch.maxChars` | int | `12000` | Max characters extracted per page. The UI validates 1000–200000. |
