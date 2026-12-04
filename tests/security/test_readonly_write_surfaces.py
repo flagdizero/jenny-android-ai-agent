@@ -75,6 +75,7 @@ from jenny.agent.tools.context import RequestContext
 from jenny.agent.tools.cron import CronTool
 from jenny.agent.tools.download import DownloadFileTool
 from jenny.agent.tools.python_exec import PythonNamespace
+from jenny.agent.tools.skill_switch import SkillSwitchTool
 from jenny.apps.manifest import STORAGE_OPS, AppAction
 from jenny.apps.storage import _MUTATING_OPS, execute_storage_action
 from jenny.security.workspace_access import (
@@ -158,6 +159,10 @@ _ASKS_FOR_ITSELF = {
     ),
     "agent/tools/cron.py": "scrive i job in state.sqlite, che non è un file dell'utente",
     "agent/tools/app_update.py": "installa un APK: non è una scrittura, è una sostituzione",
+    "agent/tools/skill_switch.py": (
+        "spegne una skill nel suo SKILL.md o in config.json: destinazioni che sceglie il "
+        "codice, non un percorso; ha il suo gate"
+    ),
     "agent/tools/page.py": (
         "una sezione, una pagina nuova o una divisione, su una pagina indicata per nome: "
         "non un percorso; ha il suo gate"
@@ -486,6 +491,18 @@ async def _probe_cron(root: Path, readonly: bool) -> str:
     return out
 
 
+async def _probe_skill_switch(root: Path, readonly: bool) -> str:
+    skill = root / "skills" / "attrezzi" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    before = "---\nname: attrezzi\ndescription: made-up tools\n---\n\nbody\n"
+    skill.write_text(before, encoding="utf-8")
+    with _turn(root, readonly):
+        out = await SkillSwitchTool(root).execute(name="attrezzi", on=False)
+    if readonly:
+        assert skill.read_text(encoding="utf-8") == before, "in sola lettura il file resta com'è"
+    return out
+
+
 async def _probe_app_update(root: Path, readonly: bool) -> str:
     # ``confirm=False`` di proposito: con la scrittura accesa deve fermarsi al
     # rifiuto della conferma e non partire per davvero a installare un APK.
@@ -627,6 +644,7 @@ _PROBES: dict[str, Probe] = {
     "apps/executor.py": _probe_app_http,
     "agent/tools/cron.py": _probe_cron,
     "agent/tools/app_update.py": _probe_app_update,
+    "agent/tools/skill_switch.py": _probe_skill_switch,
     "agent/tools/note.py": _probe_note,
     "agent/tools/page.py": _probe_page,
     "agent/tools/app_tool.py": _probe_app_tool,

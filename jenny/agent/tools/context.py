@@ -216,3 +216,6 @@ class ToolContext:
     # doppi. Lo legge ``journal_append`` per specchiare le righe nel diario;
     # un subagent non ce l'ha.
     memory_store: Any | None = None
+    # Il ``SkillsLoader`` dell'agente principale: chi spegne una skill dell'app
+    # (``skill``) aggiorna il suo insieme vivo, letto altrimenti solo all'avvio.
+    skills: Any | None = None
