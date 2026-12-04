@@ -1412,7 +1412,7 @@
       "empty": "(nessun testo)",
       "missing": "Non è arrivato: {files}",
       "status": {
-        "refused": "{name} non accetta domande da questo telefono. Si accende sul telefono di {name}: Officina → Altre Jenny.",
+        "refused": "{name} non accetta domande da questo telefono. Si accende sul telefono di {name}: Impostazioni → Altre Jenny.",
         "too_many": "{name} ha ricevuto troppe domande nell'ultima ora: riprova più tardi.",
         "unavailable": "{name} non ha ancora un modello con cui rispondere.",
         "failed": "{name} non è riuscita a rispondere.",
@@ -1422,7 +1422,7 @@
         "undo_still_working": "{name} ci sta ancora lavorando: chiedi di annullare quando ha finito.",
         "undo_not_found": "{name} non ha trovato niente da annullare.",
         "undo_failed": "{name} non è riuscita ad annullare.",
-        "refused_act": "{name} non accetta richieste di fare da questo telefono. Si accende sul telefono di {name}: Officina → Altre Jenny.",
+        "refused_act": "{name} non accetta richieste di fare da questo telefono. Si accende sul telefono di {name}: Impostazioni → Altre Jenny.",
         "refused_computer": "{name} ha rifiutato la domanda.",
         "refused_act_computer": "{name} è in sola lettura: risponde alle domande, ma non lancia comandi e non cambia file.",
         "unavailable_computer": "{name}: opencode non è pronto su quel computer."

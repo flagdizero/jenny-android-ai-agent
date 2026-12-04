@@ -146,7 +146,7 @@ async def test_a_phone_that_refuses_to_act_says_where_it_turns_on():
     )
 
     assert "requests to act from this phone are off" in out
-    assert "Workshop → Other Jennys" in out
+    assert "Settings → Other Jennys" in out
 
 
 async def test_an_answer_already_back_is_not_repeated():

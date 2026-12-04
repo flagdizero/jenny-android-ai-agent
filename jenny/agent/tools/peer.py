@@ -217,11 +217,11 @@ def _early_text(early: dict[str, Any], *, who: str, name: str, kind: str, mode: 
         if mode == "act":
             return (
                 f"{who} refused: requests to act from this phone are off there. The user turns "
-                f"them on on {name}'s phone: Workshop → Other Jennys.{tail}"
+                f"them on on {name}'s phone: Settings → Other Jennys.{tail}"
             )
         return (
             f"{who} refused: questions from this phone are off there. The user turns them on "
-            f"on {name}'s phone: Workshop → Other Jennys.{tail}"
+            f"on {name}'s phone: Settings → Other Jennys.{tail}"
         )
     if status == "too_many":
         return (
