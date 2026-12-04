@@ -244,3 +244,23 @@ def test_install_survives_a_dir_it_cannot_create(tmp_path):
     blocker = tmp_path / "file"
     blocker.write_text("x")
     assert logfiles.install(Path(blocker) / "logs") is False
+
+
+def test_a_line_is_one_line_and_a_traceback_appears_once(tmp_path):
+    """Loguru aggiunge da sé ``\\n{exception}``: niente righe vuote, niente tracce doppie."""
+    from loguru import logger
+
+    logfiles.install(tmp_path)
+    try:
+        logger.info("first")
+        try:
+            raise ZeroDivisionError("zero")
+        except ZeroDivisionError:
+            logger.exception("boom")
+        logger.info("last")
+    finally:
+        logfiles.uninstall()
+    text = (tmp_path / "jenny.log").read_text()
+    assert "\n\n" not in text
+    assert text.count("ZeroDivisionError: zero") == 1
+    assert text.splitlines()[-1].endswith(" - last")

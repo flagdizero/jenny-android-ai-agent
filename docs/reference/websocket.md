@@ -436,7 +436,7 @@ Request:
 
 ```json
 {"type": "rpc", "id": "rpc-9f2a", "method": "workspace.write",
- "params": {"path": "SOUL.md", "content": "# Chi sono\n…"}}
+ "params": {"path": "SOUL.md", "content": "# Who I am\n…"}}
 ```
 
 Reply — always one `rpc_result` per request, correlated by the opaque `id`:

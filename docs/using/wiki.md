@@ -50,7 +50,7 @@ The **lens** in the board's header searches the whole notebook, including pages
 that are in no drawer. It searches **page contents**, not just titles, as you
 type. The last word matches by prefix, so results narrow letter by letter.
 
-- Accents are optional — typing `citta` finds "Città".
+- Accents are optional — typing `cafe` finds "Café".
 - Page titles, file paths, headings and frontmatter tags all count, and a hit in
   a title ranks above one buried in a paragraph.
 - Very common words are ignored rather than treated as a failed search.

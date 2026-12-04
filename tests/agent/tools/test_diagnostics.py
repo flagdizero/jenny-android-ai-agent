@@ -81,11 +81,6 @@ def test_scope_is_main_agent_and_debug_only():
     assert DebugTool._scopes == {"core", "orchestrator", "debug"}
 
 
-async def test_manual_says_it_is_not_there_yet(tmp_path):
-    out = await DebugTool(tmp_path).execute(action="manual")
-    assert out.startswith("Not available yet")
-
-
 # ---------------------------------------------------------------------------
 # memory
 # ---------------------------------------------------------------------------

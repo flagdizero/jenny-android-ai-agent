@@ -47,10 +47,10 @@ from loguru import logger
 
 from jenny.security.redact import redact
 
-FORMAT = (
-    "{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {name}:{function}:{line} - {message}\n"
-    "{exception}"
-)
+# Senza ``\n{exception}`` in coda: loguru lo aggiunge da sé a un formato stringa.
+# Scritto anche qui, ogni riga aveva una riga vuota dopo e ogni traceback compariva
+# due volte (visto nei file di jenny_s22, 04/12/2026).
+FORMAT = "{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {name}:{function}:{line} - {message}"
 
 MAIN_LOG = "jenny.log"
 ERRORS_LOG = "errors.log"

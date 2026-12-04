@@ -96,6 +96,9 @@ def _isolate_process_state() -> Generator[None, None, None]:
         redact.set_known_secrets(())
     # Il registro del rapporto di salute lo riempie il container, e l'anello degli
     # esiti del modello ogni provider: un test dopo li leggerebbe.
+    loader = sys.modules.get("jenny.config.loader")
+    if loader is not None:
+        loader._WARNED.clear()
     health = sys.modules.get("jenny.diagnostics.health")
     if health is not None:
         health.clear()

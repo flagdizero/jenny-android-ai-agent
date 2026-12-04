@@ -71,6 +71,14 @@ project name and logo are covered by a separate
   The boundaries, and the limits already accepted, are described in
   [Security model](docs/internals/security-model.md).
 - Test on a real device when possible, and say which one.
+- **Keep the docs up to date in the same PR.** `docs/` is not only the website: Jenny
+  reads it as her own manual to explain to the user how she works and why something
+  failed (`debug action=manual`). A change in what Jenny does, says or logs updates the
+  page under `docs/` that describes it, then `python3 scripts/build_manual.py` regenerates
+  `jenny/manual/guide/` (a test fails until you do). If you change a log line that a
+  failure map in `jenny/manual/maps/` quotes, or add a new way for a part to fail, update
+  that map too: an out-of-date manual makes Jenny tell the user something false with
+  confidence.
 - If you change a prompt under `jenny/templates/agent/`, a skill, or a tool
   description, run [`scripts/behaviour_check.py`](scripts/behaviour/README.md)
   against an emulator and paste the rates that moved. Several of Jenny's

@@ -89,6 +89,16 @@ async def test_an_abnormal_exit_saves_the_logcat_around_it(tmp_path, monkeypatch
     assert "abcdefghijk" not in text
 
 
+async def test_webview_sandbox_exits_are_not_jennys(tmp_path, monkeypatch):
+    _android(monkeypatch, [
+        _row(NOW_MS - 3000, "other", pid=7,
+             process="com.google.android.webview:sandboxed_process0:x:0"),
+        _row(NOW_MS - 2000, "low_memory", pid=8, process="com.flagdizero.jenny"),
+    ])
+    added = await exits.collect_exits(tmp_path)
+    assert [r["pid"] for r in added] == [8]
+
+
 async def test_normal_exits_save_no_logcat(tmp_path, monkeypatch):
     calls = _android(monkeypatch, [_row(NOW_MS, "low_memory")])
     await exits.collect_exits(tmp_path)
@@ -158,6 +168,15 @@ async def test_first_run_starts_from_now_and_says_nothing(tmp_path, monkeypatch)
     assert not await crash_notice.announce_crashes(agent, tmp_path, cron, tmp_path, now=NOW)
     assert agent.said == []
     assert json.loads(cron.data[crash_notice.META_KEY])["until"] == NOW_MS - 60_000
+
+
+async def test_an_exit_dated_in_the_future_does_not_silence_the_next_ones(tmp_path, monkeypatch):
+    _android(monkeypatch, [_row(NOW_MS + 60 * 86_400_000, "other")])
+    cron, agent = _Cron(), _Agent()
+    await crash_notice.announce_crashes(agent, tmp_path, cron, tmp_path, now=NOW)
+    assert json.loads(cron.data[crash_notice.META_KEY])["until"] == pytest.approx(NOW * 1000)
+    _android(monkeypatch, [_row(NOW_MS + 5000, "crash", pid=9)])
+    assert await crash_notice.announce_crashes(agent, tmp_path, cron, tmp_path, now=NOW + 10)
 
 
 async def test_a_crash_is_said_once_in_the_personal_chat(tmp_path, monkeypatch):
