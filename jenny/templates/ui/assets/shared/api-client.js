@@ -712,12 +712,6 @@ class ApiClient {
     return this._backupPost('/api/backup/snapshots/retention', { max_age_days: maxAgeDays });
   }
 
-  async fetchFilePreview(sessionKey, filePath) {
-    const res = await this._fetch(`/api/sessions/${encodeURIComponent(sessionKey)}/file-preview?path=${encodeURIComponent(filePath)}`);
-    if (!res.ok) throw new Error(`File preview failed: ${res.status}`);
-    return res.json();
-  }
-
   // ── Subagent APIs ──
   // Stessa forma servita dal frame WS `subagent_status`: {running, recent}.
   // Serve al pannello per ripartire dopo un reload di pagina (su Android il

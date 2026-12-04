@@ -290,24 +290,12 @@ function syncFloatingBubble() {
   }
 }
 
-/** Toggle the dark/light syntax stylesheets (highlight.js + CodeMirror). */
-function applySyntaxTheme(scheme) {
-  for (const [id, s] of [
-    ['hljs-theme-dark', 'dark'], ['hljs-theme-light', 'light'],
-    ['cm-theme-dark', 'dark'], ['cm-theme-light', 'light'],
-  ]) {
-    const link = document.getElementById(id);
-    if (link) link.media = s === scheme ? 'all' : 'not all';
-  }
-}
-
 export function setTheme(id) {
   const theme = getTheme(MIGRATION[id] || id) || getTheme(DEFAULT_THEME);
   document.documentElement.setAttribute('data-theme', theme.id);
   // Una preferenza: se lo storage la rifiuta, il tema si applica lo stesso
   // e al prossimo avvio si riparte dal default.
   writeStorage('tc-theme', theme.id);
-  applySyntaxTheme(theme.scheme);
   syncNativeBars(theme.scheme);
   syncFloatingPalette();
   syncFloatingBubble();
@@ -315,9 +303,8 @@ export function setTheme(id) {
   return theme;
 }
 
-// Align the syntax stylesheets, the system bars and the floating mascot with
+// Align the system bars and the floating mascot with
 // the theme the boot script applied.
-applySyntaxTheme(currentTheme().scheme);
 syncNativeBars(currentTheme().scheme);
 syncFloatingPalette();
 syncFloatingBubble();
