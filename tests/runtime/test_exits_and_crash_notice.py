@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import time
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -241,5 +240,7 @@ def test_paths_are_outside_the_workspace(tmp_path):
 
 def test_logs_dir_is_named_like_the_kotlin_side():
     # CrashLog.kt scrive in ``filesDir/logs``; Python legge ``<runtime_root>/logs``.
-    kotlin = Path("android/app/src/main/java/com/flagdizero/jenny/CrashLog.kt").read_text()
+    from support.kotlin_source import read_source
+
+    kotlin = read_source("CrashLog")
     assert 'File(context.filesDir, "logs")' in kotlin
