@@ -1784,6 +1784,56 @@
       "undoFailed": "Couldn't ask",
       "kept": "Left as they are because they changed in the meantime: {count}."
     },
+    "workshopRoom": {
+      "title": "Workshop",
+      "group": {
+        "links": "Connections",
+        "phone": "Phone",
+        "old": "The rest"
+      },
+      "back": {
+        "index": "Back to the workshop",
+        "ssh": "Back to the servers"
+      },
+      "telegram": {
+        "sub": "Write to her and get alerts from Telegram"
+      },
+      "remote": {
+        "title": "From other devices",
+        "sub": "Open the house from a computer, over Tailscale"
+      },
+      "ssh": {
+        "title": "SSH servers",
+        "sub": "The computers she can work on",
+        "servers": "Servers",
+        "lostTitle": "Credentials to redo",
+        "off": "off",
+        "none": "no servers",
+        "one": "1 server",
+        "many": "{count} servers"
+      },
+      "network": {
+        "sub": "The home addresses she can reach",
+        "add": "Add an address",
+        "none": "closed",
+        "one": "1 address",
+        "many": "{count} addresses"
+      },
+      "background": {
+        "sub": "Battery, alarms, interruptions",
+        "todo": "needs attention"
+      },
+      "web": {
+        "sub": "Searches and reads pages when needed"
+      },
+      "old": {
+        "title": "The old workshop",
+        "sub": "Engine, usage, files: until they move here"
+      },
+      "recovery": {
+        "title": "Configuration restored"
+      }
+    },
     "compose": {
       "key": "Message options",
       "keyReadonly": "Read-only is on: open the options",

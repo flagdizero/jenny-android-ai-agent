@@ -576,6 +576,20 @@
         <div id="home-jenny-phone-trusted" hidden></div>
       </div>
 
+      <!-- «Posizione»: se lei puo' sapere dove sei (`home-location.js`). Accanto
+           a «Usa il telefono»: sono le due cose del telefono che le si concedono. -->
+      <div class="home-rows" id="home-jenny-location" hidden>
+        <div class="home-row" id="home-jenny-location-row">
+          <span class="home-row-label" id="home-jenny-location-label"></span>
+          <button class="home-switch" id="home-jenny-location-toggle" type="button" role="switch"
+                  aria-checked="false"><span class="home-switch-knob"></span></button>
+        </div>
+        <div class="home-card-note" id="home-jenny-location-note"></div>
+        <div class="home-card-note is-warn" id="home-jenny-location-denied" hidden></div>
+        <button class="home-save home-note-action" id="home-jenny-location-allow" type="button"
+                hidden></button>
+      </div>
+
       <!-- Chi e'. Non e' `SOUL.md` intero: e' **la tua parte** di quel file.
            Il resto lo tiene Dream, che lo riscrive circa una volta al giorno
            (misurato, v. `agent/soul_rules.py`) — quindi quel che scrivi qui
@@ -709,6 +723,12 @@
 
   <section class="home-peers-room" id="home-peers-room">
     <div class="home-you-scroll" id="home-peers-body"></div>
+  </section>
+
+  <!-- «Officina»: un indice, e dietro ogni riga la sua pagina (Telegram, altri
+       dispositivi, SSH, rete di casa, background). La riempie `home-workshop.js`. -->
+  <section class="home-workshop-room" id="home-workshop-room">
+    <div class="home-you-scroll" id="home-workshop-body"></div>
   </section>
 
   <!-- ── L'ottava stanza: «Backup» ───────────────────────────────────────

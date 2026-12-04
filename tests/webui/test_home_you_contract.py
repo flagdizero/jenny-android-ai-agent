@@ -58,14 +58,14 @@ def test_settings_is_a_page_and_the_avatar_is_gone() -> None:
 def test_the_workshop_card_is_the_other_way_in() -> None:
     """La stessa porta, dove la tavola la mette: in fondo alla pagina.
 
-    La stanza non sa come si apre l'officina — quello lo sa il guscio, che ha
-    la chiave di sessione da passarle. La scheda chiama indietro.
+    La stanza non sa come si apre l'officina — quello lo sa il guscio. La scheda
+    chiama indietro, e il guscio apre la stanza «Officina» della casa.
     """
     you = YOU_JS.read_text(encoding="utf-8")
     assert "getElementById('home-workshop')" in you and "onWorkshop?.()" in you, (
         "la scheda dell'officina non chiama piu' indietro"
     )
-    assert "onWorkshop: () => this._openInWorkshop(null)," in _app(), (
+    assert "onWorkshop: () => this.openWorkshop()," in _app(), (
         "il guscio non passa piu' la porta dell'officina alla stanza"
     )
     html = INDEX.read_text(encoding="utf-8")

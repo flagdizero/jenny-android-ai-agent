@@ -63,11 +63,12 @@ def test_the_home_names_the_notebook_in_the_fragment() -> None:
 
 def test_both_conversation_doors_pass_the_open_key_and_settings_does_not() -> None:
     """Guardia sul testo: la riga di lavoro e il chip degli agenti sono dentro
-    una conversazione, le Impostazioni no."""
+    una conversazione e portano la sua chiave; la porta delle Impostazioni apre
+    la stanza «Officina» della casa, senza chiave."""
     home = HOME_JS.read_text(encoding="utf-8")
     assert "onOpenInWorkshop: (turnId) => this._openInWorkshop(turnId, sessionManager.currentKey)," in home
     assert "onOpenInWorkshop: () => this._openInWorkshop(null, sessionManager.currentKey)," in home
-    assert "onWorkshop: () => this._openInWorkshop(null)," in home
+    assert "onWorkshop: () => this.openWorkshop()," in home
 
 
 def test_the_workshop_reads_only_a_notebook_from_the_fragment() -> None:

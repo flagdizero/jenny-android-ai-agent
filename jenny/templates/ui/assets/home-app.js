@@ -34,6 +34,7 @@ import { HomeReader } from './home-reader.js';
 import { HomeAudit, reportMessage } from './home-audit.js';
 import { HomeJenny } from './home-jenny.js';
 import { HomePhone } from './home-phone.js';
+import { HomeLocation } from './home-location.js';
 import { HomeModel } from './home-model.js';
 import { HomeUpdates } from './home-updates.js';
 import { HomeWakes } from './home-wakes.js';
@@ -82,6 +83,7 @@ import { HomeStaged } from './home-staged.js';
 import { HomePlan } from './home-plan.js';
 import { HomeLine } from './home-line.js';
 import { HomeComposeMenu } from './home-compose-menu.js';
+import { HomeWorkshop } from './home-workshop.js';
 import { HomePeers, peersSummary } from './home-peers.js';
 import { sessionManager } from './shared/session-manager.js';
 import { chatIdOf, wsManager } from './shared/ws-manager.js';
@@ -137,6 +139,8 @@ const BACK_TO = {
   reminders: 'settings',
   /* «Cosa ricorda di te»: le voci di memoria (`home-memory.js`). */
   memory: 'settings',
+  /* «Officina»: quel che si regola di rado (`home-workshop.js`). */
+  workshop: 'settings',
 };
 
 /* Le stanze di un quaderno: da qui Jenny apre la chat **del quaderno**, da
@@ -305,7 +309,7 @@ class HomeApp {
        Impostazioni. La porta dell'officina vive li' dentro, in fondo: la apre
        questo guscio, perche' e' lui a sapere come si apre. */
     this.you = new HomeYou({
-      onWorkshop: () => this._openInWorkshop(null),
+      onWorkshop: () => this.openWorkshop(),
       onJenny: () => this.openJenny(),
       onModel: () => this.openModel(),
       onUpdates: () => this.openUpdates(),
@@ -317,6 +321,8 @@ class HomeApp {
     /* `jennyRoom` e non `jenny`: quella e' lei, lo sprite che cammina sul
        bordo. Questa e' la stanza che dice com'e' fatta. */
     this.phoneRows = new HomePhone();
+    /* «Posizione», accanto: veniva dall'officina (`home-location.js`). */
+    this.locationRows = new HomeLocation();
     this.jennyRoom = new HomeJenny({
       onChange: () => this.you.sayJenny(this.jennyRoom.value()),
       onFloating: (floating) => this._keepFloating(floating),
@@ -392,6 +398,16 @@ class HomeApp {
       },
       /* Sulla pagina di una collegata la testa dice il suo nome. */
       onHead: () => { if (this.view === 'peers') this._applyHead(); },
+    });
+    /* «Officina»: l'indice e le sue pagine. La porta in fondo a Impostazioni
+       apre questa stanza; l'officina di prima resta raggiungibile dall'ultima
+       riga finche' non e' tolta. */
+    this.workshopRoom = new HomeWorkshop({
+      body: document.getElementById('home-workshop-body'),
+      settings: (opts) => this._askSettings(opts),
+      botName: () => this._personalName || DEFAULT_BOT_NAME,
+      openOld: () => this._openInWorkshop(null),
+      onHead: () => { if (this.view === 'workshop') this._applyHead(); },
     });
     /* «Promemoria»: quelli della chat personale, con pausa e cestino. La riga
        di Impostazioni dice quanti sono accesi. */
@@ -1538,6 +1554,7 @@ class HomeApp {
   _paintSettings(data) {
     this.jennyRoom.setFloating(data?.floating || null);
     this.phoneRows?.set(data?.phone || null);
+    this.locationRows?.paint(data?.location || null);
     /* Lettura fallita: `null`, cioe' «non lo so», non un nome vuoto. */
     this.jennyRoom.setName(data ? data.agent?.bot_name || '' : null);
     if (data) this._applyBotName(data.agent?.bot_name);
@@ -1591,6 +1608,12 @@ class HomeApp {
   openPeers({ add = false, link = null } = {}) {
     this._setView('peers');
     this.peersRoom.open({ add, link });
+  }
+
+  /** «Officina». */
+  openWorkshop() {
+    this._setView('workshop');
+    this.workshopRoom.open();
   }
 
   /** «Cosa ricorda di te». */
@@ -1858,6 +1881,7 @@ class HomeApp {
     /* Dentro «Altre Jenny» il collegamento ha i suoi passi: Indietro ne fa
        uno alla volta, e solo dall'elenco esce dalla stanza. */
     if (this.view === 'peers' && this.peersRoom.back()) return true;
+    if (this.view === 'workshop' && this.workshopRoom.back()) return true;
     const target = this._backTarget();
     if (!target) return false;
     if (target === 'page') {
@@ -2116,6 +2140,7 @@ class HomeApp {
     if (view !== 'updates') this.updatesRoom?.close();
     if (view !== 'peers') this.peersRoom?.close();
     if (view !== 'memory') this.memoryRoom?.close();
+    if (view !== 'workshop') this.workshopRoom?.close();
     if (view !== 'model') this._modelFromChat = false;
 
     if (view !== 'board' && view !== 'drawer') this.boardSheet?.close();
@@ -2198,6 +2223,9 @@ class HomeApp {
     if (this.view === 'peers') {
       this._setHeadTitle(this.peersRoom?.headName() || i18n.t('home.peers.title'));
     }
+    if (this.view === 'workshop') {
+      this._setHeadTitle(this.workshopRoom?.headName() || i18n.t('home.workshopRoom.title'));
+    }
     this._applyPath(notebook);
     this._applyBackLabel();
   }
@@ -2218,6 +2246,8 @@ class HomeApp {
     /* La pagina di una collegata e' della stanza «Altre Jenny», non delle
        Impostazioni: «Altre Jenny › Lavoro». */
     if (this.view === 'peers' && this.peersRoom?.headName()) root = i18n.t('home.peers.title');
+    /* E una pagina dell'officina e' dell'officina: «Officina › Telegram». */
+    if (this.view === 'workshop' && this.workshopRoom?.headName()) root = i18n.t('home.workshopRoom.title');
     if (this.pathRootName) this.pathRootName.textContent = root;
     this._paintDot(this.pathRootDot, this.view === 'drawer' || this.view === 'reader' ? color : null);
     this._paintDot(this.headDot, this.view === 'board' ? color : null);
@@ -2240,6 +2270,10 @@ class HomeApp {
       this.peersRoom.toList();
       return true;
     }
+    if (this.view === 'workshop' && this.workshopRoom?.headName()) {
+      this.workshopRoom.toIndex();
+      return true;
+    }
     if (this.view === 'reader' && this._readerCard) return this.goBackOneRoom();
     if (this.view === 'reader' || this.view === 'drawer') {
       if (this.view === 'reader' && !this._setView('board', () => this.goToPathRoot())) return true;
@@ -2259,7 +2293,8 @@ class HomeApp {
      divergere. Fino al 26/09/2026 era scritta a schermo, come occhiello. */
   _applyBackLabel() {
     /* Dentro «Altre Jenny» la freccia fa un passo nella stanza, e lo dice lei. */
-    const inside = this.view === 'peers' ? this.peersRoom?.backLabel() : null;
+    let inside = this.view === 'peers' ? this.peersRoom?.backLabel() : null;
+    if (this.view === 'workshop') inside = this.workshopRoom?.backLabel();
     this.backBtn?.setAttribute('aria-label', inside || i18n.t(`home.back.${this._backLabelKey()}`));
   }
 
