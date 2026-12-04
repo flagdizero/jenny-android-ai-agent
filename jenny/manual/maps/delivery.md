@@ -12,6 +12,7 @@ in `state.sqlite`; Telegram's pairing in `config.json`.
 
 | Symptom | Look for | Likely cause | Tell the user |
 |---|---|---|---|
+| "It never arrived", and the log says `no active subscribers for chat_id=<chat>` | the line itself; the chat named there | **Not a loss.** Nobody had that chat open in the app at that moment. The message is saved in that chat's history (a reminder of a notebook goes to that notebook's chat), and a reminder also rings as an Android notification | Where it is: the chat named in the line (for `project:<name>`, the notebook `<name>`); check that notifications are on |
 | A reply shows up only after reopening the app | `websocket` disconnect lines near the time | The app was in the background and its connection closed; the reply is in the history | Nothing is lost; it is in the chat |
 | Telegram silent | `Telegram: giving up on chunk after retries`, `Telegram: error handling update` | Network, a revoked bot token, or the bot blocked | Check the bot in the workshop's Telegram settings |
 | Telegram media missing | `Telegram: media send failed for <file>` | File too large or unreadable | Send it from the app |

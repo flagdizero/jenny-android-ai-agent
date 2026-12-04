@@ -17,6 +17,7 @@ the late ones.
 | Symptom | Look for | Likely cause | Tell the user |
 |---|---|---|---|
 | A reminder did not fire at all | `Cron: executing job '<name>'` near the time; `debug action=exits` around it | No line: the phone held Jenny back (Doze, battery optimisation, Jenny stopped by the system). Check the phone line of the report | Allow Jenny to run unrestricted (battery) and allow exact alarms; reminders come late, not lost, otherwise |
+| It fired, but the user did not see it | `Cron: job '<name>' completed` near the time, then `no active subscribers for chat_id=project:<name>` | It ran and answered in the notebook's chat, where the user was not looking; the notification may have been missed or notifications are off | It is in the notebook's chat; see (page maps/delivery) |
 | It fired late | `Cron: executing job` with a time after `next_run_at_ms` | The phone woke Jenny late; exact alarms off | Same as above; late by minutes is Android saving battery |
 | It fired but said nothing | `Cron: job '<name>' completed silently` | A `monitor` job found nothing new: that is its normal outcome | Nothing is broken; the check runs and stays quiet until something changes |
 | It failed | `Cron: job '<name>' failed` with a traceback; `last_error` in the report | The turn crashed, the model call failed, or a tool it used failed | Say what failed in plain words; offer to run it now |

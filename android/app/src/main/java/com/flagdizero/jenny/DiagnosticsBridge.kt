@@ -80,7 +80,14 @@ class DiagnosticsBridge(context: Context) {
                 ?: emptyList()
             val known = CrashLog.knownSecrets(appContext)
             val exits = JSONArray()
+            val pkg = appContext.packageName
             for (info in list) {
+                // Android elenca anche i processi isolati del WebView
+                // (`com.google.android.webview:sandboxed_process…`), che chiude
+                // quando non servono più: non sono Jenny, e su jenny_s22 erano
+                // metà delle righe.
+                val process = info.processName ?: ""
+                if (process != pkg && !process.startsWith("$pkg:")) continue
                 val row = JSONObject()
                     .put("timestamp", info.timestamp)
                     .put("pid", info.pid)

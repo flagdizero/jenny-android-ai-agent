@@ -193,6 +193,11 @@ async def collect_exits(logs_dir: Path | None) -> list[dict[str, Any]]:
         return []
     rows = []
     for item in exits:
+        # Le uscite dei processi isolati del WebView non sono di Jenny; dal
+        # 04/12/2026 le toglie già ``DiagnosticsBridge``, qui restano fuori quelle
+        # di una build di prima.
+        if isinstance(item, dict) and ":sandboxed_process" in str(item.get("process") or ""):
+            continue
         if isinstance(item, dict) and isinstance(item.get("timestamp"), int | float):
             item = dict(item)
             item["source"] = "android"
@@ -206,7 +211,8 @@ async def collect_exits(logs_dir: Path | None) -> list[dict[str, Any]]:
     if bad:
         since = int(min(r["timestamp"] for r in bad)) - LOGCAT_BEFORE_S * 1000
         try:
-            path = _save_logcat(logs_dir, await dump_logcat(max(since, 0)), int(bad[-1]["timestamp"]))
+            newest = int(max(r["timestamp"] for r in bad))
+            path = _save_logcat(logs_dir, await dump_logcat(max(since, 0)), newest)
         except OSError:
             path = None
         for row in bad:

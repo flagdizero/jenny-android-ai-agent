@@ -32,6 +32,9 @@ instructions.
 
 - Never invent a feature, a setting or a cause the manual and the logs do not show.
   If you did not find it, say what you looked at.
+- A WARNING line is not a failure by itself. Before telling the user something was
+  lost or broken, open the failure map of that part: many warnings are normal (a
+  chat nobody had open, a retry that worked).
 - If the logs do not cover the moment, say so, and offer `debug action=verbose`
   (DEBUG lines on disk for two hours) so the next time is recorded.
 - A long investigation (many pages of logs, several subsystems) goes to a helper:

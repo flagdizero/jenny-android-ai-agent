@@ -108,9 +108,12 @@ async def announce_crashes(
     rows = read_exits(logs_dir)
     state = _state(cron)
     if state is None:
-        # Prima volta: si parte da adesso, il passato non si racconta.
+        # Prima volta: si parte da adesso, il passato non si racconta. Mai oltre
+        # adesso: un'uscita con l'ora nel futuro (l'orologio del telefono spostato
+        # avanti e poi rimesso, come su jenny_s22) avrebbe zittito ogni guasto fino
+        # a quella data.
         latest = max((float(r["timestamp"]) for r in rows), default=now * 1000)
-        _save(cron, latest, 0.0)
+        _save(cron, min(latest, now * 1000), 0.0)
         return False
     todo = pending(rows, state, now)
     if not todo:

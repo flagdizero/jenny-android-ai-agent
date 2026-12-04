@@ -287,7 +287,14 @@ class OutboundSenderMixin:
             ):
                 self.logger.debug("no active subscribers for chat_id={}", msg.chat_id)
             else:
-                self.logger.warning("no active subscribers for chat_id={}", msg.chat_id)
+                # Non è una perdita: il messaggio va avanti e resta nella trascrizione
+                # di quella chat. Il testo lo dice, perché chi legge il log (anche
+                # Jenny, col tool ``debug``) lo prendeva per «messaggio perso»
+                # (prova su jenny_s22, 04/12/2026).
+                self.logger.warning(
+                    "no active subscribers for chat_id={}: nobody has this chat open; "
+                    "the message is kept in its history", msg.chat_id,
+                )
         # Snapshot dei subagent: frame dedicato, mai una bolla di chat. Arriva con
         # ``content=""``, quindi senza questo early-return finirebbe nel percorso
         # generico qui sotto e si materializzerebbe come riga vuota sia nella

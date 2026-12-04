@@ -153,6 +153,23 @@ async def test_unknown_keys_are_logged(tmp_path) -> None:
     assert "agents.defaults.futureSetting" in warning
 
 
+async def test_the_same_unknown_keys_are_logged_once(tmp_path) -> None:
+    """Il config si rilegge decine di volte al minuto: l'avviso uguale non si ripete
+    (finiva 58 volte in un minuto in ``logs/errors.log``, tenuto 30 giorni)."""
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"shop": {"x": 1}}), encoding="utf-8")
+    records: list[str] = []
+    handler_id = loguru_logger.add(lambda m: records.append(str(m)), level="WARNING")
+    try:
+        for _ in range(5):
+            load_config(path)
+        path.write_text(json.dumps({"shop": {"x": 1}, "other": 2}), encoding="utf-8")
+        load_config(path)
+    finally:
+        loguru_logger.remove(handler_id)
+    assert len([r for r in records if "not recognised" in r]) == 2
+
+
 async def test_write_is_atomic_on_failure(tmp_path, monkeypatch) -> None:
     """Se la scrittura muore a metà, il file valido di prima resta valido.
 

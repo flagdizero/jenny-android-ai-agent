@@ -65,6 +65,18 @@ class ConfigWriteRefusedError(RuntimeError):
     """
 
 
+# Gli avvisi sul contenuto del file già dati in questo processo (vedi sotto).
+_WARNED: set[tuple[str, tuple[str, ...]]] = set()
+
+
+def _first_time(key: tuple[str, tuple[str, ...]]) -> bool:
+    """Vero la prima volta che si vede *key*: un avviso uguale non si ripete."""
+    if key in _WARNED:
+        return False
+    _WARNED.add(key)
+    return True
+
+
 def load_config_with_raw(
     config_path: Path | None = None,
     *,
@@ -81,16 +93,20 @@ def load_config_with_raw(
     raw, config = _load_with_recovery(path, for_write=for_write)
 
     unknown = _unknown_key_paths(raw, config.model_dump(mode="json", by_alias=True))
-    if unknown:
+    if unknown and _first_time(("unknown", tuple(unknown))):
         # Non è un errore: possono essere impostazioni di una versione più
         # nuova. Ma se è un refuso, questo è l'unico posto dove l'utente può
-        # accorgersene — prima sparivano senza dire niente.
+        # accorgersene — prima sparivano senza dire niente. Una volta per
+        # processo: il config si rilegge decine di volte al minuto, e dal
+        # 04/12/2026 i WARNING vanno in ``logs/errors.log``, tenuto 30 giorni —
+        # 58 righe uguali in un minuto, sul telefono di prova, lo avrebbero
+        # riempito di questa sola notizia.
         logger.warning(
             "Config keys not recognised by this version (kept in the file, ignored at runtime): {}",
             ", ".join(unknown),
         )
     shadowed = _shadowed_key_paths(raw)
-    if shadowed:
+    if shadowed and _first_time(("shadowed", tuple(shadowed))):
         logger.warning(
             "Config keys written twice under two spellings (the camelCase one is used; "
             "these are ignored and dropped on the next write): {}",
