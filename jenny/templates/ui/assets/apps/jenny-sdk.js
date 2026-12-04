@@ -246,7 +246,7 @@
      soltanto cos'ha fatto il dito.
 
      **E perche' e' importato invece che ricopiato.** E' lo stesso modulo che
-     usano la casa e l'officina, soglie comprese: una seconda copia imparerebbe
+     usa la casa, soglie comprese: una seconda copia imparerebbe
      le cose una volta sola. L'import e' dinamico perche' questo file e' un
      classico — le app lo caricano con un `<script src>`, e farne un modulo le
      romperebbe tutte. Gli asset del kit escono con `Access-Control-Allow-Origin`

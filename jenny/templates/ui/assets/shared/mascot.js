@@ -2,11 +2,11 @@
  *
  * Stato puramente client-side (localStorage), come il tema: non passa mai
  * dal backend. Visibilità e taglia sono scelte dell'utente, nella stanza
- * «Jenny» della casa (`home-jenny.js`). Nasconderla vale solo per la casa: le
- * regole stanno in `home-style.css`, e l'officina non le carica.
+ * «Jenny» della casa (`home-jenny.js`). Le regole di quando e' nascosta
+ * stanno in `home-style.css`.
  *
- * Il lato non c'è più (24/09/2026): Jenny sta **sempre a destra**, in casa e in
- * officina, e dopo un lancio ci torna a piedi da dovunque l'hai lasciata. A
+ * Il lato non c'è più (24/09/2026): Jenny sta **sempre a destra**,
+ * e dopo un lancio ci torna a piedi da dovunque l'hai lasciata. A
  * sinistra il resto dell'interfaccia — testo, fumetti, riga di lavoro — le si
  * allineava male; e il lato non era una scelta, solo il ricordo dell'ultimo
  * lancio.
@@ -73,7 +73,7 @@ try {
      nuova: un «0» rimasto da allora non deve nasconderla di sorpresa;
    - `jenny-advanced-mode`: la modalità sviluppatore (78ff330);
    - `jenny-home-view`: la vista di Home scelta dall'utente (3d57980);
-   - `locale`: il selettore di lingua dell'officina (v. shared/i18n.js). */
+   - `locale`: un selettore di lingua che non c'è più (v. shared/i18n.js). */
 const DEAD_KEYS = [
   'jenny-mascotte-color',
   'jenny-mascotte-dock-side',
@@ -161,8 +161,7 @@ export function applyMascotSize() {
    dallo schermo in ciascuno. Non sono una preferenza — si toccano e cambiano,
    non si scelgono dalle impostazioni — ma stanno qui perché qui vive tutto il
    resto della sua geometria, e perché il numero deve esistere una volta sola:
-   lo legge il foglio di stile per ancorarla (uno solo per i due gusci, da quando
-   la Jenny e' una) e `mascot-drag.js` per sapere
+   lo legge il foglio di stile per ancorarla (uno solo) e `mascot-drag.js` per sapere
    dove farla arrivare a piedi dopo un lancio. Due dichiarazioni CSS e una
    moltiplicazione, un numero solo.
 
@@ -193,7 +192,7 @@ function applyDockAnchors() {
   style.setProperty('--jenny-art-h', String(ART_HEIGHT_RATIO));
 }
 
-/* All'import e non nel costruttore delle due companion: `mobile-jenny.js`
+/* All'import e non nel costruttore della mascotte: `shared/jenny-mascot.js`
    attacca lo sprite al documento *prima* di chiamare `applyMascotSize()`, e un
    `calc()` con una variabile che non esiste ancora non è "il valore di prima",
    è una dichiarazione invalida — Jenny comparirebbe per un frame dove la mette

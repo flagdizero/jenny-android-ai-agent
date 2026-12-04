@@ -53,8 +53,7 @@ export function nearDay(at, { now = Date.now(), locale = i18n.locale } = {}) {
 
 /** «2 ore fa» da un mtime unix in **secondi**; `''` se non si sa.
  *
- *  Le chiavi sono `scope.ago.*`, le stesse per i due gusci (la tendina
- *  dell'officina e il pannello «con chi parli» della casa). Un'ora e'
+ *  Le chiavi sono `scope.ago.*`. Un'ora e'
  *  singolare — da 60 a 119 minuti si leggeva «1 ore fa» — e i giorni si
  *  contano sul calendario, come `dayOffset`: a blocchi di 24 ore, 47 ore fa
  *  era «ieri» anche quando era l'altro ieri. */

@@ -80,11 +80,9 @@ const PROVIDER_ALIASES = {
 /** Il colore di una marca che la tabella non conosce: una tinta ricavata dal
  *  nome, saturazione e chiarezza fisse.
  *
- *  Era la regola del pallino nell'officina (`_brandColor`), mentre la casa
- *  leggeva la tabella: la stessa marca aveva due colori, e ogni marca che
- *  l'utente si aggiunge da se' — il motivo per cui quella schermata esiste —
- *  in casa era grigia. Ora le conosciute prendono il loro colore e le altre
- *  questa tinta, stabile fra un'apertura e l'altra, in tutti e due i gusci.
+ *  Le conosciute prendono il loro colore dalla tabella; una marca che
+ *  l'utente si aggiunge da se' prende questa tinta, stabile fra un'apertura e
+ *  l'altra, invece di restare grigia.
  *  Non passa dai token del tema: identifica una marca, non un ruolo. */
 function colorFromName(name) {
   let h = 0;

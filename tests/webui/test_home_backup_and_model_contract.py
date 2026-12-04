@@ -1,8 +1,6 @@
-"""Quel che l'officina aveva e la casa tiene: backup, modello, quaderni.
+"""Tre cose che la casa deve tenere: backup, modello, quaderni.
 
-L'officina era un secondo documento coi suoi quattro cassetti; e' stata tolta il
-04/12/2026, dopo che la casa aveva preso tutto quel che solo lei offriva. Questo
-banco tiene ferme le tre cose che un taglio cosi' puo' perdere in silenzio: il
+Questo banco tiene ferme le tre cose che un taglio puo' perdere in silenzio: il
 backup cifrato e la storia locale, la scelta del modello in una scrittura sola,
 e i tre pezzi del quaderno.
 """
@@ -52,8 +50,7 @@ def test_choosing_the_model_saves_model_and_brand_together() -> None:
 
 
 def test_the_notebook_did_not_disappear_with_it() -> None:
-    """La wiki dell'officina e' **uscita**, non cancellata: e' la differenza
-    fra spostare una stanza e demolirla.
+    """Il quaderno c'e' tutto.
 
     La casa ne ha tre pezzi — la bacheca, il cassetto di una scheda e il
     lettore — e le route del server che li nutrono.

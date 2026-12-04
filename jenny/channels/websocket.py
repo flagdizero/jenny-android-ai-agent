@@ -753,7 +753,7 @@ class WebSocketChannel(OutboundSenderMixin):
     #
     # Inglese e non una chiave i18n, come le risposte sul progetto sparito in
     # ``agent/loop.py``: il client mostra ``detail`` cosi' com'e'
-    # (``mobile-jenny.js``, ``case 'error'``), e una chiave nuova nei file i18n
+    # (``shared/jenny-mascot.js``, ``case 'error'``), e una chiave nuova nei file i18n
     # e' un file di un altro proprietario. ``reason`` e' la parte per la
     # macchina, sulla forma di ``image_rejected``.
     _INVALID_PROJECT_REASON = "invalid_project_name"

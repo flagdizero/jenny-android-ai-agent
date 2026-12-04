@@ -8,8 +8,7 @@
  * prima — l'azione va dove sta il suo oggetto. Ora i chiamanti sono due, e il
  * flusso vive in uno solo.
  *
- * **Non importa `scope-chip.js`**, di proposito: uno dei due chiamanti *è* il
- * chip, e importarlo qui chiuderebbe un ciclo. Quel che segue la cancellazione
+ * Quel che segue la cancellazione
  * (uscire dallo scope, ridisegnare un elenco, tornare all'explorer) è di chi
  * chiama e cambia da chiamante a chiamante; quel che è comune, e va detto allo
  * stesso modo dovunque, è la domanda: quante conversazioni si porta via.
@@ -21,8 +20,8 @@ import { showToast } from './utils.js';
 import { confirmDialog } from './dialog.js';
 import { i18n } from './i18n.js';
 
-/** Le frasi del giro, come chiavi i18n: quel che si cancella è un **quaderno**,
- *  in casa come in officina. Stessa forma di `NOTEBOOK_WORDS` in
+/** Le frasi del giro, come chiavi i18n: quel che si cancella è un **quaderno**.
+ *  Stessa forma di `NOTEBOOK_WORDS` in
  *  `project-create.js`.
  */
 export const NOTEBOOK_DELETE_WORDS = {

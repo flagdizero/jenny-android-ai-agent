@@ -4,7 +4,7 @@
  *  fasi, il polling e i due casi che ingannano — la connessione che cade
  *  *perche'* l'app si sta riavviando, e il rifiuto che non deve sporcare la
  *  fase — stanno li', misurati da `test_update_flow_client.py`. Qui c'e' solo
- *  come si legge in casa: righe, non schede da officina.
+ *  come si legge in casa: righe.
  *
  *  **Il pallino dice il meccanismo, non la versione.** Verde non vuol dire
  *  «sei aggiornata», vuol dire «il controllo funziona»: un manifest

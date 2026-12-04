@@ -1,9 +1,9 @@
 """«Scollega» di Telegram chiede conferma prima di scollegare.
 
-Era l'unica azione distruttiva dell'officina senza conferma (audit sul Titan 2,
+Era un'azione distruttiva senza conferma (audit sul Titan 2,
 26/09/2026). Scollegare non butta il token, ma da quel momento Jenny non risponde
 su Telegram e non ci manda avvisi, finche' qualcuno non manda al bot il codice
-nuovo: nessun segnale lo dice. Un tocco sbagliato in Mani bastava.
+nuovo: nessun segnale lo dice. Un tocco sbagliato bastava.
 """
 
 from __future__ import annotations

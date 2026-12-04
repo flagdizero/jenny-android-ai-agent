@@ -1,6 +1,6 @@
 """«File» nella stanza dell'officina: la cartella di Jenny, sulla casa vera.
 
-``home-workshop-files.js`` sulle rotte del gestore file di prima. Qui si fissa
+``home-workshop-files.js`` sulle rotte ``/api/workspace/*``. Qui si fissa
 che i file di servizio non si elenchino, che Indietro risalga una cartella alla
 volta, che un testo si apra in lettura e «Modifica» lo salvi con la base letta
 (così un cambio di Jenny nel frattempo è un rifiuto, non una sovrascrittura), e

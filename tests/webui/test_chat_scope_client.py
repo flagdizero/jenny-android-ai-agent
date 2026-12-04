@@ -1,6 +1,6 @@
 """Un frame appartiene a *una* conversazione, e si rende solo in quella.
 
-``mobile-chat.js`` filtrava i frame live per ``turn_id`` e mai per ``chat_id``:
+La chat filtrava i frame live per ``turn_id`` e mai per ``chat_id``:
 il turno di un'altra conversazione — la risposta data in ``project:palestra``,
 l'avviso proattivo consegnato sulla chat personale — si dipingeva nel thread che
 in quel momento era a schermo, delta, righe di ``file_edit`` e ``turn_end``

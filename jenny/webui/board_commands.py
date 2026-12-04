@@ -583,7 +583,7 @@ async def board_cron_remove(ctx: CommandContext, params: Mapping[str, Any]) -> d
     """Togli un cron del quaderno dalla bacheca: il job e quel che ne resta sulla bacheca.
 
     Come la pausa, solo un job legato a questo quaderno. Lo smontaggio è quello di
-    sempre, ``cron_link.detach_job``: tool, officina e bacheca ne usano uno solo.
+    sempre, ``cron_link.detach_job``: tool, stanza dei promemoria e bacheca ne usano uno solo.
     """
     from jenny.board.cron_link import detach_job
 

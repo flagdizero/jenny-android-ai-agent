@@ -29,8 +29,8 @@ export function normalizeApiBase(text) {
 
 /** L'indirizzo predefinito di ogni formato: il segnaposto del campo vuoto, e
  *  quello che vale davvero quando il campo resta vuoto (l'elenco dei modelli
- *  dell'onboarding, il salvataggio). Era scritto due volte, nel primo avvio e
- *  nel dialogo «Aggiungi marca» dell'officina. */
+ *  dell'onboarding, il salvataggio). Lo leggono il primo avvio e
+ *  «Aggiungi chi risponde». */
 export const DEFAULT_API_BASE = Object.freeze({
   openai_compat: 'https://api.openai.com/v1',
   anthropic: 'https://api.anthropic.com',

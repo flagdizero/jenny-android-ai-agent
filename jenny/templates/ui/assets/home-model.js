@@ -1,8 +1,6 @@
 /** La casa — «Chi risponde»: quale modello parla, e per conto di quale marca.
  *
- *  L'avevo tolta da questo giro con una ragione mia — «una chiave API si
- *  incolla in officina» — e quella ragione era paternalistica: in casa si
- *  sceglie chi risponde come si sceglie il tema.
+ *  In casa si sceglie chi risponde come si sceglie il tema.
  *
  *  **Le mattonelle sono i provider gia' configurati**, non un catalogo di
  *  marche fra cui aggiungerne una nuova: scegliere una marca che non c'e'
@@ -12,9 +10,7 @@
  *
  *  **Toccare una mattonella non cambia chi risponde**, mostra i suoi modelli.
  *  Il cambio e' il tocco su un modello, e salva le due cose **insieme** —
- *  `model` e `default_provider` in una chiamata sola. E' il punto del
- *  redesign dell'officina (v. `_pickBrandModel` in `mobile-settings.js`) e vale
- *  anche qui: un modello di OpenAI attivato con Anthropic come provider e'
+ *  `model` e `default_provider` in una chiamata sola: un modello di OpenAI attivato con Anthropic come provider e'
  *  una config che non risponde, e per un attimo esisterebbe davvero.
  *
  *  **Le parole accanto ai modelli non ci sono**, e non e' una dimenticanza:
@@ -23,7 +19,7 @@
  *  sola. C'e' l'id, sotto la marca a cui appartiene.
  *
  *  **L'indirizzo, il certificato, e togliere una marca** stanno sotto la
- *  chiave: erano dell'officina. Togliere chiede conferma, e l'ultima marca non
+ *  chiave. Togliere chiede conferma, e l'ultima marca non
  *  si toglie: senza, non risponderebbe nessuno.
  *
  *  **La chiave la incolli tu.** Il campo c'e' e il suggerimento offuscato
@@ -43,9 +39,8 @@ import { HomeProviderAdd } from './home-provider-add.js';
 
 /** Il nome di marca, per una pastiglia e per un titolo.
  *
- *  «Anthropic Compatible» e' il nome che l'officina usa nelle sue schede
- *  larghe, dove quella parola dice qualcosa: che il formato e' quello, non
- *  che la marca e' quella. In una striscia di pastiglie, e in «Modelli di
+ *  In «Anthropic Compatible» la seconda parola dice che il formato e' quello,
+ *  non che la marca e' quella. In una striscia di pastiglie, e in «Modelli di
  *  …», e' la parola che non distingue niente — e occupa il posto di quella
  *  che distingue. Stessa ragione, e stessa forma, di `shortThemeName` in
  *  `home-you.js`: il nome intero resta dov'e' largo.
@@ -105,8 +100,8 @@ export class HomeModel {
     /** Di quale provider si stanno guardando i modelli. Non e' quello attivo:
      *  si guarda un elenco prima di sceglierne uno. */
     this.viewing = null;
-    /** Gli elenchi gia' chiesti, con la regola dell'officina per tenerli e
-     *  riprovarli (`shared/model-catalog.js`): una visita e' un'apertura. */
+    /** Gli elenchi gia' chiesti, con la regola di `shared/model-catalog.js` per
+     *  tenerli e riprovarli: una visita e' un'apertura. */
     this.catalogs = new ModelCatalogs((provider) => rpc.providerModels({ provider }));
     /** Per quale provider, e con quale chiave di cache, si e' chiesto
      *  l'ultimo elenco: v. `setSettings`. */
@@ -175,7 +170,7 @@ export class HomeModel {
        dire cambiare pagina sotto le mani. */
     if (!this.viewing || !this._provider(this.viewing)) this.viewing = active;
     /* Un elenco tenuto vale per il provider com'era quando lo si e' chiesto:
-       formato, indirizzo o chiave cambiati (anche dall'officina) e la
+       formato, indirizzo o chiave cambiati e la
        risposta di allora — «serve una chiave», «manca l'indirizzo» — non dice
        piu' niente. La cache lo sa da se' (la chiave e' fatta di quelle cose);
        qui si richiede subito quello guardato, gli altri alla prossima
@@ -494,7 +489,7 @@ export class HomeModel {
     const current = this.data?.agent?.model || '';
     const active = this.viewing === this.data?.default_provider;
     /* Il modello in uso sta in cima **anche se il provider non lo elenca**:
-       puo' essere un id battuto a mano in officina, o l'elenco puo' non
+       puo' essere un id scritto a mano nel file di configurazione, o l'elenco puo' non
        essere arrivato. Non vederlo da nessuna parte vorrebbe dire una stanza
        che non risponde alla domanda che ha in testa. */
     /* E sta in cima sempre, non solo quando manca: in quinta riga di un

@@ -1168,7 +1168,7 @@ class CronService:
 
             for job in due_jobs:
                 # ``due_jobs`` e' la foto d'inizio giro, e ogni job prima di
-                # questo e' stato un turno d'agente: nel frattempo l'officina
+                # questo e' stato un turno d'agente: nel frattempo l'utente
                 # puo' averlo messo in pausa, eliminato o ripreso con una
                 # scadenza nuova. Durante il giro lo store non si ricarica
                 # (``_load_store`` con ``_timer_active``), quindi quei gesti
@@ -1715,7 +1715,7 @@ class CronService:
     ) -> Literal["paused", "resumed", "unchanged", "expired", "protected", "not_found"]:
         """Mette in pausa un job dell'utente, o lo riprende.
 
-        La chiama la route dell'officina (``webui/cron_routes.py``), sullo stesso
+        La chiama la route della stanza dei promemoria (``webui/cron_routes.py``), sullo stesso
         servizio che usa il tool ``cron``: e' lo stesso imbuto di scrittura, non
         un secondo scrittore. Stessa protezione di :meth:`remove_job` — un
         ``system_event`` non e' dell'utente.

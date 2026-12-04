@@ -1,8 +1,6 @@
 """La preferenza «vista home» non c'e' piu', nemmeno come file.
 
-Di questo banco restava l'igiene della history dell'officina (lo stack che
-cala, la posizione di lettura): tolta l'officina il 04/12/2026, resta la sola
-guardia che riguarda tutti i file. La history della casa ha i suoi banchi in
+Una sola guardia, che riguarda tutti i file. La history della casa ha i suoi banchi in
 ``test_back_navigation_contract.py``.
 """
 

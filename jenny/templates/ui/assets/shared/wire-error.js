@@ -1,4 +1,4 @@
-/** Le parole di un rifiuto del gateway — per tutti e due i gusci.
+/** Le parole di un rifiuto del gateway.
  *
  *  Un frame `error` porta due campi con due mestieri diversi: `reason` è la
  *  parola per la macchina (un identificatore stabile, sempre presente — v.
@@ -6,9 +6,8 @@
  *  parole per una persona stanno **qui**, tradotte, e non nel server: il
  *  gateway non sa in che lingua stai leggendo.
  *
- *  Prima non era così e si vedeva: l'officina mostrava `Errore: image_rejected`,
- *  cioè un nome del codice sorgente a chi stava mandando una foto, e la casa non
- *  mostrava niente del tutto.
+ *  Senza: `Errore: image_rejected`, cioè un nome del codice sorgente a chi
+ *  stava mandando una foto — o niente del tutto.
  *
  *  **Due famiglie, non una.** Alcuni rifiuti vogliono dire «il tuo messaggio non
  *  è entrato», e appartengono al messaggio: la bolla va tolta e quel che avevi
@@ -20,7 +19,7 @@
  *  pager: `i18n` costruisce la sua istanza al caricamento e legge
  *  `localStorage`, quindi importarlo renderebbe questo file inesercitabile
  *  fuori da un browser. Le chiavi però le decide questo modulo, ed è quello che
- *  impedisce ai due gusci di chiamare la stessa cosa in due modi.
+ *  impedisce di chiamare la stessa cosa in due modi.
  */
 
 /* I codici a cui sappiamo dare delle parole. Un codice fuori da questo elenco

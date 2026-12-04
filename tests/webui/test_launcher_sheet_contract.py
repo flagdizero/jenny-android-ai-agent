@@ -537,7 +537,7 @@ def test_the_drawer_is_reachable_from_every_view() -> None:
     ingresso che esiste e si vede da ovunque.
 
     La regola e' stata scritta sei volte (un pulsante nel composer, uno slot
-    del dock, una riga in un cassetto dell'officina, un gesto dal bordo basso
+    del dock, una riga in un altro cassetto, un gesto dal bordo basso
     che Android con la navigazione a gesti non consegna — misurato il
     22/09/2026: all'app arriva `touchcancel`, mai `touchend`). Dal 23/09/2026 in
     casa il cassetto non e' piu' un foglio: e' la **pagina App**, il suo nome
@@ -619,12 +619,8 @@ def test_what_the_sheet_hides_at_runtime_really_disappears() -> None:
 def test_nothing_in_the_home_shows_a_hardcoded_string() -> None:
     """**La casa non ha una passata generica sui `data-i18n-*`.**
 
-    L'officina sì (`MobileApp._applyStaticTranslations`, che spazza tutto il
-    documento), e per questo il markup del foglio ha sempre potuto portarsi
-    dietro dei segnaposto italiani: qualcuno li riscriveva. In casa quella
-    passata non esiste — non ne aveva mai avuto bisogno, perché il suo markup
-    non conteneva nemmeno un `data-i18n` — e portandoci dentro il foglio ci
-    sono arrivate dieci stringhe fisse.
+    Nessuno spazza tutto il documento riscrivendo i segnaposto: il markup del
+    cassetto, da solo, lascerebbe dieci stringhe italiane fisse.
 
     Visto sul telefono il 20/09/2026, lingua su inglese: il titolo diceva
     «MOST USED» (quello lo scrive il JS) e sotto il campo diceva «Cerca
@@ -636,8 +632,8 @@ def test_nothing_in_the_home_shows_a_hardcoded_string() -> None:
     """
     home = (ROOT / "jenny/templates/ui/index.html").read_text(encoding="utf-8")
     # I moduli che possiedono dei nodi nel markup della casa. `apps-actions.js`
-    # e' entrato nell'elenco il 21/09/2026 con i due fogli per-app, che sono
-    # arrivati dall'officina portandosi dietro le sue parole.
+    # e' entrato nell'elenco il 21/09/2026 con i due fogli per-app, il cui
+    # markup porta le sue parole scritte.
     writers = (
         _src("mobile-launcher.js") + _src("home-app.js")
         + _src("shared/apps-actions.js")

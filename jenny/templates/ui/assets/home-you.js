@@ -10,8 +10,7 @@
  *  risponde: quella viene da `SOUL.md`, da `USER.md` e dal modello, e
  *  `config.agents.defaults.language` la scrive l'onboarding una volta sola per
  *  tre messaggi del backend. La sceglie il sistema, che e' cio' che
- *  `i18n.detectLocale()` fa gia' quando nessuno ha scelto. Se in officina
- *  qualcuno ha scelto, quella scelta vale: e' una app sola, non due.
+ *  `i18n.detectLocale()` fa.
  */
 
 import { i18n } from './shared/i18n.js';
@@ -37,8 +36,7 @@ export function swatchGradient(swatch) {
  *  Fu…», tre pastiglie diverse che a schermo dicono la stessa cosa.
  *
  *  L'anno di «Synthwave '84» cade per la stessa ragione: e' la coda del nome,
- *  non il nome. Altrove — nelle schede larghe dell'officina — i nomi restano
- *  interi, perche' li' ci stanno.
+ *  non il nome. Dove c'e' posto i nomi restano interi.
  */
 export function shortThemeName(label) {
   return String(label || '').replace(/^Jenny\s+/, '').replace(/\s+'\d+$/, '');
@@ -220,9 +218,7 @@ export class HomeYou {
     }
   }
 
-  /* Il nome del tema acceso, e la frase che lo racconta: sono quelle
-     dell'officina, gia' tradotte, e dire la stessa cosa con altre parole
-     vorrebbe dire tenerne allineate due. */
+  /* Il nome del tema acceso, e la frase che lo racconta. */
   _sayTheme() {
     const theme = currentTheme();
     if (this.themeValue) this.themeValue.textContent = theme.label;

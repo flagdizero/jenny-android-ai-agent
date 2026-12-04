@@ -9,7 +9,7 @@ Due posti, scelti per quel che deve succedere a un ripristino:
   Due telefoni con la stessa identità sarebbero il guasto;
 - **in ``state.sqlite``**, tabelle di questo modulo: la coda di uscita, i
   messaggi già ricevuti (per non trattarli due volte), lo stato di ogni Jenny
-  e la cronologia che l'Officina mostra.
+  e la cronologia che la stanza «Altre Jenny» mostra.
 
 I dati non segreti di un abbinamento (nome, indirizzo) stanno in
 ``config.json`` (``peers.peers``) e passano da ``store.mutate`` come ogni altra

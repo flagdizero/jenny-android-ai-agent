@@ -1,7 +1,7 @@
 """`shared/model-catalog.js`: una regola per tenere e riprovare un elenco.
 
-La casa richiedeva un elenco fallito a ogni tocco sulla marca; l'officina una
-volta per visita, ma richiedeva a ogni visita anche «serve una chiave». Resta:
+Non si richiede un elenco fallito a ogni tocco sulla marca, ne' a ogni visita
+un «serve una chiave»:
 si tiene finche' il provider resta quello, e uno non arrivato si riprova alla
 visita dopo.
 """

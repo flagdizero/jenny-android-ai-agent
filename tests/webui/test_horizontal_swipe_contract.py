@@ -80,8 +80,8 @@ def test_the_module_does_not_know_what_it_moves() -> None:
 
     Il modulo puo' toccare `document.body` (gli serve come fondo della risalita
     in `insideHorizontalScrollable`) e `window`, ma **non** deve sapere che
-    esistono viste, linguette, cassetti o pagine: quella e' la parte che i due
-    gusci hanno diversa, e il giorno che entra qui il modulo smette di essere
+    esistono viste, linguette, cassetti o pagine: quella e' la parte di chi
+    lo usa, e il giorno che entra qui il modulo smette di essere
     condiviso.
     """
     src = MODULE.read_text(encoding="utf-8")
@@ -154,8 +154,8 @@ def test_the_app_kit_only_tells_what_the_finger_did() -> None:
 def test_the_finger_is_read_off_the_screen_ruler() -> None:
     """Un righello solo, e non e' quello della finestra.
 
-    `clientX` e' relativo alla finestra di chi ascolta. Officina e guscio della
-    casa non se ne accorgono — la loro finestra sta ferma — ma dentro una Jenny
+    `clientX` e' relativo alla finestra di chi ascolta. Il guscio della
+    casa non se ne accorge — la sua finestra sta ferma — ma dentro una Jenny
     App la finestra **e'** la cornice che la pista trascina: il righello si
     muove insieme al dito e il gesto insegue se stesso. L'utente l'ha visto
     come la schermata che vibra; i due righelli fianco a fianco su Chrome del

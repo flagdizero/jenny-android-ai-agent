@@ -12,8 +12,8 @@
  *  - **Type-ahead.** Un carattere premuto mentre il fuoco non e' in un campo
  *    rimette il fuoco sul campo, e il carattere ci finisce dentro. Vale su
  *    ogni telefono, perche' senza tastiera fisica un tasto nel vuoto non puo'
- *    esistere. Le guardie sono quelle dell'officina e del cassetto, alla
- *    lettera: `shared/type-ahead.js`.
+ *    esistere. Le guardie sono quelle del cassetto, alla lettera:
+ *    `shared/type-ahead.js`.
  *  - **Il tocco non ruba il fuoco.** Con la tastiera fisica, un tocco sulla
  *    chat che non cade su un altro campo non sposta il fuoco — e se il campo
  *    l'aveva perso, glielo ridà. Il `click` parte lo stesso: il tasto manda

@@ -274,8 +274,7 @@ class WebSocketManager extends EventTarget {
      `chat:open`, che è anche il momento in cui il watch va rifatto perché il
      gateway ha dimenticato la connessione caduta.
 
-     Dal 04/12/2026 nessuna schermata lo chiama: la modale era dell'officina.
-     Resta apposta, per un dettaglio in diretta nella casa — v.
+     Oggi nessuna schermata lo chiama. Resta apposta, per un dettaglio in diretta nella casa — v.
      `jenny/channels/subagent_activity_wire.py`. */
   sendSubagentWatch(taskId, since = 0) {
     if (!this.chatWs || this.chatWs.readyState !== WebSocket.OPEN) return false;

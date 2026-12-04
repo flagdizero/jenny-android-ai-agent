@@ -71,7 +71,7 @@ class TestAnImpossibleProjectIsRejected:
         errors = [e for e in _events(conn) if e.get("event") == "error"]
         assert len(errors) == 1, _events(conn)
         assert errors[0]["reason"] == "invalid_project_name"
-        # Il client mostra `detail` così com'è (`mobile-jenny.js`, `case 'error'`):
+        # Il client mostra `detail` così com'è (`home-chat.js`, `case 'error'`):
         # deve essere una frase, non un codice.
         assert "cannot be opened" in errors[0]["detail"]
         # Il nome arriva da un client e non torna indietro nel frame: la sua

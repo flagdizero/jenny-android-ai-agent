@@ -1,8 +1,7 @@
 """La stanza «Altre Jenny» è un menu: l'elenco, e una pagina per collegata.
 
-Fino al 25/11/2026 ogni collegata era una scheda con dentro stato, «Parla»,
-interruttore e livello, e file, cronologia e scollegamento erano un rimando
-all'officina. Ora l'elenco è solo un elenco e ogni collegata ha la sua pagina.
+L'elenco è solo un elenco, e ogni collegata ha la sua pagina: stato, «Parla»,
+permessi, file, cronologia e scollegamento stanno lì.
 
 Qui si prova quel che lega i pezzi, nella casa vera in jsdom: il tocco su una
 riga apre la sua pagina e la testa dice il suo nome; Indietro fa un passo
@@ -84,7 +83,7 @@ def test_the_list_is_one_row_per_linked_jenny_and_a_row_opens_her_page() -> None
     run_home(_HEAD + """
 const app = await open();
 assert.deepEqual(rows().map((r) => r.dataset.peer), ['p1', 'p2', 'p3']);
-// L'elenco non porta comandi: niente interruttori, e nessun rimando all'officina.
+// L'elenco non porta comandi: niente interruttori, e nessun rimando altrove.
 assert.equal(body().querySelectorAll('.home-switch').length, 0);
 assert.equal(path(), LIST);
 
@@ -131,7 +130,7 @@ byText(P.perm.line).querySelector('.home-switch').click();
 await tick(10);
 assert.deepEqual(rpcs('peer.permissions').slice(1), [{ id: 'p1', line: false }]);
 
-// Le due piu' fini, che stavano solo in officina: la conferma dell'uso del
+// Le due piu' fini: la conferma dell'uso del
 // telefono (spenta finche' non la accendi) e le due righe di riassunto (accese).
 const sw = (label) => byText(label).querySelector('.home-switch');
 assert.equal(sw(P.perm.phone).getAttribute('aria-checked'), 'false');

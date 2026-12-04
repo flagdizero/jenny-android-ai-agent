@@ -241,8 +241,7 @@ class TestWhatIsAPage:
     ``titles`` e la costante dell'indice, non l'insieme).
 
     **I consumatori sono due, non più tre** (22/09/2026): l'albero dei file se
-    n'è andato con ``/api/tree``, che non aveva più nessun cliente da quando la
-    wiki è uscita dall'officina. La regola resta una sola; è sparito uno dei
+    n'è andato con ``/api/tree``, che non aveva più nessun cliente. La regola resta una sola; è sparito uno dei
     posti in cui poteva divergere.
     """
 

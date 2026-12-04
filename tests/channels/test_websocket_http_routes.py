@@ -257,7 +257,7 @@ async def test_static_serves_index_when_dist_present(
         # mai collegata al canale — ``static_dist_path`` è ``workspace/ui``, non
         # una cartella del test — quindi il file non veniva mai servito: la
         # richiesta cadeva sul fallback SPA e l'asserzione ``"<svg" in text``
-        # passava perché la shell dell'officina conteneva ``<svg id="graph-svg">``.
+        # passava perché la shell conteneva un ``<svg>``.
         # Un test verde per una coincidenza. Si sonda un asset che esiste per
         # davvero, e si pretende che NON sia la shell.
         asset = await _http_get(f"http://127.0.0.1:{port}/html-mobile/assets/bootstrap.js")

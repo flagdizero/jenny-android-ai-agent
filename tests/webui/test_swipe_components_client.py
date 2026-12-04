@@ -307,7 +307,7 @@ assert.deepEqual(outcomes, ['passato', 'passato', 'passato']);
 
 
 def test_the_shells_are_not_exclusive() -> None:
-    """Officina e casa ascoltano il proprio contenuto: niente annulli, niente ascolti in discesa."""
+    """Un guscio ascolta il proprio contenuto: niente annulli, niente ascolti in discesa."""
     _run_js(
         """
 const before = listeners.length;

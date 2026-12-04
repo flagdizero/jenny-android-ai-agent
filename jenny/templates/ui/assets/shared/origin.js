@@ -5,10 +5,8 @@
  *  tailnet — e la provenienza va detta, altrimenti un messaggio scritto dal
  *  blocco schermo sembra comparso dal nulla.
  *
- *  Nomi e non identificatori: fino al 02/11/2026 l'officina scriveva il canale
- *  con l'iniziale maiuscola («Floating», «Notification»), cioe' il nome che ha
- *  nel codice, e in inglese anche col telefono in italiano. Adesso casa e
- *  officina dicono la stessa cosa.
+ *  Nomi e non identificatori: «Floating» o «Notification» sono il nome che il
+ *  canale ha nel codice, e sarebbero in inglese anche col telefono in italiano.
  */
 
 import { i18n } from './i18n.js';

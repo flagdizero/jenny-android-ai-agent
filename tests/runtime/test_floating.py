@@ -203,9 +203,8 @@ class TestThePhysicsDoesNotDiverge:
     oscillare in due modi diversi a seconda di dove la si guarda.
 
     **Il lato JS si è spostato** il 18/09/2026: la fisica stava in
-    `mobile-jenny.js`, ora è in `shared/mascot-drag.js` perché la usano in due
-    (la casa e l'officina). I consumatori di queste
-    costanti sono quindi tre, e questo test è l'unico posto in cui due di loro
+    un file del guscio, ora è in `shared/mascot-drag.js`. I consumatori di queste
+    costanti sono quindi due, e questo test è l'unico posto in cui due di loro
     si guardano in faccia.
 
     Nessun elenco scritto a mano: i nomi si leggono dal sorgente Kotlin, quindi

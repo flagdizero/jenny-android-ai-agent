@@ -299,7 +299,7 @@ def test_the_sheet_is_in_the_page_and_shipped() -> None:
 
 
 def test_the_delete_flow_has_a_single_notebook_vocabulary() -> None:
-    """Casa e officina condividono le stesse parole: un quaderno, in entrambe."""
+    """Le parole sono una sola serie: quel che si cancella e' un quaderno."""
     src = (ASSETS / "shared" / "project-delete.js").read_text(encoding="utf-8")
     words = src.split("export const NOTEBOOK_DELETE_WORDS = {", 1)[1].split("};", 1)[0]
     assert "confirm: 'workspace.deleteProjectConfirm'" in words

@@ -356,8 +356,7 @@ def test_back_closes_the_stop_sheet_before_the_chat_under_it() -> None:
     """Il foglio «Fermala» (`home-work-sheet`) si apre da una bolla della chat:
     Indietro chiude lui, e la chat resta su. Mancava dagli elenchi scritti a
     mano dei fogli, e Indietro lo saltava: via la chat, il foglio restava aperto
-    sopra la pagina. Dal 02/11/2026 la casa guarda `dialog[open]`, come
-    l'officina."""
+    sopra la pagina. Dal 02/11/2026 la casa guarda `dialog[open]`."""
     run_home(_HEAD + """
 app.homePages.goToId('app', { animated: false });
 await tick(10);

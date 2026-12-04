@@ -1,4 +1,4 @@
-"""`shared/media.js`: il tipo di un allegato, uno per casa e officina.
+"""`shared/media.js`: il tipo di un allegato.
 
 Il tipo lo dice il server (`entry.kind`). Il ripiego per un messaggio che non
 lo porta e' la regola del server (`transcript_markdown.media_kind_from_name`):

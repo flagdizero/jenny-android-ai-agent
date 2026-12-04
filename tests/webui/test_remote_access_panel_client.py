@@ -1,4 +1,4 @@
-"""Il pannello «Da altri dispositivi» dell'officina (``mobile-remote-access.js``).
+"""Il pannello «Da altri dispositivi», nella stanza «Officina» (``mobile-remote-access.js``).
 
 Il modulo vero gira in node con i vicini finti: un ``rpc`` che risponde lo stato
 dato dal test, ``i18n`` che restituisce la chiave, un elemento che tiene

@@ -1,7 +1,7 @@
 """Dopo una riconnessione la casa lascia il turno e rilegge il filo.
 
-Al ``chat:open`` la casa faceva solo ``_setWire(true)``. L'officina invece
-rilegge il thread (``_resyncThreadAfterReconnect``), e il gateway, all'``attach``,
+Al ``chat:open`` la casa faceva solo ``_setWire(true)``, senza rileggere il
+filo; e il gateway, all'``attach``,
 rimanda ``goal_status: running`` solo se un turno e' vivo — mai ``idle``. Quindi
 con il gateway ripartito a meta' turno la casa restava col bottone Ferma acceso,
 la riga di lavoro e il fiore che giravano e Jenny a pensare, per sempre; e una
@@ -106,7 +106,7 @@ def test_a_reconnect_releases_the_turn_and_reloads_the_thread() -> None:
 
 
 def test_someone_reading_further_up_keeps_the_page() -> None:
-    """Come in officina: il filo si rilegge solo se si stava seguendo il fondo;
+    """Il filo si rilegge solo se si stava seguendo il fondo;
     il turno si lascia comunque."""
     _run("""
       const app = new App();

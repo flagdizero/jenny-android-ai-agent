@@ -1,9 +1,8 @@
 /** La casa — la conversazione.
  *
  *  Un filo solo, dall'alto verso il basso: cosa hai detto tu, cosa ha risposto
- *  Jenny. Quello che l'officina disegna e qui non esiste — pensieri, chiamate di
- *  strumento, subagent, token — non e' nascosto dietro un pannello: non viene
- *  proprio letto. I frame arrivano lo stesso, sullo stesso websocket, e restano
+ *  Jenny. Il resto di un turno — pensieri, chiamate di strumento, token — non
+ *  e' nascosto dietro un pannello: non viene proprio letto. I frame arrivano lo stesso, sullo stesso websocket, e restano
  *  lettera morta.
  *
  *  **Una sola cosa e' rientrata, il 21/09/2026: la coda della risposta.** Qui
@@ -20,12 +19,11 @@
  *  conversazione sembrava ferma. Il segno era un chip fuori dal filo; dal
  *  05/10/2026 e' una bolla di lavoro **dentro** il filo, nel suo posto vivo in
  *  fondo (`this.live`, `home-work.js`), insieme a quelle di
- *  Dream. Dice chi lavora, cosa fa e da quanto; il resto — strumenti, Ferma —
- *  resta in officina, e qui non si legge.
+ *  Dream. Dice chi lavora, cosa fa e da quanto, e un tocco la apre per fermarla;
+ *  i suoi strumenti, uno per uno, qui non si leggono.
  *
- *  **Le regole del filo non sono state inventate qui.** Sono quelle che
- *  `mobile-chat.js` ha imparato sbagliando, e che valgono identiche in casa
- *  perche' descrivono il protocollo, non il disegno:
+ *  **Le regole del filo non sono state inventate qui.** Descrivono il
+ *  protocollo, non il disegno, e ognuna e' stata imparata sbagliando:
  *
  *  1. `stream_end` puo' arrivare **senza** testo — il server lo omette quando
  *     l'ultimo delta e' vuoto, cioe' quasi sempre. Il buffer locale e' la stessa
@@ -68,12 +66,12 @@ const STICK_PX = 24;
 const NEW_LINE_MARGIN_PX = 24;
 
 /* Gli eventi che appartengono a un turno, per il suo confine dal vivo: quelli
-   che la casa disegna. L'officina ne ha di piu' (i pensieri, le modifiche ai
-   file), che qui non arrivano a schermo. */
+   che la casa disegna. Il gateway ne manda di piu' (i pensieri, le modifiche
+   ai file), che qui non arrivano a schermo. */
 const HOME_TURN_SCOPED = new Set(['delta', 'stream_end', 'message', 'turn_end']);
 
-/* Quante ancore chiedere per pagina. L'officina ne chiede 160 all'apertura; la
-   casa molte meno, e la ragione e' il costo, non il contenuto: il budget conta
+/* Quante ancore chiedere per pagina. Poche, e la ragione e' il costo, non il
+   contenuto: il budget conta
    gli eventi `user` / `stream_end` / `message`, non le righe degli strumenti,
    quindi 50 sono ~50 messaggi visibili, cioe' venticinque scambi — quattro o
    cinque schermate. Quel che cala e' il numero di turni selezionati, e con loro
@@ -286,7 +284,7 @@ export class HomeChat {
     this._marks = new Map();
     /* «↓» sopra il composer: compare quando sei risalito, col pallino se
        intanto sotto e' arrivato qualcosa. Sta dentro `#home-chat`, quindi
-       sale nel velo con lei. E' il FAB dell'officina (`#chat-scroll-fab`). */
+       sale nel velo con lei. */
     this._newBelow = false;
     this.fab = document.createElement('button');
     this.fab.type = 'button';
@@ -297,16 +295,12 @@ export class HomeChat {
     this.el.parentElement?.appendChild(this.fab);
 
     /* Delegato, e non un ascoltatore per bolla: le bolle sono centinaia dopo
-       tre pagine di storia. Come in officina, e per la stessa ragione — la CSP
-       del guscio e' `script-src 'self'`, quindi niente `onclick` scritto nel
-       markup. */
+       tre pagine di storia. E la CSP del guscio e' `script-src 'self'`:
+       niente `onclick` scritto nel markup. */
     this.el.addEventListener('click', (e) => this._onClick(e));
 
-    /* La pagina precedente: stessa macchina dell'officina
-       (`shared/history-pager.js`), appigli diversi. Qui il filo e' il proprio
-       contenitore di scorrimento — in officina lo scroller e' il documento e
-       l'evento arriva a `window`, che sono due oggetti diversi; questa e' la
-       sola asimmetria fra i due gusci. */
+    /* La pagina precedente (`shared/history-pager.js`). Il filo e' il proprio
+       contenitore di scorrimento: l'evento arriva a lui, non a `window`. */
     this.pager = new HistoryPager({
       scroller: () => this.el,
       listenOn: this.el,
@@ -329,19 +323,18 @@ export class HomeChat {
        non ha guardia: un ascoltatore in piu' a ogni ricarica. Finche' una
        ricarica capitava solo dopo un `session_boundary` non si notava; da
        quando cambiare quaderno *e'* una ricarica, sarebbe uno in piu' per ogni
-       cambio. L'officina lo lega una volta sola dal suo `setupInfiniteScroll`,
-       per la stessa ragione. */
+       cambio. */
     this.pager.bindInfiniteScroll();
   }
 
   /* Un tocco nel filo. **I link vengono prima di tutto**, e sono tutti
      intercettati: il markdown di Jenny finisce in `innerHTML`, e un
-     `[x](workshop.html)` lasciato navigare ricaricava la casa senza il `#bs=`
+     `[x](index.html)` lasciato navigare ricaricava la casa senza il `#bs=`
      — de-autenticata, API e websocket morti fino a che l'app non veniva
-     uccisa. La regola e' quella dell'officina, in `shared/content-link.js`.
+     uccisa. La regola sta in `shared/content-link.js`.
      `defaultPrevented` e' il segno di un `<a>` che ha gia' un padrone: oggi
      in casa non ce n'e', ma il primo che arrivera' non deve prendersi anche
-     l'avviso del link inerte (e' successo in officina). */
+     l'avviso del link inerte. */
   _onClick(e) {
     /* Non solo `a[href]`: un `<area href>` o un link SVG sono link anche loro,
        e un tocco lasciato passare navigava il frame principale. */
@@ -475,9 +468,8 @@ export class HomeChat {
   /** Una pagina piu' vecchia, in cima. Lo specchio del giro di `load`.
    *
    *  I turni si invertono e ognuno entra come primo figlio: inseriti a uno a uno
-   *  in cima, l'ordine finale torna quello giusto. E' lo stesso giro che fa
-   *  l'officina con `_renderThreadMessagesToTop`; a essere diverso e' solo cosa
-   *  sopravvive a `_buildTurns`, cioe' il testo e gli allegati.
+   *  in cima, l'ordine finale torna quello giusto. A `_buildTurns` sopravvivono
+   *  solo il testo e gli allegati.
    */
   prependTurns(messages) {
     this._inBatch(() => {
@@ -512,8 +504,8 @@ export class HomeChat {
     }
   }
 
-  /* I messaggi persistiti diventano turni (`shared/turns.js`, la spina dorsale
-     comune con l'officina). Di un turno dell'assistente la casa tiene solo il
+  /* I messaggi persistiti diventano turni (`shared/turns.js`, la spina
+     dorsale). Di un turno dell'assistente la casa tiene solo il
      testo e gli allegati — i secondi, l'ora e l'errore li tiene la spina.
      Pensieri, strumenti e modifiche ai file vengono letti e buttati qui, una
      volta sola, invece di essere filtrati in dieci posti piu' in la'. */
@@ -526,9 +518,9 @@ export class HomeChat {
       skip: (msg) => Boolean(msg.workStart),
       absorb: (current, msg) => {
         /* Una riga di traccia (`kind: 'trace'`, `role: 'tool'`) e' il resoconto
-           di uno strumento, e in casa non e' niente: si butta, punto. L'officina
-           la tiene come ripiego quando il turno non ha altro testo, ma quel
-           ripiego qui sarebbe il difetto — un turno in cui Jenny ha solo
+           di uno strumento, e in casa non e' niente: si butta, punto. Tenerla
+           come ripiego quando il turno non ha altro testo sarebbe il
+           difetto — un turno in cui Jenny ha solo
            lavorato senza dire niente deve restare muto, non mostrare
            `read_file: sensori.json`. E la condizione "solo se non c'e' altro
            testo" non si puo' nemmeno valutare qui: il testo vero arriva
@@ -621,8 +613,7 @@ export class HomeChat {
   /* **Un disegno per fotogramma, non uno per delta.** Ogni resa riparsa il
      markdown del buffer intero: farla a ogni pezzetto, che arriva ogni poche
      decine di millisecondi, e' lavoro quadratico nella lunghezza della
-     risposta, sul thread che deve anche scorrere. Come l'officina
-     (`_scheduleFlush`): i delta si accumulano, e il fotogramma dopo li
+     risposta, sul thread che deve anche scorrere. I delta si accumulano, e il fotogramma dopo li
      disegna tutti insieme. La resa finale non aspetta — la fa `_streamEnd`. */
   _scheduleRender() {
     if (this._frame !== null) return;
@@ -745,8 +736,8 @@ export class HomeChat {
     this._pendingSend = { node, text };
   }
 
-  /* Un rifiuto del gateway. Le parole e la famiglia le decide il modulo
-     condiviso con l'officina; qui si decide dove va a finire.
+  /* Un rifiuto del gateway. Le parole e la famiglia le decide
+     `shared/wire-error.js`; qui si decide dove va a finire.
 
      La riga sta **nel filo** e non nella striscia dello stato: la striscia dice
      com'è il collegamento adesso e se ne va da sola, questo invece è un fatto
@@ -1156,7 +1147,7 @@ export class HomeChat {
    *  una finisce — e invece di una linea che non fa niente, ci sono le due
    *  cose che uno vorrebbe li'.
    *
-   *  Una riga sola, icona e poi tempo, come in officina: «⧉ 11:26 · 4.2s». I
+   *  Una riga sola, icona e poi tempo: «⧉ 11:26 · 4.2s». I
    *  secondi possono mancare del tutto: una consegna proattiva non ha un
    *  turno dietro, quindi nessuno ha misurato niente, e resta «⧉ 11:40».
    */
@@ -1322,7 +1313,7 @@ export class HomeChat {
   }
 
   /* Il separatore di un azzeramento del contesto. Nessuna scritta: dire
-     "confine di sessione" e' officina. Una riga sottile basta a spiegare perche'
+     "confine di sessione" e' gergo. Una riga sottile basta a spiegare perche'
      sopra e sotto non si parlano. */
   _appendBoundary(toTop = false) {
     const hr = document.createElement('div');
@@ -1331,7 +1322,7 @@ export class HomeChat {
   }
 
   _appendMedia(node, entries) {
-    /* Ingrandimento: la stessa lightbox dell'officina, col suo pinch-zoom.
+    /* Ingrandimento: la lightbox di `shared/media.js`, col suo pinch-zoom.
        Lo zoom del viewport e' disabilitato in tutta l'app, quindi senza
        questa un'immagine si guarda solo alla misura della miniatura. */
     const list = renderMediaList(entries, {
@@ -1462,8 +1453,7 @@ export class HomeChat {
   }
 
   /* Ricorda dove sei, per la conversazione a schermo. Non con il filo nascosto
-     o staccato (alto zero): azzererebbe un ricordo buono, come avverte
-     `_rememberScrollAnchor` dell'officina. */
+     o staccato (alto zero): azzererebbe un ricordo buono. */
   _mark() {
     const key = this._shownKey;
     if (!key || !this.el.clientHeight) return;

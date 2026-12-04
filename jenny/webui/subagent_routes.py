@@ -139,7 +139,7 @@ class SubagentRoutes:
         """``?session_key=`` opzionale, tradotta nella chiave core.
 
         Assente = nessun filtro (tutti i subagent, anche quelli del lavoro
-        interno). I due gusci passano la chiave della conversazione aperta, in
+        interno). La casa passa la chiave della conversazione aperta, in
         una delle due forme di ``shared/session-manager.js``:
         ``websocket:default``, che lato core è la sessione unificata, oppure
         ``project:<nome>``, che è già la chiave core del quaderno.
@@ -159,7 +159,7 @@ class SubagentRoutes:
 
         Senza ``?session_key=`` non si controlla niente, come prima: la chiave
         dice da quale conversazione arriva la domanda, e chi non la dice non
-        ne dichiara nessuna. Con la chiave, l'officina che guarda un quaderno
+        ne dichiara nessuna. Con la chiave, chi guarda un quaderno
         non può fermare, rilanciare o leggere il subagent della chat personale
         o di un cron monitor — che è quello che faceva quando il pannello mostrava
         i subagent di tutte le sessioni.

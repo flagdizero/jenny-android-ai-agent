@@ -6,14 +6,14 @@
  *  perche' non tutte le cartelle si possono aprire.
  *
  *  Qui c'e' solo *cosa esiste e con quali regole*. Le regole sono cinque, sono
- *  costate care, e valgono uguali per chiunque disegni quell'elenco: la tendina
- *  dell'officina (`scope-chip.js`) e il pannello «con chi parli» della casa.
+ *  costate care, e valgono uguali per chiunque disegni quell'elenco: oggi il
+ *  pannello «con chi parli» della casa.
  *  Disegnare non e' mestiere di questo modulo, e infatti non tocca il DOM.
  *
  *  **Non importa niente**: ne' la rete ne' le traduzioni. La fetch arriva dal
  *  costruttore; «da quanto» lo dice `ago()` in `when.js`. E' la forma di
- *  `wire-error.js`, e la ragione e' la stessa: i due gusci lo montano ognuno
- *  col proprio, e un banco di prova puo' esercitare *questo* codice invece di
+ *  `wire-error.js`, e la ragione e' la stessa: chi lo monta gli passa il
+ *  proprio, e un banco di prova puo' esercitare *questo* codice invece di
  *  ricostruirne una copia che gli somiglia.
  */
 
@@ -30,8 +30,7 @@ const DEFAULT_PROJECTS_DIR = 'wikis';
  *  Sta qui perche' e' la stessa cosa di cui questo modulo tiene l'elenco: il
  *  nome che `/api/projects` restituisce e il nome dentro la chiave sono lo
  *  stesso nome, e il gateway lo rilegge con quella regola
- *  (`session/keys.py::PROJECT_SESSION_PREFIX`). I due gusci la costruivano
- *  ognuno per conto suo.
+ *  (`session/keys.py::PROJECT_SESSION_PREFIX`).
  */
 export const PROJECT_PREFIX = 'project:';
 
@@ -88,9 +87,9 @@ export function projectNameOf(key) {
 /** Un percorso scritto in una conversazione, dalla radice del workspace.
  *
  *  Nella chat di un quaderno i percorsi — quelli dei file che Jenny ha
- *  modificato, per esempio — sono relativi al quaderno (`<dir>/<nome>/`), e
- *  l'editor dell'officina li apre dalla radice del workspace: aperti com'erano
- *  davano 404. Nella personale, o con un percorso
+ *  modificato, per esempio — sono relativi al quaderno (`<dir>/<nome>/`), mentre
+ *  le route dei file li vogliono dalla radice del workspace: aperti com'erano
+ *  danno 404. Nella personale, o con un percorso
  *  assoluto, si torna com'e'.
  *
  *  @param {string} key   la chiave della conversazione
@@ -131,8 +130,8 @@ function byRecent(items, pick) {
  *
  *  La regola dei nomi non si riscrive qui: la frase è quella che il dialogo di
  *  creazione mostra già (`scope.invalidName`), interpolata dentro la nota. Di
- *  copie a mano di quella regola ce ne sono già tre (`session/keys.py`, lo
- *  scaffolder della skill, e `VALID_NAME` in `scope-chip.js`) — una quarta, e
+ *  copie a mano di quella regola ce ne sono già due (`session/keys.py` e lo
+ *  scaffolder della skill) — una terza, e
  *  in prosa, si desincronizzerebbe senza che nessun test se ne accorga.
  *
  *  Sta qui e non nel chip perché la stessa domanda se la pone chiunque disegni

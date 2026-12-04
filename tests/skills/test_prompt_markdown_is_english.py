@@ -117,7 +117,7 @@ def test_bundled_skill_summaries_live_in_i18n_in_both_languages() -> None:
     """Il riassunto per l'utente di una skill integrata non torna nel frontmatter.
 
     Ogni chiave ``skills.userSummary.<nome>`` deve nominare una skill che esiste
-    — un rename lascerebbe il riassunto orfano e la riga vuota in Mani — e
+    — un rename lascerebbe il riassunto orfano e la riga senza testo — e
     nessun ``SKILL.md`` integrato deve riportare ``user_summary``.
     """
     names = {p.parent.name for p in (JENNY / "skills").glob("*/SKILL.md")}

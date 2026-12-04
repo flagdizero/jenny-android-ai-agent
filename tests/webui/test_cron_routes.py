@@ -188,7 +188,7 @@ def test_the_store_is_read_on_the_loop_not_in_the_thread(workspace, monkeypatch)
     assert readers and all(t is loop_thread for t in readers), readers
 
 
-# ── pausa, ripresa, eliminazione dall'officina ──────────────────────────────
+# ── pausa, ripresa, eliminazione dalla stanza dei promemoria ──────────────────────────────
 
 from jenny.cron.service import CronService  # noqa: E402
 from jenny.cron.types import CronJob, CronPayload, CronSchedule  # noqa: E402

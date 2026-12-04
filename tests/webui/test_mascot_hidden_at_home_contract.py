@@ -4,8 +4,7 @@ Dal 05/10/2026 al 25/11/2026 «Mostra la mascotte» non c'era: Jenny era la port
 della chat (il tocco la porta su sopra la pagina), e una porta che si spegne
 lasciava la chat senza strada. E' tornata con un'altra porta accanto: con lei
 nascosta, nelle stanze compare la chiave della chat in testa, e nel velo la
-freccia che lo chiude c'e' sempre. Vale solo per la casa: le regole stanno in
-``home-style.css``, che l'officina non carica.
+freccia che lo chiude c'e' sempre. Le regole stanno in ``home-style.css``.
 """
 
 from __future__ import annotations

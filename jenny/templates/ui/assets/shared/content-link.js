@@ -1,15 +1,14 @@
 /** Dove puo' portare un link scritto dentro un contenuto — una risposta di
  *  Jenny, una pagina del quaderno — e dove invece non deve.
  *
- *  **La regola e' una sola ed e' dei due gusci.** Stava in `mobile-chat.js`
- *  (`_handleContentLink`) e l'officina era l'unica a rispettarla: la chat della
- *  casa scriveva il markdown in `innerHTML` senza guardare i link, e il lettore
- *  delle pagine mandava fuori ogni `http(s)://` senza guardare l'origine.
+ *  **La regola e' una sola, per la chat e per il lettore.** Il markdown
+ *  finisce in `innerHTML`: senza questa, un link verrebbe seguito senza
+ *  guardare ne' dove porta ne' l'origine.
  *
  *  Il perche' e' nel guscio nativo. `MainActivity.isShellDocument` lascia
  *  dentro la WebView le navigazioni di main frame verso i documenti-guscio
- *  (`/html-mobile/`, `index.html`, `workshop.html`, con qualunque query): un
- *  `[x](workshop.html)` o un `[x](?mode=chat)` ricaricano quindi la SPA
+ *  (`/html-mobile/`, `index.html`, con qualunque query): un
+ *  `[x](index.html)` o un `[x](?mode=chat)` ricaricano quindi la SPA
  *  **senza** il fragment `#bs=`, che si legge una volta sola all'avvio —
  *  `/webui/bootstrap` risponde 401, API e websocket restano morti finche' l'app
  *  non viene uccisa. Su un telefono in cui questa app e' il launcher.

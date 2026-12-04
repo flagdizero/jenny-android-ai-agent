@@ -1,7 +1,7 @@
-"""`shared/origin.js`: da dove e' entrato un messaggio, detto uguale nei due gusci.
+"""`shared/origin.js`: da dove e' entrato un messaggio, detto a parole.
 
-L'officina scriveva il nome del canale con l'iniziale maiuscola («Floating»,
-«Notification»): il nome nel codice, in inglese anche col telefono in italiano.
+Non «Floating» o «Notification»: quello e' il nome nel codice, in inglese anche
+col telefono in italiano.
 """
 
 from __future__ import annotations

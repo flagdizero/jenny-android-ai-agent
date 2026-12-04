@@ -1,4 +1,4 @@
-/** La casa — «Aggiungi chi risponde»: un provider nuovo, senza l'officina.
+/** La casa — «Aggiungi chi risponde»: un provider nuovo.
  *
  *  Un foglio dal basso aperto dalla riga in fondo alla scheda delle marche
  *  (`home-model.js`), in tre passi:
@@ -18,8 +18,8 @@
  *     salva solo se risponde. Chi risponde lo cambia poi `home-model.js`, con
  *     lo stesso `switchModel` del tocco su un modello.
  *
- *  Restano in officina la modifica di un provider, il file CA privato e
- *  l'eliminazione.
+ *  La modifica di un provider, il file CA privato e l'eliminazione stanno
+ *  nella stanza «Chi risponde» (`home-model.js`).
  */
 
 import { i18n } from './shared/i18n.js';

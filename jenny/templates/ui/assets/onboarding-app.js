@@ -63,8 +63,7 @@ class OnboardingApp {
   }
 
   /** L'altezza del viewport visibile, in `--vv-height`: con la tastiera su il
-   *  form si restringe invece di finirci sotto. Come `setupViewportHeight`
-   *  dell'officina, senza la parte sullo scroll della chat. */
+   *  form si restringe invece di finirci sotto. */
   _setupViewportHeight() {
     const root = document.documentElement;
     const setH = () => {
@@ -104,7 +103,7 @@ class OnboardingApp {
    *  ripristino), poi risale di un passo; dal wizard non si esce (v.
    *  `handleBack`). Senza il primo gradino, col dialog aperto la pressione
    *  cambiava il passo sotto di lui. Il dialog si congeda con la semantica di
-   *  Esc, come nei due gusci (`shared/dialog.js::dismissTopDialog`): un `cancel`
+   *  Esc, come nella casa (`shared/dialog.js::dismissTopDialog`): un `cancel`
    *  annullabile, e chi lo rifiuta — il «Restart now» dopo il ripristino —
    *  resta aperto. */
   handleHardwareBack() {

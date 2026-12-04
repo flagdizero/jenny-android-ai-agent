@@ -4,8 +4,8 @@
  *  righe che dicono cosa fanno senza istruzioni:
  *
  *  - **Copia su un file**: il file cifrato con una password scelta
- *    dall'utente (`shared/backup-flow.js`, lo stesso giro di officina e
- *    onboarding). La sua data sta nella riga: «ultimo file: ieri alle 23:10».
+ *    dall'utente (`shared/backup-flow.js`, lo stesso giro
+ *    dell'onboarding). La sua data sta nella riga: «ultimo file: ieri alle 23:10».
  *    Quella data non aveva nessuna fonte; adesso il client la dice
  *    (`/api/backup/exported`, scritto dal funnel di `store.mutate`), e la dice
  *    **dopo** la schermata di sistema: fra le due cose c'e' un annullabile, e
@@ -16,7 +16,7 @@
  *    abbastanza da essere scambiata per un backup, e non lo e': vive sullo
  *    stesso telefono, quindi di un telefono perso non salva niente. La riga lo
  *    dice. Aperta, in cima all'elenco ci sono «fanne uno adesso» e per quanto
- *    tenerla: erano dell'officina.
+ *    tenerla.
  *
  *  **Le estensioni.** Una build con un'estensione di backup (`jenny/extensions.py`)
  *  la aggancia con `attachExtension`: disegna una sua scheda sopra
@@ -303,8 +303,8 @@ export class HomeBackup {
     }
   }
 
-  /** Un tocco su uno snapshot: conferma, poi lo stesso ripristino
-   *  dell'officina — staging, e lo scambio al riavvio. Su «Mostra gli altri»
+  /** Un tocco su uno snapshot: conferma, poi il ripristino:
+   *  staging, e lo scambio al riavvio. Su «Mostra gli altri»
    *  l'elenco si allunga. */
   async _onHistoryClick(event) {
     const target = event.target.closest(

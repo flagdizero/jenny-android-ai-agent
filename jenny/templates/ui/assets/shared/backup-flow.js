@@ -101,8 +101,7 @@ export function restartApp() {
 }
 
 /** «manuale · prima di un ripristino · 42 file»: la riga sotto la data di uno
- *  snapshot, la stessa in casa e in officina (che la scrivevano ciascuna a
- *  modo suo). *size*: anche quanto pesa, dove c'e' posto (l'officina). */
+ *  snapshot. *size*: anche quanto pesa, dove c'e' posto. */
 export function snapshotDetail(s, { size = false } = {}) {
   const parts = [i18n.tOr(`backup.trigger.${s.trigger}`, s.trigger)];
   if (s.label) parts.push(s.label);

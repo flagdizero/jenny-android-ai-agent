@@ -16,9 +16,8 @@ Il bottone compare solo in quello stato e sparisce da solo quando il gesto torna
 possibile: è un rimedio all'assenza dell'evento, non un secondo modo di fare la
 stessa cosa.
 
-**Il codice esercitato è quello condiviso** (`shared/history-pager.js`): da
-quando i gusci sono due — la casa e l'officina — questa macchina a stati è una
-sola, e il test la importa davvero invece di ritagliarne il testo da un guscio.
+**Il codice esercitato è quello condiviso** (`shared/history-pager.js`): il
+test lo importa davvero invece di ritagliarne il testo.
 """
 
 from __future__ import annotations
@@ -58,8 +57,8 @@ const { HistoryPager } = await import('__PAGER_URL__');
 function makePager({ scrollHeight, clientHeight, hasMore }) {
   nodes = [];
   const state = { loadedMore: 0 };
-  /* Lo scroller è il documento, non l'area della chat (v. `_scroller` in
-     mobile-chat.js): le misure stanno lì, il DOM resta sull'area. */
+  /* Lo scroller è il documento, non l'area della chat: le misure stanno
+     lì, il DOM resta sull'area. */
   const scroller = { scrollHeight, clientHeight, scrollTop: 0 };
   const pager = new HistoryPager({
     scroller: () => scroller,

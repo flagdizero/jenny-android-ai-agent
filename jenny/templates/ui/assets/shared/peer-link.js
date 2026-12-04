@@ -1,11 +1,10 @@
 /** Il link d'abbinamento fra due Jenny (`jenny://pair?host=…&ip=…&port=…&code=…`).
  *
- * Lo porta il QR che un'altra Jenny mostra in officina: la fotocamera di
+ * Lo porta il QR che un'altra Jenny mostra nella stanza «Altre Jenny»: la fotocamera di
  * sistema lo legge e Android lo apre in Jenny (`MainActivity.capturePairLink`),
  * che lo tiene finché la pagina non lo chiede con `JennyNative.takePairLink()`.
  * La casa lo chiede al boot e quando Android la avvisa (`window.jennyPeer`), e
- * apre la stanza «Altre Jenny» col modulo già compilato; l'officina, se è lei
- * davanti, apre il suo. Abbinare resta un tocco dell'utente: il link da solo
+ * apre la stanza «Altre Jenny» col modulo già compilato. Abbinare resta un tocco dell'utente: il link da solo
  * non fa niente.
  *
  * Fra le due pagine il link viaggia in `sessionStorage`, non nell'URL: il

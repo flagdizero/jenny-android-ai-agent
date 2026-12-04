@@ -15,11 +15,9 @@ tempo non passasse fra un render e l'altro:
   dello step nuovo, o dal ramo d'errore riapriva il campo "modello
   personalizzato" su un form che non ce l'ha.
 
-**Dal 27/09/2026 il wizard ha un documento suo**, ``onboarding.html``. Era un
-«modo» dell'officina, con un blocco del dock che lo teneva chiuso dentro; quando
-la casa è diventata il documento di partenza nessuno ci arrivava più, perché il
-controllo del primo avvio stava solo nell'officina. Ora casa e officina
-rimandano lì, e il blocco non esiste più perché non c'è niente da bloccare.
+**Dal 27/09/2026 il wizard ha un documento suo**, ``onboarding.html``. La casa
+rimanda lì finché non c'è un provider, e non c'è nessun blocco che lo tenga
+chiuso dentro un'altra schermata.
 
 Asserzioni sul sorgente, nello stile di ``test_back_navigation_contract.py``,
 più quel che si può eseguire davvero.
@@ -158,8 +156,8 @@ assert.equal(await isFirstRun(async () => undefined), null);
 
 
 def test_the_house_sends_a_first_run_to_the_onboarding() -> None:
-    """Il difetto: la casa, documento di partenza, non guardava ``first_run``;
-    lo guardava solo l'officina (tolta il 04/12/2026). Un'installazione pulita
+    """Il difetto: la casa, documento di partenza, non guardava ``first_run``.
+    Un'installazione pulita
     atterrava in una casa senza nessuno a rispondere, e il wizard non compariva
     mai (misurato sull'emulatore il 26/09/2026).
 
@@ -204,17 +202,17 @@ def test_the_onboarding_goes_home_only_on_a_certain_no() -> None:
 
 def test_finishing_the_wizard_lands_in_the_home() -> None:
     """Il «Fatto» porta alla casa, su Jenny, dove il saluto scritto da
-    ``onboarding.save`` aspetta. Prima ricaricava la pagina, cioè l'officina.
+    ``onboarding.save`` aspetta. Non ricarica la pagina.
 
-    E niente marcatori: ``onboarding-complete`` esisteva per sbloccare il dock
-    dell'officina, e ``_setFirstRunLock`` era quel blocco. Nessuno dei due ha
-    più una ragione, e nel documento nuovo il secondo sarebbe un TypeError."""
+    E niente marcatori: ``onboarding-complete`` esisteva per sbloccare un dock
+    che non c'è, e ``_setFirstRunLock`` era quel blocco. Nessuno dei due ha
+    una ragione, e nel documento nuovo il secondo sarebbe un TypeError."""
     source = _wizard()
     complete = _method(source, "_complete")
     assert f"api.navigate({HOME_URL})" in complete
     assert "api.reload()" not in complete, "ricaricherebbe il wizard, non la casa"
     for gone in ("_setFirstRunLock", "onboarding-complete", "mobile-last-mode"):
-        assert gone not in source, f"il wizard tocca ancora {gone}, che era dell'officina"
+        assert gone not in source, f"il wizard tocca ancora {gone}, che non esiste piu'"
 
 
 def test_the_host_answers_the_whole_native_contract() -> None:
@@ -323,7 +321,7 @@ for (const [step, saving, after] of [[0, false, 0], [1, false, 0], [2, false, 1]
 
 
 def test_the_strings_of_the_button_went_with_the_button() -> None:
-    """Le stringhe del «riesegui», e la voce «Setup» del dock dell'officina,
+    """Le stringhe del «riesegui», e la voce «Setup» del dock,
     non esistono piu', ed e' il punto.
 
     Una stringa tradotta che nessuno usa non rompe niente oggi: sopravvive
@@ -351,8 +349,8 @@ def _render_step1(fields: str) -> str:
     finto che accetta i listener."""
     source = _wizard()
     shared = (ASSETS / "shared" / "api-base.js").read_text(encoding="utf-8")
-    # Gli indirizzi predefiniti stanno in `shared/api-base.js`, gli stessi
-    # dell'officina (dal 02/11/2026); si leggono di li' per nome.
+    # Gli indirizzi predefiniti stanno in `shared/api-base.js`;
+    # si leggono di li' per nome.
     consts = "\n".join([
         re.search(r"^const PLACEHOLDER_SUFFIX = .*?;$", source, re.S | re.M).group(0),
         re.search(r"^export (const DEFAULT_API_BASE = .*?;)$", shared, re.S | re.M).group(1),
@@ -460,7 +458,7 @@ assert.equal(w.apiBase, 'http://10.0.2.2:8765/v1');
 
 @requires_node
 def test_back_closes_the_restore_passphrase_before_the_step() -> None:
-    """``ead21dad`` aveva insegnato a casa e officina a chiudere il dialog della
+    """``ead21dad`` aveva insegnato alla casa a chiudere il dialog della
     passphrase col Back; l'onboarding, che ha il suo host, cambiava invece il
     passo sotto al dialog. Il «Restart now» rifiuta il ``cancel`` e resta."""
     run_js(

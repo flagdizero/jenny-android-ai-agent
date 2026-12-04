@@ -1,8 +1,8 @@
 """``renderMarkdown`` sanifica, e se non può farlo ripiega sul testo semplice.
 
-Era scritta due volte (casa e officina), con la stessa regola di sicurezza:
+La regola di sicurezza:
 senza ``marked`` o senza ``DOMPurify`` il testo esce con l'HTML neutralizzato,
-mai iniettato così com'è; un errore di parse fa lo stesso. Dal 24/09/2026 la
+mai iniettato così com'è; un errore di parse fa lo stesso. La
 funzione è una sola (``shared/markdown.js``): il banco la importa come fanno le
 due chat. (Prima del refactor gli stessi quattro casi giravano sulle due copie.)
 """

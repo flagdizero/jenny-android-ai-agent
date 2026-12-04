@@ -386,7 +386,7 @@ export function buildCronView(payload, { nowMs, tr, locale, keep } = {}) {
         durationMs: run.duration_ms,
         error: run.error,
       })),
-      /* Cosa l'officina puo' farne: la lista la decide il server (`_job_actions`
+      /* Cosa se ne puo' fare: la lista la decide il server (`_job_actions`
          in `webui/cron_api.py`), con la stessa regola che poi applica. Il client
          non la ricalcola: un bottone che il server rifiuterebbe non compare. */
       actions: Array.isArray(job.actions) ? job.actions : [],
@@ -399,8 +399,7 @@ export function buildCronView(payload, { nowMs, tr, locale, keep } = {}) {
      legge come un guasto. */
   /* `shown.jobs` puo' non esserci: la riga che costruisce `shown` si protegge
      con `payload?.jobs`, e quando quello manca `shown` **e'** `payload`, cioe'
-     un oggetto senza `jobs`. Con un filtro attivo — e Mani ne passa sempre uno
-     — queste due righe esplodevano. Stesso guardiano di sopra, non uno nuovo. */
+     un oggetto senza `jobs`. Con un filtro attivo queste due righe esplodevano. Stesso guardiano di sopra, non uno nuovo. */
   const toCount = shown.jobs ?? [];
   const counts = keep
     ? { system: toCount.filter((j) => j.kind === 'system').length,

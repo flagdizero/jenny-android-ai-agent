@@ -59,7 +59,7 @@ export function clearSelection() {
    cambia vista e conversazione, il rientro rimette il fuoco nel composer. Il
    lato nativo non lo sa — i limiti della selezione gli arrivano solo coi
    fotogrammi — e la barra riappariva sopra il composer senza niente di
-   evidenziato. Visto sul Titan 2 in casa e in officina, a ogni ritorno con Home
+   evidenziato. Visto sul Titan 2, a ogni ritorno con Home
    o dal selettore file.
 
    `blur` arriva mentre la vista e' ancora visibile: un fotogramma con la

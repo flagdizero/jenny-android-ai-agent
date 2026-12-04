@@ -1,12 +1,7 @@
 /** Le liste che riempiono il cassetto, senza una schermata addosso.
  *
- *  Stavano dentro `AppsController` — la scheda «App» dell'officina — e da li'
- *  sono uscite quando quella scheda e' stata cancellata (20/09/2026). Il
- *  cassetto pero' esisteva gia' e ci leggeva dentro: **la meta' dati era gia'
- *  scritta per girare senza schermo**, e il suo `render()` usciva prima di
- *  toccare il DOM con un commento che nominava proprio questo caso. Qui quella
- *  meta' e' diventata una cosa a se', e le due viste che ne restano — il
- *  cassetto in casa e quello in officina — ci si iscrivono e basta.
+ *  **I dati girano senza schermo**: chi li mostra — il cassetto — ci si
+ *  iscrive e basta.
  *
  *  **Due liste, non quattro.** Erano skill, Jenny App, app Android e app
  *  nascoste. Le skill non entrano nel cassetto (non si lanciano: toccarne una

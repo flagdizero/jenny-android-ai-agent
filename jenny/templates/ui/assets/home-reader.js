@@ -3,21 +3,16 @@
  *  Il markdown lo rende gia' il server (`/api/page`), quindi qui non c'e' un
  *  secondo renderer: c'e' la sanificazione, e i collegamenti.
  *
- *  **Quel che la casa non porta dentro.** L'officina ha 746 righe attorno alla
- *  stessa risposta: audit, briciole di pane, LaTeX a richiesta, il pannello dei
- *  riscontri, la risoluzione dei link relativi fra wiki diverse. Sono arnesi da
- *  operatore, e l'unica parte che serve a chi legge una nota che ha scritto lui
- *  e' la prima: **il testo, e i wikilink che portano a un'altra pagina dello
- *  stesso quaderno.**
+ *  **Quel che non c'e'.** Niente audit, briciole di pane, pannello dei
+ *  riscontri o link relativi fra wiki diverse: sono arnesi da operatore. A chi
+ *  legge una nota che ha scritto lui serve **il testo, e i wikilink che portano
+ *  a un'altra pagina dello stesso quaderno.**
  *
- *  Un collegamento fuori dal quaderno non si finge apribile: lo dice. E' la
- *  stessa frase che usa l'officina (`common.linkNotOpenable`), perche' e' la
- *  stessa verita' detta da due parti.
+ *  Un collegamento fuori dal quaderno non si finge apribile: lo dice
+ *  (`common.linkNotOpenable`).
  *
- *  **Modifica.** Le pagine sono `.md` nel workspace e gia' oggi si potevano
- *  cambiare — dal gestore file, in officina, sei tocchi e un altro guscio, dal
- *  lato opposto del telefono rispetto a dove ti accorgi dell'errore. Da qui e'
- *  una textarea col markdown che `/api/page` ha gia' mandato (`raw`), quindi
+ *  **Modifica.** Le pagine sono `.md` nel workspace, e si correggono dove ci
+ *  si accorge dell'errore: una textarea col markdown che `/api/page` ha gia' mandato (`raw`), quindi
  *  senza una seconda richiesta.
  *
  *  Il salvataggio non e' `workspace.write`: passa da `page.write`, che risolve
@@ -69,9 +64,9 @@ export function resolveRelativePage(currentPath, href) {
  *  Tre uscite, e la terza e' la piu' importante: `null` vuol dire «non da qui»,
  *  e chi chiama lo deve **dire**, non ignorare.
  *
- *  Un indirizzo assoluto lo decide la regola dei due gusci
- *  (`shared/content-link.js`), e non basta che cominci per `http`: un link
- *  all'origine del gateway (`http://127.0.0.1:<porta>/html-mobile/workshop.html`)
+ *  Un indirizzo assoluto lo decide la regola di
+ *  `shared/content-link.js`, e non basta che cominci per `http`: un link
+ *  all'origine del gateway (`http://127.0.0.1:<porta>/html-mobile/index.html`)
  *  passava per esterno, e `window.open` lo caricava **dentro** la WebView —
  *  la casa ricaricata senza `#bs=`, cioe' de-autenticata.
  *
@@ -350,7 +345,7 @@ export class HomeReader {
     return this.title;
   }
 
-  /* Lo stesso ripiego dell'officina, e per la stessa ragione: senza DOMPurify
+  /* Il ripiego: senza DOMPurify
      non si mostra l'HTML del server "tanto viene da noi" — viene da un file che
      l'agente ha scritto. Si mostra il markdown, scappato. La regola e' quella
      della chat (`sanitizeContent`, cioe' `SANITIZE_CONFIG` piu' l'hook che

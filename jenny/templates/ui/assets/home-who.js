@@ -2,8 +2,7 @@
  *
  *  Dice con quale conversazione stai parlando, e quali quaderni ci sono. Un
  *  quaderno e' un progetto, che e' una wiki: l'elenco, l'ordine e le sue regole
- *  stanno in `shared/conversation-list.js`, che e' lo stesso modulo su cui si
- *  appoggia la tendina dell'officina. Qui c'e' solo il disegno.
+ *  stanno in `shared/conversation-list.js`. Qui c'e' solo il disegno.
  *
  *  **Dal 05/10/2026 e' una vetrina**: ogni quaderno e' una copertina sulla sua
  *  mensola, con la tela del suo nome (`shared/spines.js`), l'iniziale grande nel
@@ -566,7 +565,7 @@ export class WhoPanel {
 
   /* Una lettera premuta sulla pagina, fuori da un campo, e' l'inizio di una
      ricerca: il fuoco va al campo **prima** che il carattere arrivi, cosi' ci
-     finisce dentro. Le guardie sono quelle del cassetto e dell'officina. */
+     finisce dentro. Le guardie sono quelle del cassetto. */
   _onTypeAhead(e) {
     if (!this._search || !this._active()) return;
     if (!isTypeAheadKey(e, globalThis.document?.activeElement)) return;

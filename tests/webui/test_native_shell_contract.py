@@ -484,11 +484,9 @@ def test_a_reply_is_silenced_whenever_the_app_is_in_front() -> None:
 def test_the_chat_visible_question_asks_a_method_every_shell_has() -> None:
     """``CHAT_ON_SCREEN_JS`` chiede ``mobileApp.isChatOnScreen()``.
 
-    Leggeva ``mobileApp.currentMode``, un campo dell'officina: nella casa — il
-    guscio di default — non c'era, la domanda rispondeva sempre no, e gli alert
-    restavano in coda per sempre senza che niente fallisse. Questo stesso test
-    guardava solo ``mobile-app.js``, cioe' il guscio in cui la domanda aveva
-    senso, ed e' rimasto verde tutto il tempo (trovato il 24/09/2026)."""
+    Leggeva ``mobileApp.currentMode``, un campo che la casa non ha: la domanda
+    rispondeva sempre no, e gli alert restavano in coda per sempre senza che
+    niente fallisse (trovato il 24/09/2026)."""
     kotlin = _main_activity()
     question = re.search(r"CHAT_ON_SCREEN_JS = \"\"\"(.*?)\"\"\"", kotlin, re.S)
     assert question, "CHAT_ON_SCREEN_JS non trovato"

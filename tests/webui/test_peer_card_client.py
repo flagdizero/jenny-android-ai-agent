@@ -213,7 +213,7 @@ def test_a_refused_request_and_an_undo_say_so() -> None:
 @requires_jsdom
 def test_a_computer_refusing_does_not_send_the_user_to_a_phone() -> None:
     # Il Mac (opencode) rifiuta perché lì non è acceso: la scheda non dice
-    # «si accende nell'Officina di …», che su un computer non c'è.
+    # «si accende sul telefono di …», che su un computer non c'è.
     act = _render({"peer": "Mac", "kind": "opencode", "status": "refused", "mode": "act",
                    "question": "x"})
     assert 'home.peer.status.refused_act_computer {"name":"Mac"}' in act["text"]

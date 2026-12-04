@@ -16,8 +16,8 @@ caricamento sono una sola per sezione: due chiamanti che caricano la stessa
 vista non sono un raddoppio di traffico, sono due render concorrenti.
 
 **Sette banchi sono usciti di qui il 21/09/2026**, tutti insieme e per un solo
-motivo: guardavano ``mobile-wiki.js`` e ``mobile-graph.js``, e la wiki e' uscita
-dall'officina — elenco, mappa e lettore vivono in casa. Con loro se n'e' andato
+motivo: guardavano ``mobile-wiki.js`` e ``mobile-graph.js``, due file che non ci
+sono piu' — elenco, mappa e lettore vivono in casa. Con loro se n'e' andato
 anche il banco di mermaid, che era il solo lettore di quel vendor. La regola
 generale resta e vale per i controller rimasti.
 

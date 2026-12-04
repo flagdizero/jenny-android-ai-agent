@@ -1,4 +1,4 @@
-"""Un job dell'utente si mette in pausa e si riprende dall'officina.
+"""Un job dell'utente si mette in pausa e si riprende dalla stanza dei promemoria.
 
 Fino al 26/09/2026 l'unico modo di fermare un promemoria che dava fastidio era
 convincere Jenny a cancellarlo. La pausa e' un terzo stato accanto ai due in cui

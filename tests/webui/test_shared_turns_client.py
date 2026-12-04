@@ -1,9 +1,8 @@
 """`shared/turns.js`: come la storia si raggruppa in turni, e dove un turno dal
-vivo finisce — una spina dorsale per casa e officina.
+vivo finisce — la spina dorsale.
 
-Le due chat ne avevano una copia ciascuna, gia' divergenti. Qui le regole
-comuni; quel che ogni chat tiene di un turno ha i suoi banchi
-(`test_home_history_client.py`, `test_message_bubble_client.py`, ...).
+Qui le regole; quel che la chat tiene di un turno ha i suoi banchi
+(`test_home_history_client.py`, ...).
 """
 
 from __future__ import annotations

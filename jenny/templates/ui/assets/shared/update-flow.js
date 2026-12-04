@@ -1,14 +1,8 @@
 /** L'aggiornamento dell'app: la macchina a stati, senza una vista addosso.
  *
- *  Stava dentro `mobile-settings.js` — circa duecento righe fra le fasi, il
- *  polling e i due casi che ingannano — e da li' e' uscita quando la casa ha
- *  avuto bisogno della stessa cosa. **Estratta e non ricopiata**: una seconda
- *  copia di una macchina a stati non sbaglia subito, sbaglia dopo, quando una
- *  delle due impara qualcosa che l'altra non sa.
+ *  Le fasi, il polling e i due casi che ingannano.
  *
- *  Qui dentro non c'e' HTML. Le due viste disegnano in modo diverso — schede
- *  larghe in officina, righe in casa — e quel che hanno davvero in comune sono
- *  le fasi, il polling e le frasi. Il modulo torna **dati**: una chiave i18n e
+ *  Qui dentro non c'e' HTML. Il modulo torna **dati**: una chiave i18n e
  *  i suoi parametri; chi chiama decide che forma dargli.
  *
  *  **I due casi che ingannano**, ed erano gia' commentati dove stavano:
@@ -95,8 +89,8 @@ export class UpdateFlow {
     this._generation = generation || (() => 0);
 
     /** `null` finche' non si avvia, poi {busy, noteKey, phase, progress,
-     *  detail}. Vive qui e non nel DOM perche' in officina ogni salvataggio
-     *  riscrive tutta la pagina, e un'installazione in corso non e' una cosa
+     *  detail}. Vive qui e non nel DOM perche' una vista si puo' ridisegnare
+     *  da capo, e un'installazione in corso non e' una cosa
      *  che possa sparire da sotto gli occhi. */
     this.state = null;
     /** Vero mentre un controllo manuale e' in volo. */

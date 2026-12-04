@@ -58,7 +58,7 @@ def _label(name: str, kind: str) -> str:
     tool_parameters_schema(
         peer=StringSchema(
             "The name of the user's other Jenny to ask, as the user calls it (e.g. its "
-            "name in the workshop). Empty when only one is linked.",
+            "name in Settings → Other Jennys). Empty when only one is linked.",
             nullable=True,
         ),
         question=StringSchema(
@@ -217,11 +217,11 @@ def _early_text(early: dict[str, Any], *, who: str, name: str, kind: str, mode: 
         if mode == "act":
             return (
                 f"{who} refused: requests to act from this phone are off there. The user turns "
-                f"them on on {name}'s phone: Workshop → Other Jennys.{tail}"
+                f"them on on {name}'s phone: Settings → Other Jennys.{tail}"
             )
         return (
             f"{who} refused: questions from this phone are off there. The user turns them on "
-            f"on {name}'s phone: Workshop → Other Jennys.{tail}"
+            f"on {name}'s phone: Settings → Other Jennys.{tail}"
         )
     if status == "too_many":
         return (

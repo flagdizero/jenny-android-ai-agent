@@ -1,9 +1,6 @@
 /** Quel che si **fa** con una voce del cassetto: aprirla, e la sua scheda.
  *
- *  Stava dentro `AppsController`, la scheda «App» dell'officina, cancellata il
- *  21/09/2026. I dati sono usciti di li' per primi (`shared/apps-source.js`);
- *  queste sono le azioni, ed erano l'altra meta' che valeva la pena salvare —
- *  il resto era la griglia, che il cassetto rimpiazza.
+ *  I dati stanno in `shared/apps-source.js`; queste sono le azioni.
  *
  *  **Il codice e' quello di prima, spostato e non riscritto.** Le uniche
  *  differenze sono dichiarate e sono tre: i dati si chiedono alla sorgente
@@ -15,8 +12,7 @@
  *
  *  `shell` e' l'unico appiglio al guscio, e ne serve uno solo: mandare un
  *  messaggio in chat. «Modifica una Jenny App» non apre nessun editor — scrive
- *  una richiesta a Jenny — e la chat e' l'unica cosa che i due gusci fanno in
- *  due modi diversi.
+ *  una richiesta a Jenny.
  */
 
 import { api } from './api-client.js';
@@ -120,9 +116,8 @@ export class AppsActions {
   /** «Annulla» sui due fogli.
    *
    *  Vive qui per la stessa ragione della passata del cassetto: la casa non ha
-   *  nessun giro generico sui `data-i18n-*` — non ne aveva mai avuto bisogno —
-   *  e il markup di questi fogli e' arrivato di la' dall'officina portandosi
-   *  dietro le sue parole. Si scrive **all'apertura** e mai al caricamento:
+   *  nessun giro generico sui `data-i18n-*`, e il markup di questi fogli porta
+   *  le sue parole scritte. Si scrive **all'apertura** e mai al caricamento:
    *  `i18n.load()` e' asincrona, e chiamarla presto stampa la chiave grezza
    *  (gia' successo il 20/09/2026 sul campo di ricerca).
    */
@@ -343,9 +338,7 @@ export class AppsActions {
       return true;
     }
     /* All'ultimo livello l'app si chiude, e sotto c'e' gia' da dove e' stata
-       aperta: il cassetto, una pagina della casa, la vista dell'officina.
-       Qui c'era un `switchMode('apps')` verso la scheda «App», che non esiste
-       piu' (21/09/2026): nell'officina era un «Unknown mode» a ogni Indietro. */
+       aperta: il cassetto, o una pagina della casa. */
     this.closeApp();
     return true;
   }
@@ -394,8 +387,8 @@ export class AppsActions {
       const name = app?.name || open.slug;
       const text = String(msg.text || '').slice(0, 4000);
       /* La casa apre la chat **sopra** l'app (il velo): si parla di quel che si
-         sta guardando, e richiusa la chat l'app e' ancora li'. L'officina la
-         chat la mostra al posto dell'app, e l'app va chiusa. */
+         sta guardando, e richiusa la chat l'app e' ancora li'. Un guscio che
+         mostrasse la chat al posto dell'app dovrebbe chiuderla. */
       if (!this.shell.keepsAppUnderChat) this.closeApp();
       this.shell.sendChatPrompt(i18n.t('apps.chatAboutApp', { name, text }));
       return;
@@ -505,8 +498,7 @@ export class AppsActions {
 
     /* Le quattro righe della casa, nello stesso ordine della scheda di un
        quaderno: Apri · Metti come pagina · Modifica · Elimina. La seconda c'e'
-       solo se il guscio ha le pagine — l'officina no, e la scheda non deve
-       sapere in che guscio vive: lo dice la porta che le passano. */
+       solo se il guscio le passa la porta delle pagine. */
     const homePages = this.shell?.homePages?.() || null;
     /* Un'app senza schermo (solo un lettore) non ha niente da aprire ne' da
        mettere come pagina: vive sulla sua polaroid. */
@@ -709,8 +701,7 @@ function pageRow(state, app) {
 export function drawRow(a) {
   const classes = `oc-sheet-action${a.danger ? ' danger' : ''}`;
   const off = a.disabled ? ' disabled aria-disabled="true"' : '';
-  /* Il testo nudo come prima, se non c'e' un perche': la stessa scheda la
-     disegna anche l'officina, e li' non deve cambiare niente. */
+  /* Il testo nudo, se non c'e' un perche'. */
   const text = a.reason
     ? `<span class="oc-sheet-label">${a.label}<span class="oc-sheet-reason">${escapeHtml(a.reason)}</span></span>`
     : a.label;

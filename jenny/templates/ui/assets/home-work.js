@@ -115,8 +115,8 @@ export class WorkBubbles {
     this.doneLingerMs = DONE_LINGER_MS;
     /* lineage -> { node, attempt, taskId, endedAt, open, stops } delle bolle
        «si e' fermato».
-       Una linea ha una bolla sola: quando riparte (dal tuo «Riprova», da Jenny,
-       dall'officina) la bolla esce dal filo, perche' il tentativo nuovo ha gia'
+       Una linea ha una bolla sola: quando riparte (dal tuo «Riprova», da Jenny)
+       la bolla esce dal filo, perche' il tentativo nuovo ha gia'
        la sua bolla «in corso» (`open` falso); quando si ferma di nuovo, torna la
        stessa bolla in fondo al filo. Fino al 06/10/2026 ogni tentativo ne apriva
        una sua; fino al 07/10 quella fermata restava come «Ripartito», e dopo un

@@ -1,9 +1,6 @@
 /** Gli elenchi dei modelli dei provider, chiesti una volta e tenuti.
  *
- *  Casa (`home-model.js`) e officina (`mobile-settings.js`, «Chi pensa») ne
- *  tenevano ciascuna una copia, con due regole diverse per riprovare: la casa
- *  richiedeva un elenco fallito a ogni tocco sulla marca, l'officina una volta
- *  per visita ma richiedeva anche «serve una chiave». La regola, una:
+ *  La regola per tenerli e per riprovarli:
  *
  *  - un elenco si tiene **finche' il provider resta quello** — nome, formato,
  *    indirizzo e chiave sono la chiave della cache: cambiato uno, e' un altro
@@ -24,7 +21,7 @@ import { showToast } from './utils.js';
 
 const LOADING = Object.freeze({ status: 'loading', models: [], message: '' });
 
-/** Le frasi uguali nei due gusci e nel primo avvio; `missing_api_base` ed
+/** Le frasi uguali nella casa e nel primo avvio; `missing_api_base` ed
  *  `error` dicono dove si ripara, che e' diverso in ognuno, e ognuno ha la sua.
  *  `not_configured` e' «manca la chiave», `rejected` «la chiave c'e' ma il
  *  provider la rifiuta» (401/403): erano lo stesso stato, e chi aveva appena
@@ -111,8 +108,8 @@ export class ModelCatalogs {
 /* La scelta in volo, una per pagina: v. `switchModel`. */
 let switching = false;
 
-/** Cambia chi risponde: modello **e** marca, in una chiamata sola, per tutti e
- *  due i gusci (la casa da «Chi risponde», l'officina da «Chi pensa»).
+/** Cambia chi risponde: modello **e** marca, in una chiamata sola
+ *  (da «Chi risponde»).
  *
  *  - **Una scelta alla volta.** Mentre un salvataggio e' in volo un secondo
  *    tocco non scrive: due scritture di fila potevano lasciare il segno su un

@@ -4,7 +4,7 @@ Il 25/09/2026 i nomi del front-end sono passati all'inglese, e tre cose salvate 
 ``localStorage`` portavano un nome o un valore italiano: la visibilita' e la taglia
 della mascotte (``jenny-mascotte-visible``/``-size``; la taglia ha poi cambiato
 scala e chiave il 25/11/2026), i due temi ``fumetto`` e
-``pietra`` in ``tc-theme``, e i tre cassetti dell'officina in ``mobile-last-mode``
+``pietra`` in ``tc-theme``, e i tre cassetti di allora in ``mobile-last-mode``
 (``cervello``, ``mani``, ``memoria``). Una preferenza scelta dall'utente non deve
 tornare al default per un rinomino: qui si prova che passa al nome nuovo.
 """

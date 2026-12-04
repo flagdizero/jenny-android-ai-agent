@@ -551,7 +551,7 @@ class SubagentRecord:
     # (``SubagentManager``, ``MAX_BUDGET_RESUMES``).
     budget_resumes: int = 0
     # Chi l'ha fermato, per un ``cancelled`` per ``user``: ``"user"`` (il tasto
-    # della casa, l'officina, ``/stop``) o ``"jenny"`` (``subagent_cancel``). La
+    # della casa, ``/stop``) o ``"jenny"`` (``subagent_cancel``). La
     # casa lo dice sulla scheda: «fermata da te», «fermata da Jenny».
     stopped_by: str | None = None
 

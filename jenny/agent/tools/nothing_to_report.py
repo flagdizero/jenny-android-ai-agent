@@ -60,7 +60,7 @@ from jenny.session.turn_visibility import is_silent_turn
 # esso ``start_turn()``, pur arrivando poi a ``TurnOutcome.of``.
 _NO_TURN_STATE: dict[str, Any] = {}
 
-# Il motivo di un controllo non eseguito finisce in ``last_error`` e nell'officina:
+# Il motivo di un controllo non eseguito finisce in ``last_error``, che si legge a schermo:
 # una riga, non un paragrafo.
 _REASON_MAX = 200
 
@@ -78,7 +78,7 @@ _REASON_MAX = 200
         ),
         reason=StringSchema(
             "Only with checked=false: what stopped you, in one short line. It reaches "
-            "nobody; it is what the workshop shows next to the failed run.",
+            "nobody; it is what Settings → Reminders shows next to the failed run.",
             nullable=True,
         ),
         required=["checked"],

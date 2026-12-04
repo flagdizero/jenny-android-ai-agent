@@ -17,10 +17,10 @@ che compaiono dappertutto, da ``role === 'user'`` a ``showToast(…, 'error')``
 — il gestore poteva sparire lasciando il test verde. Non dimostra che il
 gestore funzioni; dimostra che esiste un posto dove guardare.
 
-**Per guscio, dal 26/09/2026.** Il banco cercava l'ascolto «in un JS qualunque
-della WebUI», e i gusci sono due: ``ui_query`` lo ascoltava solo l'officina, e
-il test restava verde mentre dalla casa — il guscio di default — ``ui_view``
-aspettava sei secondi e diceva a Jenny che l'app era in background. Adesso ogni
+**Per guscio.** Cercare l'ascolto «in un JS qualunque della WebUI» non basta:
+``ui_query`` lo ascoltava un modulo che la casa non caricava, e il test restava
+verde mentre ``ui_view`` aspettava sei secondi e diceva a Jenny che l'app era
+in background (26/09/2026). Ogni
 guscio conta solo i moduli che carica davvero (la chiusura degli ``import`` a
 partire dal suo ``<script type="module">``), e un evento che un guscio non
 ascolta di proposito sta nella sua lista, col perché.
@@ -53,9 +53,8 @@ WITHOUT_LISTENER = {
 }
 
 # Il guscio e il modulo da cui parte (lo ``<script type="module">`` del suo
-# HTML: lo verifica ``test_the_shell_entry_points_are_the_real_ones``). Erano
-# due fino al 04/12/2026, quando l'officina e' stata tolta; la forma a tabella
-# resta, perche' un secondo documento che apra il filo ci rientra con una riga.
+# HTML: lo verifica ``test_the_shell_entry_points_are_the_real_ones``). La
+# forma a tabella serve perche' un secondo documento che apra il filo ci rientra con una riga.
 SHELLS = {
     "index.html": "home-app.js",
 }
@@ -64,8 +63,8 @@ SHELLS = {
 # ``WITHOUT_LISTENER``: chi ne aggiunge uno lo fa sapendolo.
 SHELL_WITHOUT_LISTENER = {
     "index.html": {
-        # Il dettaglio passo per passo di un aiutante lo mostrava solo
-        # l'officina. La casa ne mostra la bolla di lavoro
+        # Il dettaglio passo per passo di un aiutante nessuna schermata lo
+        # chiede. La casa ne mostra la bolla di lavoro
         # (``subagent_status``, ``home-work.js``) e non chiede mai il resto:
         # il gateway li manda solo a chi si e' messo a guardare un aiutante.
         "subagent_activity": "dettaglio di un aiutante: la casa non lo chiede",

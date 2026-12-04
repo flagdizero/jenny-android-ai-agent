@@ -38,8 +38,8 @@ def test_a_renamed_shell_and_its_modules_leave_the_disk(tmp_path: Path) -> None:
 
 
 def test_the_wizard_that_left_the_workshop_leaves_the_disk(tmp_path: Path) -> None:
-    """Il wizard del primo avvio era ``mobile-onboarding.js``, un modulo
-    dell'officina; dal 27/09/2026 e' ``onboarding-wizard.js``, in un documento
+    """Il wizard del primo avvio era ``mobile-onboarding.js``;
+    dal 27/09/2026 e' ``onboarding-wizard.js``, in un documento
     suo. La copia vecchia nessuno la importa piu', ma il gateway la servirebbe."""
     ui = tmp_path / "ui"
     stale = _write(ui / "assets" / "mobile-onboarding.js")
@@ -87,8 +87,8 @@ def test_the_startup_sync_runs_it(tmp_path: Path) -> None:
 
 
 def test_the_workshop_leaves_the_disk(tmp_path: Path) -> None:
-    """L'officina era un secondo documento coi suoi moduli; tolta il 04/12/2026,
-    su un telefono aggiornato non deve restare servita dal disco."""
+    """``workshop.html`` e i suoi moduli non sono piu' nel pacchetto: su un
+    telefono aggiornato non devono restare serviti dal disco."""
     ui = tmp_path / "ui"
     stale = [
         _write(ui / "workshop.html"),

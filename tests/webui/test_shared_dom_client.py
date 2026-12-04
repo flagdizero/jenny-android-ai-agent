@@ -22,7 +22,7 @@ def _modules():
 
 
 def test_no_module_keeps_its_own_copy() -> None:
-    """Della casa, dell'officina e dei moduli condivisi: anche un metodo
+    """Della casa e dei moduli condivisi: anche un metodo
     (``_icon(name)``) che rifà ``icon()`` e' una copia."""
     copies = [
         str(f.relative_to(ASSETS)) for f in _modules()

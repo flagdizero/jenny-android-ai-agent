@@ -6,8 +6,7 @@
 <title>Jenny</title>
 
 <!-- Il guscio della casa. Serve una conversazione e nient'altro: nel <head>
-     non entra nessuna libreria pesante (CodeMirror e highlight.js se ne sono
-     andati con l'officina, il 04/12/2026). KaTeX, Mermaid e D3 ci sono, ma **a richiesta**:
+     non entra nessuna libreria pesante. KaTeX, Mermaid e D3 ci sono, ma **a richiesta**:
      i primi due li carica `shared/rich-content.js` quando un messaggio o una
      pagina contengono davvero una formula o un diagramma, il terzo
      le Jenny App che disegnano un grafico. La differenza non e' estetica —
@@ -35,8 +34,7 @@
 <script src="/html-mobile/assets/vendor/dompurify@3/purify.min.js" defer></script>
 
 <!-- I token di colore dei sette temi stanno in mobile-style.css, con gli
-     stili del wizard e dei pezzi comuni (era il foglio dell'officina, e ne
-     porta il nome). La casa disegna il proprio con home-style.css. -->
+     stili del wizard e dei pezzi comuni. La casa disegna il proprio con home-style.css. -->
 <link rel="stylesheet" href="/html-mobile/assets/mobile-style.css">
 <link rel="stylesheet" href="/html-mobile/assets/home-style.css">
 </head>
@@ -422,7 +420,7 @@
   <!-- ── La terza stanza: una pagina ──────────────────────────────────────
        L'HTML lo rende gia' il server (`/api/page`); qui si sanifica e si
        cablano i wikilink, che aprono un'altra pagina dello stesso quaderno.
-       Audit, briciole di pane e LaTeX restano dell'officina. -->
+       -->
   <section class="home-reader" id="home-reader">
     <div class="home-plan-lock" id="home-reader-lock" hidden></div>
     <article class="home-reader-body" id="home-reader-body"></article>
@@ -430,7 +428,7 @@
          del markdown su 590 px, e la casa e' rimasta magra apposta. Il contatore
          di righe, il fold, la ricerca: nessuna di quelle cose serve a correggere
          un refuso in una nota che hai scritto tu.
-         `spellcheck` spento come nell'editor dell'officina: sottolinea di rosso
+         `spellcheck` spento: sottolinea di rosso
          meta' di un testo tecnico, e la lingua qui non e' quella del sistema. -->
     <textarea class="home-reader-edit" id="home-reader-edit" hidden
               spellcheck="false" autocapitalize="sentences"></textarea>
@@ -491,9 +489,7 @@
   <section class="home-jenny-room" id="home-jenny-room">
     <div class="home-you-scroll">
 
-      <!-- Come si chiama. Era l'unica voce della «Personalizzazione»
-           dell'officina che in casa non esistesse gia', e il 21/09/2026 quel
-           gruppo e' sparito: senza questa scheda il nome lo si sarebbe potuto
+      <!-- Come si chiama. Senza questa scheda il nome lo si potrebbe
            scegliere soltanto al primo avvio, una volta e per sempre.
            Sta in questa stanza e non in «Tu e Jenny» perche' qui c'e' gia' chi
            e' — le regole che le hai dato tu — e il nome e' la stessa domanda.
@@ -641,8 +637,8 @@
           <button class="home-save" id="home-key-save" type="button"></button>
         </div>
 
-        <!-- L'indirizzo e il certificato della marca guardata, e toglierla:
-             erano dell'officina. Il modulo e' una finestra (`formDialog`). -->
+        <!-- L'indirizzo e il certificato della marca guardata, e toglierla.
+             Il modulo e' una finestra (`formDialog`). -->
         <div class="home-key" id="home-provider-base-row" hidden>
           <span class="home-key-label" id="home-provider-base-label"></span>
           <span class="home-key-hint" id="home-provider-base-hint"></span>
@@ -650,7 +646,7 @@
         </div>
         <button class="home-provider-remove" id="home-provider-remove" type="button" hidden></button>
 
-        <!-- Un provider nuovo, senza l'officina (`home-provider-add.js`). In
+        <!-- Un provider nuovo (`home-provider-add.js`). In
              fondo alla scheda e non in coda alle mattonelle: la striscia
              scorre di lato, e con quattro marche un «+» li' finiva fuori
              schermo proprio quando servirebbe di piu'. -->
@@ -761,7 +757,7 @@
           <button class="home-backup-row is-flat" id="home-backup-import" type="button"></button>
           <!-- La storia locale: somiglia abbastanza da essere scambiata per un
                backup, e non lo e' — vive sullo stesso telefono. Si sfoglia e
-               si ripristina qui, senza andare in officina: l'elenco si apre
+               si ripristina qui: l'elenco si apre
                sotto la sua riga. -->
           <button class="home-backup-row is-flat" id="home-backup-history" type="button"
                   aria-expanded="false" aria-controls="home-backup-history-list"></button>
@@ -818,8 +814,7 @@
 <script type="module" src="/html-mobile/assets/home-app.js"></script>
 
 <!-- Le schede di una voce del cassetto: tocco lungo su una riga.
-     Stesso markup dell'officina, perche' e' lo stesso codice a riempirle
-     (`shared/apps-actions.js`). Quella delle skill non c'e' piu' da nessuna
+     Le riempie `shared/apps-actions.js`. Quella delle skill non c'e' piu' da nessuna
      parte: le skill non si lanciano, quindi nel cassetto non sono mai entrate,
      e la scheda che le gestiva e' stata cancellata il 21/09/2026. -->
 <dialog class="oc-sheet" id="android-app-sheet">

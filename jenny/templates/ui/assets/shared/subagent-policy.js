@@ -1,6 +1,6 @@
 /** Politica di rendering del pannello subagent — funzioni pure, zero DOM.
  *
- * Sta fuori da mobile-chat.js per due motivi. Primo: è *policy*, non markup —
+ * Sta in un modulo suo per due motivi. Primo: è *policy*, non markup —
  * quali card esistono e quali bottoni portano non dipendono da come sono
  * disegnate. Secondo: senza DOM è eseguibile così com'è, ed è quello che fa
  * tests/webui/test_subagent_panel_policy.py, che è l'unico posto dove queste

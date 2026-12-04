@@ -3,7 +3,7 @@
 Segnalato dall'utente il 24/09/2026, sul Titan 2: «se clicco da una parte si
 toglie il focus e non posso più scrivere». Riprodotto sul telefono: tocco sul
 filo, poi un tasto, e il tasto non arrivava da nessuna parte. La casa non aveva
-né il type-ahead dell'officina né altro che rimettesse il fuoco sul campo.
+né un type-ahead né altro che rimettesse il fuoco sul campo.
 
 Qui si misura la regola, non il browser: che un carattere nel vuoto rimetta il
 fuoco sul campo, che un tocco sulla chat non glielo tolga — **solo** con la

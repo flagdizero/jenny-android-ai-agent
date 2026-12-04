@@ -75,8 +75,8 @@ def _leaves(value: dict, prefix: str = ""):
 
 
 def test_a_notebook_is_never_called_a_project_on_screen() -> None:
-    """La cartella con le sue pagine e la sua conversazione è un quaderno, in casa
-    come in officina; «progetto» e «scope» restano nomi interni (`project:`,
+    """La cartella con le sue pagine e la sua conversazione è un quaderno;
+    «progetto» e «scope» restano nomi interni (`project:`,
     `PROJECT_SESSION_PREFIX`). Erano tre vocabolari per una cosa sola.
 
     Fa eccezione ``workspace.fileHelp.*``, dove «progetto» non è la cartella ma

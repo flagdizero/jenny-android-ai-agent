@@ -184,8 +184,8 @@ assert.equal(w.saving, false);
 
 def test_the_model_list_says_the_status_in_the_users_language() -> None:
     """La lista vuota diceva il ``message`` inglese del server («The provider
-    rejected the configured credential.»): ora lo stato, con le frasi di casa e
-    officina, e ``rejected`` distinto da ``not_configured``."""
+    rejected the configured credential.»): ora lo stato, con le frasi della casa,
+    e ``rejected`` distinto da ``not_configured``."""
     out = _bench("""
 const w = new W();
 const said = (status) => { w._modelsStatus = status; return w._modelsNote(); };

@@ -4,9 +4,8 @@
  * foglio affianca senza toccare. Qui c'e' solo la forma della casa, e la forma
  * e' una colonna: la conversazione che scorre, il composer che non si muove.
  *
- * Niente dock. E' la prima cosa che la casa guadagna rispetto all'officina —
- * 56 px di altezza, su uno schermo alto 566, sono il 10% della conversazione
- * restituito a chi la legge.
+ * Niente dock: 56 px di altezza, su uno schermo alto 566, sono il 10% della
+ * conversazione restituito a chi la legge.
  *
  * Misure pensate per il Titan 2: viewport WebView di 590x566 CSS px (1440x1440
  * fisici a densita' 2,44). Uno schermo quadrato e basso: tutto cio' che e'
@@ -17,7 +16,7 @@ body.home {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  /* Il carattere dal token, come nell'officina: il tema Fumetto lo cambia, e
+  /* Il carattere dal token: il tema Fumetto lo cambia, e
      scritto a mano ('Inter') la casa restava fuori dal tema. */
   font-family: var(--font-sans);
   /* dvh e non vh: con la tastiera fisica aperta e la barra di sistema che va e
@@ -553,7 +552,7 @@ body.home {
 /* La bolla di lavoro (`home-work.js`). E' l'unica cosa del filo dalla parte di
    Jenny che ha una scatola: un messaggio in arrivo, non ancora un messaggio. Si
    apre a sinistra, come le sue risposte, con l'angolo basso schiacciato verso di
-   lei. Il tocco lungo apre l'officina, quindi il testo non si seleziona. */
+   lei. Si tocca per aprire il suo foglio, quindi il testo non si seleziona. */
 .home-work {
   align-self: flex-start;
   width: min(400px, 100%);
@@ -2016,7 +2015,7 @@ button.home-wakes-act:active { background: var(--active); }
   flex: 1;
   min-width: 0;
   display: flex;
-  /* Al centro, come `.compose-pill` in officina: con il campo che cresce, la
+  /* Al centro: con il campo che cresce, la
      graffetta appoggiata al fondo finisce incollata all'ultima riga e sembra
      caduta li'. */
   align-items: center;
@@ -2044,7 +2043,7 @@ button.home-wakes-act:active { background: var(--active); }
    ombra piena sopra il bordo). Solo il colore non basta: in Fumetto bordo,
    bordo forte e accento sono lo stesso nero. Si accende quando il fuoco
    si vede: il campo sempre, la graffetta solo da tastiera — un suo tocco col
-   dito non accende la pastiglia (v. `.compose-pill` in officina). */
+   dito non accende la pastiglia. */
 .home-field:has(:focus-visible) { border-color: var(--focus-ring); box-shadow: 0 0 0 1px var(--focus-ring); }
 
 .home-input {
@@ -2455,8 +2454,7 @@ button.home-wakes-act:active { background: var(--active); }
 
 /* «↓» sopra il composer (10/10/2026): compare quando sei risalito a
    rileggere, col pallino se intanto sotto e' arrivato qualcosa. Al centro, non
-   all'angolo: a destra c'e' Jenny, che si prenderebbe il tocco (lo stesso
-   motivo per cui il FAB dell'officina sta a sinistra della mascotte). Niente
+   all'angolo: a destra c'e' Jenny, che si prenderebbe il tocco. Niente
    z-index — in casa l'unico e' di Jenny: sta sopra il filo perche' e'
    l'ultimo figlio di `#home-chat`. Nascosto davvero quando non serve, o
    resterebbe nell'ordine del Tab. */
@@ -2590,7 +2588,7 @@ button.home-wakes-act:active { background: var(--active); }
    colore dei link, il codice dentro un blocco, il corpo della tabella e il
    bordo delle celle. Il resto (margini, titoli, codice in riga) e' di ognuno:
    una risposta in chat e una pagina di quaderno si leggono a misure diverse.
-   La scatola della tabella e' comune anche all'officina (`mobile-style.css`). */
+   La scatola della tabella sta in `mobile-style.css`. */
 :is(.home-block, .home-reader-body) a { color: var(--text-accent); }
 :is(.home-block, .home-reader-body) pre code { padding: 0; background: none; }
 :is(.home-block, .home-reader-body) table { border-collapse: collapse; font-size: 13px; }
@@ -2666,7 +2664,7 @@ button.home-wakes-act:active { background: var(--active); }
 
 /* ── Il confine di un contesto azzerato ── */
 
-/* Nessuna scritta. Dire "confine di sessione" e' officina; una riga sottile
+/* Nessuna scritta. Dire "confine di sessione" e' gergo; una riga sottile
    basta a spiegare perche' sopra e sotto non si parlano. */
 .home-boundary {
   align-self: stretch;
@@ -2676,7 +2674,7 @@ button.home-wakes-act:active { background: var(--active); }
 }
 
 /* «Mostra la conversazione precedente». La classe e il momento in cui compare
-   li decide il modulo condiviso con l'officina (`shared/history-pager.js`), e
+   li decide `shared/history-pager.js`, e
    il vestito e' quello di `.chat-history-more` in mobile-style.css — fondo,
    bordo, pillola, carattere, lo stato spento e il fondo che si accende sotto
    il puntatore. Qui c'e' solo il posto.
@@ -2768,10 +2766,9 @@ button.home-wakes-act:active { background: var(--active); }
 
 /* ── Jenny ── */
 
-/* E' la stessa dell'officina, e non solo nel disegno: lo sprite e' `.jenny-duo`
-   di `shared/jenny-mascot.js`, e il suo stile — ancoraggi, specchio del lato
-   sinistro, volo, respiro, dondolio del pensa — e' quello di mobile-style.css,
-   che la casa carica. Qui c'e' **solo quel che fra i due gusci cambia**: il
+/* Lo sprite e' `.jenny-duo` di `shared/jenny-mascot.js`, e il suo stile —
+   ancoraggi, specchio del lato sinistro, volo, respiro, dondolio del pensa —
+   e' quello di mobile-style.css. Qui c'e' **solo quel che e' della casa**: il
    pavimento.
 
    **I piedi appoggiano sulla riga del composer**, che fa da pavimento.
@@ -2786,9 +2783,8 @@ button.home-wakes-act:active { background: var(--active); }
    che sta sempre li' — la riga di lavoro e la striscia degli allegati
    compaiono e spariscono, e Jenny non deve saltellare quando lo fanno.
 
-   **Il livello non e' qui.** E' quello di `.jenny-duo` in mobile-style.css,
-   lo stesso dell'officina (D3, 25/09/2026: «Jenny sempre sopra», anche a
-   mini-app e immagini). Qui c'era `z-index: 5`: bastava contro la casa, che
+   **Il livello non e' qui.** E' quello di `.jenny-duo` in mobile-style.css
+   (D3, 25/09/2026: «Jenny sempre sopra», anche a mini-app e immagini). Qui c'era `z-index: 5`: bastava contro la casa, che
    di livelli non ne ha, ma la mini-app (110) e la lightbox (allora 1000) —
    che arrivano da mobile-style.css — le passavano davanti. Questo foglio non
    dichiara nessuno `z-index`, e il banco
@@ -2797,15 +2793,14 @@ button.home-wakes-act:active { background: var(--active); }
 
    Il pavimento si dichiara come `--jenny-floor`, la variabile che lo sprite
    legge nell'altro foglio: la leggono anche il fumetto e il pensa della
-   minichat, che cosi' stanno sopra la sua testa in tutti e due i gusci. */
+   minichat, che cosi' stanno sopra la sua testa. */
 .home-shell {
   --jenny-floor: calc(var(--home-composer-h, 64px) - var(--jenny-size) * 0.1224);
 }
 
 /* ── Jenny nascosta (25/11/2026) ──
    La stanza «Jenny» la nasconde (`data-jenny-hidden` su <html>, scritto da
-   `shared/mascot.js` e al primo fotogramma da `bootstrap.js`). Vale solo per
-   la casa: l'officina non carica questo foglio.
+   `shared/mascot.js` e al primo fotogramma da `bootstrap.js`).
 
    Lo spazio che le si lascia in fondo — la fascia del filo, il fondo dei
    Quaderni e delle Impostazioni — e' scritto come `--jenny-size *
@@ -6003,10 +5998,8 @@ dialog.home-photo-viewer[open] { display: flex; }
 /* ── La griglia delle app (05/10/2026) ──
    Il cassetto «che chiunque abbia un Android sa gia' usare»: il campo a
    pillola, le suggerite in una fila, una riga, poi tutte dalla A alla Z in
-   cinque colonne. Le celle sono le righe dell'officina (`.launcher-row`, stesso
-   `option`, stesso tocco lungo), vestite qui da cella: le regole stanno tutte
-   sotto `#launcher-sheet`, che esiste solo in casa, perche' mobile-style.css lo
-   carica anche l'officina.
+   cinque colonne. Le celle sono `.launcher-row` (un `option`, col suo tocco
+   lungo), vestite qui da cella: le regole stanno tutte sotto `#launcher-sheet`.
    Le cinque colonne sono `GRID_COLS` in `mobile-launcher.js`: ↑↓ saltano di
    tante voci, e le due cifre devono restare uguali. */
 

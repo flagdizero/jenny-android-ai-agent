@@ -4,10 +4,7 @@
  *  e **senza toccare lo schermo** (type-ahead, frecce, rotella, ⏎ e ⇧⏎), le
  *  suggerite in cima, gli stati vuoti distinti e un avvio fallito che lo dice.
  *
- *  Fino al 04/12/2026 era anche un foglio che saliva sopra la chat
- *  dell'officina (da cui il nome del file e gli id `launcher-sheet`): velo,
- *  sfondo inerte, trascinamento per chiudere e geometria della tastiera se ne
- *  sono andati con lei. Qui «aperto» vuol dire **la pagina che guardi**: chi
+ *  Non e' un foglio, anche se l'id `launcher-sheet` lo direbbe: «aperto» vuol dire **la pagina che guardi**: chi
  *  lo ospita chiama `open()` quando ci arrivi e `close()` quando la lasci, e i
  *  tasti sono suoi solo in quel mentre.
  *
@@ -199,18 +196,12 @@ export class LauncherController {
 
   /** Le stringhe che stanno **nel markup** e non le scrive nessun disegno.
    *
-   *  In officina non serviva: quel guscio ha una passata sua che gira su tutto
-   *  il documento (`MobileApp._applyStaticTranslations`, che legge
-   *  `data-i18n-placeholder` e compagnia). La casa quella passata non ce l'ha —
-   *  non ne aveva mai avuto bisogno, perché il suo markup non portava
-   *  nemmeno un `data-i18n` — e portandoci dentro questo foglio ci sono
-   *  arrivate dieci stringhe italiane fisse. Visto sul telefono, con la lingua
-   *  su inglese: titolo «MOST USED» e sotto «Cerca un'app…».
+   *  La casa non ha una passata che gira su tutto il documento leggendo
+   *  `data-i18n-placeholder` e compagnia: senza questa, il markup del cassetto
+   *  lascerebbe dieci stringhe italiane fisse. Visto sul telefono, con la
+   *  lingua su inglese: titolo «MOST USED» e sotto «Cerca un'app…».
    *
-   *  Sta qui e non in casa perché i nodi sono di questo componente: una
-   *  seconda passata generica nel guscio funzionerebbe, ma lascerebbe il
-   *  prossimo pezzo condiviso a scoprire lo stesso buco da capo. In officina
-   *  gira anche lei e riscrive gli stessi valori: costa nulla ed è idempotente.
+   *  Sta qui e non nel guscio perché i nodi sono di questo componente.
    */
   _applyStaticTranslations() {
     if (this.search) {
@@ -354,8 +345,8 @@ export class LauncherController {
     if (!apps) return;
     this._apps = apps;
     /* Le **azioni** sono un oggetto a parte: la sorgente sa cosa c'e', non cosa
-       farci. I due gusci la costruiscono ognuno col proprio modo di mandare un
-       messaggio in chat, che e' l'unica cosa in cui differiscono. */
+       farci. Le costruisce il guscio, col suo modo di mandare un messaggio in
+       chat. */
     this._actions = this.app.appsActions?.() || null;
     apps.addChangeListener(() => this._onDataChanged());
     apps.ensureLoaded();
@@ -395,7 +386,7 @@ export class LauncherController {
     for (const entry of this._entries) {
       /* Separatore NUL *scritto come escape*, non incollato: un byte zero nel
          sorgente rende il file binario per grep, e la ricerca fallisce in
-         silenzio (gotcha noto del progetto su `mobile-chat.js`). Serve perché
+         silenzio (gia' successo in questo progetto). Serve perché
          uno spazio darebbe la stessa firma a un nome che finisce dove la
          descrizione comincia, e quella riga resterebbe indietro. */
       const sig = [entry.name, entry.description, entry.problem, entry.kind,
@@ -658,8 +649,7 @@ export class LauncherController {
     /* ←→ solo nella griglia, dove una fila ha cinque voci. Si prendono anche
        col fuoco nel campo: la parola cercata è corta, si corregge con ⌫, e
        con ←→ al cursore la selezione resterebbe ferma su una fila di risultati
-       che ↑↓ non sanno percorrere. Nell'officina l'elenco ha una colonna sola
-       e ←→ restano al testo.
+       che ↑↓ non sanno percorrere.
        Solo col fuoco qui dentro o da nessuna parte: la fila delle pagine in
        modalita' ordina usa ←→ sui suoi nomi (`home-strip.js`), e quei tasti
        sono suoi. */
@@ -842,9 +832,7 @@ export class LauncherController {
       glyph.setAttribute('aria-hidden', 'true');
       iconWrap.appendChild(glyph);
       /* Un glifo non ha un colore suo: prende la tela del nome, la stessa
-         regola dei quaderni (`shared/spines.js`), nei colori del tema. Nella
-         griglia la tessera e' piena; nell'elenco dell'officina il CSS non
-         legge `--cover`, e non cambia niente. */
+         regola dei quaderni (`shared/spines.js`), nei colori del tema. */
       iconWrap.classList.add('is-glyph');
       paintSpine(iconWrap, entry.name);
     }

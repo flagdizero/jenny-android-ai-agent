@@ -3,7 +3,7 @@
 Il lavoro di una richiesta che sta per mandare qualcosa fuori dal telefono si
 ferma qui (``jenny.peers.gate``) finché l'utente di questo telefono non dice
 sì o no: dalla notifica (i tasti «Consenti» e «No», ``runtime.notifier``), dal
-pannello dell'Officina (``peer.confirm``), o togliendo il permesso, che conta
+stanza «Altre Jenny» (``peer.confirm``), o togliendo il permesso, che conta
 come un no. Senza risposta entro :data:`CONFIRM_TTL_S` è un no.
 
 **La scadenza è sull'ora vera**, non sul tempo di asyncio: l'orologio monotono

@@ -210,7 +210,7 @@ class CronJob:
     created_at_ms: int = 0
     updated_at_ms: int = 0
     delete_after_run: bool = False
-    # Quando l'utente l'ha messo in pausa dall'officina; ``None`` se non lo e'.
+    # Quando l'utente l'ha messo in pausa a mano; ``None`` se non lo e'.
     # **E' la sola cosa che distingue la pausa** dagli altri due modi in cui un
     # job e' ``enabled = False``: un ``at`` gia' eseguito e un job senza sessione
     # a cui consegnare. Senza, «Riprendi» su un promemoria concluso lo rifarebbe
@@ -297,7 +297,7 @@ def job_display_name(job: CronJob) -> str:
 def schedule_payload(schedule: CronSchedule) -> dict[str, Any]:
     """La schedulazione **strutturata** di un job, come esce sul filo.
 
-    Una sola forma per l'officina (``webui/cron_api.py``) e per il cassetto della
+    Una sola forma per la stanza dei promemoria (``webui/cron_api.py``) e per il cassetto della
     bacheca (``board/cron_link.job_snapshot``): il client la racconta con lo stesso
     ``describeSchedule`` (``assets/shared/cron-view.js``), nella sua lingua. Il
     tool ``cron`` invece la dice in inglese («every 30m»), perche' il suo lettore

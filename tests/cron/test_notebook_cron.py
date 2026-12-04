@@ -262,7 +262,7 @@ def test_a_whole_notebook_result_has_its_own_line(notebook) -> None:
 
 
 async def test_removing_a_notebook_cron_from_anywhere_cleans_its_board(notebook, tmp_path) -> None:
-    """Anche dalla chat personale o dall'officina: niente sezioni orfane nel cassetto."""
+    """Anche dalla chat personale o dalla stanza dei promemoria: niente sezioni orfane nel cassetto."""
     from jenny.cron.types import CronSchedule
 
     _ws, root = notebook

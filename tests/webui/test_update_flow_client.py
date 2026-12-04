@@ -1,7 +1,7 @@
 """L'aggiornamento dell'app: la macchina a stati, fatta girare davvero.
 
-Questa macchina e' vissuta dentro `mobile-settings.js` **senza un banco che la
-esercitasse**: c'erano le rotte lato Python (`test_settings_update_api.py`) e
+Questa macchina e' vissuta a lungo dentro una pagina di impostazioni **senza un
+banco che la esercitasse**: c'erano le rotte lato Python (`test_settings_update_api.py`) e
 due controlli sul sorgente, ma le fasi, il polling e i due casi che ingannano
 non li misurava niente. Estrarla in `shared/update-flow.js` — perche' la casa
 ne e' diventata la seconda vista — e' anche cio' che la rende misurabile, ed e'

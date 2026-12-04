@@ -295,11 +295,10 @@ class MainActivity : AppCompatActivity() {
          * ``"personal"`` né un quaderno: nessun alert viene cancellato, ed è la
          * direzione d'errore giusta.
          *
-         * Lo chiede a un metodo e non a un campo: leggeva ``app.currentMode``,
-         * che esisteva solo nell'officina (tolta il 04/12/2026), e nella casa
-         * la risposta era sempre no e gli alert non si cancellavano mai
-         * (24/09/2026). Ogni guscio sa a modo suo cosa vuol dire "la chat è a
-         * schermo"; qui si chiede, come per ``openChat``.
+         * Lo chiede a un metodo e non a un campo: cosa vuol dire "la chat è a
+         * schermo" lo sa la SPA; qui si chiede, come per ``openChat``. Con un
+         * campo che la casa non aveva, la risposta era sempre no e gli alert
+         * non si cancellavano mai (24/09/2026).
          *
          * Risponde **quale** chat: `"personal"`, `"project:<nome>"` o `""`. Un
          * guscio senza ``chatOnScreenKey`` risponde come prima,
@@ -464,7 +463,7 @@ class MainActivity : AppCompatActivity() {
 
     // Posizione: richiesta all'avvio perché il toggle è ON di default. Se
     // negato, LocationBridge ritorna null e non viene iniettato nulla. Da
-    // Mani → Posizione la si può richiedere (`requestLocationPermission`).
+    // Jenny → Posizione la si può richiedere (`requestLocationPermission`).
     //
     // Precisa **e** approssimativa insieme: il bridge accetta l'una o l'altra
     // (LocationBridge), e da Android 12 chi chiede solo la precisa non offre
@@ -490,7 +489,7 @@ class MainActivity : AppCompatActivity() {
                     openAppDetailsSettings()
                 }
             }
-            // La WebUI ridisegna l'avviso di Mani: il dialog di sistema non
+            // La WebUI ridisegna l'avviso accanto all'interruttore: il dialog di sistema non
             // produce un `visibilitychange` affidabile nella WebView.
             webView?.evaluateJavascript(
                 "window.dispatchEvent(new Event('jenny-location-permission'))", null
@@ -1549,8 +1548,7 @@ class MainActivity : AppCompatActivity() {
      * Senza questo elenco quella navigazione veniva bloccata dalla rete di
      * sicurezza qui sotto: misurato sul Titan 2 il 18/09/2026, con
      * "Blocked main-frame navigation to a non-SPA gateway path" in logcat come
-     * unica traccia. Fino al 04/12/2026 c'era anche l'officina
-     * (`workshop.html`), che ora è una stanza della casa.
+     * unica traccia.
      *
      * È un elenco chiuso e non un prefisso: `/html-mobile/qualunque-cosa`
      * resta bloccato, quindi `/api/…` e un href relativo risolto male non
@@ -1756,7 +1754,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         /** True se Android concede la posizione, precisa o approssimativa: il
-         *  bridge le accetta tutte e due. È quel che Mani mette accanto
+         *  bridge le accetta tutte e due. È quel che la stanza di Jenny mette accanto
          *  all'interruttore, che da solo dice solo la preferenza. */
         @JavascriptInterface
         fun hasLocationPermission(): Boolean = this@MainActivity.hasLocationPermission()
@@ -2325,7 +2323,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        /** Chiede la posizione da un tocco (Mani → Posizione). Se Android non
+        /** Chiede la posizione da un tocco (Jenny → Posizione). Se Android non
          *  può più chiederla — negata per sempre — il callback del launcher se
          *  ne accorge dalla risposta immediata e apre la scheda dell'app. */
         fun requestLocationPermission() {

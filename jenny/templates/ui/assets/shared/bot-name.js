@@ -1,10 +1,8 @@
 /** Il nome dell'assistente, uno per documento.
  *
- *  «Jenny» e' il nome dell'app (la pillola «⌂ Jenny» dell'officina, le
- *  notifiche, il titolo); il nome scelto nell'onboarding o nella stanza Jenny
- *  e' quello di **lei**, e va dove si parla con lei o di lei. Rinominata,
- *  l'officina la chiamava ancora «Jenny» ovunque, perche' nessun suo file
- *  leggeva `bot_name` (collaudo del 27/09/2026).
+ *  «Jenny» e' il nome dell'app (le notifiche, il titolo); il nome scelto
+ *  nell'onboarding o nella stanza Jenny e' quello di **lei**, e va dove si
+ *  parla con lei o di lei.
  *
  *  Chi legge le impostazioni lo scrive (`set`), chi lo mostra lo legge (`get`)
  *  e si iscrive ai cambi (`onChange`). Vuoto vuol dire il ripiego, come sul

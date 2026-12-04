@@ -126,8 +126,8 @@ class ApiClient {
   }
 
   // Va a un ALTRO documento della WebUI portandosi dietro il segreto, che
-  // altrimenti resterebbe qui. È la strada fra i due gusci — la casa e
-  // l'officina — e senza questa il documento di destinazione farebbe un
+  // altrimenti resterebbe qui. È la strada fra la casa e il primo
+  // avvio, e senza questa il documento di destinazione farebbe un
   // `bootstrap()` senza credenziale e prenderebbe 401.
   //
   // Perché non basta `reload()`: quello ricarica *questa* pagina. Perché non
@@ -136,7 +136,7 @@ class ApiClient {
   // da lì in poi vive solo nella memoria di questa istanza, che la navigazione
   // distrugge.
   //
-  // `assign` di norma: i due gusci sono documenti separati e il tasto Indietro
+  // `assign` di norma: il tasto Indietro
   // deve poter tornare da dove si è arrivati. `replace` per i passaggi da e
   // verso `onboarding.html`: la casa lasciata per il primo avvio e il wizard
   // concluso non sono posti in cui Indietro debba riportare.

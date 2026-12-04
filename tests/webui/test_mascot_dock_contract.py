@@ -1,9 +1,8 @@
 """I due ancoraggi di Jenny esistono una volta sola.
 
 «Al bordo» e «venuta fuori» sono due frazioni del suo quadrato, e fino al
-19/09/2026 erano scritte in tre posti: due volte nel foglio dell'officina, una
-nel JS che decide dove far finire la camminata di rientro dopo un lancio. La
-casa stava per aggiungerne altre due.
+19/09/2026 erano scritte in tre posti: due volte nel foglio di stile, una
+nel JS che decide dove far finire la camminata di rientro dopo un lancio.
 
 Una copia sbagliata qui non si vede come un errore: si vede come **una Jenny
 che scivola oltre il punto in cui doveva fermarsi**, o che torna a piedi verso
@@ -73,7 +72,7 @@ def test_the_two_anchors_live_in_the_shared_module() -> None:
 def test_the_anchors_reach_the_css_before_any_sprite_exists() -> None:
     """All'import, e non da un costruttore.
 
-    `mobile-jenny.js` attacca lo sprite al documento **prima** di chiamare
+    Il guscio attacca lo sprite al documento **prima** di chiamare
     `applyMascotSize()`: un `calc()` con una variabile non ancora definita non
     e' il valore di prima, e' una dichiarazione invalida. Jenny comparirebbe
     per un frame dove la mette il flusso invece che sul bordo.
@@ -104,8 +103,8 @@ def test_no_stylesheet_spells_the_ratio_out_again() -> None:
     riapparso qui e' la copia numero due.
 
     Dal 24/09/2026 lo sprite e' uno solo (`.jenny-duo`, `shared/jenny-mascot.js`)
-    e i suoi ancoraggi stanno in un foglio solo, quello dell'officina, che la
-    casa carica. La casa non ne dichiara nessuno: se ne ricomparisse uno li',
+    e i suoi ancoraggi stanno in un foglio solo, `mobile-style.css`.
+    `home-style.css` non ne dichiara nessuno: se ne ricomparisse uno li',
     sarebbe un secondo posto dove Jenny si ancora — cioe' di nuovo due Jenny."""
     anchors = _anchors(SHEETS["workshop"].read_text(encoding="utf-8"))
     # Un bordo solo dal 24/09/2026 (Jenny sta sempre a destra): due ancoraggi,
@@ -122,7 +121,7 @@ def test_no_stylesheet_spells_the_ratio_out_again() -> None:
         f"usa solo {used or 'nessuno'} — uno dei due stati non e' piu' ancorato"
     )
     assert not _anchors(SHEETS["home"].read_text(encoding="utf-8")), (
-        "la casa ancora Jenny per conto suo: fra i due gusci deve cambiare solo il pavimento"
+        "la casa ancora Jenny per conto suo: dal foglio comune deve cambiare solo il pavimento"
     )
 
 

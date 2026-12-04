@@ -14,10 +14,9 @@
  *    appesa: `view` e' il suo id, l'HTML il suo pannello.
  *  Con la chat aperta sopra la pagina (`over: 'chat'`) si descrive sempre
  *  quel che sta sotto: e' di quello che l'utente sta parlando.
- *  Il prefisso `home:` dice a Jenny in che guscio e' l'utente: le stesse
- *  parole («chat», «settings») nell'officina sono un'altra schermata.
+ *  Il prefisso `home:` dice a Jenny che l'utente e' nella casa.
  *
- *  Un'app, se c'e', arriva in `app` come in officina: la mini-app aperta sopra
+ *  Un'app, se c'e', arriva in `app`: la mini-app aperta sopra
  *  tutto (dal cassetto), oppure l'app della pagina appesa a schermo. Il DOM
  *  lo manda lei via SDK; il guscio lo pota.
  */
@@ -44,8 +43,7 @@ const ROOM_ELEMENTS = {
   memory: 'home-memory-room',
 };
 
-/* Quanto aspettare il DOM di un'app: lo stesso margine dell'officina, dentro i
-   sei secondi del tool. */
+/* Quanto aspettare il DOM di un'app: dentro i sei secondi del tool. */
 const APP_HTML_TIMEOUT_MS = 2000;
 
 export class HomeUiQuery extends UiQueryResponder {

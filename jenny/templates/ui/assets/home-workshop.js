@@ -1,10 +1,8 @@
-/** «Officina», in casa: una stanza a indice, e dietro ogni riga la sua pagina.
+/** «Officina»: una stanza a indice, e dietro ogni riga la sua pagina.
  *
- *  L'officina era un secondo documento (`workshop.html`) con una sua chat e una
- *  sua pagina di impostazioni. Quel che aveva solo lei si regola qui, con le
- *  righe e gli interruttori della casa: Telegram, l'accesso da altri
- *  dispositivi, i server SSH, la rete di casa, l'attivita' in background, il
- *  web. Le rotte e gli RPC sono gli stessi di prima.
+ *  Quel che si regola di rado, con le righe e gli interruttori della casa:
+ *  Telegram, l'accesso da altri dispositivi, i server SSH, la rete di casa,
+ *  l'attivita' in background, il web, e poi come pensa Jenny e la sua cartella.
  *
  *  La forma e' quella di «Altre Jenny» (`home-peers.js`): una stanza sola, un
  *  indice, e Indietro che fa un passo alla volta. Per questo le righe portano
