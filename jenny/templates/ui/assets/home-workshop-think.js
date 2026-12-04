@@ -186,8 +186,13 @@ function pickModel(room, { title, sameLabel, current, onPick }) {
   });
   draw([], t('helpers.modelsLoading'));
   const provider = room.data?.default_provider;
+  /* Il gateway manda oggetti (`{ id, … }`), come li legge `model-catalog.js`:
+     presi per stringhe, ogni riga diceva «[object Object]» (04/12/2026). */
   rpc.providerModels({ provider }).then(
-    (res) => { if (sheet.open) draw(res?.models || [], (res?.models || []).length ? '' : t('helpers.modelsNone')); },
+    (res) => {
+      const ids = (res?.models || []).map((m) => m?.id || m).filter((m) => typeof m === 'string');
+      if (sheet.open) draw(ids, ids.length ? '' : t('helpers.modelsNone'));
+    },
     () => { if (sheet.open) draw([], t('helpers.modelsNone')); },
   );
 }
