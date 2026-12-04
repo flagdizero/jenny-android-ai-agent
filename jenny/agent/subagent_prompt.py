@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
-from jenny.agent.agent_types import AgentType
+from jenny.agent.agent_types import AgentType, HelperChoices, helper_choices
 from jenny.security.workspace_access import WorkspaceScope, current_workspace_scope
 from jenny.utils.prompt_templates import render_template
 
@@ -33,28 +33,56 @@ class PromptMixin:
         # altri pezzi che questi metodi usano.
         disabled_skills: Any
         max_iterations: Any
+        _helper_settings_provider: Any
         workspace: Path
 
 
-    def _type_max_iterations(self, agent_type: AgentType) -> int:
+    def _helper_choices(self, agent_type: AgentType) -> HelperChoices:
+        """Le scelte dell'utente per *agent_type*, lette adesso.
+
+        Dal provider iniettato e non da una copia presa all'avvio, come la
+        config dei tool (``_live_tools_config``): una scelta fatta nelle
+        impostazioni vale dal prossimo aiutante, senza riavvio. Config
+        illeggibile: nessuna scelta, cioè il comportamento di sempre.
+        """
+        helpers = None
+        provider = getattr(self, "_helper_settings_provider", None)
+        if provider is not None:
+            try:
+                helpers = provider()
+            except Exception as exc:
+                logger.warning("Could not read the helper settings, using none: {}", exc)
+        return helper_choices(agent_type, helpers)
+
+    def _type_max_iterations(
+        self, agent_type: AgentType, choices: HelperChoices | None = None,
+    ) -> int:
         """Tetto di iterazioni effettivo per un tipo.
 
-        Il valore del tipo puo solo STRINGERE quello configurato, mai allargarlo:
-        ``max_tool_iterations`` e una decisione dell'utente sul proprio device, e
-        un default di tipo piu generoso la scavalcherebbe in silenzio.
+        Il valore del tipo puo solo STRINGERE quello configurato, mai allargarlo.
+        Quello configurato e la scelta dell'utente per gli aiutanti (il mestiere,
+        o «per tutti»); finche non ne fa una resta ``max_tool_iterations``, il
+        tetto di Jenny, come prima che le due cose fossero separate.
         """
+        choices = choices if choices is not None else self._helper_choices(agent_type)
+        configured = choices.max_iterations or self.max_iterations
         if agent_type.max_iterations is None:
-            return self.max_iterations
-        return min(agent_type.max_iterations, self.max_iterations)
+            return configured
+        return min(agent_type.max_iterations, configured)
 
-    def _run_max_iterations(self, agent_type: AgentType, steps: int | None) -> int:
-        """I passi di un lavoro: quelli chiesti allo spawn, o il default del tipo.
+    def _run_max_iterations(
+        self, agent_type: AgentType, steps: int | None,
+        choices: HelperChoices | None = None,
+    ) -> int:
+        """I passi di un lavoro: quelli chiesti allo spawn, la scelta dell'utente,
+        o il default del tipo.
 
-        Mai oltre il tetto del tipo e quello configurato
-        (:meth:`_type_max_iterations`): ``steps`` stringe, non allarga.
+        Mai oltre il tetto (:meth:`_type_max_iterations`): ``steps`` stringe, non
+        allarga.
         """
-        ceiling = self._type_max_iterations(agent_type)
-        wanted = steps or agent_type.default_iterations
+        choices = choices if choices is not None else self._helper_choices(agent_type)
+        ceiling = self._type_max_iterations(agent_type, choices)
+        wanted = steps or choices.max_iterations or agent_type.default_iterations
         return min(wanted, ceiling) if wanted else ceiling
 
     def _build_subagent_prompt(

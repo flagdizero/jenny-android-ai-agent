@@ -39,6 +39,7 @@ _KNOWN_WRITES = frozenset({
     "/api/backup/snapshots/restore",
     "/api/backup/snapshots/retention",
     "/api/settings/floating/update",
+    "/api/settings/helpers/update",
     "/api/settings/location/update",
     "/api/settings/power/update",
     "/api/settings/provider/delete",

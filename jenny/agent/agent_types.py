@@ -242,6 +242,51 @@ AGENT_TYPE_NAMES: tuple[str, ...] = tuple(AGENT_TYPES)
 PLANNING_HELPER_TYPES: frozenset[str] = frozenset({"notebook-editor"})
 
 
+@dataclass(frozen=True, slots=True)
+class HelperChoices:
+    """Quel che vale per un lavoro di un mestiere, dopo le scelte dell'utente.
+
+    ``None`` in un campo vuol dire «nessuno ha scelto»: il chiamante usa il suo
+    default (il modello di Jenny, il ragionamento del provider, nessuna
+    finestra, il tetto del gestore).
+    """
+
+    model: str | None = None
+    reasoning_effort: str | None = None
+    context_window_tokens: int | None = None
+    max_iterations: int | None = None
+
+
+def helper_choices(agent_type: AgentType, helpers: object | None) -> HelperChoices:
+    """Le scelte per *agent_type*: prima il mestiere, poi «per tutti», poi il tipo.
+
+    *helpers* è ``config.agents.defaults.helpers`` (letto per attributi, così
+    questo modulo non importa lo schema); ``None`` vuol dire nessuna scelta.
+    Il ragionamento non ha un «per tutti» qui: quello è ``reasoning_effort``
+    dei default, che il provider applica da sé a chi non ne porta uno.
+    """
+    types = getattr(helpers, "types", None) or {}
+    own = types.get(agent_type.name)
+
+    def pick(field: str) -> object | None:
+        for source in (own, helpers):
+            value = getattr(source, field, None)
+            if value:
+                return value
+        return None
+
+    model = pick("model")
+    window = pick("context_window_tokens")
+    steps = pick("max_iterations")
+    effort = getattr(own, "reasoning_effort", None) or None
+    return HelperChoices(
+        model=model if isinstance(model, str) else agent_type.model,
+        reasoning_effort=effort if isinstance(effort, str) else None,
+        context_window_tokens=window if isinstance(window, int) else None,
+        max_iterations=steps if isinstance(steps, int) else None,
+    )
+
+
 def get_agent_type(name: str | None) -> AgentType:
     """Risolve un tipo per nome. Solleva :class:`UnknownAgentTypeError`.
 
