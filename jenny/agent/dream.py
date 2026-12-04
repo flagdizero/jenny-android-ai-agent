@@ -151,6 +151,11 @@ _RECENT_PASSES: list[float] = []
 _FAILURES: dict[str, int] = {}
 
 
+def failing_places() -> dict[str, int]:
+    """I luoghi la cui passata è fallita di fila, con quante volte (il rapporto di salute)."""
+    return dict(_FAILURES)
+
+
 def in_flight() -> frozenset[str]:
     """Gli id dei posti con un passaggio in corso adesso."""
     return frozenset(_IN_FLIGHT)

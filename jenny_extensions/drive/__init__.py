@@ -8,9 +8,9 @@ insieme i pezzi. Al core arrivano solo i ganci dichiarati qui sotto.
 
 from __future__ import annotations
 
-from jenny.extensions import Extension, ExtensionUi, SystemJob
+from jenny.extensions import Extension, ExtensionUi, HealthHook, SystemJob
 
-from . import cron
+from . import cron, health
 from .routes import make_routers
 
 EXTENSION = Extension(
@@ -19,6 +19,7 @@ EXTENSION = Extension(
         SystemJob(id=cron.JOB_ID, every_ms=cron.EVERY_MS, purpose=cron.PURPOSE, run=cron.run),
     ),
     make_routers=make_routers,
+    health_checks=(HealthHook(name="drive copy", run=health.check),),
     ui=ExtensionUi(
         package="jenny_extensions.drive.ui",
         files=(

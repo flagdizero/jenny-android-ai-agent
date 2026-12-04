@@ -94,6 +94,14 @@ def _isolate_process_state() -> Generator[None, None, None]:
     if redact is not None:
         redact.watch_sources(None, None)
         redact.set_known_secrets(())
+    # Il registro del rapporto di salute lo riempie il container, e l'anello degli
+    # esiti del modello ogni provider: un test dopo li leggerebbe.
+    health = sys.modules.get("jenny.diagnostics.health")
+    if health is not None:
+        health.clear()
+    base = sys.modules.get("jenny.providers.base")
+    if base is not None:
+        base.reset_recent_outcomes()
 
     for name, value in saved_ctx.items():
         setattr(ctx, name, value)

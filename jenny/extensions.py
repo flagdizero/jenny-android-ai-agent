@@ -17,6 +17,9 @@ e lei li riempie.
 - **WebUI** (:class:`ExtensionUi`): file serviti sotto ``assets/ext/<nome>/``,
   con un modulo d'ingresso che le shell caricano con ``import()`` e montano
   passandogli i servizi del core, più le traduzioni da fondere con le loro.
+- **Controlli di salute** (:class:`HealthHook`): righe in più nel rapporto di
+  ``debug action=report`` (``jenny/diagnostics/health.py``), registrate dal
+  container accanto a quelle del core.
 
 Un'estensione importa il core quanto vuole; il core non importa mai
 un'estensione se non da qui.
@@ -58,6 +61,18 @@ class SystemJob:
 
 
 @dataclass(frozen=True)
+class HealthHook:
+    """Un controllo di salute portato da un'estensione.
+
+    ``run`` torna una lista di ``jenny.diagnostics.health.Finding``; ha il tempo
+    massimo e il ``try`` di ogni altro controllo.
+    """
+
+    name: str
+    run: Callable[[ExtensionHost], Awaitable[list[Any]]]
+
+
+@dataclass(frozen=True)
 class ExtensionUi:
     """I file WebUI di un'estensione, letti dal suo pacchetto."""
 
@@ -80,6 +95,7 @@ class Extension:
     # ``make_routers(snapshot_service, log)`` → oggetti con ``dispatch``.
     make_routers: Callable[[Any, Any], list[Any]] | None = None
     ui: ExtensionUi | None = None
+    health_checks: tuple[HealthHook, ...] = ()
 
     def ui_url(self, rel: str) -> str:
         """Il percorso, sotto ``ui/``, a cui un suo file viene servito."""
@@ -131,6 +147,10 @@ def reset_for_tests(extensions: tuple[Extension, ...] | None = None) -> None:
 
 def system_jobs() -> dict[str, SystemJob]:
     return {job.id: job for ext in load() for job in ext.system_jobs}
+
+
+def health_hooks() -> tuple[HealthHook, ...]:
+    return tuple(hook for ext in load() for hook in ext.health_checks)
 
 
 def ui_sources() -> dict[str, tuple[str, str]]:

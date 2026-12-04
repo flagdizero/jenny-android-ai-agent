@@ -608,6 +608,8 @@ class AgentLoop(
         )
         loader = ToolLoader()
         registered = loader.load(ctx, self.tools, scope=self.tool_scope)
+        # I tool spenti all'avvio, per il rapporto di salute (``debug action=report``).
+        self.tool_load_failures = list(loader.failures)
 
         # MyTool needs runtime state reference — manual registration
         if self.tools_config.my.enable:
