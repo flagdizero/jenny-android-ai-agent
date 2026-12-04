@@ -230,7 +230,8 @@ export function webPage(room) {
     stack({
       name: 'page', label: t('web.page'), note: t('web.pageNote'),
       options: PAGE_CHARS.map(([key, value]) => ({ value, label: t(`web.length.${key}`) })),
-      current: web.fetch_max_chars, extra: (v) => t('web.chars', { count: v.toLocaleString(i18n.locale) }),
+      /* Un numero scritto a mano nel file: corto, o sfonda la riga (50.000 → «50k»). */
+      current: web.fetch_max_chars, extra: (v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)),
       onPick: (v) => saveWeb(room, { fetch_max_chars: v }),
     }),
     stack({

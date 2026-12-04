@@ -163,6 +163,7 @@ assert.deepEqual(picked('results'), ['10']);
 assert.deepEqual(choice('results').map((b) => b.dataset.value), ['2', '4', '8', '10']);
 assert.deepEqual(picked('page'), ['50000']);
 assert.equal(choice('page').length, 4);
+assert.equal(choice('page')[3].textContent, '50k', 'una scritta lunga sfonda la riga');
 assert.equal(saved.length, 0, 'aprire la pagina non salva niente');
 """)
 

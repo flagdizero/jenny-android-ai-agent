@@ -1510,7 +1510,6 @@
           "normal": "Normale",
           "long": "Lunga"
         },
-        "chars": "{count} caratteri",
         "results": "Quanti risultati guarda",
         "resultsNote": "Per ogni ricerca, al massimo: anche {name} non può chiederne di più."
       },
