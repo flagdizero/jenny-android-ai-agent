@@ -81,7 +81,7 @@ def test_scope_is_main_agent_and_debug_only():
     assert DebugTool._scopes == {"core", "orchestrator", "debug"}
 
 
-@pytest.mark.parametrize("action", ["report", "exits", "manual"])
+@pytest.mark.parametrize("action", ["report", "manual"])
 async def test_later_actions_say_they_are_not_there_yet(action, tmp_path):
     out = await DebugTool(tmp_path).execute(action=action)
     assert out.startswith("Not available yet")

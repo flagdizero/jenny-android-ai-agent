@@ -43,6 +43,9 @@ class JennyApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Per primo: un crash Kotlin da qui in poi resta in `files/logs/`, dove lo
+        // legge il tool `debug` (v. `CrashLog`).
+        CrashLog.install(this)
         registerNetworkTrigger()
         registerForegroundTrigger()
         // Non è un trigger che rimette su il gateway: è l'ascolto del cambio di

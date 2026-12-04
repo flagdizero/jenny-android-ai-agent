@@ -195,6 +195,7 @@ class CronDispatcher:
         # Chi viene da prima di «una sola Jenny» lo viene a sapere al primo job
         # con un agente: v. ``jenny/runtime/changed_notice.py``.
         self._changed_notice_checked = False
+        self._crash_notice_checked = False
 
     async def dispatch(self, job: "CronJob") -> str | None:
         """Execute a cron job through the agent.
@@ -246,6 +247,9 @@ class CronDispatcher:
         if not self._changed_notice_checked:
             self._changed_notice_checked = True
             await self._announce_what_changed(agent)
+        if not self._crash_notice_checked:
+            self._crash_notice_checked = True
+            await self._announce_crashes(agent)
 
         # Per id e solo sui ``system_event``, mai per nome: il nome di un job
         # dell'utente lo sceglie lui (o il modello), e un promemoria chiamato
@@ -299,6 +303,24 @@ class CronDispatcher:
             await announce_what_changed(agent, workspace, self._cron)
         except Exception:
             logger.exception("one-jenny: change notice failed, retried at the next start")
+
+    async def _announce_crashes(self, agent: "CronCapableAgent") -> None:
+        """La riga dopo un crash (``runtime/crash_notice.py``). Non ferma il job."""
+        from pathlib import Path
+
+        from jenny.diagnostics.logfiles import installed_dir
+        from jenny.runtime.crash_notice import announce_crashes
+        from jenny.utils.locations import logs_dir_for
+
+        workspace = getattr(self._config, "workspace_path", None)
+        if not isinstance(workspace, Path):
+            return
+        try:
+            await announce_crashes(
+                agent, workspace, self._cron, installed_dir() or logs_dir_for(workspace)
+            )
+        except Exception:
+            logger.exception("crash notice failed, retried at the next start")
 
     async def _run_reminders(self, agent: "CronCapableAgent") -> str | None:
         """L'orologio dei quaderni: le attese delle bacheche, e gli eventi delle app.

@@ -1260,6 +1260,15 @@ class GatewayContainer:
 
     # -- orchestrazione dei task + shutdown ordinato -------------------------
 
+    async def _collect_exits(self) -> None:
+        from jenny.diagnostics.logfiles import installed_dir
+        from jenny.runtime.exits import collect_exits
+
+        try:
+            await collect_exits(installed_dir())
+        except Exception:
+            logger.opt(exception=True).warning("Could not read how the previous runs ended")
+
     async def run(self) -> None:
         try:
             # Prima ancora del config: aggancia l'ingresso nativo al bus. È la
@@ -1317,6 +1326,10 @@ class GatewayContainer:
             # processo, e nessun altro la consuma.
             from jenny.runtime.gap_history import record_startup_gap
             await record_startup_gap()
+            # Come sono finiti gli avvii di prima (``runtime/exits.py``): adesso,
+            # perché il logcat attorno a un crash è ancora nel buffer del telefono e
+            # il buffer è piccolo. Fuori da Android è un no-op.
+            await self._collect_exits()
             # Prima dello scheduler: da qui un cambio di fuso del telefono
             # trova chi lo ascolta (v. ``runtime/timezone_follow.py``).
             from jenny.runtime import timezone_follow

@@ -118,6 +118,7 @@ def _reset_loop_bound_state() -> None:
         from jenny.agent.tools.ssh_transport import reset_ssh_backend
         from jenny.apps.storage import reset_storage_locks
         from jenny.config.store import reset_config_store_state
+        from jenny.runtime.exits import reset_exits_state
         from jenny.runtime.floating import reset_floating_state
         from jenny.runtime.location import reset_location_state
         from jenny.runtime.native_input import reset_native_input
@@ -145,6 +146,7 @@ def _reset_loop_bound_state() -> None:
         reset_wear_state()
         reset_screen_state()
         reset_phone_state()
+        reset_exits_state()
         reset_location_state()
         # L'updater tiene una fase *sticky* e un ``UpdateBridge`` in cache: senza
         # questo reset un gateway che riparte nello stesso processo mostrerebbe
@@ -342,6 +344,15 @@ def run_gateway(
                 type(exc).__name__,
                 exc,
             )
+            # Android non lo vede come un crash (il processo resta vivo): lo
+            # scriviamo noi fra le uscite, perché ``debug action=exits`` e la riga
+            # in chat lo trovino (``runtime/exits.py``).
+            from jenny.diagnostics.logfiles import installed_dir
+            from jenny.runtime.exits import note_python_crash
+
+            logs_dir = installed_dir()
+            if logs_dir is not None:
+                note_python_crash(logs_dir, exc, gave_up=attempt >= MAX_RETRIES)
             if attempt < MAX_RETRIES:
                 logger.info("Restarting in {} seconds...", RETRY_DELAY_S)
                 time.sleep(RETRY_DELAY_S)
