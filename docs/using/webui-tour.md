@@ -1,6 +1,8 @@
 # Tour of the WebUI
 
-Jenny's interface is a mobile web app (a "WebUI") running inside the Android app, and it comes in two parts. The **home** is what opens: a row of pages you swipe between, the way any launcher works, with the conversation in the middle. The **workshop** is the other half — the full console with Jenny's thoughts, tool calls and timings, and every setting — and you reach it from the home's Settings page. This page is a map of both: how you move around, what the Android back button does, and where each thing lives.
+Jenny's interface is a mobile web app (a "WebUI") running inside the Android app. It is one **home**: a row of pages you swipe between, the way any launcher works, with the conversation in the middle. Everything else — her settings, and the **workshop** where the technical ones live — is a room you open from the home's Settings page. This page is a map of it: how you move around, what the Android back button does, and where each thing lives.
+
+Until version 2.x the workshop was a second interface of its own, with a console and three drawers (Brain, Hands, Memory). It is gone: what only it could do is now in the workshop room described below, and the rest was already in the home.
 
 ## The home
 
@@ -13,7 +15,7 @@ The home is a row of pages, and their names run along the top of the screen: the
 | **Apps** | The app drawer: your Android apps and your [mini-apps](mini-apps.md), with a search box and the ones you use most at the top. See [App launcher](app-launcher.md). |
 | **Jenny** | The personal conversation, always. The page carries her name — *Jenny* unless you gave her another one (see Settings below) — and it never changes into a notebook. See [Chat basics](chat.md). |
 | **Notebooks** | Who you are talking to: the personal conversation and every notebook, with a check mark on the one you are in. Tap the personal row and you are on the **Jenny** page; tap a notebook and it opens right there, with its own chat; the round **+** makes a new one; press and hold a row for **Open**, **Add as a page**, **Rename** and **Delete**. See [Notebooks](projects.md). |
-| **Settings** | The settings of whoever uses the phone — theme, who answers, Jenny herself, updates, backup — and, at the bottom, the door to the workshop. |
+| **Settings** | Theme, who answers, Jenny herself, what she remembers, reminders, other Jennys, updates, backup — and, at the bottom, the door to the workshop room. |
 
 The home always opens on **Jenny**. Beside the four you can keep up to eight pages of your own: press and hold a mini-app in the drawer, or a notebook in **Notebooks**, and choose **Add as a page**. A mini-app that opens outside Jenny, or one that is broken, shows that row greyed out with the reason. A notebook page is a door: landing on it opens that notebook's board, and Back from the board brings you to the chat page.
 
@@ -21,12 +23,19 @@ Every page can be moved, the four fixed ones included: press and hold a name at 
 
 ### The conversation
 
-The **Jenny** page is the chat, kept deliberately plain: your messages, her answers, and a composer with a paperclip for [attachments](attachments.md), the text box and a send button. There is no Commands chip, no scope chip and no Writes/Read-only switch here — those belong to the workshop's Console. Slash commands are typed by hand (see [Slash commands](slash-commands.md)), and a message from the home always goes out with writes on.
+The **Jenny** page is the chat, kept deliberately plain: your messages, her answers, and a composer with a paperclip for [attachments](attachments.md), the text box and a send button. One more key in the composer opens **Message options**, a short sheet about the next message:
+
+- **Plan** (in a notebook) — she drafts the steps and touches nothing until you approve. See [Notebooks](projects.md).
+- **Read-only** — she looks and answers, and changes nothing on the phone. It stays on for that conversation until you tap **Exit** on the line above the text box, and the placeholder says so while it is on.
+- **Hand over to another Jenny** — shown only when another Jenny is linked. See [Other Jennys](other-jennys.md).
+- **Commands** — the slash commands as a list; a tap sends one. Typing `/` as the first character opens the same list. See [Slash commands](slash-commands.md).
+
+Plan, read-only and the line are one at a time: turning one on turns the other off.
 
 <p align="center"><img src="../img/hero-chat.png" alt="The home chat page: the page names along the top, the conversation, and the composer" width="300"></p>
 
-- **While she works**, a single line under the conversation says what she is doing, in a word from the family of the tools actually running (reading, searching, writing, going out, running code, delegating), or that she is thinking before the first tool starts. It appears only if the turn lasts more than half a second and steps aside while her answer is being written. **Press and hold that line** to open the same turn in the workshop, with every thought and tool call.
-- **While agents work for her**, a bubble at the bottom of the thread says so, like a message of hers about to arrive: who is working, what they are doing, for how long, with one more line if one is slow or stuck. Jenny does not keep the turn open while they work: she tells you the job started, the turn ends, and the result arrives later as a message of its own. The bubble belongs to the conversation the agents work for, so a notebook shows its own and the personal chat its own, and when the work is done it becomes a short report. **Press and hold it** to see them in the workshop's [Subagents strip](#the-subagents-strip), with times, steps and **Stop**.
+- **While she works**, a single line under the conversation says what she is doing, in a word from the family of the tools actually running (reading, searching, writing, going out, running code, delegating), or that she is thinking before the first tool starts. It appears only if the turn lasts more than half a second and steps aside while her answer is being written. The home does not show her thoughts or the single tool calls: the line is the whole of it.
+- **While agents work for her**, a bubble at the bottom of the thread says so, like a message of hers about to arrive: who is working, what they are doing, for how long, with one more line if one is slow or stuck. Jenny does not keep the turn open while they work: she tells you the job started, the turn ends, and the result arrives later as a message of its own. The bubble belongs to the conversation the agents work for, so a notebook shows its own and the personal chat its own, and when the work is done it becomes a short report. **Tap it** for **Stop her**, with the choice of keeping what she changed or undoing it. See [Helpers](helpers.md).
 - **While a turn is running**, the send button becomes **Stop**, which sends `/stop` — see [Slash commands](slash-commands.md).
 - **If the connection to the gateway drops** for more than a couple of seconds, a line says *Connection lost, retrying*; it goes away on its own when the socket is back. It is about the link between the WebUI and the gateway inside the same app, not about your internet connection.
 - **Messages that came from elsewhere** — Telegram, a notification you answered from the shade, the floating bubble — carry a small label saying where they came from. You can answer from the shade too: the notification has a **Reply** field, and if that reply cannot be delivered it offers **Send again**. The floating mascot's bubble has a **Continue in the app** button that opens the app on the conversation.
@@ -42,12 +51,15 @@ The **Settings** page is short on purpose, and every row shows its current value
 | Row | Opens |
 |---|---|
 | **Theme** | A card on the page itself: pick a theme and see it applied at once. See [Themes and mascot](themes-mascot.md). |
-| **Who answers** | The configured providers, the key of the one you are looking at, and its models. Tapping a model is what switches — provider and model together. **Add who answers** adds a new provider, saved only after a test question answers. |
-| **Jenny** (her name) | **Her name** (the row and the page are titled with whatever you chose), how big the mascot is, the floating mascot over other apps (on Android), and **The rules you gave her**: a text of yours that she reads every turn and never rewrites. |
+| **Who answers** | The configured providers, the key of the one you are looking at, and its models. Tapping a model is what switches — provider and model together. **Add who answers** adds a new provider, saved only after a test question answers. For a provider with an address of its own, **Edit** changes the address and the CA file, and **Remove** deletes it (never the last one). |
+| **Jenny** (her name) | **Her name** (the row and the page are titled with whatever you chose), how big the mascot is, the floating mascot over other apps (on Android), whether she may use the phone and its [location](location.md), and **The rules you gave her**: a text of yours that she reads every turn and never rewrites. |
+| **What she remembers about you** | What she keeps in hand about you, what she has put away, and what you pinned. See [Memory](memory.md). |
+| **Reminders** | Everything she will do later, with pause, resume and remove. See [Reminders and monitors](scheduling.md). |
+| **Other Jennys** | The other Jennys of yours this one is linked to, and what each may ask. See [Other Jennys](other-jennys.md). |
 | **Updates** | Whether the update check works, what is available, and the install. See [Updates](#updates). |
-| **Backup** | When you last exported a backup, export and restore, and a note on the local workspace history. See [Backup](backup.md). |
+| **Backup** | When you last exported a backup, export and restore, and the local workspace history: browse it, restore from it, take a snapshot by hand and choose how long it is kept. See [Backup](backup.md). |
 
-Below them, **Workshop — watch, tune, repair** opens the workshop.
+Below them, **Workshop — watch, tune, repair** opens the workshop room.
 
 ### Updates
 
@@ -70,83 +82,31 @@ On the chat page with nothing on top, back does **nothing**: there is no home sc
 
 ## The workshop
 
-The workshop is the full interface: the console with everything under a turn on show, and every setting the home leaves out. Open it from **Settings → Workshop**, or from the work line in the chat with a long press. The Console and each drawer carry a **Jenny** pill in their header that takes you back home.
+**Settings → Workshop** is a room of the home like the others: a list of rows in four groups, each row with its current state on the right, and Back returns one step at a time (a server's page to the servers, the servers to the workshop, the workshop to Settings). If the configuration file was unreadable at startup and Jenny fell back to a copy, a card at the top says so.
 
-<p align="center"><img src="../img/workshop-console.png" alt="The workshop Console: tool pills and Show thinking above a reply, the scope, Writes and Commands chips, and the tab dock" width="300"></p>
-
-### The tab dock
-
-A row of four icons, each with its name under it, pinned to the bottom of the screen switches between the workshop's views, in this order:
-
-| Icon | Tab | What it is |
+| Group | Row | What it is |
 |---|---|---|
-| ✿ | **Console** | The conversation with Jenny, with everything under it on show: thoughts, tool calls, timings. See [Chat basics](chat.md). |
-| brain | **Brain** | Which brands exist, which model she thinks with (each brand holds its models, and a tap on one switches to it), the generation parameters, what the phone lets her do while the screen is off, and the app version with the token usage. |
-| hand | **Hands** | What she can do and with which permissions — web search, location, SSH, Telegram, your other devices and other Jennys, skills — and the jobs that start by themselves. |
-| database | **Memory** | The local snapshot history and the workspace files. |
+| **Connections** | **Telegram** | Pair your personal bot, and who may write to her. See [Telegram bridge](telegram.md). |
+| | **From other devices** | Open the home from a computer, over Tailscale. See [Remote access](remote-access.md). |
+| | **SSH servers** | The computers she can work on: add one, generate or paste a key, accept a fingerprint. See [SSH](ssh.md). |
+| | **Home network** | The addresses on your home network she may reach, one at a time. |
+| | **Web search** | A switch on the row: whether she searches and reads pages. |
+| **Phone** | **Background activity** | Battery exemption, exact alarms, and whether the phone lets her work with the screen off. See [Android permissions](../reference/android-permissions.md). |
+| **How she thinks** | **Engine** | How much of the conversation she keeps in mind, how much she reasons, and how many steps she takes per answer. The model itself is chosen in **Who answers**. |
+| | **Helpers** | The agents that work for her: a choice **For all** (model, how much they keep in mind, how many at once) and each trade **One by one** (model, reasoning, steps). See [Helpers](helpers.md). |
+| | **Usage** | Tokens in the last 30 days, the last year and ever, and a bar per day. |
+| **Her folder** | **Files** | Her workspace: folders and files, a text opens to read, **Edit** opens the same text in a plain field with **Cancel** and **Save**, and anything that is not text goes to the app Android has for it. Service files and `config.json` are not listed. |
 
-The first-run wizard is not part of the workshop: it is a page of its own that both the home and the workshop send you to while no provider is configured, and it has no dock to wander off through. See [First run](../start/first-run.md).
+Three things the old workshop had are deliberately not here: the console with her thoughts and every tool call, the code editor, and the list of skills. Temperature, the token limit per answer and the three numbers of the web search are still read from [`config.json`](../reference/configuration.md), and are no longer on screen.
 
-Tapping a dock icon switches views immediately; the active tab is highlighted. Brain, Hands and Memory are three drawers of one screen — they share a controller, so moving between them does not reload anything. The app drawer opens from the grid button at the left of the Console's message box.
+### Connection
 
-### Horizontal swipe
-
-You can also switch tabs by swiping left/right anywhere in the main content area — the current view slides out and the neighboring tab slides in, with a light "peek" effect while you drag, and it snaps back if you don't drag far enough (22% of the screen width, at least 60 px, or a quick enough flick).
-
-A few guards keep this from fighting with normal scrolling:
-
-- If the content under your finger can scroll horizontally (a wide code block, a horizontally scrollable list), that content gets the gesture instead of the tab swipe — even when it is already at its edge.
-- A mostly-vertical drag is treated as ordinary scrolling, not a tab change.
-- Swipe only moves between the four dock tabs in the table above, in dock order.
-
-### The back button
-
-Back in the workshop follows the same rule as at home — one press, one thing: inside a mini-app it first goes back within the mini-app, then closes it; outside, it replays the in-app navigation history (for example, out of a settings sub-view). With nothing left, back does nothing.
-
-### The identity row and connection status
-
-The Console has a title bar of its own, **Console** with the **Jenny** pill that takes you home. Under it there's an identity row, "✿" followed by her name ("Jenny" unless you renamed her), with a small status dot next to it. This row is **not a fixed header** — it's the first item in the scrollable message list, so once you scroll up into your conversation history it scrolls away with everything else.
-
-The dot reflects only the state of the WebSocket connection between the WebUI and the local gateway — it says nothing about your phone's internet connection:
-
-| Dot | Label | Meaning |
-|---|---|---|
-| Gray | *(no label)* | No connection attempt has completed yet (just after opening) |
-| Green | `online` | The WebUI is connected to the gateway |
-| Red | `offline` | The socket has dropped |
-
-Reconnection is automatic and has no attempt limit, in the workshop and at home alike: the app retries with a growing delay starting at 3 seconds and multiplying by 1.5 each time, capped at 30 seconds. Two things force an immediate retry: bringing the app back to the foreground, and the device regaining network connectivity. In practice "offline" is often just Android briefly suspending the app or the WebView (e.g., screen off) — it clears itself.
-
-Tapping anywhere on the identity row opens the **Session Info** popover.
-
-### The Session Info popover
-
-Close it with the X in its corner, by tapping anywhere outside it, or with back (the **Esc** key does the same on a physical keyboard).
-
-| Row | Value | Meaning |
-|---|---|---|
-| **Session** | `websocket:default`, or `project:<name>` | The key of the conversation that's open: `websocket:default` for the personal one, `project:<name>` for a notebook. |
-| **Channel** | `websocket` or `project` | The first part of that key. It stays `websocket` in the personal conversation even for turns that came in from Telegram — see [Telegram bridge](telegram.md). |
-| **Model** | provider / model | The model answering now, colored with its provider's brand. It is filled from the gateway when the page loads and updated live when the model is switched. |
-| **Preset** | a preset name | Shown only when a model preset is active. |
-| **Notebook** | an absolute path | The workspace folder the agent reads and writes files in (Jenny's private storage on the device, not shared phone storage). |
-| **Access** | a badge with a lock icon | Whether the agent's file tools are confined to that folder — see below. |
-| **Status** | `Running` or `Idle` | Whether a turn is being processed, with a live timer if so — see below. |
-
-**Access.** The badge reflects the `security.restrictToWorkspace` config setting (default `true`): **Restricted** means the file tools are confined inside the Notebook folder, **Full access** that they can also reach outside it. **Default** is a transient placeholder shown only until the chat history has loaded. There is no toggle for this in the app — it is set only in `config.json` — and the restriction is enforced by Jenny's own code, not by an Android sandbox. See [Security model](../internals/security-model.md). Notebook and Access are read when the chat history loads, so a config change shows after a reload.
-
-**Status.** While a turn runs, Status shows **Running** with a spinner and an elapsed-time counter. The timer is backed by the turn's start time on the gateway, so it survives reloading the page mid-turn. It reflects every turn of the personal conversation, a turn started from Telegram included, since its messages appear in the same unified chat. Internal work (a reminder, a monitor, Dream) does not turn it on.
-
-### The Subagents strip
-
-One more piece of the Console lives outside the message list: a **Subagents** strip pinned just above the message box. It appears on its own when background work starts and vanishes when the work is done, so most of the time you won't see it. The home shows only a chip saying that agents are working (see [The conversation](#the-conversation)); this strip is where the detail is.
-
-It exists because Jenny delegates by default: the real work often happens in subagents, and without this the chat would be silent for minutes. Collapsed, it is a single header line with a running count; expanded, it's one card per job with its type, elapsed and idle time, current step, and a **Stop** button — plus a detail sheet with the full task and a live activity stream. It is not a history view: only work from the current turn is shown. Full behavior in [Chat basics](chat.md#the-subagents-panel).
+Reconnection to the gateway is automatic and has no attempt limit: the app retries with a growing delay starting at 3 seconds and multiplying by 1.5 each time, capped at 30 seconds. Two things force an immediate retry: bringing the app back to the foreground, and the device regaining network connectivity. In practice a lost connection is often just Android briefly suspending the app or the WebView (e.g., screen off) — it clears itself.
 
 ## Where to go next
 
-- [Chat basics](chat.md) — sending messages, reading a response, the Subagents panel, `/stop`.
+- [Chat basics](chat.md) — sending messages, reading a response, `/stop`.
 - [Notebooks](projects.md) and [Wiki](wiki.md) — notebooks, their conversation and their pages.
 - [Slash commands](slash-commands.md) — the full command list.
-- [Settings](../reference/settings.md) — every setting, including the ones only the workshop shows.
-- [Security model](../internals/security-model.md) — what "Restricted" access actually enforces.
+- [Settings](../reference/settings.md) — every setting, room by room.
+- [Security model](../internals/security-model.md) — what confines her file tools to the workspace.

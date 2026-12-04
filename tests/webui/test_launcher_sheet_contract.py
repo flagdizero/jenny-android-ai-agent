@@ -227,7 +227,7 @@ def test_rows_are_options_of_a_listbox_not_buttons() -> None:
     # scorrimento di TalkBack passa per gli elementi focalizzabili, e un
     # `roving tabindex` darebbe a Tab una sola fermata su tutta la lista.
     assert "setAttribute('tabindex', '0')" in body
-    html = (ROOT / "jenny" / "templates" / "ui" / "workshop.html").read_text(encoding="utf-8")
+    html = (ROOT / "jenny" / "templates" / "ui" / "index.html").read_text(encoding="utf-8")
     assert 'role="listbox"' in html, "la lista non si dichiara"
     assert 'role="combobox"' in html, "il campo non governa la lista"
 
@@ -271,12 +271,11 @@ def test_the_type_ahead_guard_has_exactly_one_copy() -> None:
     assert "e.key.length !== 1" in guard
     assert "e.key === ' '" in guard
     assert "e.metaKey || e.ctrlKey || e.altKey" in guard
-    for name in ("mobile-chat.js", "mobile-launcher.js"):
-        source = _src(name)
-        assert "isTypeAheadKey" in source, f"{name} non usa la guardia condivisa"
-        assert "e.key.length !== 1" not in source, (
-            f"{name} si è riscritto la guardia invece di importarla"
-        )
+    source = _src("mobile-launcher.js")
+    assert "isTypeAheadKey" in source, "il cassetto non usa la guardia condivisa"
+    assert "e.key.length !== 1" not in source, (
+        "il cassetto si è riscritto la guardia invece di importarla"
+    )
 
 
 def test_the_sheet_yields_the_keys_to_whatever_is_above_it() -> None:
@@ -288,8 +287,6 @@ def test_the_sheet_yields_the_keys_to_whatever_is_above_it() -> None:
         "senza il nome del livello il foglio si escluderebbe da solo: "
         "`present()` del proprio livello è vero mentre è a schermo"
     )
-    app = _method(_src("mobile-app.js"), "hasOverlayAbove")
-    assert "belowLayer" in app
 
 
 # ── 4.4 — ⏎, ⇧⏎, Esc ────────────────────────────────────────────────────────
@@ -315,24 +312,6 @@ def test_escape_and_back_clear_the_field_before_closing() -> None:
     body = _method(_src("mobile-launcher.js"), "dismiss")
     assert "this.search.value = ''" in body
     assert body.index("this.search.value = ''") < body.index("this.close()")
-
-
-def test_home_dismounts_the_sheet_in_one_call() -> None:
-    """Da quando `dismiss` fa due passi, il default `layer.close ||
-    layer.dismiss` non basta più: Home smonta e basta, e senza un `close`
-    proprio il conto di 1.8 passerebbe da una chiamata a due."""
-    layers = _method(_src("mobile-app.js"), "_overlayLayers")
-    launcher = layers[layers.index("name: 'launcher'"):]
-    assert "close: () => { this.launcher.close(); }" in launcher
-    # Home passa **solo** di lì. La seconda asserzione qui citava
-    # `LauncherController.collapseToRoot`, che `goHome` non chiama mai: itera
-    # `this.controllers`, e il foglio ne sta fuori di proposito (è un livello,
-    # non una vista). Il metodo è stato rimosso; un test che lo nominava dava
-    # per coperto un percorso inesistente.
-    assert "collapseToRoot" not in _src("mobile-launcher.js"), (
-        "il foglio non è in this.controllers: un collapseToRoot qui non lo "
-        "chiamerebbe nessuno"
-    )
 
 
 # ── tre difetti visti girare sull'emulatore, e le loro guardie ──────────────
@@ -403,44 +382,12 @@ def test_no_hardcoded_strings_in_the_sheet() -> None:
     for key in ("launcher.recent", "launcher.results", "launcher.noResults"):
         assert f"'{key}'" in source, f"{key} non usata"
     # Il placeholder e le etichette statiche stanno nell'HTML, non nel JS.
-    html = (ROOT / "jenny" / "templates" / "ui" / "workshop.html").read_text(encoding="utf-8")
+    html = (ROOT / "jenny" / "templates" / "ui" / "index.html").read_text(encoding="utf-8")
     assert 'data-i18n-placeholder="launcher.searchPlaceholder"' in html
     assert 'data-i18n-aria="launcher.clearSearch"' in html
 
 
 # ── passo 6 — i bordi ───────────────────────────────────────────────────────
-
-def test_the_sheet_is_actually_in_the_page() -> None:
-    """Nessun test lo diceva, e i contract dei passi 3-5 lo davano per scontato.
-
-    Il registro dei livelli, l'ordine fra `miniapp` e `drawer`, `present` e
-    `dismiss` sono coperti: ma tutti guardano il *controller*. Il foglio è fatto
-    di nodi che stanno in `workshop.html` — e `LauncherController` esce subito
-    (`if (!this.sheet) return`) se non li trova, senza un errore. Cancellare il
-    blocco HTML lascerebbe verdi tutti gli altri test e un pulsante che non apre
-    niente.
-    """
-    html = (ROOT / "jenny" / "templates" / "ui" / "workshop.html").read_text(encoding="utf-8")
-    for node in ('id="launcher-sheet"', 'id="launcher-scrim"', 'id="launcher-list"',
-                 'id="launcher-search"', 'id="launcher-title"', 'id="launcher-close"',
-                 'id="launcher-handle-row"'):
-        assert node in html, f"{node} manca da workshop.html: il foglio non esiste più"
-    # L'unico ingresso. Era lo slot Apps del dock, poi una porta dentro Mani;
-    # dal 21/09/2026 è il pulsante accanto alla graffetta del composer, e la
-    # Console è a un tocco da ogni cassetto (v. il banco dell'invariante).
-    assert 'id="btn-launcher"' in html, (
-        "senza questo il foglio non si apre da nessuna parte"
-    )
-    # Vive *fuori* da `.app`: è ciò che gli permette di coprire il dock, di
-    # restare fuori dall'inerzia che si applica allo sfondo, e di lasciarsi
-    # sovrapporre da una mini-app aperta da lui senza trucchi di z-index.
-    assert html.index('id="launcher-sheet"') > html.index('<div class="app"'), (
-        "il foglio deve stare dopo `.app`, non dentro"
-    )
-    app = _src("mobile-app.js")
-    assert "new LauncherController(this)" in app
-    assert "name: 'launcher'" in _method(app, "_overlayLayers")
-
 
 def test_the_manage_row_is_gone_with_the_screen_it_led_to() -> None:
     """La riga «Gestisci app e skill» portava alla scheda «App».
@@ -451,7 +398,7 @@ def test_the_manage_row_is_gone_with_the_screen_it_led_to() -> None:
     porta che manca, ed e' il motivo per cui se n'e' andata invece di restare
     disabilitata.
     """
-    for doc in ("workshop.html", "index.html"):
+    for doc in ("index.html",):
         html = (ROOT / "jenny" / "templates" / "ui" / doc).read_text(encoding="utf-8")
         assert "launcher-manage" not in html, doc
     launcher = _src("mobile-launcher.js")
@@ -495,7 +442,7 @@ def test_a_broken_bridge_is_not_an_empty_phone() -> None:
     assert "listsFailed()" in apps
     launcher = _src("mobile-launcher.js")
     assert "_syncStatus" in launcher
-    html = (ROOT / "jenny" / "templates" / "ui" / "workshop.html").read_text(encoding="utf-8")
+    html = (ROOT / "jenny" / "templates" / "ui" / "index.html").read_text(encoding="utf-8")
     assert 'id="launcher-status"' in html
     # Fuori dalla lista: i figli di un `listbox` sono `option`, e un avviso là
     # dentro si annuncerebbe come una voce da aprire.
@@ -546,7 +493,7 @@ def test_the_new_step_six_strings_exist_in_both_locales() -> None:
 def test_the_search_field_does_not_autofocus() -> None:
     """D6: su un telefono con tastiera software l'autofocus alzerebbe la
     tastiera e si mangerebbe il foglio."""
-    html = (ROOT / "jenny" / "templates" / "ui" / "workshop.html").read_text(encoding="utf-8")
+    html = (ROOT / "jenny" / "templates" / "ui" / "index.html").read_text(encoding="utf-8")
     field = re.search(r'<input class="launcher-search".*?>', html, re.S)
     assert field, "campo di ricerca non trovato"
     assert "autofocus" not in field.group(0)
@@ -621,66 +568,6 @@ def test_the_mascot_stays_on_top_of_the_sheet_and_lets_taps_through() -> None:
     assert int(she.group(1)) > max(int(sheet.group(1)), int(scrim.group(1)))
 
 
-def test_the_app_drawer_keeps_a_handle_after_the_dock_shrank() -> None:
-    """Lo slot Apps del dock apriva il cassetto. Dal 20/09/2026 il dock ha
-    quattro voci e quello slot non esiste: senza una maniglia nuova il foglio
-    resterebbe **vivo e irraggiungibile** — il modo piu' silenzioso di perdere
-    una schermata, perche' tutti gli altri banchi restano verdi.
-
-    La maniglia fu una porta in fondo al gruppo Telegram di Mani, dove non
-    c'entrava niente. Dal 21/09/2026 e' il pulsante accanto alla graffetta del
-    composer: la Console e' sul dock, quindi quel pulsante e' a un tocco da
-    ogni cassetto.
-    """
-    workshop = (ROOT / "jenny/templates/ui/workshop.html").read_text(encoding="utf-8")
-    assert 'id="btn-launcher"' in workshop, "il foglio non ha piu' nessuna maniglia"
-
-    app = _src("mobile-app.js")
-    # E l'aggancio del dock resta **uno solo**: un secondo `forEach` con un
-    # `click` rimetterebbe in piedi il vecchio comportamento accanto al nuovo.
-    handlers = re.findall(
-        r"\.dock-item\[data-mode\]'\)\.forEach\(item => \{\s*item\.addEventListener\('click'", app)
-    assert len(handlers) == 1, f"un solo aggancio al click del dock, trovati {len(handlers)}"
-    assert "this.openLauncher()" in app
-
-
-def test_the_dock_is_a_console_and_three_faculties() -> None:
-    """Console, Cervello, Mani, Memoria. Erano cinque per sottosistema; adesso
-    sono quattro per domanda. L'ordine del DOM e' anche quello del carosello
-    (``_visibleModes``), quindi e' un contratto e non una preferenza grafica.
-
-    ``brain``, ``hands`` e ``memory`` non hanno una vista propria: sono tre
-    cassetti di ``view-settings``, e il guscio lo sa da una tabella sola.
-    """
-    html = (ROOT / "jenny/templates/ui/workshop.html").read_text(encoding="utf-8")
-    nav = html[html.index('<nav class="dock"'):html.index("</nav>")]
-    modes = [m for m in re.findall(r'data-mode="([a-z]+)"', nav) if m != "onboarding"]
-    assert modes == ["chat", "brain", "hands", "memory"], modes
-
-    # La tabella sta accanto a `DRAWERS`, non nel guscio: serve anche
-    # all'intestazione (`mobile-header.js::_mount`), e la copia che mancava li'
-    # lasciava i tre cassetti senza titolo.
-    assert (
-        "export const VIEW_OF = { brain: 'settings', hands: 'settings', memory: 'settings' };"
-        in _src("mobile-settings.js")
-    )
-    app = _src("mobile-app.js")
-    # Un controller solo per i tre cassetti: tre istanze vorrebbero dire tre
-    # `/api/settings` e due copie che invecchiano mentre guardi la terza.
-    assert "this._settings ||= new SettingsController()" in app
-
-
-def test_the_sheet_itself_shows_no_focus_ring() -> None:
-    """Il foglio prende il fuoco all'apertura per fare da àncora a TalkBack e ai
-    tasti, ma ha `tabindex="-1"`: da tastiera non ci si arriva, quindi l'anello
-    non segnala nulla e si vede soltanto. I controlli *dentro* lo tengono."""
-    html = (ROOT / "jenny/templates/ui/workshop.html").read_text(encoding="utf-8")
-    sheet = re.search(r'<div class="launcher-sheet"[^>]*>', html).group(0)
-    assert 'tabindex="-1"' in sheet, "se diventasse raggiungibile con Tab, l'anello servirebbe"
-    css = _src("mobile-style.css")
-    assert ".launcher-sheet:focus,\n.launcher-sheet:focus-visible { outline: none; }" in css
-
-
 def test_no_skills_in_the_drawer() -> None:
     """Il cassetto è un lanciatore, e le skill non si lanciano: toccarne una
     apre una scheda o un file. Mescolarle alle app rifaceva, un livello più in
@@ -712,17 +599,6 @@ def _rule(css: str, selector: str) -> str:
     return "\n".join(bodies)
 
 
-def _without_comments_html(src: str) -> str:
-    """Il testo senza i `<!-- -->`.
-
-    Serve perche' i commenti di questi file *nominano* apposta il codice che
-    non c'e' piu' (e' cosi' che si spiega una rimozione), e un banco che
-    grepasse il file intero leggerebbe la spiegazione come se fosse la cosa
-    spiegata.
-    """
-    return re.sub(r"<!--.*?-->", "", src, flags=re.S)
-
-
 def _without_comments_js(src: str) -> str:
     """Idem per `/* */` e `//`. Grezzo — una stringa che contiene `//` ci va di
     mezzo — e va bene: si usa solo per cercare identificatori che *non* devono
@@ -733,81 +609,18 @@ def _without_comments_js(src: str) -> str:
 
 
 def test_the_drawer_is_reachable_from_every_view() -> None:
-    """**L'invariante, non l'implementazione.** Il cassetto deve avere almeno un
-    ingresso che esiste in *ogni* vista.
+    """**L'invariante, non l'implementazione.** Il cassetto deve avere un
+    ingresso che esiste e si vede da ovunque.
 
-    Storia, perché la regola è stata scritta tre volte e due erano sbagliate:
-
-    1. C'era un pulsante nel composer. Il composer però vive solo nella vista
-       chat, quindi da Workspace, Apps o Impostazioni il cassetto non si apriva.
-    2. Fu tolto e sostituito dallo slot «Apps» del dock (`data-opens="launcher"`),
-       che c'è ovunque. Il banco di allora si chiamava
-       `test_the_composer_has_no_launcher_button` e difendeva proprio quello.
-    3. Il passo 0 del rimaneggiamento ha portato il dock a quattro cassetti e
-       **si è portato via anche quello slot**, lasciando il ramo che lo gestiva
-       come codice morto. Da lì il cassetto si raggiungeva solo da Mani →
-       «Cassetto delle app»: tre tocchi per la cosa che un launcher fa più
-       spesso, e nessun banco se n'era accorto — perché difendevano la forma
-       («niente pulsante») e non lo scopo («si apre da ovunque»).
-
-    4. **21/09/2026, e questa è una decisione, non una scoperta.** La porta
-       viveva in fondo al gruppo *Telegram* di Mani, dove non c'entrava niente:
-       ci era finita perché Telegram era l'ultimo gruppo del cassetto. L'utente
-       l'ha tolta, e con essa l'invariante nella sua forma forte.
-
-    La forma nuova, e perché regge: l'ingresso è **uno**, il pulsante accanto
-    alla graffetta del composer, che vive nella sola vista chat — ma la chat è
-    la Console, ed è la prima voce del dock, quindi da qualunque cassetto è a
-    **un tocco**. Il cassetto delle app è a due, esattamente come quando la
-    porta esisteva (Mani → scorri → tocca). Il difetto del punto 1 era che
-    dalle altre viste non ci si arrivava *affatto*: con un dock che porta
-    sempre alla Console, non è lo stesso difetto.
-
-    Quindi il banco non chiede più un ingresso per ogni vista: chiede che
-    l'unico ingresso esista, sia agganciato, e che la Console sia sul dock —
-    che è la riga da cui dipende tutto il ragionamento qui sopra.
+    La regola e' stata scritta sei volte (un pulsante nel composer, uno slot
+    del dock, una riga in un cassetto dell'officina, un gesto dal bordo basso
+    che Android con la navigazione a gesti non consegna — misurato il
+    22/09/2026: all'app arriva `touchcancel`, mai `touchend`). Dal 23/09/2026 in
+    casa il cassetto non e' piu' un foglio: e' la **pagina App**, il suo nome
+    sta nella fila in alto che c'e' su ogni pagina, ed e' una delle fisse (che
+    non si tolgono). Il cassetto dentro e' quello vero, incorporato. Nessun
+    gesto dal bordo basso.
     """
-    workshop = (ROOT / "jenny/templates/ui/workshop.html").read_text(encoding="utf-8")
-    settings = _src("mobile-settings.js")
-
-    # La porta se n'è andata, e non deve tornare in un altro gruppo a caso.
-    assert "'launcher'" not in _without_comments_js(settings), (
-        "il cassetto delle app è tornato a essere una riga dentro un cassetto"
-    )
-
-    # La Console è sul dock: è ciò che rende «un tocco» vero.
-    nav = workshop[workshop.index('<nav class="dock"'):workshop.index("</nav>")]
-    assert 'data-mode="chat"' in nav, (
-        "senza la Console sul dock il pulsante del composer non è raggiungibile "
-        "da un cassetto, e il cassetto delle app torna irraggiungibile"
-    )
-
-    # L'ingresso dell'officina: un pulsante, agganciato.
-    assert 'id="btn-launcher"' in workshop
-    assert "getElementById('btn-launcher')" in _src("mobile-app.js")
-
-    # 5. **22/09/2026, e questa e' la quinta volta.** Per un giro l'ingresso di
-    #    casa e' diventato un gesto: la tavola `Pagine` sostituiva il pulsante
-    #    con la striscia dei pallini — «su il cassetto, di lato le pagine».
-    #
-    #    **Sul telefono non funziona, ed e' misurato.** Con la navigazione a
-    #    gesti (`navigation_mode = 2`, il caso normale) Android si prende lo
-    #    swipe verso l'alto dal bordo basso per il gesto di home: all'app
-    #    arriva `touchcancel`, mai `touchend`. Provato con una build
-    #    diagnostica che apriva il foglio proprio su `touchcancel` — e il
-    #    foglio si apriva. La zona di quel gesto **non e' escludibile**:
-    #    `setSystemGestureExclusionRects` vale per il gesto indietro.
-    #
-    #    Per quel giro il cassetto e' stato irraggiungibile dalla casa. Il
-    #    pulsante e' tornato.
-    #
-    # 6. **23/09/2026, e stavolta il pulsante se ne va per una ragione.** In
-    #    casa il cassetto non e' piu' un foglio: e' la **pagina App**, e il suo
-    #    nome sta nella fila in alto, che c'e' su ogni pagina.
-    #    L'invariante e' la stessa — un
-    #    ingresso che esiste e si vede — e qui la pretende il banco: la pagina
-    #    c'e', e' una delle fisse (che non si tolgono), e il cassetto dentro e'
-    #    quello vero, incorporato. Nessun gesto dal bordo basso, di nuovo.
     home = (ROOT / "jenny/templates/ui/index.html").read_text(encoding="utf-8")
     assert 'data-page="app"' in home, "la casa non ha piu' la pagina App"
     app_page = home.split('data-page="app"', 1)[1].split('data-page="chat"', 1)[0]
@@ -822,8 +635,8 @@ def test_the_drawer_is_reachable_from_every_view() -> None:
         "non consegna"
     )
 
-    # Il modulo del cassetto non conosce gli id dei due gusci: li aggancia chi
-    # li possiede. Senza questo il foglio saprebbe di stare in due case.
+    # Il modulo del cassetto non conosce gli id del guscio: li aggancia chi li
+    # possiede.
     assert "btn-launcher" not in _src("mobile-launcher.js")
     assert "home-drawer" not in _src("mobile-launcher.js")
     # Tolto il solo corpo di `_setBackgroundInert`, non tutto quel che viene
@@ -835,19 +648,6 @@ def test_the_drawer_is_reachable_from_every_view() -> None:
         "il cassetto ha imparato un id della casa fuori dall'unico punto che la nomina"
     )
 
-
-def test_the_dead_dock_branch_is_gone() -> None:
-    """Il ramo che apriva il cassetto dallo slot del dock non esiste più.
-
-    `data-opens` non è in nessuno dei due documenti dal passo 0: il ramo che lo
-    leggeva è rimasto lì a non fare niente per quattro commit. Un `if` su un
-    attributo che nessun elemento porta è il modo in cui una funzionalità
-    sparisce senza che nulla diventi rosso.
-    """
-    for doc in ("workshop.html", "index.html"):
-        html = (ROOT / "jenny/templates/ui" / doc).read_text(encoding="utf-8")
-        assert "data-opens" not in _without_comments_html(html), doc
-    assert "dataset.opens" not in _without_comments_js(_src("mobile-app.js"))
 
 def test_what_the_sheet_hides_at_runtime_really_disappears() -> None:
     """`[hidden]` sta nel foglio del browser: una classe con `display` lo scavalca.
@@ -866,7 +666,6 @@ def test_what_the_sheet_hides_at_runtime_really_disappears() -> None:
     volta per questa stessa classe di difetto in questo progetto.
     """
     js = _src("mobile-launcher.js")
-    workshop = (ROOT / "jenny/templates/ui/workshop.html").read_text(encoding="utf-8")
     home = (ROOT / "jenny/templates/ui/index.html").read_text(encoding="utf-8")
     css = _src("mobile-style.css")
 
@@ -879,7 +678,7 @@ def test_what_the_sheet_hides_at_runtime_really_disappears() -> None:
         m = re.search(rf"this\.{field}\s*=\s*document\.getElementById\('([^']+)'\)", js)
         assert m, f"non risalgo al nodo di this.{field}"
         node_id = m.group(1)
-        for doc, name in ((workshop, "workshop.html"), (home, "index.html")):
+        for doc, name in ((home, "index.html"),):
             tag = re.search(rf'<[a-z]+[^>]*id="{re.escape(node_id)}"[^>]*>', doc)
             if not tag:
                 continue

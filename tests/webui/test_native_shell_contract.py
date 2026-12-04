@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import re
 
-import pytest
 from support.js_harness import ASSETS
 from support.kotlin_source import ANDROID_MAIN, read_source
 
@@ -35,13 +34,9 @@ def _main_activity() -> str:
     return read_source(MAIN_ACTIVITY)
 
 
-def _app_js() -> str:
-    return (UI_ASSETS / "mobile-app.js").read_text(encoding="utf-8")
-
-
 def _method(source: str, name: str) -> str:
     body = re.search(rf"\n  {name}\([^)]*\)\s*\{{(.*?)\n  \}}", source, re.S)
-    assert body, f"{name} non trovato in mobile-app.js"
+    assert body, f"{name} non trovato"
     return body.group(1)
 
 
@@ -367,15 +362,7 @@ def test_tapping_the_alert_brings_the_chat_without_taking_the_place() -> None:
     assert "app.openChat($arg)" in open_chat_js
     assert "goHome()" not in open_chat_js, "il guscio non ricompone il comportamento a mano"
 
-    # E il lato SPA deve davvero farlo, non solo esistere. Dal 29/09/2026
-    # l'officina non apre piu' la sua Console — l'ultima vista usata, magari un
-    # quaderno — ma va a casa, che nasce sulla chat personale (collaudo del
-    # 27/09). Torna false: la chat li' non si e' aperta, e gli avvisi li
-    # cancella la casa quando la mostra.
-    open_chat = _method(_app_js(), "openChat")
-    assert "api.navigate(`/html-mobile/${chat}`, { replace: true })" in open_chat
-    assert "?mode=chat&chat=" in open_chat, "l'avviso di un quaderno arriva alla casa senza quaderno"
-    assert "return false;" in open_chat
+    # E il lato SPA deve davvero farlo, non solo esistere.
     home = _method((UI_ASSETS / "home-app.js").read_text(encoding="utf-8"), "openChat")
     assert "this.openChatOver({ key: sessionManager.personalKey })" in home, (
         "la casa deve aprire la conversazione personale sopra la pagina"
@@ -510,45 +497,13 @@ def test_the_chat_visible_question_asks_a_method_every_shell_has() -> None:
     assert "currentMode" not in question.group(1)
 
 
-@pytest.mark.parametrize("shell", ["mobile-app.js", "home-app.js"])
-def test_both_shells_answer_the_chat_visible_question(shell: str) -> None:
-    """Il guscio nativo non sa quale delle due interfacce ha caricato: il
-    contratto vale per entrambe, o per una delle due non vale."""
-    source = (UI_ASSETS / shell).read_text(encoding="utf-8")
-    assert re.search(r"\n  isChatOnScreen\(\)\s*\{", source), f"{shell}: isChatOnScreen manca"
-
-
-def test_the_workshop_answer_is_its_chat_mode() -> None:
-    """La Console, e con la conversazione personale: se e' un quaderno, l'avviso
-    li' non c'e' (collaudo del 27/09/2026)."""
-    app_js = _app_js()
-    answer = _method(app_js, "isChatOnScreen")
-    assert "this.chatVisible()" in answer
-    assert "sessionManager.currentKey === sessionManager.personalKey" in answer
-    # La Console, o la chat aperta sopra una vista (05/10/2026): la chat c'e'.
-    visible = _method(app_js, "chatVisible")
-    assert "this.currentMode === 'chat'" in visible and "this._chatOver === true" in visible
-    assert "this.currentMode = mode" in app_js
-    assert "switchMode('chat'" in app_js
-
-
-def test_entering_the_chat_view_notifies_the_native_shell() -> None:
-    """L'unico modo in cui la chat arriva a schermo che il guscio nativo non può
-    vedere da sé: un cambio vista dentro la WebView non produce callback
-    d'activity. La chiamata sta in ``ChatController.activate``, che è il punto in
-    cui la sezione diventa attiva, ed è difesa perché fuori dal guscio
-    ``JennyNative`` non esiste."""
-    chat_js = (UI_ASSETS / "mobile-chat.js").read_text(encoding="utf-8")
-    activate = re.search(r"\n  activate\(\)\s*\{(.*?)\n  \}", chat_js, re.S)
-    assert activate, "activate() non trovato in mobile-chat.js"
-    body = activate.group(1)
-    assert "JennyNative?.chatOpened?.()" in body
-    assert "try {" in body
-    # Sta sulla porta dei comandi, che solo il frame principale della SPA
-    # raggiunge (v. tests/security/test_native_bridge_origin.py): dall'iframe
-    # di una Jenny App non si cancellano gli avvisi dell'utente.
-    # Senza argomento (l'officina) e' la personale: `isNull(0)` vale anche fuori
-    # dall'array.
+def test_the_house_answers_the_chat_visible_question() -> None:
+    """La domanda del guscio nativo ha una risposta nella casa, e quando la chat
+    arriva a schermo la casa lo dice (``chatOpened``): un cambio vista dentro la
+    WebView non produce callback d'activity."""
+    source = (UI_ASSETS / "home-app.js").read_text(encoding="utf-8")
+    assert re.search(r"\n  isChatOnScreen\(\)\s*\{", source), "isChatOnScreen manca"
+    assert "window.JennyNative?.chatOpened?.()" in source
     assert '"chatOpened" -> chatOpened(if (a.isNull(0)) null else a.optString(0))' in _main_activity()
     assert "'chatOpened'" in (UI_ASSETS / "shared" / "native-bridge.js").read_text("utf-8")
 

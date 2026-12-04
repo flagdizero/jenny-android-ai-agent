@@ -177,11 +177,11 @@ console.log(JSON.stringify({ ok: true }));
 
 def test_every_shell_loads_it_right_after_the_bridge() -> None:
     """Legge `window.JennyNative` come `native-bridge.js` lo lascia: dopo di lui,
-    prima dei moduli — e in tutti e tre i gusci."""
+    prima dei moduli — e in tutti e due i documenti."""
     ui = SCRIPT.parents[2]
     bridge = '<script src="/html-mobile/assets/shared/native-bridge.js"></script>'
     mine = '<script src="/html-mobile/assets/shared/editable-focus.js"></script>'
-    for shell in ("index.html", "workshop.html", "onboarding.html"):
+    for shell in ("index.html", "onboarding.html"):
         html = (ui / shell).read_text(encoding="utf-8")
         assert html.index(bridge) < html.index(mine) < html.index('type="module"'), shell
     manifest = (SCRIPT.parents[5] / "jenny" / "utils" / "android_assets.py").read_text("utf-8")

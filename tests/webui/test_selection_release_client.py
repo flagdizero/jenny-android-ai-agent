@@ -41,10 +41,10 @@ assert.equal(listeners.blur.size, 0);
 """)
 
 
-def test_both_shells_arm_it_and_clear_before_going_home() -> None:
+def test_the_house_arms_it_and_clears_before_going_home() -> None:
     """``goHome`` cambia vista e conversazione: la selezione va chiusa prima,
     finche' il DOM sotto di lei e' ancora quello a schermo."""
-    for name, overlays in (("home-app.js", "_closeAllOverlays"), ("mobile-app.js", "_dismissAllOverlays")):
+    for name, overlays in (("home-app.js", "_closeAllOverlays"),):
         source = (ASSETS / name).read_text(encoding="utf-8")
         assert "releaseSelectionOnBlur()" in source, name
         body = member(source, "goHome", body_only=True)

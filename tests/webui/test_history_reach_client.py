@@ -191,7 +191,7 @@ def test_it_stays_on_top_of_the_page_it_just_loaded() -> None:
     """)
 
 
-def test_both_shells_ask_for_the_same_words() -> None:
+def test_the_shell_names_the_words() -> None:
     """`label` è un appiglio, quindi la chiave la nomina ogni guscio per conto suo.
 
     È il prezzo di non importare `i18n` nel modulo (che al caricamento legge
@@ -200,6 +200,6 @@ def test_both_shells_ask_for_the_same_words() -> None:
     diverse per la stessa cosa.
     """
     key = "i18n.t('chat.loadPrevious')"
-    for shell in ("mobile-chat.js", "home-chat.js"):
+    for shell in ("home-chat.js",):
         src = (ASSETS / shell).read_text(encoding="utf-8")
         assert key in src, f"{shell} non nomina {key}"

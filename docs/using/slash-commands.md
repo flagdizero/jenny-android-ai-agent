@@ -1,12 +1,12 @@
 # Slash commands
 
-Typing a message that starts with `/` in the chat input can trigger a built-in command instead of a normal turn. You don't have to remember any of them in the workshop, where the **Commands** chip above the Console's composer lists them all with a one-line description each, and picking one either sends it or fills the composer in for you. The home has no such chip: its composer is only the paperclip, the text box and the send button, so there every command is typed by hand. Here is the full list and exactly what each one prints.
+Typing a message that starts with `/` in the chat input can trigger a built-in command instead of a normal turn. You don't have to remember any of them: **Message options** in the composer has **Commands**, the list with a one-line description each, and a tap sends one; typing `/` as the first character opens the same list. Here is the full list and exactly what each one prints.
 
 ## How commands work
 
 Commands are matched on the whole message (case-insensitive), either as an exact word (`/new`) or as a prefix followed by an argument (`/model fast`). If what you type doesn't match any known command, it is **not rejected** — it's forwarded to the agent as an ordinary chat message, exactly as if it had no leading slash.
 
-You can type them by hand — the only way in the home — or, in the workshop's Console, pick them from the **Commands** chip in the row above the composer, next to the scope chip and the write switch. That list is built from the same table that `/help` prints, so it can't drift out of date; a command that takes an argument (`/model`, `/history`, …) is written into the composer for you instead of being sent immediately, so you can finish the line. There is still no autocomplete on `/` itself. Typing `/help` works everywhere, and is the way to see the list from the home.
+You can type them by hand or pick them from **Commands** in the composer's **Message options**. That list is built from the same table that `/help` prints, so it can't drift out of date; `/stop` and `/model` are left out of it, because the send button and **Settings → Who answers** already do those. Typing `/help` works everywhere.
 
 ## Where a command works
 
@@ -17,7 +17,7 @@ You can type them by hand — the only way in the home — or, in the workshop's
 | **this conversation, or the installation** | `/new` `/stop` `/status` `/history` `/help` `/dream` `/model` `/skill` | anywhere |
 | **this notebook** | `/tidy` `/init` | inside a [notebook](./projects.md) only |
 
-`/help` lists what this conversation can do, and the workshop's Commands chip shows the same list. Sending a notebook command from the main chat is refused with a line that says where it does work, and the refusal comes from the command layer: it never reaches the model as a message.
+`/help` lists what this conversation can do, and the Commands list shows the same. Sending a notebook command from the main chat is refused with a line that says where it does work, and the refusal comes from the command layer: it never reaches the model as a message.
 
 Working on a notebook with `/tidy` or `/init` is always done **from inside** it: no command takes a notebook name. On Telegram — always the main conversation — those two do not exist.
 
@@ -38,7 +38,7 @@ Server-side command responses follow the language set for Jenny (`agents.default
 | `/skill` | none | Lists the currently enabled skills with their descriptions |
 | `/help` | none | Lists the commands of this conversation |
 
-Two more, `/tidy` and `/init`, appear in the workshop's Commands chip and in `/help` but are not in the list above because they are not commands in the same sense: inside a [notebook](./projects.md) each is expanded into an ordinary agent turn — one restructures that notebook's wiki, the other writes its `AGENTS.md`. Outside a notebook they are refused like any other notebook command.
+Two more, `/tidy` and `/init`, appear in the Commands list and in `/help` but are not in the list above because they are not commands in the same sense: inside a [notebook](./projects.md) each is expanded into an ordinary agent turn — one restructures that notebook's wiki, the other writes its `AGENTS.md`. Outside a notebook they are refused like any other notebook command.
 
 `/gardener` is gone with the [gardener](./gardener.md): typing it answers that `/dream` does that work now.
 
@@ -52,7 +52,7 @@ Cancels any active task first. Then, if the conversation holds something Dream h
 New session started.
 ```
 
-There are three ways to run it. In the workshop Console: the **New chat** button in the composer (next to the paperclip), or the first entry in the Commands chip; both ask for confirmation first, since the reset can't be undone. In the home there is no button, so you type `/new` — and it is sent as it stands, with no confirmation. Typing `/new` works in both shells.
+There are two ways to run it: type `/new`, or pick it from the Commands list. Either way it is sent as it stands, with no confirmation.
 
 **The screen starts again from the separator.** The conversation before it is not deleted: the separator is a page break in the visible history, and scrolling up loads the previous session as an older page. Right after `/new` the screen is too short to scroll, so a **Show the previous conversation** button at the top does the same. That's true after closing and reopening the app too — the chat comes back starting at the last separator, not at the top of everything.
 
@@ -62,7 +62,7 @@ If a conversation seems to keep dragging in an old topic — or to ignore a rule
 
 ### `/stop` — cancel the active turn
 
-While a turn runs, the home's send button turns into **Stop** and sends this command for you. The workshop Console has no stop button, so there typing `/stop` (or picking it from the Commands chip) is the way to interrupt a turn that's in progress. It works specifically because it's on the priority fast path (it's processed even mid-turn, before the normal dispatch lock). The reply is a short sentence in the agent's language (`agents.defaults.language`): that it stopped, or that there was nothing to stop.
+While a turn runs, the send button turns into **Stop** and sends this command for you; typing `/stop` does the same. It works specifically because it's on the priority fast path (it's processed even mid-turn, before the normal dispatch lock). The reply is a short sentence in the agent's language (`agents.defaults.language`): that it stopped, or that there was nothing to stop.
 
 `/stop` does **not** stop the helpers (subagents) already working in the background for this chat: each one has its own bubble, and you stop it from there. When some are still running, the reply says how many keep going.
 
@@ -269,7 +269,7 @@ Inside a notebook the list is the same, plus `/tidy` and `/init`.
 | The persisted transcript | Untouched — it is a separate, permanent log, and the page break only changes where reading starts. |
 | Long-term memory | Untouched. Before the conversation is cleared, Dream reads what it has not read yet and keeps what you said as notes. |
 
-If you want a conversation to actually go away, deleting it is a different operation: a [notebook](./projects.md) and its conversation are removed together (in the home, press and hold its row in **Notebooks** and choose **Delete**; in the workshop, tap the bin on its row in the scope chip or use the file manager), and the personal conversation's transcript lives in the workspace.
+If you want a conversation to actually go away, deleting it is a different operation: a [notebook](./projects.md) and its conversation are removed together (press and hold its row in **Notebooks** and choose **Delete**), and the personal conversation's transcript lives in the workspace.
 
 > **A note for anyone upgrading.** There used to be a `/clear` command, undocumented in `/help` and handled entirely inside the WebUI: it wiped the screen, printed `Chat cleared.` and left the model's context completely intact. It gave a convincing confirmation for something it had not done — the model went on remembering everything — and it was the first thing most people tried. It has been removed. Typing `/clear` now just sends an ordinary message to the agent; the command you want is `/new`.
 

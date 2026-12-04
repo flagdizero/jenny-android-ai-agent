@@ -251,39 +251,6 @@ def test_the_time_formats_keep_their_placeholders(locale: str) -> None:
     assert "{brand}" in battery["oemLink"]
 
 
-def test_the_panel_lives_in_the_background_activity_section() -> None:
-    source = (_UI_ASSETS / "mobile-settings.js").read_text("utf-8")
-
-    assert "settings-power-diagnostics" in source
-    assert "getPowerDiagnostics" in source
-    # Nessuna etichetta inline: tutta la copy passa da i18n.t. Le tre righe di
-    # stato compongono la chiave (`settings.battery.${key}`), quindi là si
-    # cerca il solo suffisso.
-    dynamic = {"diagExempt", "diagExactAlarms", "diagWakelock"}
-    for key in _UI_KEYS:
-        needle = f"'{key}'" if key in dynamic else f"settings.battery.{key}"
-        assert needle in source, f"{key} non usata dal pannello"
-
-
-def test_the_panel_hides_itself_off_android() -> None:
-    """Tre "no" su un browser desktop sarebbero tre bugie."""
-    source = (_UI_ASSETS / "mobile-settings.js").read_text("utf-8")
-
-    assert "diag.android" in source
-
-
-def test_the_guidance_card_links_to_dontkillmyapp_for_this_phone() -> None:
-    source = (_UI_ASSETS / "mobile-settings.js").read_text("utf-8")
-
-    assert "dontkillmyapp.com" in source
-    assert "deviceManufacturer" in source
-    # Slug minuscolo e ASCII-safe: Build.MANUFACTURER è testo libero dell'OEM.
-    assert "toLowerCase()" in source
-    assert "encodeURIComponent" in source
-    # Link esterno: la WebView lo devia su una Custom Tab, non sulla SPA.
-    assert 'target="_blank"' in source
-
-
 # -- catena di Intent OEM (MainActivity.kt) ----------------------------------
 
 

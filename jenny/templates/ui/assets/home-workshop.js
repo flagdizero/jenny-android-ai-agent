@@ -94,14 +94,12 @@ export class HomeWorkshop {
    * @param body        il contenitore che scorre della stanza.
    * @param settings    `async ({fresh}) => payload` di `/api/settings`, o `null`.
    * @param botName     `() => nome` di lei, per le frasi che la nominano.
-   * @param openOld     apre l'officina di prima (finche' c'e').
    * @param onHead      la pagina a schermo e' cambiata: la testa va riscritta.
    */
-  constructor({ body, settings, botName, openOld, onHead } = {}) {
+  constructor({ body, settings, botName, onHead } = {}) {
     this.body = body;
     this.settings = settings || (async () => null);
     this.botName = botName || (() => 'Jenny');
-    this.openOld = openOld || null;
     this.onHead = onHead || (() => {});
     this.view = 'index';
     this.data = null;
@@ -392,12 +390,6 @@ export class HomeWorkshop {
           action: 'files', run: () => this.files.enter(),
         }),
       ]),
-      this.openOld ? this._sec(t('group.old')) : null,
-      this.openOld ? this._menu([
-        this._row({
-          glyph: 'ti-tool', label: t('old.title'), sub: t('old.sub'), action: 'old', run: () => this.openOld(),
-        }),
-      ]) : null,
     ];
   }
 

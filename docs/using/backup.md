@@ -17,7 +17,7 @@ The copy on Google Drive is only in the **Play Store build** of Jenny. The build
 
 If you only care about undoing something Jenny (or you) did to a file, snapshots already cover you. If you want to survive a lost phone, an uninstall or a phone upgrade without thinking about it, turn on the **copy on Google Drive**. The `.jbk` export is the manual alternative, and the only one in the GitHub and F-Droid build or on a phone without Google services.
 
-They are all on the home's **Settings → Backup** page. In the GitHub and F-Droid build the page is three rows, all open: the file export, restoring from a file, and the local history. In the Play Store build the Drive copy sits at the top and those rows move under **More options** (closed), together with the copy's password and turning the Drive copy off; on a phone without Google services, More options opens by itself. The local snapshots can be browsed and restored right there, under **Local history**, and also in the workshop, under **Memory → Local history**, which is where they are turned on or off and created by hand. See the [Settings reference](../reference/settings.md#backup).
+They are all on the home's **Settings → Backup** page. In the GitHub and F-Droid build the page is three rows, all open: the file export, restoring from a file, and the local history. In the Play Store build the Drive copy sits at the top and those rows move under **More options** (closed), together with the copy's password and turning the Drive copy off; on a phone without Google services, More options opens by itself. The local snapshots can be browsed and restored right there, under **Local history**, and also **Settings → Backup → Local history**, which is where they are turned on or off and created by hand. See the [Settings reference](../reference/settings.md#backup).
 
 ## Copy on Google Drive
 
@@ -148,16 +148,16 @@ Restore is also offered on the **"Restore from backup"** card during [first-run 
 
 ### After a restore, SSH is not restored
 
-A restore replaces the workspace. Your registered hosts live in `config.json` inside the workspace, so they all come back: aliases, addresses, usernames, descriptions, and the fingerprint strings shown in the workshop. The private keys and `known_hosts` do not — they were never in the backup, because they sit outside the workspace. Nothing in the restore touches `<filesDir>/ssh` either way.
+A restore replaces the workspace. Your registered hosts live in `config.json` inside the workspace, so they all come back: aliases, addresses, usernames, descriptions, and the fingerprint strings shown in Settings. The private keys and `known_hosts` do not — they were never in the backup, because they sit outside the workspace. Nothing in the restore touches `<filesDir>/ssh` either way.
 
 What that means depends on where you restore:
 
 - **Same device, app still installed** (a restore to undo a bad state): the key directory was never removed, so SSH keeps working. Nothing to do.
-- **New phone, or after an uninstall/reinstall** (the case backups exist for): the key directory is empty. The workshop shows the full host list, but every SSH call fails.
+- **New phone, or after an uninstall/reinstall** (the case backups exist for): the key directory is empty. **Settings → Workshop → SSH servers** shows the full host list, but every SSH call fails.
 
-Since 0.6.6 the **SSH** group in the workshop's **Hands** drawer says so instead of leaving you to work it out: any host whose fingerprint is recorded in `config.json` but no longer pinned in `known_hosts` is named in a notice explaining that keys and fingerprints are not in the backup by design. That combination only happens to a host you had already verified, so a host you simply never finished setting up is not flagged. Export and import themselves still say nothing.
+Since 0.6.6 the **SSH servers** page says so instead of leaving you to work it out: any host whose fingerprint is recorded in `config.json` but no longer pinned in `known_hosts` is named in a notice explaining that keys and fingerprints are not in the backup by design. That combination only happens to a host you had already verified, so a host you simply never finished setting up is not flagged. Export and import themselves still say nothing.
 
-The fix is manual and per host: open **Hands → SSH** in the workshop, tap each host and then **Generate key**, copy the new public line into that server's `~/.ssh/authorized_keys`, and then **Verify fingerprint** again to re-pin the host key. Password hosts are the exception — the password is stored in `config.json`, so it comes back with the workspace and only the fingerprint needs re-accepting.
+The fix is manual and per host: open **Settings → Workshop → SSH servers**, tap each host and then **Generate key**, copy the new public line into that server's `~/.ssh/authorized_keys`, and then **Verify fingerprint** again to re-pin the host key. Password hosts are the exception — the password is stored in `config.json`, so it comes back with the workspace and only the fingerprint needs re-accepting.
 
 The remote job registry is also left behind on purpose: `.jenny/ssh_jobs/**` is excluded from snapshots and backups (see below), so pending `ssh_job` entries do not survive a restore.
 
@@ -173,7 +173,7 @@ Snapshots are an automatic, content-addressed version history of your workspace.
 | Daily safety net | If no snapshot has been taken in the last 24 hours, one is taken regardless |
 | App shutdown | Every time the app closes |
 | Before export / before restore | Automatically, as described above (`pre-export`, `pre-restore`) |
-| Manual | Tap **Create snapshot now** in the workshop's **Memory → Local history** panel |
+| Manual | Tap **Create snapshot now** **Settings → Backup → Local history** panel |
 
 Until version 2.0.0 a snapshot was also taken before each run of the timed Dream and of the gardener (older snapshots can still carry the tags *pre-consolidation* and *before the gardener*). Those jobs are gone; what Dream changes when a conversation closes is undone from its message in the chat, like any turn, for 14 days.
 
@@ -197,7 +197,7 @@ And, as covered above, the SSH key directory is outside the workspace entirely, 
 
 ### Restoring from a snapshot
 
-Open **Settings → Backup → Local history** in the home (under **More options** in the Play Store build) — it opens the list in place, newest first, eight at a time with **Show the others** below — or **Memory → Local history** in the workshop, and tap any entry. You'll be asked to confirm: *"Bring Jenny back to its state from {date}? A snapshot of the current state is saved first, so you can undo this."* Like the `.jbk` import, this applies at the next app restart, and — because the snapshot history lives outside the workspace — a restore from a snapshot is always reversible: you can always step forward again afterward.
+Open **Settings → Backup → Local history** in the home (under **More options** in the Play Store build) — it opens the list in place, newest first, eight at a time with **Show the others** below — or **Settings → Backup → Local history**, and tap any entry. You'll be asked to confirm: *"Bring Jenny back to its state from {date}? A snapshot of the current state is saved first, so you can undo this."* Like the `.jbk` import, this applies at the next app restart, and — because the snapshot history lives outside the workspace — a restore from a snapshot is always reversible: you can always step forward again afterward.
 
 ## APK updates, uninstalling, and signature mismatches
 

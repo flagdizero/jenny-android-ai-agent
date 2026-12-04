@@ -10,7 +10,7 @@ When Jenny sends a helper, a bubble appears at the bottom of the chat: *I sent a
 
 When a helper finishes, a short bubble says *My mini-me is done: plant cards*, and Jenny reads its report and tells you the outcome in her own words.
 
-Press and hold any helper bubble to open the workshop, whose Console shows each helper's full activity, step by step.
+What a helper works with — its model, how much it keeps in mind, how many steps it may take — is set in **Settings → Workshop → Helpers**, for all of them or one trade at a time. See [Settings](../reference/settings.md#helpers).
 
 ## Stopping a helper
 
@@ -73,6 +73,6 @@ Any other failure offers **Get her back up**, which starts the job again from th
 
 ## See also
 
-- [Scheduling and proactivity → Helpers](scheduling.md#helpers-spawn): kinds of helper, drafts waiting for approval, steering from the workshop.
+- [Scheduling and proactivity → Helpers](scheduling.md#helpers-spawn): kinds of helper and drafts waiting for approval.
 - [Plans](plans.md): helpers working one step at a time, with every file they write noted so the plan can go back.
 - [Security model](../internals/security-model.md#subagents-and-untrusted-content): what a helper that read the web may and may not change.

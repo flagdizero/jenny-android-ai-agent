@@ -6,18 +6,18 @@
 <title>Jenny</title>
 
 <!-- Il guscio della casa. Serve una conversazione e nient'altro: nel <head>
-     non entrano CodeMirror e highlight.js, che l'officina carica perche' le
-     servono davvero. KaTeX, Mermaid e D3 in casa ci sono, ma **a richiesta**:
+     non entra nessuna libreria pesante (CodeMirror e highlight.js se ne sono
+     andati con l'officina, il 04/12/2026). KaTeX, Mermaid e D3 ci sono, ma **a richiesta**:
      i primi due li carica `shared/rich-content.js` quando un messaggio o una
      pagina contengono davvero una formula o un diagramma, il terzo
      le Jenny App che disegnano un grafico. La differenza non e' estetica —
      e' il tempo che passa fra il tocco sull'icona e la prima riga leggibile.
 
-     Vale la stessa CSP dell'officina (`script-src 'self'`, v. _SHELL_DOCUMENTS
+     Vale la CSP di ogni documento (`script-src 'self'`, v. _SHELL_DOCUMENTS
      in jenny/webui/ws_http.py): nessuno script inline, nemmeno per il tema. -->
 
 <!-- Pre-render: tema, lingua e taglia della mascotte prima del primo paint.
-     Senza defer e in <head>, come nell'officina: e' l'unico modo perche' giri
+     Senza defer e in <head>: e' l'unico modo perche' giri
      prima che il body si disegni. Lo stesso file, non una copia. -->
 <script src="/html-mobile/assets/bootstrap.js"></script>
 <!-- Il ponte col guscio Android, ricomposto in window.JennyNative prima che
@@ -34,9 +34,9 @@
 <script src="/html-mobile/assets/vendor/marked@15.0.7/marked.min.js" defer></script>
 <script src="/html-mobile/assets/vendor/dompurify@3/purify.min.js" defer></script>
 
-<!-- I token di colore dei sette temi stanno in mobile-style.css, che e' anche il
-     foglio dell'officina. La casa ne usa solo le variabili, e disegna il proprio
-     con home-style.css. -->
+<!-- I token di colore dei sette temi stanno in mobile-style.css, con gli
+     stili del wizard e dei pezzi comuni (era il foglio dell'officina, e ne
+     porta il nome). La casa disegna il proprio con home-style.css. -->
 <link rel="stylesheet" href="/html-mobile/assets/mobile-style.css">
 <link rel="stylesheet" href="/html-mobile/assets/home-style.css">
 </head>
@@ -380,7 +380,7 @@
           </button>
         </div>
 
-        <!-- L'officina non sparisce: scende in fondo, come nella tavola. -->
+        <!-- L'officina e' una stanza: la porta sta in fondo, come nella tavola. -->
         <button class="home-workshop" id="home-workshop" type="button">
           <i class="ti ti-tool" aria-hidden="true"></i>
           <span class="home-workshop-text">

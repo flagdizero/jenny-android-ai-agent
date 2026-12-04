@@ -48,7 +48,7 @@ Every app is a folder under `workspace/apps/<slug>/`:
 | `app/index.html` | The screen, if the app has one. HTML and JavaScript. Only this `app/` folder is served over the web; the manifest, `AGENT.md`, `run.py` and `data/` are never reachable by URL. |
 | `data/` | JSONL collections that hold the app's data, shared between the app and Jenny. |
 
-Because it's a normal folder in the workspace, you can also open and edit these files by hand from the workspace files in the workshop's **Memory** drawer (see [WebUI tour](webui-tour.md)). Jenny's own file tools cannot write an app's code (`app.json`, `run.py`, `app/`): only the `app` tool can, so every change is checked — and its reader tested — before it goes live. `data/` and `AGENT.md` she can change freely.
+Because it's a normal folder in the workspace, you can also open and edit these files by hand from **Settings → Workshop → Files** (see [WebUI tour](webui-tour.md)). Jenny's own file tools cannot write an app's code (`app.json`, `run.py`, `app/`): only the `app` tool can, so every change is checked — and its reader tested — before it goes live. `data/` and `AGENT.md` she can change freely.
 
 ## Jenny uses every action through one tool
 

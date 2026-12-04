@@ -12,12 +12,11 @@ Keep in mind:
 - You can ask Jenny to filter by a keyword (e.g. "check the logs for `android_web`") and how many lines to show (up to 200 at a time).
 - Log lines can contain URLs visited and file names — worth keeping in mind before you paste a log excerpt somewhere or share a screenshot.
 
-## "Connection lost, retrying" / the status dot is red
+## "Connection lost, retrying"
 
-Both say the same thing: the WebSocket connection between the WebUI and the gateway running on your phone is down. Neither says anything about your internet connection.
+It says one thing: the WebSocket connection between the WebUI and the gateway running on your phone is down. It says nothing about your internet connection.
 
-- In the home, a line under the conversation reads **Connection lost, retrying** once the link has been down for more than a couple of seconds, and goes away on its own when it is back.
-- In the workshop's Console, the dot next to the "✿" line with her name turns red (the theme's error colour), and if you try to send a message you get:
+A line under the conversation reads **Connection lost, retrying** once the link has been down for more than a couple of seconds, and goes away on its own when it is back. If you try to send a message meanwhile you get:
 
 ```text
 WebSocket not connected. Waiting for reconnection...
@@ -31,7 +30,7 @@ there's usually nothing to actively fix: the WebUI retries forever, with a backo
 
 ## Chat looks fine but nothing happens after onboarding
 
-If the app loads, the input works, but sending a message never produces a reply (or immediately errors), the most common cause is a provider problem: go to **Settings → Who answers** and confirm a provider is actually configured with a valid key. Providers are added there too (**Add who answers**) or in the workshop, under **Brain → Who thinks**, where they are also removed.
+If the app loads, the input works, but sending a message never produces a reply (or immediately errors), the most common cause is a provider problem: go to **Settings → Who answers** and confirm a provider is actually configured with a valid key. Providers are added there too (**Add who answers**) or **Settings → Who answers**, where they are also removed.
 
 In the home, an answer that ended in a model error carries the buttons that fit it. A rejected key or used-up credit shows **Open Who answers**, since trying again with the same key would fail the same way. A dropped connection or a timeout shows **Try again** and **Open Who answers**. Anything else shows **Try again**. *Try again* sends the whole question again, photos and files included, as long as you sent it from this screen; an answer reloaded from history can be retried only when the question had no attachments.
 
@@ -39,7 +38,7 @@ Exact errors you might see appended after "Error: " in the chat, and what they m
 
 | Error | Meaning |
 |---|---|
-| `No provider configured. Add a provider in Settings or edit workspace/config.json to set providers.providers[0].` | Onboarding was interrupted before "Launch", or the provider list was later emptied. Add one in the workshop under **Brain → Who thinks**. |
+| `No provider configured. Add a provider in Settings or edit workspace/config.json to set providers.providers[0].` | Onboarding was interrupted before "Launch", or the provider list was later emptied. Add one **Settings → Who answers**. |
 | `Provider '<name>': api_key is required.` | A provider entry exists but its API key field is empty. Edit it in Settings → Who answers and paste the key again. |
 | `401` / Unauthorized | The API key is wrong, expired, or was pasted with extra whitespace. Regenerate it on the provider's dashboard and update it in Settings → Who answers. |
 | `429` / rate limit | You've hit the provider's rate limit. Wait and retry, or switch to a different model in Settings → Who answers. |
@@ -52,7 +51,7 @@ Changing the model or provider in Settings applies immediately — there's no re
 
 Attachments are checked twice, and both checks tell you why in plain words rather than dropping the file silently:
 
-- **In the composer**, before anything is sent: more than 4 images, more than 1 video or more than 4 other files in one message, a file over its size cap, or a file the phone couldn't read. The file is not added and the app says which limit it hit (a line in the home chat, a toast in the workshop) ("Too many images in one message", "The file is too large", "I couldn't open this file", …). Attach fewer files, or smaller ones.
+- **In the composer**, before anything is sent: more than 4 images, more than 1 video or more than 4 other files in one message, a file over its size cap, or a file the phone couldn't read. The file is not added and the app says which limit it hit, with a line in the chat ("Too many images in one message", "The file is too large", "I couldn't open this file", …). Attach fewer files, or smaller ones.
 - **On the gateway**, after sending: the same limits, plus files it couldn't decode. The chat shows the same kind of explanation, and the message is treated as not sent.
 
 See [Files and attachments](./attachments.md) for the exact limits.
@@ -67,7 +66,7 @@ If you asked Jenny to remind you about something and nothing arrived, this is al
 - A **recurring reminder on a clock time** (e.g. "every day at 8:00") is recomputed from the clock at startup: an occurrence missed while the app was dead is skipped, and the next one arrives on time.
 - Doze can stretch things even while the app is alive — treat every interval as a floor, not a promise. Since 0.6.6 Jenny asks Android to wake the phone at each job's real deadline and holds the CPU awake for the length of the run, which is aimed exactly at that stretching; it doesn't make an interval a guarantee.
 
-**Start at the workshop's Brain → Background activity.** This is the page that tells you which of the two problems you have — an app that was killed, or an app that was merely slowed down — instead of leaving you to guess:
+**Start at Settings → Workshop → Background activity.** This is the page that tells you which of the two problems you have — an app that was killed, or an app that was merely slowed down — instead of leaving you to guess:
 
 - **Recorded outages** lists every stretch of at least an hour (`power.gapWarningMin`) when Jenny was not running at all. Reminders and scheduled jobs due inside one of those windows did not fire. Several outages, especially recurring ones overnight, are the signature of the phone's own battery manager shutting Jenny down.
 - **Current state** shows three plain yes/no lines: whether the battery-optimization exemption is in force, whether exact alarms are permitted, and whether the CPU is being kept awake right now. A "no" on the first is the single most useful thing to fix, and the **Exempt from battery** button is on that same page (it's also offered during first-run setup, and re-offered after a system update quietly resets it).
@@ -86,7 +85,7 @@ Ask Jenny to **list your reminders** and look at the job's `Last run:` line:
 | What you see | What it means | What to do |
 |---|---|---|
 | `Last run: <recent time> — silenced` | It ran, it looked, there was nothing worth reporting. This is the normal outcome of a healthy monitor: "I set up a check and never hear anything" is the feature working. | Nothing. If you'd rather hear from it every time, ask for a plain reminder instead ("tell me the result every hour, even if nothing changed"). |
-| `Last run:` far in the past, or no `Last run:` at all | The app was killed and the cycles in that window simply didn't run — there's no catch-up replay, as described above. | Check the workshop's **Brain → Background activity**: if the window shows up under "Recorded outages", the phone shut Jenny down. Exempt her from battery optimization from that same page and keep the app from being swiped away. |
+| `Last run:` far in the past, or no `Last run:` at all | The app was killed and the cycles in that window simply didn't run — there's no catch-up replay, as described above. | Check **Settings → Workshop → Background activity**: if the window shows up under "Recorded outages", the phone shut Jenny down. Exempt her from battery optimization from that same page and keep the app from being swiped away. |
 | `Last run: <time> — could_not_check` (usually with the reason in parentheses), plus a `Could not check: N consecutive run(s), since …` line | The cycle ran, but the check itself never happened — a helper script is missing, a device or host is unreachable, a tool broke. This is the case that used to be invisible: it produced the same silence as a healthy run. | Nothing for the first two cycles; a blip is normal. After three in a row Jenny writes to you once by herself. The reason in parentheses is the fix to chase — most often a script that was moved or a device that is off. |
 | `Last run: <time> — error` (usually with the reason in parentheses) | The job genuinely failed — a provider error, a tool that couldn't reach the target. | Ask Jenny to check her logs (first section of this page); fix the underlying cause, or recreate the job. |
 
@@ -101,10 +100,10 @@ If you wanted a one-off check ("at 6pm see whether the deploy finished"), it can
 
 Telegram only works while your phone (running the app) is alive — the phone *is* the server, there's no cloud component. Check, in order:
 
-1. **Is the app actually running?** If Android killed it, or the screen has been off long enough for aggressive Doze to suspend background work, the bot goes silent. Reopening the app resumes polling immediately. The workshop's **Brain → Background activity** answers this properly: "Recorded outages" tells you whether Jenny was down and for how long, "Current state" tells you whether the battery-optimization exemption is in force, and the **Exempt from battery** button is right there. If an outage matches the silence, see the OEM guidance in [Reminders and periodic checks aren't firing](#reminders-and-periodic-checks-arent-firing) above — the phone's battery manager is the cause, and it has to be told to stop by hand. One case is *not* a fault at all: with the screen off and the phone suspended, an inbound Telegram message can simply sit in the queue until the device wakes, because the long-poll deliberately doesn't hold the CPU awake while it waits. Nothing is lost, but the reply isn't instant — see [Telegram bridge](./telegram.md#battery-exemption).
-2. **Was it paired with a group?** Pairing is now accepted only from a private chat, and in the paired chat Jenny answers only messages whose sender is the paired person. A bot paired with a group by an older version therefore stops answering there, silently. Unpair in the workshop's **Hands → Telegram** and pair again from a private chat with the bot — see [Telegram bridge](./telegram.md#a-pairing-made-with-a-group-has-to-be-redone).
-3. **Did you burn your 5 pairing attempts?** Pairing a new bot requires sending a 6-digit code, and it's capped at 5 attempts per chat as an anti-brute-force measure — this cap also applies to you if you mistype the code repeatedly. Once it's hit, that chat can no longer pair even with the *correct* code. The fix is to go back to **Hands → Telegram** in the workshop and either unpair or save a new token, which resets the counter.
-4. **Is the channel on, and is the bot paired?** The **Channel active** switch keeps the token and the pairing but turns the channel off; **Unpair** clears the pairing and generates a new code. Both are in the workshop's **Hands → Telegram** panel, and a channel that is off says so there.
+1. **Is the app actually running?** If Android killed it, or the screen has been off long enough for aggressive Doze to suspend background work, the bot goes silent. Reopening the app resumes polling immediately. **Settings → Workshop → Background activity** answers this properly: "Recorded outages" tells you whether Jenny was down and for how long, "Current state" tells you whether the battery-optimization exemption is in force, and the **Exempt from battery** button is right there. If an outage matches the silence, see the OEM guidance in [Reminders and periodic checks aren't firing](#reminders-and-periodic-checks-arent-firing) above — the phone's battery manager is the cause, and it has to be told to stop by hand. One case is *not* a fault at all: with the screen off and the phone suspended, an inbound Telegram message can simply sit in the queue until the device wakes, because the long-poll deliberately doesn't hold the CPU awake while it waits. Nothing is lost, but the reply isn't instant — see [Telegram bridge](./telegram.md#battery-exemption).
+2. **Was it paired with a group?** Pairing is now accepted only from a private chat, and in the paired chat Jenny answers only messages whose sender is the paired person. A bot paired with a group by an older version therefore stops answering there, silently. Unpair **Settings → Workshop → Telegram** and pair again from a private chat with the bot — see [Telegram bridge](./telegram.md#a-pairing-made-with-a-group-has-to-be-redone).
+3. **Did you burn your 5 pairing attempts?** Pairing a new bot requires sending a 6-digit code, and it's capped at 5 attempts per chat as an anti-brute-force measure — this cap also applies to you if you mistype the code repeatedly. Once it's hit, that chat can no longer pair even with the *correct* code. The fix is to go back to **Settings → Workshop → Telegram** and either unpair or save a new token, which resets the counter.
+4. **Is the channel on, and is the bot paired?** The **Channel active** switch keeps the token and the pairing but turns the channel off; **Unpair** clears the pairing and generates a new code. Both are **Settings → Workshop → Telegram** panel, and a channel that is off says so there.
 
 Messages sent while the app was closed are **not** all answered when it comes back. Of the messages Telegram still holds, Jenny answers only those less than five minutes old; older ones are dropped (with a warning in the device log). A restart a few seconds after you wrote doesn't lose your message; a message sent an hour before the app came back is never answered — send it again.
 
@@ -116,7 +115,7 @@ Messages sent while the app was closed are **not** all answered when it comes ba
 
 If a tool refuses a URL with a message like "URL blocked" or "blocked address", that's the SSRF (server-side request forgery) protection working as intended: by default, Jenny's network tools (`web_fetch`, `download_file`, and `python_exec`'s HTTP helpers) refuse to reach private, loopback, link-local, or carrier-grade-NAT addresses — even ones on your own home network or a VPN like Tailscale.
 
-If you deliberately want the agent to reach something on your own private network (e.g. a self-hosted Ollama box, a home NAS), you can open its address in the workshop: **Hands → Home network**, one address at a time, with a name ("NAS", "Home Assistant"). Only a single private or Tailscale address is accepted there — not a name, not a range, never the phone itself. A wider range can still be written by hand into `security.ssrfWhitelist` in `config.json` (for example `100.64.0.0/10` for Tailscale); the workshop shows it and can remove it, but not create it. See [Configuration reference](../reference/configuration.md) and [Security model](../internals/security-model.md).
+If you deliberately want the agent to reach something on your own private network (e.g. a self-hosted Ollama box, a home NAS), you can open its address in **Settings → Workshop → Home network**, one address at a time, with a name ("NAS", "Home Assistant"). Only a single private or Tailscale address is accepted there — not a name, not a range, never the phone itself. A wider range can still be written by hand into `security.ssrfWhitelist` in `config.json` (for example `100.64.0.0/10` for Tailscale); the page shows it and can remove it, but not create it. See [Configuration reference](../reference/configuration.md) and [Security model](../internals/security-model.md).
 
 **Don't do this for an SSH host.** SSH targets are checked against their own, looser policy that already allows private LAN ranges (RFC1918), IPv6 ULA, and the CGNAT range `100.64.0.0/10` that Tailscale uses — no whitelist entry is needed, and adding one would widen `web_fetch`, `download_file` and Jenny Apps to the same range for no benefit. If an SSH host is rejected as blocked, the address is one of the ones blocked in *every* policy: loopback, link-local, or `0.0.0.0/8` — all of which resolve to the phone itself. See [SSH access](./ssh.md).
 
@@ -137,7 +136,7 @@ Open the home's **Settings → Updates**. It shows the last successful check; if
 If none of the above resolves it, gather this before reporting the problem:
 
 - What Jenny told you after you asked her to check her logs (see the first section above).
-- The app version, shown in the workshop under **Brain → System**.
+- The app version, shown **Settings → Updates**.
 - Your Android version and device model.
 - A description of what you did right before the problem appeared, and whether it happens every time.
 - Never share your API key — if you need to show a config snippet, redact it first.

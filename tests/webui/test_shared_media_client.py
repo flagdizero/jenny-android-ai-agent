@@ -30,8 +30,8 @@ def test_the_fallback_is_the_servers_rule() -> None:
     assert _js_set("VIDEO_EXTS") == INLINE_MARKDOWN_VIDEO_EXTS
 
 
-def test_neither_shell_keeps_its_own() -> None:
-    for name in ("home-chat.js", "mobile-chat.js"):
+def test_the_chat_does_not_keep_its_own() -> None:
+    for name in ("home-chat.js",):
         src = (ASSETS / name).read_text(encoding="utf-8")
         assert "_mediaKindFromName" not in src and "function mediaKind" not in src, name
         assert "_openMediaFile(entry) {" not in src, name

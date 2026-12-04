@@ -2,10 +2,9 @@
 
 Due meta':
 
-- il gestore globale ``unhandledrejection`` dell'officina diceva «errore di
-  rete» a **ogni** rifiuto, anche a un difetto del codice: ora lo dice solo
-  quando ``isNetworkFailure`` (``shared/utils.js``) riconosce un ``fetch`` che
-  non e' partito o non e' tornato;
+- ``isNetworkFailure`` (``shared/utils.js``) riconosce un ``fetch`` che non e'
+  partito o non e' tornato, e nient'altro: un difetto del codice non e' «errore
+  di rete» (lo diceva il gestore globale dell'officina, tolta il 04/12/2026);
 - ``ImageHandler._handleFiles`` non gestiva l'errore del ``FileReader``: il
   rifiuto saliva senza padrone, i file dopo sparivano e ``onChange`` non
   arrivava. Ora il file si rifiuta con ``decode``, come farebbe il server.
@@ -19,7 +18,6 @@ pytestmark = requires_node
 
 UTILS = (ASSETS / "shared" / "utils.js").as_uri()
 IMAGES = (ASSETS / "shared" / "image-handler.js").as_uri()
-APP_SRC = (ASSETS / "mobile-app.js").read_text(encoding="utf-8")
 
 
 def test_only_a_fetch_that_failed_is_the_network() -> None:
@@ -36,12 +34,6 @@ def test_only_a_fetch_that_failed_is_the_network() -> None:
       assert.equal(isNetworkFailure('boom'), false);
     """
     )
-
-
-def test_the_global_handler_asks_before_saying_network() -> None:
-    handler = APP_SRC.split("window.addEventListener('unhandledrejection'", 1)[1].split("});", 1)[0]
-    assert "isNetworkFailure(e.reason)" in handler, handler
-    assert "common.genericError" in handler, handler
 
 
 def test_an_unreadable_file_is_refused_and_the_rest_still_arrive() -> None:

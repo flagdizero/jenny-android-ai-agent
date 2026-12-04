@@ -35,7 +35,6 @@
  */
 
 import { i18n } from './shared/i18n.js';
-import { setupLongPress } from './shared/longpress.js';
 import { Flower } from './home-flower.js';
 
 /* Da quale famiglia e' ogni strumento **lo dice il filo**: ogni tool event porta
@@ -107,7 +106,7 @@ export class ActivityLine {
   /* `onChange` sa quando la bolla compare o sparisce: la chat ci ricalcola il
      fondo e lo stato vuoto, perche' da quando la riga e' una bolla nel filo
      (05/10/2026, `home-work.js`) la sua altezza e' quella del filo. */
-  constructor(el, { onOpenInWorkshop, onChange } = {}) {
+  constructor(el, { onChange } = {}) {
     this.el = el;
     this._onChange = onChange || null;
     this.family = null;
@@ -119,7 +118,6 @@ export class ActivityLine {
     /* Quando e' partito il turno: sopravvive al silenzio della risposta, si
        azzera solo a turno finito (`stop`). */
     this.since = null;
-    this._onOpen = onOpenInWorkshop;
     this._reduced = reducedMotion();
 
     /* Il fiore, le lettere animate e — per chi legge con un lettore di schermo
@@ -145,21 +143,6 @@ export class ActivityLine {
     this.clock.setAttribute('aria-hidden', 'true');
     this.el.append(rule(), svg, this.words, this.clock, rule(), this.plain);
     this.flower = new Flower(svg, { reducedMotion: this._reduced });
-
-    if (this._onOpen) {
-      const line = this.el;
-      setupLongPress(line, () => {
-        if (!line.hidden) this._onOpen(this.turnId);
-      });
-      /* Il flag lo posa `setupLongPress` e va consumato da chi lo chiama: qui
-         non c'e' niente da fare a un tocco breve, ma senza questo il flag
-         resterebbe attaccato alla riga per sempre dopo la prima pressione
-         lunga — e il giorno che a un tocco breve si vorra' far fare qualcosa,
-         quel qualcosa partirebbe anche dopo ogni pressione lunga. */
-      line.addEventListener('click', () => {
-        if (line.dataset.longpress) { delete line.dataset.longpress; return; }
-      });
-    }
   }
 
   /* ── Quel che succede nel turno ── */

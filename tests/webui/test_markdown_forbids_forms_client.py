@@ -97,32 +97,6 @@ def test_a_task_list_keeps_its_boxes_without_inputs() -> None:
     assert "☐" in html and "☑" in html, html
 
 
-def test_the_workshop_code_block_keeps_its_copy_button() -> None:
-    """Il «Copia» dell'officina era un ``<button>`` scritto dal renderer, cioe'
-    un tag ora vietato. Entra dopo la sanificazione, da un segnaposto, come
-    stringa fissa: un ``<button formaction>`` scritto dal modello no."""
-    src = (ASSETS / "mobile-chat.js").read_text(encoding="utf-8")
-    slot = src.split("const COPY_SLOT = ", 1)[1].split(";\n", 1)[0]
-    restore = src.split("function restoreCopyButtons", 1)[1].split("\n}\n", 1)[0]
-    run_js(
-        "import assert from 'node:assert/strict';\n"
-        + _FAKE_PURIFY
-        + f"const COPY_SLOT = {slot};\n"
-        "const escapeHtml = (s) => String(s).replace(/</g, '&lt;');\n"
-        "const i18n = { t: () => 'Copia' };\n"
-        f"function restoreCopyButtons{restore}\n}}\n"
-        + """
-      const cfg = { FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select'] };
-      const dirty = '<div class="chat-code-header">' + COPY_SLOT + '</div>'
-        + '<button formaction="https://evil.example" form="x">Vai</button>';
-      const out = restoreCopyButtons(DOMPurify.sanitize(dirty, cfg));
-      assert.equal((out.match(/<button/g) || []).length, 1, out);
-      assert.ok(out.includes('<button class="chat-code-copy" type="button">Copia</button>'), out);
-      assert.ok(!out.includes('formaction'), out);
-    """
-    )
-
-
 def test_the_notebook_reader_sanitizes_with_the_same_rule() -> None:
     src = (ASSETS / "home-reader.js").read_text(encoding="utf-8")
     markdown = (ASSETS / "shared" / "markdown.js").as_uri()

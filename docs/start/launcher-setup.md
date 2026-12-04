@@ -18,7 +18,7 @@ If you don't want the chooser to appear at all yet, just don't press Home after 
 
 ## Where the Home button lands
 
-Once Jenny is your launcher, every press of Home arrives inside the app and means "you're home": whatever is open on top closes (a sheet, a mini-app, an enlarged image), you land back in your personal conversation, even if you were inside a notebook, and the chat scrolls to its latest message. The on-screen keyboard closes too; with a physical keyboard the message field keeps the focus, so you can start typing straight away. If you are in the workshop when you press Home, it closes whatever is open there and goes to the workshop's **Console**.
+Once Jenny is your launcher, every press of Home arrives inside the app and means "you're home": whatever is open on top closes (a sheet, a mini-app, an enlarged image), you land back in your personal conversation, even if you were inside a notebook, and the chat scrolls to its latest message. The on-screen keyboard closes too; with a physical keyboard the message field keeps the focus, so you can start typing straight away.
 
 There is no setting for where Home lands. Earlier versions had a **Home button** choice (Chat, Apps, Workspace, or "Wherever I was"); it was retired, and Home always goes back to the conversation.
 

@@ -136,7 +136,7 @@ In the home, **Settings → What she remembers about you** shows what Jenny know
 
 The pin is kept outside the workspace, in the app's own database, so nothing Jenny can write reaches it, and the memory files carry no mark of it.
 
-Saving `USER.md` from the workshop's file editor goes through the archive too: a reworded line is filed as changed, and a line you deleted by hand counts as removed by you.
+Saving `USER.md` from the file browser (**Settings → Workshop → Files**) goes through the archive too: a reworded line is filed as changed, and a line you deleted by hand counts as removed by you.
 
 ## Her notes are pages
 

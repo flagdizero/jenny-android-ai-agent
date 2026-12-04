@@ -87,7 +87,7 @@ def test_api_client_uses_backup_header_and_routes() -> None:
 def _i18n_keys_used() -> set[str]:
     pattern = re.compile(r"t\(['\"]([A-Za-z0-9_.]+)['\"]")
     keys: set[str] = set()
-    for path in (BACKUP_FLOW_JS, UI_ASSETS / "mobile-settings.js"):
+    for path in (BACKUP_FLOW_JS, UI_ASSETS / "home-backup.js"):
         keys.update(pattern.findall(_js(path)))
     return {key for key in keys if key.startswith("backup.")}
 

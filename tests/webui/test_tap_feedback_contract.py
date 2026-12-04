@@ -29,15 +29,12 @@ STATE_IS_THE_FEEDBACK = {
     ".home-switch": "l'interruttore scatta",
     ".toggle-slider": "l'interruttore scatta",
     ".home-seg-btn": "il segmento scelto si accende",
-    ".settings-seg-btn": "il segmento scelto si accende",
     ".home-theme": "il tema scelto prende l'anello",
     ".home-board-block-row.is-check": "la casella si spunta",
     ".format-card": "la scelta si accende",
     ".onboarding-model-item": "la scelta si accende",
     ".home-notes-deck": "la carta davanti sfila via",
     ".home-photos-deck": "la polaroid davanti sfila via",
-    ".chat-media img": "la foto si apre a tutto schermo",
-    ".chat-content img": "la foto si apre a tutto schermo",
     ".home-media img": "la foto si apre a tutto schermo",
 }
 

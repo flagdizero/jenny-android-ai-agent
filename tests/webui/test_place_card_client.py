@@ -297,11 +297,11 @@ assert.equal(card.querySelector('.place-tiles'), null);
     )
 
 
-def test_both_chats_draw_places_and_route_their_taps() -> None:
-    """La casa e' provata sopra in jsdom; l'officina ha lo stesso patto, qui
-    misurato sul sorgente: ogni risposta finita passa da ``renderPlacesIn``, e
-    il tocco su una scheda viene prima della regola dei link."""
-    for name, renders in (("home-chat.js", 3), ("mobile-chat.js", 4)):
+def test_the_chat_draws_places_and_routes_their_taps() -> None:
+    """La casa e' provata sopra in jsdom; qui lo stesso patto misurato sul
+    sorgente: ogni risposta finita passa da ``renderPlacesIn``, e il tocco su
+    una scheda viene prima della regola dei link."""
+    for name, renders in (("home-chat.js", 3),):
         src = (ASSETS / name).read_text(encoding="utf-8")
         # Le schede passano da `renderReplyExtras` (`shared/reply.js`), che le
         # disegna dopo il contenuto ricco.

@@ -41,7 +41,7 @@ def test_reduced_motion_stops_every_press_from_shrinking() -> None:
         for s in sel
         if ":active" in s
     ]
-    assert len(shrink) > 15, (
+    assert len(shrink) > 4, (
         f"la grep sui tocchi che rimpiccioliscono non morde piu' ({len(shrink)})"
     )
     discovered = [(name, s) for name, s in shrink if s not in off]
@@ -63,7 +63,7 @@ def test_the_block_that_stops_them_comes_after_every_press() -> None:
     )
     block = max(
         i for i, (sel, body, ctx) in enumerate(rules)
-        if "transform: none" in body and ".btn-icon:active" in sel
+        if "transform: none" in body and ".launcher-row:active" in sel
         and any("prefers-reduced-motion: reduce" in at for at in ctx)
     )
     assert block > last_scale, "il blocco del movimento ridotto non e' piu' in fondo"

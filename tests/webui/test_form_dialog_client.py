@@ -91,14 +91,16 @@ assert.ok($('prova-dialog').open, 'il riavvio si e\\u2019 chiuso');
 """)
 
 
-def test_the_five_hand_built_dialogs_go_through_it() -> None:
-    settings = (ASSETS / "mobile-settings.js").read_text(encoding="utf-8")
-    for method in ("_showSshHostDialog(existing) {", "_showAddProviderDialog(existingProvider) {"):
-        body = settings[settings.index(method) :]
-        assert "formDialog({" in body[: body.index("\n  }\n")], method
+def test_the_hand_built_dialogs_go_through_it() -> None:
+    # Il server SSH (stanza dell'officina) e la modifica di un provider («Chi
+    # risponde»): i due moduli della casa che chiedono piu' campi insieme.
+    rooms = [(ASSETS / name).read_text(encoding="utf-8")
+             for name in ("home-workshop.js", "home-model.js")]
+    for src in rooms:
+        assert "formDialog({" in src
     backup = (ASSETS / "shared" / "backup-flow.js").read_text(encoding="utf-8")
     assert backup.count("formDialog({") == 2
     drive = (ROOT / "jenny_extensions/drive/ui/cloud-backup-dialogs.js").read_text(encoding="utf-8")
     assert "formDialog({" in drive
-    for src in (settings, backup, drive):
+    for src in (*rooms, backup, drive):
         assert "document.createElement('dialog')" not in src

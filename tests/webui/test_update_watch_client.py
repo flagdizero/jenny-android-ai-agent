@@ -108,12 +108,6 @@ assert.equal(reloads, 0);
 """)
 
 
-def test_the_workshop_watches_too() -> None:
-    src = (UI / "assets" / "mobile-app.js").read_text(encoding="utf-8")
-    assert "import { UpdateWatch } from './shared/update-watch.js';" in src
-    assert "new UpdateWatch().start()" in src
-
-
 def test_a_new_process_still_computing_is_asked_again() -> None:
     _run("""
 await reconnect({ ok: true, ui_version: '', boot: 'b2' });

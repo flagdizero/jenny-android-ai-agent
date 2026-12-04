@@ -14,7 +14,7 @@ Tailscale is the only way in on purpose. The home Wi-Fi never reaches this liste
 
 ## Turning it on
 
-In the workshop, open the **Hands** drawer and find **From other devices**. Its row, **Tailscale**, says whether it is on and who is connected. Tap it, then turn on **Reachable over Tailscale**.
+Open **Settings → Workshop → From other devices**. The row says whether it is on and who is connected. Tap it, then turn on **Reachable over Tailscale**.
 
 When it is on, the panel shows:
 
@@ -29,7 +29,7 @@ Turning the switch off keeps the key, so a link you saved works again when you t
 
 ## Using Jenny from the other device
 
-The browser opens the home, and the workshop is behind Settings as usual. What you write there reaches the phone live: the phone's chat shows your message with a small label, *from another device* or the device's name, and Jenny's answer appears on both.
+The browser opens the home, the same one as on the phone. What you write there reaches the phone live: the phone's chat shows your message with a small label, *from another device* or the device's name, and Jenny's answer appears on both.
 
 **The phone doesn't ring for it.** A reply to something you wrote from another device makes no notification on the phone, because you are already reading it where you are. Reminders and anything Jenny starts on her own still notify the phone as usual.
 
@@ -51,7 +51,7 @@ The panel tells you where things stand:
 - *Waiting for Tailscale*, then *Jenny is turning Tailscale back on · attempt N*: she is on it.
 - **Tailscale needs you**: she opened Tailscale and it still didn't connect, usually because it wants you to sign in again or to allow the VPN. Tap **Open Tailscale** and check. She stops trying by herself after this. As soon as Tailscale is back, she starts listening again on her own.
 
-Clearing the phone's recent apps can also stop Tailscale. If the other device suddenly can't reach Jenny, the Tailscale row in the workshop is the first place to look.
+Clearing the phone's recent apps can also stop Tailscale. If the other device suddenly can't reach Jenny, **Settings → Workshop → From other devices** is the first place to look.
 
 ## Security, in short
 

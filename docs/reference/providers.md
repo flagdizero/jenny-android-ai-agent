@@ -17,13 +17,13 @@ Every provider entry declares one `format`, and that field alone decides which b
 | `anthropic` | Claude via the Anthropic Messages API | `https://api.anthropic.com` | Anthropic direct, or any Anthropic-Messages-compatible proxy |
 | `openai_compat` | OpenAI Chat Completions (and optionally the Responses API) | `https://api.openai.com/v1` | OpenAI, Groq, DeepSeek, Ollama, vLLM, OpenRouter, Together, Fireworks, and any other Chat-Completions-shaped endpoint |
 
-These are the exact hints shown in the onboarding wizard's "Choose your provider format" step: **Anthropic Compatible** — "Claude models via Anthropic Messages API" — and **OpenAI Compatible** — "OpenAI, Groq, DeepSeek, Ollama, vLLM, OpenRouter, Together, Fireworks...". The same two choices reappear in the workshop's **Brain → Who thinks** whenever you add or edit a provider.
+These are the exact hints shown in the onboarding wizard's "Choose your provider format" step: **Anthropic Compatible** — "Claude models via Anthropic Messages API" — and **OpenAI Compatible** — "OpenAI, Groq, DeepSeek, Ollama, vLLM, OpenRouter, Together, Fireworks...". The same two choices reappear **Settings → Who answers** whenever you add or edit a provider.
 
 Both default base URLs apply only when you leave the base URL field empty. Change it whenever the service isn't the default one — Groq, DeepSeek, OpenRouter, Together, Fireworks, or anything self-hosted all need their own `apiBase` under the `openai_compat` format.
 
 ## Managing providers
 
-Providers are managed in the workshop, under **Brain → Who thinks** (the same list the onboarding wizard's "Connect your provider" step writes to). Which of them answers, and with which model, is chosen right there — each provider's group lists its models, and a tap on one makes it answer — or on the home's **Settings → Who answers** page, which can also add or replace a provider's key and add a new provider (**Add who answers**: format, address, name, key and model, saved only after a test question answers; see [Settings](./settings.md#who-answers)). Each provider has:
+Providers are managed **Settings → Who answers** (the same list the onboarding wizard's "Connect your provider" step writes to). Which of them answers, and with which model, is chosen right there — each provider's group lists its models, and a tap on one makes it answer — or on the home's **Settings → Who answers** page, which can also add or replace a provider's key and add a new provider (**Add who answers**: format, address, name, key and model, saved only after a test question answers; see [Settings](./settings.md#who-answers)). Each provider has:
 
 - **Name** — a free-form label (e.g. "My Claude"), not a service identifier. It's what other config, like model presets, refers to.
 - **Format** — the `anthropic` / `openai_compat` choice above.
@@ -49,7 +49,7 @@ The full field set, only reachable by hand-editing `providers.providers[]` in `c
 | `format` | yes | `"anthropic"` or `"openai_compat"`. The only field that picks the backend. |
 | `apiKey` | yes | The gateway refuses to start a provider without one — see the exact error below. Local servers that don't check keys still need a placeholder like `"EMPTY"`. |
 | `apiBase` | no | Full HTTP base URL, version path included where the service expects it (e.g. `/v1`). Omit to use the format's default. |
-| `caBundle` | no | Path to a PEM certificate to trust on top of the default roots — for a server with a certificate signed by your own CA. Relative paths start at the workspace. Also editable in the workshop. See [Self-signed certificates](#self-signed-certificates). |
+| `caBundle` | no | Path to a PEM certificate to trust on top of the default roots — for a server with a certificate signed by your own CA. Relative paths start at the workspace. Also editable from **Settings → Who answers**, on the provider's own page. See [Self-signed certificates](#self-signed-certificates). |
 | `apiType` | no, `openai_compat` only | `"auto"` (default), `"chat_completions"`, or `"responses"`. See [Chat Completions vs. Responses API](#chat-completions-vs-responses-api-openai_compat-only). Config-only, not in the UI. |
 | `extraHeaders` / `extraBody` / `extraQuery` | no | Extra request headers, body fields, and query params merged into every request to this provider. Config-only. |
 
@@ -71,7 +71,7 @@ Name the CA in the provider instead:
 
 1. Get the PEM file into the workspace. Sending it to Jenny as a chat attachment puts it in
    `workspace/uploads/`; asking her to save the text you paste works too.
-2. In the workshop, **Brain → Who thinks** → the provider's settings button → **Edit** → **CA certificate**, and enter the path
+2. **Settings → Who answers** → the provider's settings button → **Edit** → **CA certificate**, and enter the path
    (relative paths start at the workspace, so `uploads/ca.pem` is enough).
 
 The trust is **added**, not swapped: the default roots stay in place, so a provider that also
@@ -186,7 +186,7 @@ Jenny sends whatever string you put in the model field straight to the provider.
 | `messages[N]: "name" is not supported by this endpoint` (HTTP 400, after the first tool call) | An OpenCode base URL reached by a code path that skips the provider's message sanitiser. See [OpenCode Go](#name-is-stripped-from-messages). |
 | `ModelProtocolUnsupported` (HTTP 400) on an OpenCode base URL | Should not reach you: Jenny retries on Go's other endpoints. If it does, no endpoint accepted that model ID. See [OpenCode Go](#one-base-url-three-endpoints-picked-per-model). |
 | `This Go model trains on request data. Allow paid endpoints that train on request data…` (HTTP 400) | Muse Spark on an OpenCode workspace whose Privacy settings do not allow models that train on your data. It's an account setting on opencode.ai, not a Jenny one; see the privacy note under [OpenCode Go](#two-things-to-know-before-subscribing). |
-| `No provider configured. Add a provider in Settings or edit workspace/config.json...` | `providers.providers` is empty. Add one from the home's **Settings → Who answers → Add who answers**, the workshop's **Brain → Who thinks → Add provider**, or by hand-editing `config.json`. |
+| `No provider configured. Add a provider in Settings or edit workspace/config.json...` | `providers.providers` is empty. Add one from **Settings → Who answers → Add who answers**, or by hand-editing `config.json`. |
 | 401 / unauthorized | The key is missing, expired, has stray whitespace, or belongs to a different service than the configured base URL. |
 | Model not found | The model ID doesn't exist on the endpoint you configured — check it's the exact ID that endpoint serves, not a name copied from a different provider's docs. |
 | Connection refused | A local/self-hosted server isn't running, or the base URL has the wrong host, port, or path. See [Local models](./local-models.md) if the endpoint is off-device. |

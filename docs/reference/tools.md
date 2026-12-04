@@ -6,7 +6,7 @@ Every capability Jenny can invoke on its own — files, code execution, web, dev
 
 There is no fixed tool count. What Jenny actually has available in a given conversation depends on:
 
-- **Config toggles** — most tools can be disabled in `workspace/config.json` (Location and SSH also from the workshop's Hands drawer; see the table at the end of this page).
+- **Config toggles** — most tools can be disabled in `workspace/config.json` (web search, location and SSH also from Settings; see the table at the end of this page).
 - **The runtime platform** — `web_search`, `web_fetch` and `get_location` only register when an Android context is available (they are backed by Android-only bridges: a hidden WebView and the location bridge). On any other platform they simply do not exist. `ui_view` registers whenever a WebUI query service is present rather than on a platform check, and `download_file` has no platform gate at all.
 - **Installed Jenny Apps** — every action of every app under `workspace/apps/` is reached through a single tool, `use_app`, present while at least one app has an action and re-synced every turn.
 
@@ -205,7 +205,7 @@ Searches the web with Bing, through the hidden WebView.
 - Kotlin-side timeout is `tools.androidWeb.search.timeout` (15s by default), with a 10-second asyncio backstop on top (so a stuck WebView never blocks the gateway indefinitely).
 - Bing occasionally serves a CAPTCHA/verification page instead of results. The tool detects this and returns a clear "Bing returned a verification/CAPTCHA page" error rather than garbage output — there's no automatic bypass; retrying later is the only real remedy.
 
-Config toggle: `tools.androidWeb.enable` (default `true`, config-only — there is no switch for it in the app). The other fields are also editable in the workshop's Hands drawer → Web Search: `tools.androidWeb.search.maxResults` (default 8), `tools.androidWeb.search.timeout` (default 15s).
+Config toggle: `tools.androidWeb.enable` (default `true`; the switch is **Settings → Workshop → Web search**). The other fields are config-only: `tools.androidWeb.search.maxResults` (default 8), `tools.androidWeb.search.timeout` (default 15s).
 
 ### web_fetch
 
@@ -217,7 +217,7 @@ Fetches one URL in full and extracts readable content — `markdown` (default) o
 
 Inside the WebView every request — each redirect hop, subresource and JS navigation — goes through the same network guard as the agent browser, so a page cannot reach loopback/RFC1918/link-local addresses; the final-URL check stays as a second line. See [Security model](../internals/security-model.md). Non-HTML targets (raw binaries) fail with "WebView returned no HTML document."
 
-Config: `tools.androidWeb.enable` (default `true`, config-only), `tools.androidWeb.fetch.maxChars` (default 12000, also editable in the workshop's Hands drawer → Web Search), `security.ssrfWhitelist` (CIDRs exempted from the block, e.g. for a private Tailscale network; default empty).
+Config: `tools.androidWeb.enable` (default `true`, the same switch as web search), `tools.androidWeb.fetch.maxChars` (default 12000, config-only), `security.ssrfWhitelist` (CIDRs exempted from the block, e.g. for a private Tailscale network; default empty).
 
 ### download_file
 
@@ -247,7 +247,7 @@ Returns the device's location: a reverse-geocoded place name, latitude/longitude
 
 - Default behavior returns the **last-known** fix — free, and this same position is already injected into the model's context on every turn regardless of whether the tool is called (see the Location page for the privacy implications of that).
 - `precise=true` forces a fresh GPS fix: turns the radio on, costs battery, and can take up to the configured `freshTimeoutS` (default 15s, range 1–60).
-- Gated on two independent things: the app-level toggle (the workshop's Hands drawer → Location → "Share my location", default on) **and** the Android `ACCESS_FINE_LOCATION` runtime permission. Without the permission the tool always returns "Location unavailable," no matter what the toggle says. Settings does not hide that gap: with the toggle on and the permission missing, the Location group shows a notice and an **Allow location** button that asks Android for it (see [Settings](settings.md#location)).
+- Gated on two independent things: the app-level toggle (**Settings → Jenny → Location**, default on) **and** the Android `ACCESS_FINE_LOCATION` runtime permission. Without the permission the tool always returns "Location unavailable," no matter what the toggle says. Settings does not hide that gap: with the toggle on and the permission missing, the Location row shows a notice and an **Allow location** button that asks Android for it (see [Settings](settings.md#jenny)).
 
 Config: `tools.location.enable` (default `true`), `tools.location.telegramTtlS` (default 3600 — how long a location shared via Telegram overrides the device fix, for that channel only), `tools.location.freshTimeoutS` (default 15, range 1–60).
 
@@ -339,7 +339,7 @@ These four tools act on a computer that isn't the phone, and they are gated thre
 
 Two properties are shared by all four and are the actual security story:
 
-- **Targeting is by alias only.** Every tool takes `host`, and `host` must be the alias of a machine a person registered in the workshop's Hands drawer → SSH. There is no parameter anywhere for an address, a port, a username or a credential, so the agent cannot reach a machine you didn't declare.
+- **Targeting is by alias only.** Every tool takes `host`, and `host` must be the alias of a machine a person registered in **Settings → Workshop → SSH servers**. There is no parameter anywhere for an address, a port, a username or a credential, so the agent cannot reach a machine you didn't declare.
 - **Host keys are pinned, with no trust-on-first-use.** Until a person has read a fingerprint in Settings and accepted it, every call for that alias fails. A registered host that starts presenting a *different* key needs a second, explicit confirmation — it is treated as a possible man-in-the-middle, not as an update.
 
 The private key lives outside the workspace (`<filesDir>/ssh`, next to it, never inside), so the file tools cannot read it and it is not captured by snapshots or by an encrypted backup. Consequence worth repeating: **restoring a backup does not restore SSH access** — the keys have to be regenerated and reinstalled on each server.
@@ -426,7 +426,7 @@ Schedules everything Jenny does later. Actions: `add`, `list`, `remove`, `pause`
   - A monitor still costs a full turn every cycle even when it says nothing. Silence saves the notification, not the tokens.
   - The mode is fixed at creation: to change it, remove the job and create it again.
 - `remove`, `pause` and `resume` need a `job_id` from `list`.
-- `list` also shows a job the user paused from the workshop (Hands), marked as paused since a given time, so Jenny does not recreate it; a one-time job that already fired is gone.
+- `list` also shows a job the user paused from the home, marked as paused since a given time, so Jenny does not recreate it; a one-time job that already fired is gone.
 - System-managed jobs show up in `list` for transparency but are **protected** — removal is refused with an explanation, not silently ignored. `list` prints the purpose of each next to it: the notebook clock (`reminders`) and the update check, plus the jobs of what is switched on (the link to other Jennys, the copy on Drive). Each is registered only if its own config enables it — `wiki.enabled`, `updates.enabled` — so a disabled one is absent from `list` rather than present and idle. Dream is not in this list: it is not a job, it runs when a conversation closes.
 - Jobs cannot be created from inside another cron job's own execution (no self-scheduling chains), with one exception: a one-time `zone` ending within 7 days, so a morning job can arm the day's places.
 - In a notebook conversation, `list` and `remove` see only that notebook's jobs. `cron` is closed on a read-only turn, wherever that turn happens.
@@ -509,7 +509,7 @@ Gotcha: if the model uses `message` instead of a normal reply for the current co
 
 The counterpart to `message` on a silent scheduled run (a monitor, or the turn where a subagent's result comes back to one). On those turns Jenny's written answer is delivered nowhere, so `message` is the only way to reach you — which made "I have nothing to say" the *absence* of an action, and small models express that by sending a message with a placeholder in it. Real examples that reached the chat before this tool existed: `silent`, `noop`, `placeholder`, an Italian "all fine" line, and two empty bubbles.
 
-- `checked` is required: `true` when Jenny did every step the check asks for and there is nothing worth telling you, `false` when something stopped her — a missing file, a tool she does not have, a host she cannot reach. With `false`, `reason` says what, in one short line; it reaches nobody, and the workshop shows it next to the failed run.
+- `checked` is required: `true` when Jenny did every step the check asks for and there is nothing worth telling you, `false` when something stopped her — a missing file, a tool she does not have, a host she cannot reach. With `false`, `reason` says what, in one short line; it reaches nobody, and it is recorded with the failed run.
 - Nothing is delivered and no notification is raised. A run that calls it is still recorded as `silenced`, exactly like one that said nothing at all.
 - The outcome is also recorded as the check's verdict: `checked=true` is `CHECK_OK`, `checked=false` is `CHECK_FAILED: <reason>` — which is what lets a check that had been failing be remembered as working again, and what drives the "could not check" escalation (see [Scheduling](../using/scheduling.md#two-modes-one-that-always-speaks-one-that-speaks-only-if-it-has-to)). When the check's own text says what a missing thing means («if the file isn't there, don't tell me»), that is an outcome the check foresaw, not a failure: Jenny follows the text.
 - On a normal conversation turn it declines and tells the model to just answer.
@@ -719,7 +719,7 @@ Reads and checks a notebook in bulk, from its chat, so that verifying fifty page
 
 ## 10. Interactive browser
 
-Five tools that drive a **real second WebView** with persistent cookies, for pages `web_fetch` cannot handle — anything behind a cookie banner, a login, or a click. All five are **subagent-only** (scope `core` + `subagent`) and share one gate: an Android context plus `tools.androidWeb.enable`, the same switch as web search and fetch. With it off, the disabled reason points to the workshop: **Hands → Web search** has the switch, and it takes effect from the next start for the chat (new helpers follow it at once).
+Five tools that drive a **real second WebView** with persistent cookies, for pages `web_fetch` cannot handle — anything behind a cookie banner, a login, or a click. All five are **subagent-only** (scope `core` + `subagent`) and share one gate: an Android context plus `tools.androidWeb.enable`, the same switch as web search and fetch. With it off, the disabled reason points to Settings: **Settings → Workshop → Web search** has the switch, and it takes effect from the next start for the chat (new helpers follow it at once).
 
 A session is exclusive and expensive: about **100 MB of RAM** while open, so `browser_close` is not optional politeness.
 
@@ -799,14 +799,14 @@ There is no `spawn`, no `python_exec`, no web tool, no `message`, and no file to
 
 ## Toggle → where it lives
 
-The workshop's **Hands** drawer governs exactly two tool settings, and SSH gets a section of its own in the same drawer. Everything else in this page is `config.json`-only.
+Settings governs a handful of tool settings. Everything else in this page is `config.json`-only.
 
 | Setting | In Settings UI? | Config key |
 |---|---|---|
-| Web search (max results, timeout, fetch max chars) | Yes — Hands → Web Search (the `enable` switch itself is config-only) | `tools.androidWeb.*` |
-| Location sharing | Yes — Hands → Location | `tools.location.enable` |
-| SSH access (on/off, hosts, keys, fingerprints) | Yes — Hands → SSH (its own section) | `tools.ssh.enable`, `tools.ssh.hosts` |
-| Other Jennys (`peer_ask`, `peer_line`, `line_move`, `peer_attach`, and what each other Jenny may do here) | Yes — Hands → Other Jennys (its own section) | `peers.*` |
+| Web search and the browser (on/off; max results, timeout and fetch max chars are config-only) | Yes — Settings → Workshop → Web search | `tools.androidWeb.enable` |
+| Location sharing | Yes — Settings → Jenny → Location | `tools.location.enable` |
+| SSH access (on/off, hosts, keys, fingerprints) | Yes — Settings → Workshop → SSH servers | `tools.ssh.enable`, `tools.ssh.hosts` |
+| Other Jennys (`peer_ask`, `peer_line`, `line_move`, `peer_attach`, and what each other Jenny may do here) | Yes — Settings → Other Jennys | `peers.*` |
 | File tools (read/write/edit/patch/list/find/grep) | No | `tools.file.enable` |
 | Python execution | No | `tools.pythonExec.enable` (+ timeout, output cap, module lists) |
 | Self-inspection (`my`) | No | `tools.my.enable`, `tools.my.allowSet` |

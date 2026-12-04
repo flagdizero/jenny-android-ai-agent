@@ -119,8 +119,3 @@ def test_the_italian_theme_ids_are_read_as_the_new_ones() -> None:
     assert boot["fumetto"] == "comic"
     assert boot["pietra"] == "stone"
     assert boot["light"] == "stone"
-
-
-def test_the_old_drawer_names_open_the_same_drawer() -> None:
-    app = (ASSETS / "mobile-app.js").read_text(encoding="utf-8")
-    assert "{ cervello: 'brain', mani: 'hands', memoria: 'memory' }[initialMode]" in app

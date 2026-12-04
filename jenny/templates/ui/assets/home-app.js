@@ -195,7 +195,6 @@ class HomeApp {
     typing.hidden = true;
     this.chat.live.appendChild(typing);
     this.activity = new ActivityLine(typing, {
-      onOpenInWorkshop: (turnId) => this._openInWorkshop(turnId, sessionManager.currentKey),
       onChange: () => this.chat.liveChanged(),
     });
     this.work = new WorkBubbles(this.chat.live, {
@@ -212,7 +211,6 @@ class HomeApp {
         this.closeChatOver();
         this.openBoard();
       },
-      onOpenInWorkshop: () => this._openInWorkshop(null, sessionManager.currentKey),
       /* La scheda del piano dice quante mini-me lavorano al passo in corso. */
       onHelpers: () => this.plan?.helpersChanged(),
     });
@@ -406,7 +404,6 @@ class HomeApp {
       body: document.getElementById('home-workshop-body'),
       settings: (opts) => this._askSettings(opts),
       botName: () => this._personalName || DEFAULT_BOT_NAME,
-      openOld: () => this._openInWorkshop(null),
       onHead: () => { if (this.view === 'workshop') this._applyHead(); },
     });
     /* «Promemoria»: quelli della chat personale, con pausa e cestino. La riga
@@ -3109,30 +3106,6 @@ class HomeApp {
       default:
         break;
     }
-  }
-
-  /* Il tocco lungo sulla riga o sul chip degli agenti: la stessa conversazione,
-     in officina, con tutto quello che la casa non mostra. `api.navigate` e non
-     `location.href` perche' il segreto di bootstrap vive solo nella memoria di
-     questa pagina: una navigazione secca lo perderebbe e l'officina prenderebbe
-     401.
-
-     `key` e' la conversazione da aprire. Un quaderno viaggia nel frammento come
-     `chat=project:<nome>`, e l'officina lo legge al boot (v.
-     `conversationFromFragment` in `mobile-app.js`). La personale non viaggia:
-     e' gia' quella da cui l'officina parte. La porta delle Impostazioni non
-     passa nessuna chiave, e porta sempre alla personale — da li' non stai
-     guardando un quaderno.
-
-     Il frammento `#turn=` invece l'officina non lo legge ancora: non fa danno,
-     e quando lo leggera' da questa parte non c'e' niente da cambiare. */
-  _openInWorkshop(turnId, key = null) {
-    const fragment = new URLSearchParams();
-    if (turnId) fragment.set('turn', turnId);
-    const name = projectNameOf(key);
-    if (name !== null && isOpenableProjectName(name)) fragment.set('chat', key);
-    const rest = fragment.toString();
-    api.navigate(`/html-mobile/workshop.html${rest ? `#${rest}` : ''}`);
   }
 
   /* Lo snapshot dei subagent, se e' della conversazione a schermo. */

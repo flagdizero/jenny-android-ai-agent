@@ -23,7 +23,6 @@ from support.js_harness import ASSETS, member, requires_node, run_js
 
 CONTENT_LINK_JS = ASSETS / "shared" / "content-link.js"
 HOME_CHAT_JS = ASSETS / "home-chat.js"
-WORKSHOP_CHAT_JS = ASSETS / "mobile-chat.js"
 
 pytestmark = requires_node
 
@@ -246,33 +245,6 @@ def test_the_home_chat_leaves_alone_a_link_that_already_has_an_owner() -> None:
       chat._onClick(e);
       assert.equal(e.prevented, 0);
       assert.deepEqual(toasts, []);
-    """
-    )
-
-
-def test_the_workshop_chat_applies_the_same_rule() -> None:
-    src = WORKSHOP_CHAT_JS.read_text(encoding="utf-8")
-    run_js(
-        _click_harness()
-        + """
-const scrolled = [];
-const chat = {
-  _scrollToChatAnchor(id) { scrolled.push(id); },
-  """
-        + member(src, "_handleContentLink")
-        + f"""
-}};
-      for (const href of {list(_SHELL_LINKS)!r}) {{
-        const e = click(anchor(href));
-        chat._handleContentLink(e, anchor(href));
-        assert.equal(e.prevented, 1, href);
-      }}
-      assert.deepEqual(window.opened, []);
-      assert.equal(toasts.length, {len(_SHELL_LINKS)});
-      chat._handleContentLink(click(anchor('#su')), anchor('#su'));
-      assert.deepEqual(scrolled, ['su']);
-      chat._handleContentLink(click(anchor('https://example.org/')), anchor('https://example.org/'));
-      assert.deepEqual(window.opened, ['https://example.org/']);
     """
     )
 

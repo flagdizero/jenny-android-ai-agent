@@ -13,8 +13,8 @@ from support.js_harness import ASSETS, requires_node, run_js
 TURNS_JS = (ASSETS / "shared" / "turns.js").read_text(encoding="utf-8")
 
 
-def test_both_chats_use_it() -> None:
-    for name, boundary in (("home-chat.js", "_crossesTurn"), ("mobile-chat.js", "_applyTurnBoundary")):
+def test_the_chat_uses_it() -> None:
+    for name, boundary in (("home-chat.js", "_crossesTurn"),):
         src = (ASSETS / name).read_text(encoding="utf-8")
         assert "groupTurns(messages" in src, name
         assert "turnBoundary(" in src, name

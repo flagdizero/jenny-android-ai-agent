@@ -137,6 +137,6 @@ silently.
 - [Notebooks](projects.md) — opening a wiki as a conversation: capture, what Jenny sees, and the write boundary.
 - [Notebook board](board.md) — the cards, drawers, reminders and proposals a notebook opens on.
 - [Memory and Dream](memory.md) — notes, and the pass that writes them into a notebook's pages when its conversation closes.
-- [Tour of the WebUI](webui-tour.md) — overall navigation: the home's pages, and the workshop's dock.
+- [Tour of the WebUI](webui-tour.md) — overall navigation: the home's pages and the rooms of Settings.
 - [Backup and restore](backup.md) — wiki content is part of your regular workspace backup.
 - [Phone app launcher](app-launcher.md) — the app drawer, and the Apps page it lives on.

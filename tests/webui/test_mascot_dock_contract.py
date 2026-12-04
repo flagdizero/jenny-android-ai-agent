@@ -145,11 +145,11 @@ def test_the_walk_home_uses_the_same_number_as_the_css() -> None:
     )
 
 
-def test_neither_shell_is_the_exception_any_more() -> None:
+def test_the_out_state_has_no_switch_any_more() -> None:
     """`hasOut` esisteva per dire «in casa lo stato non c'e'». Adesso c'e' in
     tutti e due, e un interruttore con un valore solo e' un ramo morto che il
     prossimo lettore prende per una possibilita' vera."""
-    for f in (DRAG_JS, ASSETS / "mobile-jenny.js", ASSETS / "shared" / "jenny-mascot.js"):
+    for f in (DRAG_JS, ASSETS / "shared" / "jenny-mascot.js"):
         body = "\n".join(
             row for row in f.read_text(encoding="utf-8").splitlines()
             if "hasOut" in row and not row.lstrip().startswith((" *", "*", "//", "/*"))
@@ -157,15 +157,14 @@ def test_neither_shell_is_the_exception_any_more() -> None:
         assert not body, f"{f.name} parla ancora di hasOut:\n{body}"
 
 
-def test_both_shells_answer_the_tap() -> None:
+def test_the_house_answers_the_tap() -> None:
     """Il tocco secco e' la porta della chat (dal 05/10/2026): dove la chat
     non c'e' la porta su, dove e' sopra la pagina la chiude, dove e' a schermo
     lei saluta. Se la mascotte smette di passare `onTap`, il modulo condiviso
     ha un default che non fa niente: si perde in silenzio.
 
-    La risposta al tocco sta nella mascotte condivisa, e i due gusci l'hanno
-    perche' usano quella, ciascuno con la sua porta: l'officina la estende, la
-    casa la crea. Nessuno dei due lega la fisica per conto suo."""
+    La risposta al tocco sta nella mascotte condivisa, e la casa l'ha perche'
+    usa quella, con la sua porta. Non lega la fisica per conto suo."""
     src = (ASSETS / "shared" / "jenny-mascot.js").read_text(encoding="utf-8")
     assert re.search(r"onTap: \(\) => this\._onTap\(\)", src), "la mascotte non passa piu' il tocco"
     tap = re.search(r"\n  _onTap\(\) \{(.*?)\n  \}\n", src, re.S)
@@ -173,13 +172,9 @@ def test_both_shells_answer_the_tap() -> None:
     for step in ("chat.isOpen()", "chat.close()", "chat.onScreen()", "this.hello()", "chat.open("):
         assert step in tap.group(1), f"il tocco non fa piu' {step}"
     assert "isOut:" in src and "setOut:" in src, "la mascotte non dichiara piu' lo stato"
-    workshop = (ASSETS / "mobile-jenny.js").read_text(encoding="utf-8")
-    assert "class JennyCompanion extends JennyMascot" in workshop
-    assert "openChatOver()" in workshop and "closeChatOver()" in workshop
     home = (ASSETS / "home-app.js").read_text(encoding="utf-8")
     assert "new JennyMascot(" in home and "chat: {" in home
-    for name, text in (("l'officina", workshop), ("la casa", home)):
-        assert "bindMascotDrag" not in text, f"{name} lega di nuovo la fisica per conto suo"
+    assert "bindMascotDrag" not in home, "la casa lega di nuovo la fisica per conto suo"
     assert not (ASSETS / "home-mascot.js").exists(), "e' tornata la seconda mascotte"
 
 

@@ -1,42 +1,11 @@
 {
-  "nav": {
-    "workspace": "Workspace",
-    "settings": "Settings",
-    "ariaLabel": "Navigation",
-    "console": "Console",
-    "brain": "Brain",
-    "hands": "Hands",
-    "memory": "Memory",
-    "launcher": "App drawer"
-  },
   "chat": {
     "file": "file",
-    "placeholder": "Ask something…",
-    "attach": "Attach",
-    "send": "Send",
-    "wsError": "WebSocket not connected. Waiting for reconnection...",
-    "agentRunning": "Jenny is working",
     "copy": "Copy",
     "copied": "Copied!",
     "copyFailed": "Copy failed",
-    "filesModified": "{count} files modified",
-    "online": "online",
-    "offline": "offline",
-    "showThinking": "Show thinking",
-    "openInEditor": "Open in editor",
-    "failedToLoad": "Failed to load",
-    "historyLoadFailed": "Could not load this conversation's history. It will retry on reconnect.",
     "couldNotOpen": "Could not open {path}",
-    "unknown": "Unknown",
-    "sessionStarted": "New session started.",
-    "fullAccess": "Full access",
-    "restricted": "Restricted",
-    "default": "Default",
-    "message": "Message",
     "scrollToBottom": "Jump to bottom",
-    "newChat": "New chat",
-    "newChatConfirm": "Start a new chat? Jenny stops remembering everything said so far. The conversation is not deleted — scroll up to read it again.",
-    "newChatConfirmOk": "New chat",
     "loadPrevious": "Show the previous conversation"
   },
   "commands": {
@@ -76,87 +45,8 @@
       "title": "List every command"
     }
   },
-  "subagents": {
-    "title": "Mini-mes",
-    "headCount": "{running} running",
-    "headCountFinished": "{running} running · {finished} just finished",
-    "untitled": "untitled",
-    "openDetail": "Open mini-me details",
-    "idle": "idle {duration}",
-    "attempt": "attempt {n}",
-    "stalledHint": "No progress for a while — relaunch?",
-    "autoCapReached": "Auto attempts used up ({attempt}/3) — relaunching by hand does not refill them.",
-    "stop": "Stop",
-    "relaunch": "Relaunch",
-    "detail": {
-      "type": "Type",
-      "attempt": "Attempt",
-      "phase": "Phase",
-      "iteration": "Iteration",
-      "stopReason": "Stop reason",
-      "task": "Task",
-      "diagnostics": "Technical details",
-      "outcome": "Outcome"
-    },
-    "activity": {
-      "title": "Activity",
-      "live": "live",
-      "paused": "paused",
-      "frozen": "frozen",
-      "offline": "offline",
-      "frozenNote": "This view stopped receiving updates.",
-      "offlineNote": "Reconnecting — the stream resumes on its own.",
-      "resume": "Resume",
-      "waiting": "Waiting for the first activity…",
-      "count": "{count} events",
-      "jump": "New activity",
-      "earlier": "{count} earlier events not shown",
-      "hole": "{count} events lost here"
-    },
-    "digest": {
-      "toggle": "What it actually did",
-      "count": "{count} steps",
-      "loading": "Loading…",
-      "failed": "Could not load the activity.",
-      "live": "Still running: this is a preview and will change.",
-      "empty": "No activity was recorded for this mini-me"
-    },
-    "stopped": "Mini-me stopped",
-    "relaunched": "Mini-me relaunched",
-    "actionFailed": "Action failed",
-    "state": {
-      "running": "running",
-      "stalled": "stalled",
-      "done": "done",
-      "failed": "failed",
-      "budget": "out of budget",
-      "cancelled": "cancelled"
-    },
-    "phase": {
-      "initializing": "starting",
-      "awaiting_tools": "awaiting tools",
-      "tools_completed": "tools done",
-      "final_response": "final response",
-      "done": "done",
-      "error": "error"
-    }
-  },
-  "session": {
-    "info": "Session Info",
-    "session": "Session",
-    "channel": "Channel",
-    "model": "Model",
-    "preset": "Preset",
-    "project": "Notebook",
-    "access": "Access",
-    "status": "Status",
-    "running": "Running",
-    "idle": "Idle"
-  },
   "settings": {
     "saved": "Saved!",
-    "webSearch": "Web Search",
-    "system": "System",
     "configRecoveredBackup": "Settings were restored from the last good backup: config.json could not be read at startup.",
     "configRecoveredDefaults": "config.json could not be read and there was no usable backup, so Jenny started on defaults — your API key needs setting up again. The unreadable file was kept aside:",
     "themeLabel": "Theme",
@@ -172,27 +62,9 @@
     "screenEnabled": "Reads the screen",
     "screenHint": "When you tap the mascot, {name} reads the app underneath once — its text, the address and a screenshot of that app alone — so you can say “save this”. She touches nothing and skips apps that block screenshots.",
     "screenOff": "It is turned on in Accessibility: tap the switch and enable “Jenny — reading the screen”. If Android calls it a restricted setting, unlock it from the app info (⋮ → Allow restricted settings).",
-    "tokenUsage": "Token Usage",
-    "version": "Version",
-    "maxTokens": "Max Tokens",
-    "maxTokensPlaceholder": "e.g. 4096",
-    "temperature": "Temperature",
-    "temperaturePlaceholder": "Empty = provider default (0.0 – 2.0)",
-    "reasoningEffort": "Reasoning Effort",
-    "mainReasoningEffort": "Jenny's reasoning",
-    "mainReasoningEffortSame": "Same as the mini-mes",
-    "addProvider": "Add provider",
-    "noProviders": "No providers configured.",
     "edit": "Edit",
-    "failedToLoad": "Failed to load settings",
-    "nameAndKeyRequired": "Name and API Key are required",
-    "providerSaved": "Provider saved",
-    "cannotDeleteLast": "Cannot delete the last provider",
-    "deleteProviderConfirm": "Delete provider \"{name}\"?",
-    "providerDeleted": "Provider deleted",
     "saveError": "Couldn't save",
     "location": {
-      "section": "Location",
       "enable": "Share my location",
       "hint": "{name} uses your phone's GPS to know where you are: the recent position is injected into context each message, a precise fix only on request. Requires the Android location permission. Locations shared via Telegram apply there only and expire after an hour.",
       "on": "Location enabled",
@@ -267,29 +139,10 @@
       "markFingerprint": "fingerprint",
       "where": "Where"
     },
-    "editProvider": "Edit Provider",
-    "addProviderTitle": "Add Provider",
-    "name": "Name",
-    "namePlaceholder": "My Provider",
-    "format": "Format",
     "openaiCompat": "OpenAI Compatible",
     "apiKey": "API Key",
-    "apiKeyPlaceholder": "sk-...",
     "apiKeyKeepBlank": "Leave blank to keep the stored key",
     "baseUrl": "Base URL",
-    "caBundle": "CA certificate",
-    "caBundlePlaceholder": "e.g. ca.pem",
-    "caBundleHint": "Only needed for a server using your own certificate: path to a PEM file to trust on top of the standard ones. A relative path starts at the workspace.",
-    "defaultUrl": "(default)",
-    "noKey": "(no key)",
-    "brandAddress": "Address",
-    "brandKey": "Key",
-    "maxResults": "Max results",
-    "maxResultsPlaceholder": "1 – 10",
-    "timeoutSec": "Timeout (sec)",
-    "timeoutPlaceholder": "1 – 120",
-    "fetchMaxChars": "Fetch max chars",
-    "fetchMaxCharsPlaceholder": "1000 – 12000",
     "loading": "Loading...",
     "update": {
       "available": "Version {version} is available.",
@@ -318,12 +171,6 @@
       "whenDays": "{days} days ago"
     },
     "usage": {
-      "noData": "No usage data yet",
-      "totalTokens": "Total Tokens",
-      "last30d": "Last 30 Days",
-      "last365d": "Last 365 Days",
-      "peakDay": "Peak Day",
-      "streak": "Current Streak",
       "activeDays": "Active Days (30d)",
       "requests": "Requests (30d)"
     },
@@ -411,7 +258,6 @@
     },
     "remote": {
       "title": "From other devices",
-      "rowName": "Tailscale",
       "intro": "Open this Jenny from your computer or another phone, through Tailscale. The phone stays the server: chat, notebooks and searches are the same.",
       "toggle": "Reachable over Tailscale",
       "tsUp": "Tailscale is running on this phone · {address}",
@@ -458,7 +304,6 @@
     },
     "webAccess": {
       "enable": "{name} goes on the web",
-      "hint": "Turns off {name}'s search, page reading and browser together.",
       "saved": "Saved. New helpers follow it right away, the chat from the next start."
     },
     "homeNet": {
@@ -481,74 +326,26 @@
       }
     },
     "peers": {
-      "title": "Other Jennys",
-      "rowName": "Linked Jennys",
       "intro": "Link the Jenny on another phone of yours, such as your work phone. They talk directly over Tailscale, which must be on for both.",
-      "toggle": "Link with other Jennys",
-      "offHint": "Off: no other Jenny can reach this one, and this one calls none.",
-      "needsTailscale": "Tailscale is not on on this phone: other Jennys can't reach you until it is back.",
-      "summaryOff": "Off",
-      "summaryNone": "On · none linked",
-      "summaryOne": "{name} linked",
-      "summaryMany": "{count} linked",
       "showQr": "Show the QR",
       "scanQr": "Scan the QR",
       "haveCode": "I have the other's code",
-      "scanFrom": "Scan it with the other phone's camera",
       "expires": "Expires in {minutes} min · works once",
-      "orByHand": "Or type on the other Jenny",
       "address": "Address",
-      "orIp": "or",
       "code": "Code",
-      "cancel": "Cancel",
       "linked": "Linked",
-      "noneLinked": "No Jenny linked.",
-      "stateRepair": "Link again: this phone no longer has its secret",
-      "stateUnreachable": "Not reachable",
-      "stateSeen": "Last contact {time}",
-      "stateNever": "Never heard from",
-      "stateQueued": "{count} waiting",
       "ping": "Test",
       "pingSent": "Test sent",
       "rename": "Rename",
-      "renameTitle": "What do you call it?",
-      "linkedTitle": "Linked to another Jenny",
-      "linkedNote": "It linked from your QR. What do you call it?",
       "remove": "Unlink",
-      "removeTitle": "Unlink {name}?",
-      "removeBody": "The two Jennys stop talking. If the other one is reachable it unlinks too; linking them again needs a new code.",
-      "removeConfirm": "Unlink",
       "removed": "Unlinked",
-      "joinTitle": "Link another Jenny",
-      "joinOk": "Link",
-      "joining": "Linking…",
-      "fromQr": "From the other Jenny's QR: check it and give it a name.",
-      "joinTurnsOn": "Linking with other Jennys is off here: Link turns it on.",
       "addressPlaceholder": "Tailscale name or 100.x.y.z",
       "addressHint": "The other Jenny shows it under the QR.",
-      "nameLabel": "What do you call it?",
-      "namePlaceholder": "Work",
       "fieldsRequired": "Address, code and name are needed",
-      "joined": "Linked to {name}",
       "errors": {
-        "bad_code": "Wrong or expired code",
-        "bad_name": "A name is needed",
-        "no_code_open": "The other Jenny isn't showing a code, or it expired",
-        "unreachable": "The other Jenny doesn't answer: check Tailscale on both phones",
-        "disabled": "Linking with other Jennys is off",
-        "protocol": "The other Jenny answered in a way I don't understand: update both",
-        "generic": "It didn't work: {error}",
-        "which_peer": "Pick which Jenny",
-        "still_working": "Helpers are still working on it: try again when they're done.",
-        "nothing_to_undo": "There's nothing to undo for this request.",
-        "bad_level": "Not a valid level."
+        "generic": "It didn't work: {error}"
       },
       "canAsk": "Can ask me questions",
-      "canAskHint": "I look at my things and answer. I don't write, send or schedule anything.",
-      "sendFiles": "Answers can carry files",
-      "sendFilesHint": "A document I attach leaves this phone.",
-      "phoneConfirm": "She can confirm phone use from her phone",
-      "phoneConfirmHint": "When she asks me to use the apps on this phone, the question “about to use…, ok?” also reaches her phone, and the answer given there counts.",
       "history": "History",
       "historyEmpty": "Nothing yet.",
       "log": {
@@ -573,17 +370,6 @@
         "lineInClosed": "She closed the line",
         "lineTrace": "She sent the summary of a line"
       },
-      "act": {
-        "label": "Can ask me to do things",
-        "off": "No",
-        "confirm": "Yes, but ask me before sending anything out",
-        "free": "Yes, everything",
-        "hint": {
-          "off": "Its requests to do things are refused. Questions work as above.",
-          "confirm": "It makes reminders, notes, files and helper work on this phone, and everything can be undone. Before opening a page or downloading something it asks you with a notification.",
-          "free": "It does whatever it is asked, including opening pages and using the network, without asking you. Undo still covers what changes on this phone."
-        }
-      },
       "confirmYes": "Allow",
       "confirmNo": "No",
       "actsTitle": "Requests to act",
@@ -599,48 +385,13 @@
       },
       "undo": "Undo",
       "undone": "Undone. Files put back: {files} · reminders removed: {jobs}",
-      "kindOpencode": "Mac · opencode",
-      "opencodeHint": "opencode on your computer. It answers questions about code, git and GitHub, read-only; it never asks this Jenny anything.",
       "line": "Can pass the line here",
-      "lineHint": "From her phone you write straight to this Jenny, with the same powers as when you write to her from here.",
-      "lineTrace": "Leaves a two-line summary",
-      "lineTraceHint": "When a line closes, this Jenny sends the other one two lines on what was said. It's the only part of the conversation that leaves this phone."
+      "lineTrace": "Leaves a two-line summary"
     },
-    "whoThinksHint": "Each brand holds its models: one tap on a model makes it answer.",
-    "answersWith": "answers with {model}",
-    "manageBrand": "Manage {name}",
-    "modelsCount": "{n} models",
-    "brandModelsOf": "{name} models",
-    "brandFilter": "Filter {n} models",
-    "brandFilterLabel": "Filter the {name} models",
-    "brandFilterEmpty": "No model matches.",
-    "brandShowAll": "Show all {n}",
-    "customModel": "A model the list doesn't have",
-    "customModelPlaceholder": "the model id",
-    "customModelLabel": "Model id for {name}",
-    "customModelUse": "Use",
-    "customModelConfirm": "«{model}» isn't in {name}'s list. If the name is wrong she won't answer until you pick another model. Use it anyway?",
-    "brandFormat": "Format",
-    "brandCaBundle": "CA certificate",
-    "brandCaBundleNone": "none",
-    "brandModelsNeedBase": "This brand has no address yet: Edit adds it.",
-    "brandModelsFailed": "The list did not arrive.",
     "brandModelSaved": "This one answers now",
     "brandModelSavedRestart": "Saved: it answers from the next start.",
     "brandModelFailed": "I could not change it.",
-    "firstModel": "First model",
-    "firstModelPlaceholder": "e.g. deepseek-v4.1-flash",
-    "firstModelLater": "You'll pick the model when you switch to this brand.",
     "baseUrlInvalid": "That address is not a web address: it must start with http:// or https://.",
-    "firstModelHint": "A brand with no working model is not a brand that exists. You change it later from the home.",
-    "firstModelRequired": "To use it now, the first model is needed.",
-    "useNow": "Use it now",
-    "providerSavedAndActive": "Saved, and it answers now",
-    "providerSavedNotActive": "Brand saved, but not activated: {error}",
-    "updatesLiveInHome": "Checking for and installing updates happens in the home, under «Updates».",
-    "addProviderHint": "Name, format, endpoint, key and the first model. A brand without a working model is not a brand you have.",
-    "answersNow": "answers",
-    "contextWindow": "Context window",
     "phone": {
       "title": "Uses the phone",
       "mode": {
@@ -664,9 +415,6 @@
     "loading": "Loading...",
     "cancel": "Cancel",
     "close": "Close",
-    "genericError": "An error occurred. Check console.",
-    "networkError": "Network error. Retrying...",
-    "failedToLoadMode": "Failed to load {mode}",
     "linkNotOpenable": "This link can't be opened from here",
     "gatewayOffline": "Gateway unreachable: try again once the connection is back.",
     "requestTimeout": "No answer from the gateway. Try again.",
@@ -698,44 +446,15 @@
     "irreversible": "Can't be undone"
   },
   "workspace": {
-    "root": "workspace",
-    "saved": "Saved",
-    "newFile": "New file",
-    "newFolder": "New folder",
     "rename": "Rename",
-    "clone": "Clone",
-    "download": "Download",
-    "new": "New",
-    "fileName": "File name:",
-    "folderName": "Folder name:",
-    "newName": "New name:",
-    "deleteConfirm": "Delete \"{name}\"?",
-    "saveConfirm": "Save changes to {path}?",
     "discardConfirm": "You have unsaved changes. Close the editor and lose them?",
-    "failedToLoad": "Failed to load: ",
-    "error": "Error: ",
-    "binaryFile": "Binary file — download to view",
-    "openWithSystemApp": "Open with system app",
     "share": "Share",
-    "saveToDownloads": "Save to Downloads",
-    "savedToDownloads": "Saved to Downloads",
     "actionFailed": "Action failed",
-    "noFiles": "No Files",
-    "folderEmpty": "This folder is empty",
-    "fileHelp": {
-      "open": "Open in the editor anyway",
-      "agents": "The working conventions of this workspace: project preferences and the ways of doing things that keep coming back. Sections show up as you agree them with Jenny; a heading with nothing under it does not belong here.\n\nNot here: facts about you (USER.md), personality and behaviour rules (SOUL.md), project context (memory/MEMORY.md), procedures with concrete steps and output formats (Skills, in Settings → Workshop → Hands).",
-      "user": "What Jenny knows about you: identity, language, communication style, habits and interests. It fills in as she learns, so there is nothing to pre-write.\n\nNot here: project context (memory/MEMORY.md), behaviour rules (SOUL.md), repeatable procedures (Skills). Nor the time, the timezone or where you are: the runtime measures those on its own every turn, while a copy written here has nobody to refresh it and is out of date the moment it is saved.",
-      "soul": "Who Jenny is and how she behaves: her character, the way she talks, what she does and what she will never do. Plus the standing rules you have given her — how to address you, what to steer clear of, where to tread carefully.\n\nDream, the consolidation pass that runs after conversations, is what maintains it: a correction you make in passing ends up here. You can read it and fix it, but you rarely need to write here by hand.\n\nNot here: facts about you (USER.md), working conventions (AGENTS.md), repeatable procedures (Skills). Nor how the app itself behaves: what a tool accepts, what the sandbox refuses, where a limit sits — that is the same on every install, and the system prompt already tells her.",
-      "memory": "Until version 2.0.0, Jenny's own notes: one file, read at every message.\n\nNobody reads it any more. Her notes are now pages — one per subject — in memory/wiki, and you find them in the home under Settings → What she remembers about you → Her notes. This file was copied there section by section and left here as it was: you can delete it.\n\nNot here: facts about you (USER.md), working conventions (AGENTS.md), repeatable procedures (Skills)."
-    },
     "deleteProjectConfirm": "Delete the notebook “{name}” for good? Its pages, board, reminders and conversation go with it, and it can't be undone.",
     "deleteProjectConfirmWithChat": "Delete the notebook “{name}” for good? Its pages, board, reminders and conversation ({count} messages) go with it, and it can't be undone.",
     "deleteProjectForever": "Delete for good",
     "deleteProjectFailed": "I could not delete the notebook “{name}”. Nothing was changed.",
     "deleteProjectBusy": "I'm still working in “{name}”: delete it once I've finished.",
-    "deletedProject": "Notebook “{name}” deleted, conversation included",
-    "nameTaken": "Something already has this name: pick another.",
     "changedOnDisk": "The file changed since you opened it: nothing was saved. Close the editor and reopen it to see how it is now.",
     "planRunning": "A plan is working on this notebook: wait for it to finish, or stop it from the home."
   },
@@ -809,8 +528,7 @@
     "placeNoNotebooks": "You have no notebooks yet: make one from the Notebooks page."
   },
   "header": {
-    "back": "Back",
-    "refresh": "Refresh"
+    "back": "Back"
   },
   "jenny": {
     "replyWaiting": "new reply"
@@ -839,7 +557,6 @@
     }
   },
   "provider": {
-    "openai": "OpenAI",
     "anthropic": "Anthropic Compatible",
     "unknown": "Unknown"
   },
@@ -882,16 +599,9 @@
     "retentionMonth": "1 month",
     "retentionYear": "1 year",
     "retentionForever": "Forever",
-    "retentionDays": "{days} days",
-    "snapshotDesc": "Jenny snapshots the workspace by herself — when you stop typing, once a day, at shutdown. It's there to put back something deleted by mistake. It lives on this phone: the backup you carry away is made in Settings › Backup.",
-    "snapshotSummary": "{count} snapshots · oldest {when}",
-    "snapshotSummaryEmpty": "no snapshots yet"
+    "retentionDays": "{days} days"
   },
   "cron": {
-    "asOf": "As of {time}",
-    "empty": "No reminders and no automations.",
-    "notStarted": "Scheduling has not started yet: this happens during first-time setup.",
-    "failed": "Cannot read the scheduling status.",
     "unit": {
       "second": "{n} second",
       "seconds": "{n} seconds",
@@ -922,54 +632,10 @@
       "in": "in {d}",
       "ago": "{d} ago"
     },
-    "status": {
-      "ok": "ran",
-      "silenced": "looked, nothing to report",
-      "skipped": "did not start",
-      "could_not_check": "could not check",
-      "error": "error",
-      "delegated": "handed to a mini-me, waiting for her verdict",
-      "unknown": "unknown outcome"
-    },
-    "banner": {
-      "stopped": "The scheduler is stopped: the times below have not been recomputed, and past ones stay in the past.",
-      "inertOne": "{name} is armed but does nothing: your settings have it switched off.",
-      "inertMany": "{names} are armed but do nothing: your settings have them switched off."
-    },
     "job": {
-      "protected": "system",
-      "monitor": "speaks only if it has something to report",
-      "disabled": "off",
-      "inert": "does nothing",
-      "neverRun": "never ran",
-      "noNext": "no next run",
-      "runs": "Recent runs",
-      "noRuns": "No runs recorded.",
-      "text": "What it has to do",
-      "paused": "paused",
-      "pausedSince": "Paused since {when}: it does not run until you resume it.",
-      "inNotebook": "It lives in the notebook {place}: you find it on its board too.",
-      "when": "When: {schedule}",
-      "nextAt": "Next time: {when}",
       "by": "by {name}"
     },
-    "health": {
-      "couldNotCheck": "Could not check {n} times in a row",
-      "since": "since {when}",
-      "warned": "you have been told",
-      "notWarned": "you have not been told yet"
-    },
-    "byHerself": "When she acts on her own",
     "action": {
-      "pause": "Pause",
-      "resume": "Resume",
-      "remove": "Delete",
-      "removeConfirm": "Delete “{name}”? It will not come back: if you need it again, ask Jenny.",
-      "done": {
-        "pause": "Paused.",
-        "resume": "Resumed.",
-        "remove": "Deleted."
-      },
       "expired": "It was a one-time reminder and its time has passed: it can only be deleted.",
       "failed": "I couldn't do it. Try again in a moment."
     },
@@ -1040,13 +706,7 @@
     }
   },
   "scope": {
-    "change": "Change conversation",
-    "personalSection": "Personal conversation",
-    "projectsSection": "Notebooks",
     "loading": "Loading...",
-    "noProjects": "No notebooks yet",
-    "loadFailed": "Could not read the notebook list: what you see may be incomplete",
-    "newProject": "New notebook...",
     "newProjectName": "Notebook name:",
     "newProjectPlaceholder": "e.g. recipes",
     "newProjectSeed": "What is “{name}” about?",
@@ -1065,7 +725,6 @@
     "createWikiOff": "Notebooks are switched off in config.json (wiki.enabled): turn them back on there and try again.",
     "createInternal": "Creation failed on a gateway error. Try again.",
     "created": "Notebook “{name}” created",
-    "askAbout": "Ask something about {name}...",
     "ago": {
       "now": "just now",
       "minutes": "{n} min ago",
@@ -1078,17 +737,7 @@
     "leftoverChatBody": "There is still the chat of a notebook that no longer exists under this name: {count} messages. I can pick it back up — if you deleted it by mistake it is all there — or start clean and throw it away.",
     "leftoverChatBodyNoCount": "There is still the chat of a notebook that no longer exists under this name. I can pick it back up — if you deleted it by mistake it is all there — or start clean and throw it away.",
     "leftoverChatKeep": "Pick it up",
-    "leftoverChatDiscard": "Start clean",
-    "deleteProject": "Delete the notebook {name}"
-  },
-  "write": {
-    "write": "Writes",
-    "readonly": "Read-only",
-    "change": "Write or read-only",
-    "writeHint": "This chat can change files. Tap to switch to read-only.",
-    "readonlyHint": "This chat changes nothing on the device. Tap to allow writing again.",
-    "askReadonly": "Ask something (read-only)…",
-    "askAboutReadonly": "Ask about {name} (read-only)…"
+    "leftoverChatDiscard": "Start clean"
   },
   "home": {
     "moveOffer": {
@@ -1559,12 +1208,11 @@
       "nameHint": "The name she introduces herself with, and the one you call her by. Changing it erases nothing she remembers.",
       "nameFailed": "I couldn't save the name.",
       "rules": "The rules you gave her",
-      "rulesHint": "This one stays yours: she reads it every turn and never rewrites it. The rest of her character is hers, and you can read it in the workshop.",
+      "rulesHint": "This one stays yours: she reads it every turn and never rewrites it. The rest of her character is hers, and you can read it in Workshop → Files.",
       "rulesPlaceholder": "For example: call me by name, and no emoji.",
       "rulesSaved": "Saved",
       "rulesFailed": "I could not save what you wrote."
     },
-    "backHome": "Back home",
     "who": {
       "none": "No notebooks yet.",
       "loadFailed": "I could not read the list: what you see may be incomplete.",
@@ -1617,7 +1265,7 @@
       "who": "Who answers",
       "none": "not set up yet",
       "models": "{provider} models",
-      "needsBase": "This provider has no address yet: set it in the workshop.",
+      "needsBase": "This provider has no address yet: set it here, with “Edit”.",
       "listFailed": "The list did not arrive. The one in use is still the one above.",
       "key": "Key",
       "keyNone": "none",
@@ -1809,8 +1457,7 @@
         "links": "Connections",
         "phone": "Phone",
         "think": "How she thinks",
-        "folder": "Her folder",
-        "old": "The rest"
+        "folder": "Her folder"
       },
       "back": {
         "index": "Back to the workshop",
@@ -1849,10 +1496,6 @@
       },
       "web": {
         "sub": "Searches and reads pages when needed"
-      },
-      "old": {
-        "title": "The old workshop",
-        "sub": "The console and the old pages, while they last"
       },
       "engine": {
         "title": "Engine",
@@ -1992,7 +1635,6 @@
       "placeholderReadonly": "Ask something (read-only)…"
     },
     "line": {
-      "toggle": "Who you're talking to",
       "toggleOn": "You're talking to {name}",
       "sheetTitle": "Who you're talking to",
       "here": "Jenny",
@@ -2258,7 +1900,11 @@
         "title": "What she can do here",
         "line": "Pass the line here",
         "files": "Get files from here",
-        "filesSub": "Only the ones this Jenny attaches"
+        "filesSub": "Only the ones this Jenny attaches",
+        "phone": "Confirm phone use from there",
+        "phoneSub": "The “about to use…, ok?” question reaches her phone too",
+        "trace": "Get a two-line summary",
+        "traceSub": "When a line closes, on what was said"
       },
       "history": "History",
       "queued": "{count} waiting",
@@ -2330,49 +1976,13 @@
       "missing": "This page is no longer there."
     }
   },
-  "workshop": {
-    "eyebrow": "workshop",
-    "homePill": "Jenny",
-    "sub": {
-      "brain": "which brands exist, which head she thinks with, and what the phone lets her do",
-      "hands": "what she can do, with which permissions, and when she acts on her own",
-      "memory": "what she remembers, who fills it, and where it lives on disk"
-    },
-    "groups": {
-      "whoThinks": "Who thinks",
-      "parameters": "Parameters",
-      "file": "The real files",
-      "skill": "Skills"
-    },
-    "file": {
-      "desc": "Her working folder, all of it: folders open right here. Service files are never listed."
-    }
-  },
   "skills": {
-    "summaryName": "What she knows",
-    "summary": "{integrate} built in, {yours} yours",
-    "summaryNoneYours": "{integrate} built in, none yours",
-    "summaryError": "couldn't be read",
-    "howToTeach": "To teach her one, ask in chat.",
-    "panel": "Skills",
-    "yours": "Yours",
-    "builtIn": "Built in",
-    "service": "Plus {n} internal ones Jenny uses on her own.",
-    "emptyTitle": "You haven't taught her one yet",
-    "emptyText": "Explain something you ask her often: she'll turn it into a skill.",
-    "ask": "Ask Jenny",
-    "askPrompt": "I want to teach you a new skill. Use the \"skill-creator\" skill and guide me step by step.",
-    "active": "Turn on the {name} skill",
-    "builtInLocked": "Comes with the app: it can't be turned off here.",
-    "yoursLocked": "Locked by its own file: it can't be turned off here.",
-    "readError": "The skill list couldn't be read.",
-    "retry": "Retry",
     "userSummary": {
       "app-creator": "Jenny Apps are small apps with their own interface that Jenny builds on request (a shopping list, a counter, a custom tool). Just ask for it in chat.",
       "cron": "Reminders, recurring checks and conditional alerts: ask Jenny to remind you of something at a specific time, to repeat an action over time, or to warn you only when a condition is met.",
       "llm-wiki": "The wiki is your second brain: use it to ingest articles, notes and research. Jenny compiles and links the pages for you, and you can ask her questions about what's inside.",
       "skill-creator": "If Jenny doesn't yet know how to do something you need often, you can ask her to learn a new skill: explain what you want and she'll build the instructions herself to do it next time.",
-      "ssh": "Commands on the remote machines you registered in Settings → Workshop → Hands → SSH: Jenny can check a service, read a log, update a server or move a file. She can only reach hosts you declared yourself, and long commands keep running even with the phone asleep."
+      "ssh": "Commands on the remote machines you registered in Settings → Workshop → SSH: Jenny can check a service, read a log, update a server or move a file. She can only reach hosts you declared yourself, and long commands keep running even with the phone asleep."
     }
   },
   "board": {

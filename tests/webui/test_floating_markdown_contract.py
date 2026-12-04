@@ -27,7 +27,7 @@ from support.kotlin_source import ANDROID_SRC, read_source
 
 CONTROLLER = ANDROID_SRC / "FloatingOverlayController.kt"
 GRADLE = ROOT / "android/app/build.gradle.kts"
-CHAT_JS = ASSETS / "mobile-chat.js"
+CHAT_JS = ASSETS / "home-chat.js"
 MARKDOWN_JS = ASSETS / "shared/markdown.js"
 
 
@@ -96,7 +96,7 @@ class TestTheMarkdownIsItsOwn:
         """La cucitura fra i due lati: se un giorno la SPA renderizzasse anche
         le bolle utente, questa regola andrebbe rivista insieme."""
         js = CHAT_JS.read_text(encoding="utf-8")
-        assert "content.textContent = text;" in js, (
+        assert "block.textContent = text;" in js, (
             "la SPA non riempie più la bolla utente con testo semplice: "
             "la finestra flottante la sta seguendo e va rivista con lei"
         )

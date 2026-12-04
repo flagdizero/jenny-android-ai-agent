@@ -27,14 +27,14 @@ def test_the_old_visibility_keys_stay_dead() -> None:
     assert "export function setMascotHidden" in src
 
 
-def test_only_the_house_hides_her() -> None:
-    """L'attributo lo legge solo il foglio della casa; l'officina la tiene."""
+def test_only_the_house_sheet_hides_her() -> None:
+    """L'attributo lo legge solo il foglio della casa: quello dei temi e del
+    wizard non ne parla."""
     home = (ASSETS / "home-style.css").read_text(encoding="utf-8")
     assert ":root[data-jenny-hidden] .home-shell > .jenny-duo { display: none; }" in home
-    for name in ("mobile-style.css", "mobile-jenny.js"):
-        text = (ASSETS / name).read_text(encoding="utf-8")
-        for word in ("data-jenny-hidden", "mascotHidden", "hidden-mode"):
-            assert word not in text, f"{name} parla di {word}: nasconderebbe Jenny in officina"
+    text = (ASSETS / "mobile-style.css").read_text(encoding="utf-8")
+    for word in ("data-jenny-hidden", "mascotHidden", "hidden-mode"):
+        assert word not in text, f"mobile-style.css parla di {word}"
 
 
 def test_hidden_she_leaves_no_room_at_the_bottom() -> None:

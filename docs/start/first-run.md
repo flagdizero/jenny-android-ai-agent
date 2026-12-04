@@ -21,11 +21,11 @@ Before you see the setup wizard, the app has already:
 
 Nothing about this step requires action from you; it's what happens between tapping the app icon and seeing the wizard.
 
-While this happens Android asks for two permissions, one after the other: first **notifications** (for Jenny's alerts and the "Jenny is running" notification), then **location** — precise or approximate, whichever you prefer. Both can be refused: Jenny works without them, and location can be allowed later from the workshop's **Hands → Location**.
+While this happens Android asks for two permissions, one after the other: first **notifications** (for Jenny's alerts and the "Jenny is running" notification), then **location** — precise or approximate, whichever you prefer. Both can be refused: Jenny works without them, and location can be allowed later **Settings → Jenny → Location**.
 
 ## The setup wizard
 
-Because no provider is configured yet, the app opens a 4-step wizard. It is a page of its own: until a provider exists, both the home and the workshop send you back to it. A row of four progress dots at the top of each step shows how far you are.
+Because no provider is configured yet, the app opens a 4-step wizard. It is a page of its own: until a provider exists, the home sends you back to it. A row of four progress dots at the top of each step shows how far you are.
 
 ### Step 1 — Choose your provider format
 
@@ -64,7 +64,7 @@ Once a model is selected (from the list or typed manually), the **Launch** butto
 
 ### Step 4 — Connect Telegram (optional)
 
-After Launch succeeds, a final, skippable step offers to pair a Telegram bot so you can talk to Jenny from Telegram as well as the WebUI. Tap **Skip for now** to finish onboarding without it — you can pair Telegram later at any time, from the workshop's **Hands → Telegram**. If you do pair it here, a *Telegram paired!* toast confirms it and the button becomes **Done**. See [Telegram bridge](../using/telegram.md) for the full pairing flow.
+After Launch succeeds, a final, skippable step offers to pair a Telegram bot so you can talk to Jenny from Telegram as well as the WebUI. Tap **Skip for now** to finish onboarding without it — you can pair Telegram later at any time, **Settings → Workshop → Telegram**. If you do pair it here, a *Telegram paired!* toast confirms it and the button becomes **Done**. See [Telegram bridge](../using/telegram.md) for the full pairing flow.
 
 If Android is still optimizing Jenny's battery use, the same step shows a card with **Exempt from battery**: without the exemption, scheduled work, reminders and proactive checks arrive late or not at all while the screen is off. The card disappears once the exemption is granted.
 
@@ -89,7 +89,7 @@ The chat opens with Jenny's welcome, and under it four suggestions: a reminder, 
 ## Interrupting the wizard
 
 - **Before pressing Launch on step 3**: nothing has been persisted yet. The phone's Back button moves one step back (and closes the restore passphrase dialog first, if it's open), but it never leaves the wizard: the only way out is closing the app, and reopening it lands you back at step 1 — you start over from scratch.
-- **After Launch, during the optional Telegram step**: the provider, model, and assistant name are already saved and the agent is running. If you close the app here, the next launch goes straight to the home, on Jenny's page (Telegram can still be paired later from the workshop's **Hands → Telegram**).
+- **After Launch, during the optional Telegram step**: the provider, model, and assistant name are already saved and the agent is running. If you close the app here, the next launch goes straight to the home, on Jenny's page (Telegram can still be paired later **Settings → Workshop → Telegram**).
 
 ## Restoring from a backup instead
 
@@ -99,7 +99,7 @@ If you have an encrypted `.jbk` backup file instead, tap **Restore from backup**
 
 ## Things to know that aren't obvious
 
-- **The wizard runs once.** It only appears while no provider is configured, and there is no way back to it from the interface afterwards. (Under the hood, saving it writes a provider list with just the provider you entered — which is why there's no "run setup again" button.) Add further providers from the home's **Settings → Who answers → Add who answers**, or from the workshop's **Brain → Who thinks → Add provider**.
+- **The wizard runs once.** It only appears while no provider is configured, and there is no way back to it from the interface afterwards. (Under the hood, saving it writes a provider list with just the provider you entered — which is why there's no "run setup again" button.) Add further providers from **Settings → Who answers → Add who answers**.
 - **The test question is a real request.** It costs a handful of tokens on your provider account, once, when you press Launch (and again for each **Try again**).
 - **An empty model list is not an error.** If the provider's `/models` endpoint returns zero models (wrong key, wrong base URL, or the provider just doesn't have any), the backend still responds with HTTP 200 and a status saying why; the wizard shows the reason in your language instead of an error banner, and reveals the manual model-ID field.
 

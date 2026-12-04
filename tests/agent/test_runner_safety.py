@@ -139,7 +139,7 @@ def test_ssrf_note_points_to_a_place_that_takes_effect():
     from jenny.config.schema import Config
     from jenny.webui.home_network import add_entry, parse_home_address
 
-    assert "Hands → Home network" in SSRF_BOUNDARY_NOTE
+    assert "Workshop → Home network" in SSRF_BOUNDARY_NOTE
     config = Config.model_validate({"security": {}})
     add_entry(config, parse_home_address("192.168.1.50"), "NAS")
     assert config.security.ssrf_whitelist == ["192.168.1.50/32"]

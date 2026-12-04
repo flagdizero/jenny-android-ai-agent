@@ -250,16 +250,3 @@ def test_a_malformed_snapshot_never_throws() -> None:
         assert.ok(Array.isArray(view.lingering));
       }
     """)
-
-
-def test_the_workshop_passes_the_entry_and_styles_a_budget_stop() -> None:
-    """La regola di `resumable` vale solo se l'officina passa la voce a `saActions`
-    su card e modale; e una fermata al budget ha il suo colore, non quello neutro."""
-    assets = ASSETS
-    chat = (assets / "mobile-chat.js").read_bytes().decode("utf-8", "replace")
-    assert "saActions(state, 'card', entry)" in chat
-    assert "saActions(state, 'modal', entry)" in chat
-    assert "this._saSyncActions(state, entry)" in chat
-    css = (assets / "mobile-style.css").read_text(encoding="utf-8")
-    assert ".sa-row.state-budget" in css and ".state-budget .sa-state" in css
-    assert ".sa-sum.is-budget .sa-sum-dot" in css

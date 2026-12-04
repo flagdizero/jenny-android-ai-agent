@@ -18,8 +18,6 @@ from support.gateway_http import make_handler
 
 from jenny.webui.ws_http import GatewayHTTPHandler
 
-_AUTH_SECRET = "test-secret"
-
 
 def _make_handler(tmp_path: Path) -> GatewayHTTPHandler:
     handler = make_handler(tmp_path / "skills")
@@ -115,22 +113,6 @@ def test_frame_src_does_not_open_the_whole_web(tmp_path):
         assert src == "'self'" or src.startswith("http://127.0.0.1"), (
             f"frame-src concede un'origine non-loopback: {src!r}"
         )
-
-
-def test_workshop_html_carries_the_same_csp(tmp_path):
-    """L'officina e' l'altro guscio, e vale la stessa policy.
-
-    Dopo lo scambio dei nomi ``index.html`` e' la casa e l'officina ha il
-    proprio: il documento che rischia di restare senza policy e' cambiato, il
-    difetto no.
-
-    La CSP era legata alla stringa ``index.html``, quindi un secondo documento
-    nasceva senza policy e se la sarebbe presa addosso tutta insieme il giorno
-    dello scambio dei nomi — cioe' alla fine, quando
-    una violazione costa di piu' e si spiega di meno. Il confronto ora e' su
-    `_SHELL_DOCUMENTS`, e questo test e' cio' che impedisce di tornare indietro.
-    """
-    assert _csp(tmp_path, "workshop.html") == _csp(tmp_path, "index.html")
 
 
 def test_onboarding_html_carries_the_same_csp(tmp_path):

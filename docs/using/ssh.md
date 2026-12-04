@@ -14,7 +14,7 @@ The SSH client is native (jsch + Bouncy Castle, on the Android side), not a Pyth
 
 ## Setting it up
 
-Everything lives in the workshop under **Hands → SSH**, a group of its own between Location and Telegram.
+Everything lives under **Settings → Workshop → SSH servers**.
 
 ### 1. Turn it on and add a host
 
@@ -47,7 +47,7 @@ The public key is kept so you can read it again later; the private key is never 
 
 ### Password instead of a key
 
-If you set **Authentication** to **Password**, Jenny logs in with the account password instead of a key pair. The "Generate key" button and the public-key block disappear from that host's panel — there is nothing to install on the server — and its row shows whether a password is set rather than whether a key exists.
+If you set **Authentication** to **Password**, Jenny logs in with the account password instead of a key pair. The "Generate key" button and the public-key block disappear from that host's page — there is nothing to install on the server — and its row shows whether a password is set rather than whether a key exists.
 
 This is genuinely more convenient: nothing to paste into `authorized_keys`, nothing to install on a machine you can't easily reach, and it works on a server where you can't edit `authorized_keys` at all. It is also weaker, in three concrete ways, and none of them are hypothetical:
 
@@ -96,7 +96,7 @@ Anything you'd type in a terminal, described in words:
 - "Update the packages on the VPS and tell me when it's done."
 - "Fetch `/etc/nginx/sites-enabled/default` from the VPS so we can go through it together."
 
-Jenny hands the job to a `sysadmin` subagent, and while that agent works you can keep talking to her about something else. The subagent's activity is visible live in the workshop's Console, you can send it a correction mid-run ("no, restart the container instead of rebuilding it"), and you can cancel it outright.
+Jenny hands the job to a `sysadmin` subagent, and while that agent works you can keep talking to her about something else. The helper's bubble in the chat says what it is doing, and tapping it lets you stop it, keeping or undoing what it changed in Jenny's files (a command already run on a server can't be undone).
 
 Ask which machine it worked on if you have more than one — the agent is instructed to name the alias in what it reports back, but the habit is worth checking.
 
@@ -135,7 +135,7 @@ The private key and `known_hosts` live **outside** the workspace, and snapshots 
 
 The price is real and you should plan for it: **restoring a `.jbk` backup, or restoring a snapshot, brings back your host list but not the keys.** After a restore (or a phone swap, or a reinstall) each host's row will show "key" next to an empty circle (no key), and for each one you'll need to generate a fresh key, paste the new public line into `authorized_keys` on the server, and remove the old one. The accepted fingerprints are gone with it, so you'll verify each host again too.
 
-This is the one genuinely unpleasant part of the design. Nothing warns you at restore time; afterwards, **Hands → SSH** shows one notice naming the hosts that have to be set up again — those whose fingerprint was recorded in `config.json` but is no longer in `known_hosts`. A host you never verified is not flagged.
+This is the one genuinely unpleasant part of the design. Nothing warns you at restore time; afterwards, **Settings → Workshop → SSH servers** shows one notice naming the hosts that have to be set up again — those whose fingerprint was recorded in `config.json` but is no longer in `known_hosts`. A host you never verified is not flagged.
 
 **Password hosts are the exception, and it cuts both ways.** The password lives in `config.json`, which *is* inside the workspace, so a restore brings it back with everything else and that host works again immediately — no reinstalling anything. The other side of the same fact is that your server password travelled inside that backup file. A `.jbk` is encrypted with the passphrase you chose, so that passphrase is what stands between the file and the password; a local snapshot is not encrypted, and sits in the app's private storage like the config it came from.
 
