@@ -25,7 +25,6 @@ from pathlib import Path
 from support.js_harness import ASSETS
 from support.kotlin_source import ANDROID_SRC, read_source
 
-APP_JS = ASSETS / "mobile-app.js"
 MAIN_ACTIVITY = ANDROID_SRC / "MainActivity.kt"
 
 
@@ -80,7 +79,7 @@ def test_every_history_write_goes_through_the_single_funnel() -> None:
     seen_exempt: set[Path] = set()
     for js in sorted(ASSETS.rglob("*.js")):
         rel = js.relative_to(ASSETS)
-        if "vendor" in rel.parts or js == APP_JS:
+        if "vendor" in rel.parts:
             continue
         if rel in FUNNEL_EXEMPT:
             seen_exempt.add(rel)

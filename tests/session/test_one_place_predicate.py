@@ -38,7 +38,6 @@ KEEPS: dict[str, set[str]] = {
         "webui/project_delete.py",
         "webui/project_rename.py",
         "webui/board_commands.py",
-        "webui/file_preview.py",
         "webui/inbox_commands.py",    # il quaderno di una riga c'è ancora?
     },
     KEY: {
