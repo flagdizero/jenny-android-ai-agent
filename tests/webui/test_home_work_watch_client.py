@@ -112,6 +112,12 @@ assert.equal(rows().length, 2);
 const closed = sheet().querySelectorAll('.home-watch-step')[1];
 assert.ok(closed.classList.contains('is-bad') && !closed.classList.contains('is-now'));
 assert.match(rows()[1], /timeout/);
+
+// Un passo istantaneo non porta «0.0 s».
+steps([ev(6, 'tool_start', { name: 'read_file', call_id: 'c', summary: 'read_file a.md' }),
+       ev(7, 'tool_end', { name: 'read_file', call_id: 'c', status: 'ok', summary: '3 lines', duration_ms: 4 })]);
+await tick(10);
+assert.match(rows()[2], /3 lines$/);
 """)
 
 
@@ -197,6 +203,7 @@ assert.ok(sheet().open, 'il cassetto si chiude sotto gli occhi');
 assert.equal(sheet().querySelector('[data-watch="stop"]'), null);
 assert.match(sheet().textContent, new RegExp(W.watch.ended));
 assert.match(rows().join(' '), /comparing the two sources/);
+assert.equal(sheet().querySelector('.home-watch-step.is-now'), null, 'ha finito, ma un passo e ancora acceso');
 """)
 
 

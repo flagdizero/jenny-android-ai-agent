@@ -40,9 +40,10 @@ const KIND_GLYPH = {
 /* Rumore: un giro del modello e un cambio di fase non sono un passo. */
 const HIDDEN_KINDS = new Set(['iteration', 'phase']);
 
-/** «0.4 s», «12 s», «2 min 5 s»: quanto e' durato un passo. */
+/** «0.4 s», «12 s», «2 min 5 s»: quanto e' durato un passo. Sotto il ventesimo
+ *  di secondo niente: «0.0 s» accanto a un file letto e' rumore. */
 export function stepTime(ms) {
-  if (!Number.isFinite(ms) || ms === null || ms < 0) return '';
+  if (!Number.isFinite(ms) || ms === null || ms < 50) return '';
   if (ms < 10_000) return `${(ms / 1000).toFixed(1)} s`;
   if (ms < 60_000) return `${Math.round(ms / 1000)} s`;
   return `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`;
@@ -154,15 +155,18 @@ export class WorkWatch {
     this._draw();
   }
 
-  _row(row) {
+  /* `working` falso = lei ha finito: un passo rimasto senza la sua fine non e'
+     piu' «ora», e non si accende. */
+  _row(row, working) {
     const bad = !row.pending && row.status && row.status !== 'ok';
-    const line = el('li', `home-watch-step${row.pending ? ' is-now' : ''}${bad ? ' is-bad' : ''}`);
+    const now = row.pending && working;
+    const line = el('li', `home-watch-step${now ? ' is-now' : ''}${bad ? ' is-bad' : ''}`);
     const glyph = KIND_GLYPH[row.kind] || GLYPH[familyOf(row.name || '')] || GLYPH.busy;
     const text = el('span', 'home-watch-what');
     text.appendChild(document.createTextNode(row.summary || row.name || row.kind));
     if (row.outcome) text.appendChild(el('span', 'home-watch-found', row.outcome));
     line.append(icon(glyph), text,
-      el('span', 'home-watch-time', row.pending && row.kind !== 'thinking' ? t('now') : stepTime(row.durationMs)));
+      el('span', 'home-watch-time', now && row.kind !== 'thinking' ? t('now') : stepTime(row.durationMs)));
     return line;
   }
 
@@ -181,7 +185,7 @@ export class WorkWatch {
     const list = el('ol', 'home-watch-steps');
     if (view.headMissing > 0 || view.trimmed) list.appendChild(el('li', 'home-watch-gap', t('missing')));
     if (!rows.length) list.appendChild(el('li', 'home-watch-empty', t(entry ? 'waiting' : 'nothing')));
-    for (const row of rows) list.appendChild(this._row(row));
+    for (const row of rows) list.appendChild(this._row(row, Boolean(entry)));
 
     const children = [...sheetHead(this.label || i18n.t('home.work.title.helperUnnamed'),
       t(entry ? 'running' : 'ended'))];
