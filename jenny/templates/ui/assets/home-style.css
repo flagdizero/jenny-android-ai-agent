@@ -7807,7 +7807,6 @@ div.home-memory-text { cursor: default; }
   font-size: 11px;
   font-weight: 600;
 }
-.home-workshop-ghost { background: var(--overlay); color: var(--text); }
 .home-workshop-reset { flex: none; background: var(--overlay); color: var(--error); }
 .home-workshop-nums { flex: none; display: flex; gap: 8px; padding: 14px; }
 .home-workshop-num { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -7885,10 +7884,31 @@ div.home-memory-text { cursor: default; }
   white-space: pre-wrap;
   word-break: break-word;
 }
-.home-workshop-view { max-height: 56vh; overflow: auto; }
-.home-workshop-edit { height: 56vh; resize: none; outline: 1.5px solid var(--accent); }
-.home-workshop-btns { flex: none; display: flex; gap: 8px; }
-.home-workshop-btns > * { flex: 1; min-width: 0; }
+/* Il file aperto prende tutto lo schermo: percorso e tasti fermi in alto, e
+   sotto il testo fino in fondo. Il pavimento di Jenny, che ogni stanza lascia
+   in fondo alla pagina, qui passa dentro a quel che scorre — altrimenti sotto
+   il testo restava un terzo di schermo vuoto. */
+#home-workshop-body[data-page="file"] { padding-bottom: 0; overflow: hidden; }
+.home-workshop-reader {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(var(--jenny-away-floor) + var(--jenny-size) * var(--jenny-art-h));
+}
+.home-workshop-edit {
+  flex: 1 1 auto;
+  min-height: 96px;
+  margin-bottom: 10px;
+  padding-bottom: calc(var(--jenny-away-floor) + var(--jenny-size) * var(--jenny-art-h));
+  resize: none;
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+}
+.home-workshop-keys { flex: none; display: flex; gap: 6px; padding: 0 2px; }
+.home-workshop-file-key { padding: 6px 14px; font-size: 13px; }
+.home-workshop-file-key.is-main { border-color: var(--accent); color: var(--accent); }
+.home-workshop-file-key:disabled { opacity: 0.4; cursor: default; }
 
 /* La storia locale, aperta: per quanto tenerla, sopra l'elenco. */
 .home-history-keep { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; font-size: 13px; color: var(--text-muted); }

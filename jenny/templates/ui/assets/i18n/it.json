@@ -1625,7 +1625,6 @@
         "cantOpen": "Questo file non è un testo, e qui non c'è un'app per aprirlo.",
         "edit": "Modifica",
         "copy": "Copia",
-        "editNote": "«Modifica» apre lo stesso testo in un campo semplice, con Annulla e Salva.",
         "saved": "Salvato",
         "saveFailed": "Non sono riuscita a salvare.",
         "more": "Altro su {name}",

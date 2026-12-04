@@ -427,8 +427,15 @@ export class WorkshopFiles {
   filePage() {
     const file = this.file;
     if (!file) return this.listPage();
+    /* I tasti stanno sopra il testo, piccoli, e il testo prende il resto dello
+       schermo. Sotto finirebbero dietro Jenny, che si prende i tocchi. */
     const nodes = [this._crumbs(file.name)];
-    const btns = el('div', 'home-workshop-btns');
+    const btns = el('div', 'home-workshop-keys');
+    const key = (name, label, run, main = false) => {
+      const b = button(`home-key-btn home-workshop-file-key${main ? ' is-main' : ''}`, label, run);
+      b.dataset.files = name;
+      return b;
+    };
     if (this.editing) {
       const area = el('textarea', 'home-workshop-edit');
       area.value = this.draft;
@@ -436,29 +443,28 @@ export class WorkshopFiles {
       area.setAttribute('autocapitalize', 'none');
       area.setAttribute('autocorrect', 'off');
       area.setAttribute('aria-label', file.name);
-      const save = button('home-peers-big home-workshop-add', i18n.t('common.save'), () => this.save(save));
-      save.dataset.files = 'save';
+      const save = key('save', i18n.t('common.save'), () => this.save(save), true);
       save.disabled = !this.dirty;
       area.addEventListener('input', () => {
         this.draft = area.value;
         save.disabled = !this.dirty;
       });
-      const cancel = button('home-peers-big home-workshop-ghost', i18n.t('common.cancel'), () => this.cancelEdit());
-      cancel.dataset.files = 'cancel';
-      btns.append(cancel, save);
-      nodes.push(area, btns);
+      btns.append(save, key('cancel', i18n.t('common.cancel'), () => this.cancelEdit()));
+      nodes.push(btns, area);
       return nodes;
     }
+    /* Scorre l'involucro, non la scheda: un file corto resta alto quanto il
+       suo testo, e di uno lungo le ultime righe salgono sopra Jenny. */
+    const reader = el('div', 'home-workshop-reader');
     const view = el('pre', 'home-workshop-view');
     view.textContent = file.content;
-    const edit = button('home-peers-big home-workshop-add', t('edit'), () => this.edit());
-    edit.dataset.files = 'edit';
-    const copy = button('home-peers-big home-workshop-ghost', t('copy'), () => copyWithToast(file.content));
-    copy.dataset.files = 'copy';
-    const share = button('home-peers-big home-workshop-ghost', i18n.t('workspace.share'), () => this.share());
-    share.dataset.files = 'share';
-    btns.append(edit, copy, share);
-    nodes.push(view, btns, this.room._note(t('editNote')));
+    reader.appendChild(view);
+    btns.append(
+      key('edit', t('edit'), () => this.edit(), true),
+      key('copy', t('copy'), () => copyWithToast(file.content)),
+      key('share', i18n.t('workspace.share'), () => this.share()),
+    );
+    nodes.push(btns, reader);
     return nodes;
   }
 }
