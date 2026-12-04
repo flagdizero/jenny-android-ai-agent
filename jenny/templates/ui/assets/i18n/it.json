@@ -1128,6 +1128,7 @@
       "placeholderDrafting": "Rispondi a Jenny per il piano",
       "toggleDrafting": "Jenny sta preparando un piano: tocca per annullarlo",
       "cancelDrafting": "Annulla il piano",
+      "exit": "Esci",
       "composerOff": "Durante il piano la chat è spenta",
       "hintPlan": "Jenny prepara un piano e non tocca niente finché non approvi",
       "hintRevise": "Stai rivedendo il piano v{version}: scrivi cosa cambiare",
@@ -1782,6 +1783,23 @@
       "undoAsked": "Chiesto a {name} di annullare",
       "undoFailed": "Non sono riuscita a chiederlo",
       "kept": "Lasciati com'erano perché cambiati nel frattempo: {count}."
+    },
+    "compose": {
+      "key": "Opzioni del messaggio",
+      "keyReadonly": "Sola lettura accesa: apri le opzioni",
+      "close": "Chiudi",
+      "next": "Il prossimo messaggio",
+      "planSub": "Prepara i passi, non tocca niente finché non approvi",
+      "readonly": "Sola lettura",
+      "readonlySub": "Guarda e risponde, non cambia niente sul telefono",
+      "line": "Passa a un'altra Jenny",
+      "commands": "Comandi",
+      "commandsSub": "Metti in ordine, chat nuova, stato…",
+      "commandsTitle": "Comandi",
+      "commandsNote": "Scrivere «/» nel campo apre lo stesso elenco.",
+      "hintReadonly": "Sola lettura: non cambia niente",
+      "exit": "Esci",
+      "placeholderReadonly": "Chiedi qualcosa (sola lettura)…"
     },
     "line": {
       "toggle": "Con chi parli",

@@ -34,7 +34,7 @@ assert.equal(offers().length, 0, 'proposto dopo un turno breve');
 await reply('t2', 95000);
 await until(() => offers().length, { msg: 'nessuna proposta dopo un turno lungo' });
 offers()[0].querySelector('.home-plan-offer-go').click();
-assert.equal(app.plan.toggle.getAttribute('aria-pressed'), 'true', 'il tasto Piano non si e\\u2019 acceso');
+assert.equal(app.plan.isOn(), true, 'il tasto Piano non si e\\u2019 acceso');
 await reply('t3', 120000);
 assert.equal(offers().length, 0, 'proposto due volte nello stesso quaderno');
 """)

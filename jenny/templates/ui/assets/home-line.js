@@ -113,16 +113,8 @@ export class HomeLine {
   /* ── Costruzione ─────────────────────────────────────────────────────── */
 
   _build() {
-    const field = this.composer.field;
-    if (field) {
-      this.toggle = button('home-line-toggle', null, () => this.openSheet());
-      this.toggle.hidden = true;
-      this.toggle.appendChild(icon('ti-arrows-exchange'));
-      this.toggle.appendChild(el('span', 'home-line-toggle-label'));
-      const plan = field.querySelector('.home-plan-toggle');
-      if (plan) plan.after(this.toggle);
-      else field.prepend(this.toggle);
-    }
+    /* Il tasto ⇄ non c'e' piu': la linea e' una riga del menu del composer
+       (`home-compose-menu.js`), che apre il foglio «Con chi parli». */
     /* La testa: stessa forma e stesse classi dell'intestazione delle stanze. */
     this.head = el('header', 'home-head home-line-head');
     this.head.hidden = true;
@@ -161,6 +153,17 @@ export class HomeLine {
       this.status = this.status || null;
       this.apply();
     }
+  }
+
+  /** C'e' qualcuno a cui passare la linea, o una linea gia' aperta: la riga
+   *  del menu del composer c'e' solo allora. */
+  available() {
+    return linePeers(this.status).length > 0 || Boolean(this.line);
+  }
+
+  /** I nomi delle Jenny a cui si puo' passare, per la riga del menu. */
+  peerNames() {
+    return linePeers(this.status).map((p) => p.name).filter(Boolean);
   }
 
   isOpenHere() {
@@ -204,17 +207,7 @@ export class HomeLine {
 
   /** Mette a schermo quel che lo stato dice: tasto, testa, colore, striscia. */
   apply() {
-    const peers = linePeers(this.status);
     const here = this.isOpenHere();
-    if (this.toggle) {
-      this.toggle.hidden = !peers.length && !this.line;
-      const label = this.toggle.querySelector('.home-line-toggle-label');
-      label.textContent = here ? this.line.name : '';
-      this.toggle.setAttribute('aria-label', here
-        ? t('toggleOn', { name: this.line.name }) : t('toggle'));
-      const glyph = this.toggle.querySelector('.ti');
-      glyph.className = `ti ${here ? peerGlyph(this.line) : 'ti-arrows-exchange'}`;
-    }
     this.shell?.classList.toggle('is-line', here);
     this.chatEl?.classList.toggle('is-line', here);
     this.composer.field?.classList.toggle('is-line', here);

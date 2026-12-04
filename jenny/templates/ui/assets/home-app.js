@@ -81,6 +81,7 @@ import { HomeAppsTrash } from './home-apps-trash.js';
 import { HomeStaged } from './home-staged.js';
 import { HomePlan } from './home-plan.js';
 import { HomeLine } from './home-line.js';
+import { HomeComposeMenu } from './home-compose-menu.js';
 import { HomePeers, peersSummary } from './home-peers.js';
 import { sessionManager } from './shared/session-manager.js';
 import { chatIdOf, wsManager } from './shared/ws-manager.js';
@@ -332,9 +333,8 @@ class HomeApp {
     this.updatesRoom = new HomeUpdates({
       onVersion: (version) => this._keepVersion(version),
     });
-    /* La linea passata a un'altra Jenny (`home-line.js`): il tasto ⇄ accanto
-       al tasto Piano, il foglio «Con chi parli», la testa e il filo. Dopo il
-       piano: il suo tasto si mette accanto a quello. */
+    /* La linea passata a un'altra Jenny (`home-line.js`): il foglio «Con chi
+       parli», la testa e il filo. */
     this.line = new HomeLine({
       shell: this.shell,
       chatEl: document.getElementById('home-chat'),
@@ -356,6 +356,23 @@ class HomeApp {
       onChange: () => this._applyConversationTexts(),
       onPeers: () => this.peersRoom?.peek(),
     });
+    /* Il tasto del composer (`home-compose-menu.js`): uno solo, col foglio di
+       Piano, sola lettura, l'altra Jenny e i comandi. Dopo il piano e la
+       linea, di cui chiede lo stato. */
+    this.composeMenu = new HomeComposeMenu({
+      composer: {
+        root: this.composer,
+        field: this.input?.closest?.('.home-field') || null,
+        input: this.input,
+        send: this.send,
+      },
+      sheet: document.getElementById('home-compose-sheet'),
+      plan: this.plan,
+      line: this.line,
+      currentKey: () => sessionManager.currentKey || sessionManager.personalKey,
+      sendCommand: (text) => this._sendText(text),
+      onChange: () => this._applyConversationTexts(),
+    });
     /* «Altre Jenny»: la stanza delle collegate, dalle Impostazioni e dal + del
        foglio «Con chi parli». «Parla» apre la linea e porta alla chat. */
     this.peersRoom = new HomePeers({
@@ -371,6 +388,7 @@ class HomeApp {
         /* Una Jenny collegata o scollegata cambia anche il tasto in chat. */
         this.line.status = { ...status, line: this.line.line };
         this.line.apply();
+        this.composeMenu?.paint();
       },
       /* Sulla pagina di una collegata la testa dice il suo nome. */
       onHead: () => { if (this.view === 'peers') this._applyHead(); },
@@ -697,6 +715,7 @@ class HomeApp {
        Piano torna spento, e la bacheca e il lettore si chiudono o si aprono. */
     sessionManager.addEventListener('chat:switch', () => {
       this.plan.onConversationChanged();
+      this.composeMenu.onConversationChanged();
       this._applyPlanLock();
     });
     /* Il tasto Piano lo segue `_send` (v. `HomePlan.onSent`): ricorda che un
@@ -2821,8 +2840,10 @@ class HomeApp {
       document.documentElement.style.setProperty('--home-composer-h', `${h}px`);
       /* La riga del piano sopra il composer, a parte: il «↓» le sta sopra
          (v. `.home-scroll-fab`), mentre Jenny resta coi piedi sul composer. */
-      const hint = this.plan?.hint;
-      const hintH = hint && !hint.hidden ? hint.offsetHeight : 0;
+      /* Una sola delle due c'e' alla volta: quella del piano, o quella della
+         sola lettura (`home-compose-menu.js`). */
+      const hintH = [this.plan?.hint, this.composeMenu?.hint]
+        .reduce((sum, hint) => sum + (hint && !hint.hidden ? hint.offsetHeight : 0), 0);
       document.documentElement.style.setProperty('--home-plan-hint-h', `${hintH}px`);
     };
     /* Serve anche a chi rientra nella chat da un'altra stanza: li' il composer
@@ -2853,7 +2874,7 @@ class HomeApp {
          col tasto Piano e mentre un piano corre, e senza osservarla l'ultimo
          messaggio le scivolava sotto. Jenny no: il suo pavimento resta il
          composer (v. il CSS), e la riga le lascia il posto a destra. */
-      for (const el of [this.composer, this.pending, this.wire, this.plan?.hint]) {
+      for (const el of [this.composer, this.pending, this.wire, this.plan?.hint, this.composeMenu?.hint]) {
         if (el) observer.observe(el);
       }
       /* **E il filo stesso.** La tastiera che sale accorcia il filo senza
@@ -3286,10 +3307,14 @@ class HomeApp {
       const planned = this.plan?.placeholder();
       if (planned) this.input.placeholder = planned;
       /* A linea aperta si scrive all'altra Jenny, e il campo lo dice. */
+      /* In sola lettura il campo dice che si chiede e basta. */
+      const readonly = this.composeMenu?.placeholder();
+      if (readonly) this.input.placeholder = readonly;
       const passed = this.line?.placeholder();
       if (passed) this.input.placeholder = passed;
     }
     this.line?.apply();
+    this.composeMenu?.paint();
     this._applyOverTitle();
   }
 
@@ -3419,6 +3444,7 @@ class HomeApp {
     this.staged?.applyTranslations();
     this.inbox?.applyTranslations();
     this.plan?.applyTranslations();
+    this.composeMenu?.applyTranslations();
     this._applyPlanLock();
     this.jennyRoom?.applyTranslations();
     this.you?.sayJenny(this.jennyRoom?.value());

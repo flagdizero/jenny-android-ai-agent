@@ -47,6 +47,14 @@ const action = (name) => card().querySelector(`[data-plan-action="${name}"]`);
 const sheet = () => $('home-plan-sheet');
 const row = (name) => sheet().querySelector(`[data-plan-action="${name}"]`);
 const app = await boot();
+/* Piano non ha piu' un tasto suo: e' una riga del menu del composer, che lo
+   gira per la stessa via (`HomePlan.toggle`). Qui quella via, con la forma di
+   un tasto: toccarlo, sapere se c'e', se e' acceso, cosa dice. */
+const planKey = () => ({
+  click: () => app.plan.toggle(),
+  get hidden() { return !app.plan.canToggle(); },
+  getAttribute: (name) => (name === 'aria-pressed' ? String(app.plan.isOn()) : app.plan.toggleLabel()),
+});
 const toNotebook = async () => {
   await app.switchConversation('project:orto');
   await tick(40);
@@ -69,7 +77,7 @@ window.marked = globalThis.marked;
 def test_the_plan_toggle_travels_in_the_message() -> None:
     run_home(_HEAD + """
 await tick(30);
-const toggle = document.querySelector('.home-plan-toggle');
+const toggle = planKey();
 assert.ok(toggle, 'il tasto c\\'e\\'');
 assert.equal(toggle.hidden, true, 'nella chat di sempre il tasto non c\\'e\\'');
 await toNotebook();
@@ -158,7 +166,7 @@ def test_drafting_is_cancelled_from_the_hint_or_the_toggle() -> None:
 // tasto si riaccende da solo: lo stato e' del gateway.
 drafting = { ...DRAFTING, reads: 3 };
 await toNotebook();
-const toggle = document.querySelector('.home-plan-toggle');
+const toggle = planKey();
 assert.equal(toggle.getAttribute('aria-pressed'), 'true');
 assert.equal($('home-input').placeholder, P.placeholderDrafting);
 rpcAnswers['plan.cancel_drafting'] = () => { drafting = null; return { ok: true, cancelled: true }; };
@@ -191,7 +199,7 @@ assert.equal(toggle.getAttribute('aria-pressed'), 'true');
 def test_a_proposal_ends_planning_even_if_its_start_was_never_seen() -> None:
     run_home(_HEAD + """
 await toNotebook();
-const toggle = document.querySelector('.home-plan-toggle');
+const toggle = planKey();
 toggle.click();
 $('home-input').value = 'rebuild the wiki';
 $('home-send').click();
@@ -308,7 +316,7 @@ assert.ok(action('approve'));
 $('home-input').value = 'thanks';
 $('home-send').click();
 assert.equal(messages().at(-1).plan, undefined, 'dopo la revisione il messaggio dopo e\\' normale');
-assert.equal(document.querySelector('.home-plan-toggle').getAttribute('aria-pressed'), 'false');
+assert.equal(planKey().getAttribute('aria-pressed'), 'false');
 """)
 
 
@@ -332,7 +340,7 @@ assert.deepEqual([...card().querySelectorAll('[data-plan-action]')].map((b) => b
   ['pause', 'stop']);
 assert.equal($('home-input').disabled, true);
 assert.equal($('home-send').disabled, true);
-assert.equal(document.querySelector('.home-plan-toggle').hidden, true);
+assert.equal(planKey().hidden, true);
 assert.match(text(document.querySelector('.home-plan-hint')), /Pause to talk/);
 // Il passo dopo: un frame, una rilettura.
 current = { ...current, done: 2, current_step_id: 's3', steps: [current.steps[0],
@@ -1001,7 +1009,7 @@ await tick(40);
 // Non sapere com'e' il piano non vuol dire che non c'e'.
 assert.ok(card(), 'la scheda resta');
 assert.equal($('home-input').disabled, true, 'la chat resta spenta');
-assert.equal(document.querySelector('.home-plan-toggle').hidden, true, 'niente tasto sopra un piano aperto');
+assert.equal(planKey().hidden, true, 'niente tasto sopra un piano aperto');
 // Si rilegge al frame dopo.
 current = { ...current, status: 'paused' };
 rpcAnswers['plan.get'] = () => ({ ok: true, plan: current });
@@ -1019,7 +1027,7 @@ current = { ...current, status: 'running' };
 rpcAnswers['plan.get'] = () => rpcFailed('unavailable', 'x');
 await toNotebook();
 assert.equal($('home-input').disabled, true);
-assert.equal(document.querySelector('.home-plan-toggle').hidden, true);
+assert.equal(planKey().hidden, true);
 """)
 
 
@@ -1570,10 +1578,10 @@ assert.ok(app.openChatOver({ key: 'project:orto' }));
 await tick(60);
 const hint = document.querySelector('.home-plan-hint');
 Object.defineProperty(hint, 'offsetHeight', { configurable: true, get: () => 34 });
-document.querySelector('.home-plan-toggle').click();
+planKey().click();
 floor.cb([{ target: hint }]);
 assert.equal(document.documentElement.style.getPropertyValue('--home-plan-hint-h'), '34px');
-document.querySelector('.home-plan-toggle').click();
+planKey().click();
 floor.cb([{ target: hint }]);
 assert.equal(document.documentElement.style.getPropertyValue('--home-plan-hint-h'), '0px');
 """)
@@ -1588,9 +1596,9 @@ const input = $('home-input');
 const calls = [];
 const focus = input.focus.bind(input);
 input.focus = (opts) => { calls.push(opts); focus(opts); };
-document.querySelector('.home-plan-toggle').click();
+planKey().click();
 assert.deepEqual(calls.at(-1), { preventScroll: true });
-document.querySelector('.home-plan-toggle').click();
+planKey().click();
 input.focus();
 assert.equal(document.activeElement, input);
 // Approvato, il piano corre e il campo si spegne: prima lascia il fuoco.
@@ -1606,12 +1614,12 @@ assert.notEqual(document.activeElement, input, 'un campo spento non tiene la tas
 def test_the_plan_toggle_is_not_copied_into_the_chat_photo() -> None:
     run_home(_HEAD + """
 await toNotebook();
-document.querySelector('.home-plan-toggle').click();
+planKey().click();
 // La chat sale sopra la pagina: dove era resta la sua foto.
 assert.ok(app.openChatOver({ key: 'project:orto' }));
 await tick(60);
 assert.ok(document.querySelector('.home-snapshot'), 'c\\'e\\' una foto della chat');
-assert.equal(document.querySelectorAll('.home-plan-toggle').length, 1, 'un tasto solo nel documento');
+assert.equal(document.querySelectorAll('.home-compose-key').length, 1, 'un tasto solo nel documento');
 assert.equal(document.querySelectorAll('.home-plan-hint').length, 1);
 assert.equal(document.querySelector('.home-snapshot .is-plan'), null, 'la foto non dice «Piano acceso»');
 """)
@@ -1661,7 +1669,7 @@ def test_the_personal_chat_has_the_plan_toggle_only_when_the_gateway_allows_it()
     run_home(_HEAD + """
 let enabled = false;
 rpcAnswers['plan.get'] = () => ({ ok: true, plan: current, drafting, enabled });
-const toggle = () => document.querySelector('.home-plan-toggle');
+const toggle = () => planKey();
 await app.plan.refresh();
 await tick(20);
 assert.equal(toggle().hidden, true, 'senza permesso il tasto non c\\'e\\'');
