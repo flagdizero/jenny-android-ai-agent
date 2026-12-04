@@ -6,14 +6,15 @@ segue i guasti che contano. Qui le stesse righe vanno anche in
 ``<runtime_root>/logs/``, fuori dal workspace (niente snapshot, backup, Drive; un
 ripristino non le tocca), in tre file a rotazione:
 
-- ``jenny.log`` — da INFO in su, 2 MB a file, tre file vecchi;
+- ``jenny.log`` — da INFO in su, 2 MB a file, due file vecchi;
 - ``errors.log`` — da WARNING in su, tenuti circa 30 giorni;
 - ``verbose.log`` — tutto da DEBUG, ma **solo** per le due ore dopo che qualcuno
   l'ha chiesto (:func:`set_verbose`): scrivere sempre il DEBUG consumerebbe la
   memoria del telefono per righe che servono una volta al mese. La scadenza è un
   file (``verbose_until``), quindi un riavvio non la allunga né la perde.
 
-Il resto (jenny + verbose) sta in circa 10 MB.
+Il resto (jenny + verbose, più i logcat salvati da ``runtime/exits.py``) sta in
+circa 10 MB.
 
 Ogni riga passa da :func:`jenny.security.redact.redact` prima di essere scritta:
 la legge il modello, e resta settimane.
@@ -58,7 +59,7 @@ VERBOSE_UNTIL = "verbose_until"
 
 MB = 1024 * 1024
 MAIN_MAX_BYTES = 2 * MB
-MAIN_KEEP = 3
+MAIN_KEEP = 2
 VERBOSE_MAX_BYTES = 1 * MB
 VERBOSE_KEEP = 1
 ERRORS_MAX_BYTES = 1 * MB

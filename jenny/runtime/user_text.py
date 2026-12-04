@@ -151,6 +151,20 @@ _TEXT: dict[str, dict[str, str]] = {
             "board gets its card at once.\n"
             "- My old notes are now pages: you find them in the memory room."
         ),
+        "crash.one": (
+            "I stopped unexpectedly on {when} ({what}). I am back now. If something you "
+            "asked was left halfway, tell me; ask me why it happened and I will look at "
+            "my logs."
+        ),
+        "crash.many": (
+            "Since {since} I stopped unexpectedly {count} times ({what}). I am back now. "
+            "Ask me why it happened and I will look at my logs."
+        ),
+        "crash.reason.crash": "a crash",
+        "crash.reason.crash_native": "a crash in native code",
+        "crash.reason.anr": "I stopped responding",
+        "crash.reason.initialization_failure": "I could not start",
+        "crash.reason.python_crash": "my core gave up",
         "changed.envelope_one": (
             "The envelope of proposals is gone from this board, and one was left in "
             "it{subjects}. If you still want it, tell me here and I will do it."
@@ -447,6 +461,20 @@ _TEXT: dict[str, dict[str, str]] = {
             "sulla bacheca ha la sua scheda subito.\n"
             "- I miei appunti di prima ora sono pagine: li trovi nella stanza della memoria."
         ),
+        "crash.one": (
+            "Mi sono fermata all'improvviso {when} ({what}). Ora sono di nuovo qui. Se "
+            "qualcosa che mi avevi chiesto è rimasto a metà, dimmelo; chiedimi perché è "
+            "successo e guardo nei miei log."
+        ),
+        "crash.many": (
+            "Dal {since} mi sono fermata all'improvviso {count} volte ({what}). Ora sono di "
+            "nuovo qui. Chiedimi perché è successo e guardo nei miei log."
+        ),
+        "crash.reason.crash": "un crash",
+        "crash.reason.crash_native": "un crash nel codice nativo",
+        "crash.reason.anr": "non rispondevo più",
+        "crash.reason.initialization_failure": "non riuscivo a partire",
+        "crash.reason.python_crash": "il mio motore si è arreso",
         "changed.envelope_one": (
             "Su questa bacheca la busta delle proposte non c'è più, e dentro ne era "
             "rimasta una{subjects}. Se la vuoi ancora, dimmelo qui e la faccio."

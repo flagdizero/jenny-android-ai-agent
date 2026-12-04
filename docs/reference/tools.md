@@ -575,10 +575,11 @@ The logs it reads:
 
 | Source | What | Kept |
 |---|---|---|
-| `jenny` | everything from INFO up, on disk | 2 MB a file, three older files |
+| `jenny` | everything from INFO up, on disk | 2 MB a file, two older files |
 | `errors` | warnings and errors, on disk | about 30 days |
 | `verbose` | everything from DEBUG, on disk, only for the two hours after `action=verbose` | 1 MB a file, one older file |
 | `memory` | the last 2,000 lines since this start, DEBUG included | lost on restart |
+| `android` | the Kotlin crashes (`crash-kotlin-*.txt`), the app's logcat saved around an abnormal exit (`logcat/`), and the live logcat when read | ten crash files, four saved logcats of 512 KB |
 
 The files live in `<runtime_root>/logs/`, outside the workspace: they are in no snapshot, no backup and no Drive copy, and a restore leaves them alone. Together `jenny` and `verbose` stay within about 10 MB. Besides Jenny's own lines they hold the uncaught exceptions (of the gateway and of its threads) and the warnings of the libraries she uses (asyncio, websockets, httpx), which until then reached only Logcat.
 
@@ -586,7 +587,8 @@ The files live in `<runtime_root>/logs/`, outside the workspace: they are in no 
 - `action=read` returns one page (200 lines by default, at most 500 and 40,000 characters) by `from_line`, or from `since`; without either it returns the newest page. It always says how many lines come before and after.
 - `action=grep` searches one log with a regular expression, with `context` lines around each match, a minimum `level` and a `since`/`until` window. A traceback line counts as part of the line it follows. It shows the newest matches first.
 - `action=verbose` writes DEBUG lines to disk for the next two hours (`on=false` stops it); the deadline is a file, so a restart neither extends nor loses it.
-- `report`, `exits` and `manual` are listed and answer that they are not there yet: they come with later versions, and the tool's schema is final so that the tool list, where the provider's cache starts, does not change again.
+- `action=exits` says how the previous runs ended, newest first, from Android's own record (`ApplicationExitInfo`, Android 11 and later) plus the crashes of the Python gateway, which Android does not see as such. Crashes, ANRs (with their trace), a failed start and a gateway that gave up are marked as abnormal; being closed for memory, by an update, by the user or by the system is normal on Android. The record is `logs/exits.jsonl` (the last 50); it is filled at every start, and when an exit is abnormal the app's logcat around it is saved at once, while it is still in the phone's small buffer.
+- `report` and `manual` are listed and answer that they are not there yet: they come with later versions, and the tool's schema is final so that the tool list, where the provider's cache starts, does not change again.
 
 `since` and `until` take `-2h`, `-30m`, `-1d`, a time of day (`14:05`, today, or yesterday if it has not come yet) or a date and time (`2026-12-04 14:05`).
 
@@ -595,6 +597,8 @@ Every line is cleaned before it is written or read: the exact values of the secr
 What it returns is marked as **untrusted** (page titles, Telegram messages and the other Jenny's words end up in the logs) and **private** (the logs hold data from every chat), like `web_fetch` and `get_location` together: after reading the logs, a turn or a helper sends nothing out (see [Security model](../internals/security-model.md)).
 
 Jenny has it in the personal chat and in the notebooks; among the helpers only the `debugger`. It is refused in every turn that works for another Jenny (an answer, a request to act, a line): this phone's logs do not travel.
+
+**After a crash Jenny says so by herself**: one line in the personal chat, built by the code, without a notification («I stopped unexpectedly at 14:02 (a crash)…»), delivered at the first scheduled job after the start. Only abnormal exits are told, at most once a day (the next line sums up what happened meanwhile), and none older than three days.
 
 Config: `tools.diagnostics.enable` (default `true`). Until December 2026 this was `get_recent_logs`, an in-memory buffer of 500 lines that a restart emptied.
 

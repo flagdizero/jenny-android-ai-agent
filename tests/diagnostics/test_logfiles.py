@@ -36,7 +36,7 @@ def _clean():
 
 
 def test_rotation_keeps_at_most_keep_files_and_the_size_cap(tmp_path):
-    rf = RotatingFile(tmp_path / "jenny.log", max_bytes=1000, keep=3)
+    rf = RotatingFile(tmp_path / "jenny.log", max_bytes=1000, keep=3)  # il numero è del test
     for i in range(400):
         rf.write(f"line {i:04d} " + "x" * 40)
     rf.close()
@@ -52,10 +52,13 @@ def test_rotation_keeps_at_most_keep_files_and_the_size_cap(tmp_path):
 
 
 def test_total_size_stays_within_the_budget(tmp_path):
-    """jenny + verbose ≈ 10 MB: i numeri del piano, scritti per esteso."""
+    """jenny + verbose + logcat salvati ≈ 10 MB: i numeri del piano, per esteso."""
+    from jenny.runtime import exits
+
     jenny = logfiles.MAIN_MAX_BYTES * (1 + logfiles.MAIN_KEEP)
     verbose = logfiles.VERBOSE_MAX_BYTES * (1 + logfiles.VERBOSE_KEEP)
-    assert jenny + verbose <= 10 * logfiles.MB
+    logcat = exits.LOGCAT_MAX_BYTES * exits.LOGCAT_KEEP
+    assert jenny + verbose + logcat <= 10 * logfiles.MB
 
 
 def test_errors_file_closes_after_a_week_and_old_ones_go(tmp_path):

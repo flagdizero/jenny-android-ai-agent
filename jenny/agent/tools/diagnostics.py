@@ -52,7 +52,7 @@ _LOG_BUFFER: deque[str] = deque(maxlen=_BUFFER_SIZE)
 _SINK_ID: int | None = None
 
 ACTIONS = ("sources", "read", "grep", "verbose", "report", "exits", "manual")
-SOURCES = ("jenny", "errors", "verbose", "memory")
+SOURCES = ("jenny", "errors", "verbose", "memory", "android")
 LEVELS = ("DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL")
 _LEVEL_RANK = {name: i for i, name in enumerate(LEVELS)}
 
@@ -105,9 +105,37 @@ def _memory_lines() -> list[str]:
     return lines
 
 
-def _load(logs_dir: Path | None, source: str) -> list[str]:
+def _android_saved(logs_dir: Path | None) -> list[str]:
+    """I crash Kotlin e i logcat salvati, dal più vecchio (il nome porta l'ora)."""
+    if logs_dir is None:
+        return []
+    files = list(logs_dir.glob("crash-kotlin-*.txt"))
+    files += list((logs_dir / "logcat").glob("logcat-*.txt"))
+    lines: list[str] = []
+    for path in sorted(files, key=lambda p: p.name.split("-", 2)[-1]):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        lines.append(f"==> {path.name} <==")
+        lines.extend(text.splitlines())
+    return lines
+
+
+async def _load(logs_dir: Path | None, source: str) -> list[str]:
     if source == "memory":
         return _memory_lines()
+    if source == "android":
+        # Il salvato (crash Kotlin, logcat attorno a una morte) e poi il logcat
+        # di adesso: Kotlin, il WebView, Android. Fuori da Android solo il salvato.
+        from jenny.runtime.exits import dump_logcat
+
+        lines = _android_saved(logs_dir)
+        live = await dump_logcat(0)
+        if live:
+            lines.append("==> logcat now <==")
+            lines.extend(live.splitlines())
+        return lines
     if logs_dir is None:
         return []
     return logfiles.read_source(logs_dir, source)
@@ -186,16 +214,16 @@ def _span(stamps: list[tuple[float | None, str | None]]) -> str:
 @tool_parameters(
     tool_parameters_schema(
         action=StringSchema(
-            "sources: list logs. read: one page. grep: regex search. verbose: DEBUG to "
-            "disk for 2 h (on=false stops). report/exits/manual: not yet.",
+            "sources: list logs. read: a page. grep: regex. verbose: DEBUG to disk 2 h. "
+            "exits: how past runs ended. report, manual: not yet.",
             enum=ACTIONS,
         ),
         source=StringSchema(
-            "jenny (default; disk, INFO+), errors (disk, WARNING+, ~30 days), verbose "
-            "(disk, DEBUG, while verbose is on), memory (since this start, DEBUG).",
+            "jenny (default; INFO+), errors (WARNING+, ~30 days), verbose (DEBUG while on), "
+            "memory (this start, DEBUG), android (Kotlin crashes, logcat).",
             enum=SOURCES,
         ),
-        from_line=IntegerSchema(description="read: first line, 1 = oldest. Default: newest page.",
+        from_line=IntegerSchema(description="read: first line (1 = oldest). Default: newest.",
                                 minimum=1),
         limit=IntegerSchema(description="Lines per page, or grep matches.", minimum=1,
                             maximum=MAX_LIMIT),
@@ -274,12 +302,14 @@ class DebugTool(Tool):
         refusal = self._peer_refusal()
         if refusal is not None:
             return refusal
-        if action in ("report", "exits", "manual"):
+        if action == "exits":
+            return await self._exits()
+        if action in ("report", "manual"):
             return _NOT_YET
         if action == "verbose":
             return self._verbose(on is not False)
         if action == "sources":
-            return self._sources()
+            return await self._sources()
         src = str(source or "jenny")
         if src not in SOURCES:
             return f"Unknown source {src!r}: use one of {', '.join(SOURCES)}."
@@ -290,10 +320,31 @@ class DebugTool(Tool):
         if until not in (None, "") and until_t is None:
             return f"Could not read until={until!r}: use '-2h', '14:05' or '2026-12-04 14:05'."
         if action == "read":
-            return self._read(src, from_line, limit, since_t, until_t)
+            return await self._read(src, from_line, limit, since_t, until_t)
         if action == "grep":
-            return self._grep(src, pattern, limit, context, level, since_t, until_t)
+            return await self._grep(src, pattern, limit, context, level, since_t, until_t)
         return f"Unknown action {action!r}: use one of {', '.join(ACTIONS)}."
+
+    async def _exits(self) -> str:
+        """Come sono finiti gli avvii di prima, dal più recente (``runtime/exits.py``)."""
+        from jenny.runtime.exits import ABNORMAL, collect_exits, describe, read_exits
+
+        if self._logs_dir is None:
+            return "There are no log files on this install, so no record of past exits."
+        await collect_exits(self._logs_dir)
+        rows = list(reversed(read_exits(self._logs_dir)))
+        if not rows:
+            return (
+                f"{BANNER}\nNo process exits recorded (Android tells them from version 11; "
+                "a Python crash is recorded by Jenny herself)."
+            )
+        out = [BANNER, "How past runs ended, newest first. Abnormal: "
+               + ", ".join(sorted(ABNORMAL)) + "; the others are normal on Android."]
+        for i, row in enumerate(rows[:20]):
+            mark = "!" if row.get("reason") in ABNORMAL else "-"
+            out.append(f"{mark} " + describe(row, with_trace=(i < 3 and mark == "!")))
+        text = "\n".join(out)
+        return text[:MAX_CHARS]
 
     def _verbose(self, on: bool) -> str:
         if self._logs_dir is None:
@@ -309,13 +360,13 @@ class DebugTool(Tool):
             "repeat what went wrong, then grep or read source=verbose."
         )
 
-    def _sources(self) -> str:
+    async def _sources(self) -> str:
         rows = [BANNER, "Logs:"]
         for src in ("jenny", "errors", "verbose"):
             if self._logs_dir is None:
                 break
             files = logfiles.source_files(self._logs_dir, src)
-            lines = _load(self._logs_dir, src)
+            lines = await _load(self._logs_dir, src)
             size_kb = logfiles.source_size(self._logs_dir, src) / 1024
             span = _span(_stamps(lines))
             rows.append(
@@ -324,6 +375,14 @@ class DebugTool(Tool):
             )
         if self._logs_dir is None:
             rows.append("- no log files on this install (logging to memory only)")
+        if self._logs_dir is not None:
+            saved = _android_saved(self._logs_dir)
+            crashes = sum(1 for line in saved if line.startswith("==> crash-kotlin-"))
+            dumps = sum(1 for line in saved if line.startswith("==> logcat-"))
+            rows.append(
+                f"- android: {crashes} Kotlin crash file(s), {dumps} saved logcat(s), "
+                "plus the live logcat when read"
+            )
         memory = _memory_lines()
         span = _span(_stamps(memory))
         rows.append(
@@ -336,7 +395,7 @@ class DebugTool(Tool):
             rows.append("Verbose (DEBUG on disk) is off.")
         return "\n".join(rows)
 
-    def _read(
+    async def _read(
         self,
         src: str,
         from_line: Any,
@@ -344,7 +403,7 @@ class DebugTool(Tool):
         since_t: float | None,
         until_t: float | None,
     ) -> str:
-        lines = _load(self._logs_dir, src)
+        lines = await _load(self._logs_dir, src)
         total = len(lines)
         if total == 0:
             return f"{BANNER}\nNo lines in {src} yet."
@@ -387,7 +446,7 @@ class DebugTool(Tool):
         body = "\n".join(out)
         return head + "\n" + body + ("\n" + "\n".join(notes) if notes else "")
 
-    def _grep(
+    async def _grep(
         self,
         src: str,
         pattern: Any,
@@ -403,7 +462,7 @@ class DebugTool(Tool):
             regex = re.compile(str(pattern), re.IGNORECASE)
         except re.error as exc:
             return f"Invalid pattern {pattern!r}: {exc}."
-        lines = _load(self._logs_dir, src)
+        lines = await _load(self._logs_dir, src)
         if not lines:
             return f"{BANNER}\nNo lines in {src} yet."
         stamps = _stamps(lines)
