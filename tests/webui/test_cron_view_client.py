@@ -487,7 +487,7 @@ def test_a_drawer_shows_only_its_own_jobs() -> None:
     visto = json.loads(out)
     assert sorted(visto["all"]) == ["dream", "gardener", "pioggia-oslo", "update_check"]
     assert sorted(visto["hands"]) == ["pioggia-oslo"], (
-        "il cassetto Mani mostra lavori che appartengono a un altro cassetto"
+        "la stanza dei promemoria mostra lavori che non sono suoi"
     )
 
 
@@ -513,7 +513,7 @@ def test_the_banner_talks_about_the_jobs_you_can_see() -> None:
     assert visto["all"] and visto["all"]["kind"] == "inert", visto["all"]
     assert "dream" in visto["all"]["jobs"], visto["all"]
     assert not visto["hands"] or "dream" not in (visto["hands"].get("jobs") or []), (
-        f"il banner di Mani nomina un lavoro che Mani non mostra: {visto['hands']}"
+        f"il banner dei promemoria nomina un lavoro che la stanza non mostra: {visto['hands']}"
     )
 
 
@@ -559,7 +559,7 @@ def test_counting_survives_a_payload_without_jobs() -> None:
     ``visto`` nasce da ``keep && payload?.jobs ? {...} : payload``: quando
     ``jobs`` manca, ``visto`` **e'** ``payload``, cioe' un oggetto senza
     ``jobs``. Le due righe che ricontano i lavori ci facevano ``.filter``
-    sopra — e con un filtro attivo, che Mani passa **sempre**
+    sopra — e con un filtro attivo, che la stanza dei promemoria passa **sempre**
     (``HANDS_JOBS``), era un ``TypeError`` che portava via l'intero gruppo
     «quando agisce da sola».
 

@@ -14,8 +14,7 @@
  *  Il collegamento è un `<button>`, non un `<a href>`: un `href` dentro una
  *  risposta passerebbe dalla guardia dei collegamenti esterni
  *  (`content-link.js`). Il tocco manda l'evento `jenny:wiki-ref` con il
- *  bersaglio; chi sa in che posto è la chat (la casa) lo apre. L'officina non
- *  lo ascolta: lì il rimando si legge, senza parentesi.
+ *  bersaglio; chi sa in che posto è la chat (la casa) lo apre.
  */
 
 const REF = /\[\[([^[\]\n]{1,200})\]\]/g;

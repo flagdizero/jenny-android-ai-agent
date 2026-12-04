@@ -1,9 +1,8 @@
 """Il nome dell'assistente dove si parla con lei, «Jenny» dove si parla dell'app.
 
 Dal collaudo del 27/09/2026: rinominata (nel collaudo «JennyUI2»), il campo
-della casa diceva ancora «Write to Jenny», e l'officina la chiamava «Jenny»
-nella riga d'identità, nel selettore della conversazione e nella mascotte,
-perché nessun suo file leggeva ``bot_name``. Ora il nome sta in un posto solo,
+della casa diceva ancora «Write to Jenny», e la mascotte la chiamava «Jenny».
+Ora il nome sta in un posto solo,
 ``shared/bot-name.js``: chi legge le impostazioni lo scrive, chi lo mostra lo
 legge e si iscrive ai cambi.
 """
@@ -18,7 +17,7 @@ BOT_NAME_JS = ASSETS / "shared" / "bot-name.js"
 
 
 def _read(name: str) -> str:
-    # `mobile-chat.js` contiene byte che grep legge come binari: si legge in
+    # Un file con byte che grep legge come binari inganna: si legge in
     # UTF-8 come gli altri, senza fidarsi di un grep.
     return (ASSETS / name).read_text(encoding="utf-8")
 

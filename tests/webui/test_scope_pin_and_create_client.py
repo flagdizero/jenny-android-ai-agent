@@ -12,7 +12,7 @@ appena toccata.
 
 **Di (a) e' rimasto il patto, non il meccanismo.** Quel giro pubblicava anche
 `AppState.pinnedWiki`, l'aggancio che diceva alle viste wiki e grafo
-dell'officina quale progetto mostrare. Quelle viste sono uscite il 21/09/2026 —
+di allora quale progetto mostrare. Quelle viste sono uscite il 21/09/2026 —
 elenco, mappa e lettore vivono in casa, dove il quaderno aperto **e'** la
 conversazione aperta — e il 21/09/2026 se n'e' andata anche la pubblicazione,
 che da allora era scritta e mai letta. Quel che i banchi qui sotto misurano e'

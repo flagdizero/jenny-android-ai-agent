@@ -2,8 +2,7 @@
  *
  *  Quanto e' grande, se si vede, se sta sopra le altre app. Tre cose che
  *  esistono gia' tutte: la taglia e la visibilita' vivono in
- *  `shared/mascot.js` (localStorage, le stesse dell'officina — e' la stessa
- *  persona nello stesso telefono), la finestra flottante vive nel config,
+ *  `shared/mascot.js` (localStorage), la finestra flottante vive nel config,
  *  perche' a montarla e' il `GatewayService` all'avvio e un service non ha una
  *  WebView da cui leggere il `localStorage`.
  *
@@ -36,8 +35,7 @@ import {
    copia dentro `SOUL.md`. */
 export const RULES_PATH = '.jenny/soul_rules.md';
 
-/* Le tre taglie, nell'ordine in cui crescono, e le parole che l'officina usa
-   gia' per chiamarle. Dal 25/11/2026 la grande e' la media di prima, e la
+/* Le tre taglie, nell'ordine in cui crescono. Dal 25/11/2026 la grande e' la media di prima, e la
    media sta in mezzo (v. `MASCOT_SIZES`). */
 export const SIZES = ['sm', 'md', 'lg'];
 export const SIZE_KEYS = {

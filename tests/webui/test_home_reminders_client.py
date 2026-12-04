@@ -1,8 +1,7 @@
 """«Promemoria» in casa: la riga di Impostazioni e la stanza.
 
-Fino al 25/11/2026 in casa i promemoria si vedevano solo quando erano troppi
-(la pastiglia dei risvegli), e il suo «Tutti i promemoria» portava in officina.
-Ora una riga dice quanti sono accesi, e la stanza li mostra in gruppi — chiesti
+La pastiglia dei risvegli mostra i promemoria solo quando sono troppi, e il suo
+«Tutti i promemoria» porta qui. Una riga dice quanti sono accesi, e la stanza li mostra in gruppi — chiesti
 da te, messi da Jenny, uno per quaderno — con la pausa e il cestino. I lavori di
 sistema restano fuori; quelli dei quaderni, fuori fino al 25/11/2026, ci sono.
 

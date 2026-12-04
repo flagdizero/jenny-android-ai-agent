@@ -108,8 +108,7 @@ class TestSingleLines:
         stessa decisione. Senza, le sue liste scritte a righe singole si fondono
         in un paragrafo: è la differenza più visibile fra le due viste.
 
-        Dal 24/09/2026 l'opzione sta in `shared/markdown.js`, per casa e
-        officina insieme."""
+        Dal 24/09/2026 l'opzione sta in `shared/markdown.js`."""
         js = MARKDOWN_JS.read_text(encoding="utf-8")
         breaks = re.search(r"breaks:\s*true", js)
         source = _read()

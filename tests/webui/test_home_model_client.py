@@ -8,7 +8,7 @@ cambio e' il tocco su un modello, e salva `model` e `default_provider`
 che non risponde, e fra due chiamate separate esisterebbe davvero.
 
 **Il modello in uso si vede anche quando il provider non lo elenca** — un id
-battuto a mano in officina, o un elenco che non e' arrivato. Una stanza che
+scritto a mano nel file di configurazione, o un elenco che non e' arrivato. Una stanza che
 non risponde alla domanda che ha in testa e' peggio di una riga vuota.
 
 **La chiave vera non torna mai al client.** Il campo parte vuoto, il
@@ -368,8 +368,7 @@ def test_a_model_that_did_not_save_leaves_the_room_as_it_was() -> None:
 def test_one_choice_at_a_time_and_a_restart_is_said() -> None:
     """Due tocchi di fila facevano due scritture, e il toast diceva «adesso
     risponde questo» anche quando il cambio valeva dal prossimo avvio. La
-    scelta e' la stessa dell'officina: ``switchModel`` in
-    ``shared/model-catalog.js``."""
+    scelta passa da ``switchModel`` in ``shared/model-catalog.js``."""
     _run_js("""
       const data = settings([{ name: 'groq' }], 'groq', 'llama-3.3-70b');
       const s = await room(data, { groq: { status: 'available', models: [{ id: 'a' }, { id: 'b' }] } });
@@ -391,7 +390,7 @@ def test_one_choice_at_a_time_and_a_restart_is_said() -> None:
 
 
 def test_the_model_in_use_shows_even_when_the_provider_does_not_list_it() -> None:
-    """Un id battuto a mano in officina, o un elenco che non e' arrivato: in
+    """Un id scritto a mano nel file di configurazione, o un elenco che non e' arrivato: in
     tutti e due i casi la stanza deve dire **chi risponde adesso**."""
     _run_js("""
       const data = settings([{ name: 'groq' }], 'groq', 'un-id-a-mano');
@@ -633,8 +632,8 @@ def test_the_brand_that_answers_carries_a_mark_and_not_only_a_ring() -> None:
 
 
 def test_the_word_that_does_not_distinguish_a_brand_falls() -> None:
-    """«Anthropic Compatible» e' il nome delle schede larghe dell'officina,
-    dove quella parola dice che il *formato* e' quello. Su una pastiglia, e in
+    """In «Anthropic Compatible» la seconda parola dice che il *formato* e'
+    quello. Su una pastiglia, e in
     «Modelli di …», e' solo la parola che non distingue niente — visto sul
     rig, dove riempiva mezza striscia. Stessa forma di `shortThemeName`."""
     _run_js("""
@@ -704,7 +703,7 @@ def test_an_error_answer_is_asked_again_on_the_next_opening() -> None:
 
 
 def test_an_answer_is_kept_only_while_the_provider_stays_the_same() -> None:
-    """«Serve una chiave» e' una risposta e si tiene; ma se dall'officina
+    """«Serve una chiave» e' una risposta e si tiene; ma se
     cambiano formato, indirizzo o chiave, non dice piu' niente."""
     _run_js("""
       const before = settings([{ name: 'groq', format: 'openai_compat', api_key_hint: '' }], 'groq', '');

@@ -42,8 +42,7 @@ const MAX_COMMENT = 500;
  *  **Con un controllo di unicita'.** Se quel testo compare piu' di una volta
  *  la citazione e' ambigua, e allora lo si dice invece di mandarla alla cieca:
  *  un commento attaccato al punto sbagliato e' peggio di un commento non
- *  scritto, perche' nessuno dei due lati se ne accorge. Era gia' la scelta del
- *  vecchio codice dell'officina.
+ *  scritto, perche' nessuno dei due lati se ne accorge.
  *
  *  @returns `{ok: true, start, end}` | `{ok: false, reason: 'empty'|'notFound'|'ambiguous'}`
  */

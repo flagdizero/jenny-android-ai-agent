@@ -547,9 +547,7 @@ def test_the_path_is_the_one_the_server_writes() -> None:
 
 # ── Come si chiama ──────────────────────────────────────────────────────────
 #
-# Il nome era l'unica voce della «Personalizzazione» dell'officina che in casa
-# non esistesse gia'. Il 21/09/2026 quel gruppo e' sparito e il nome e' venuto
-# qui: senza, si sarebbe potuto scegliere soltanto al primo avvio.
+# Senza questa scheda il nome si potrebbe scegliere soltanto al primo avvio.
 
 
 def test_the_save_button_only_shows_when_there_is_something_to_save() -> None:

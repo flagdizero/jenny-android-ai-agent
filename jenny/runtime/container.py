@@ -886,7 +886,7 @@ class GatewayContainer:
         )
 
         def confirmations_changed() -> None:
-            # Il pannello dell'Officina si ridisegna: una conferma è arrivata o è finita.
+            # La stanza «Altre Jenny» si ridisegna: una conferma è arrivata o è finita.
             try:
                 asyncio.get_running_loop().create_task(ui_events.emit({"_peer_changed": True}))
             except RuntimeError:

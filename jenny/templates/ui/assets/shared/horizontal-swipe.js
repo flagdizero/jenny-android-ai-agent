@@ -7,23 +7,16 @@
  *
  *  **Cosa e' condiviso e cosa no.** Qui dentro sta il *riconoscimento*: quando
  *  un trascinamento e' orizzontale, quando appartiene a qualcun altro, e quando
- *  e' abbastanza per contare. Qui **non** sta la risposta visiva, perche' i due
- *  gusci ne hanno due diverse e non per capriccio:
- *
- *  - l'officina trascina **la vista corrente** con una sbirciata smorzata e un
- *    velo grigio; la vicina non viene mai disegnata;
- *  - la casa fa scorrere **una pista** con le pagine affiancate, e la vicina si
- *    vede entrare davvero (v. la tavola `Pagine`).
- *
- *  Mettere anche quella qui dentro avrebbe voluto dire un modulo con due
- *  modalita', cioe' due moduli scritti nello stesso file.
+ *  e' abbastanza per contare. Qui **non** sta la risposta visiva: la casa fa
+ *  scorrere **una pista** con le pagine affiancate, e quella e' di chi
+ *  possiede le pagine.
  */
 
 /** **Il dito si misura contro lo schermo, non contro la finestra.**
  *
- *  `clientX` e' relativo alla finestra di chi ascolta. Per l'officina e per il
- *  guscio della casa e' lo stesso: la loro finestra non si muove mai, si muove
- *  solo la pista dentro. Ma dentro una Jenny App la finestra **e'** la cornice
+ *  `clientX` e' relativo alla finestra di chi ascolta. Per il guscio della casa
+ *  e' lo stesso: la sua finestra non si muove mai, si muove solo la pista
+ *  dentro. Ma dentro una Jenny App la finestra **e'** la cornice
  *  che la pista sta trascinando: il righello si sposta insieme al dito, e
  *  quello che ne esce e' un anello di reazione.
  *

@@ -107,7 +107,7 @@ async def test_writes_are_refused_when_workspace_writes_are_off(ctx, monkeypatch
 
 
 async def test_the_workshop_editor_saving_user_md_goes_through_the_archive(ctx) -> None:
-    """Fino al 25/11/2026 l'editor dell'officina riscriveva ``USER.md`` senza
+    """Fino al 25/11/2026 l'editor dei file riscriveva ``USER.md`` senza
     lasciare traccia: una riga cancellata a mano spariva per sempre."""
     from jenny.agent.memory_archive import find_archived, read_archived
 

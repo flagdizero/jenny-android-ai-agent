@@ -187,7 +187,7 @@ async def set_job_paused(cron: Any, job_id: str, paused: bool) -> str:
     """Pausa o ripresa di un job; se era di un quaderno e qualcosa è cambiato, lo dice alla casa.
 
     L'unica pausa di un cron, come :func:`detach_job` è l'unico smontaggio: la
-    usano il tool ``cron``, l'officina e il cassetto della bacheca. Fino al
+    usano il tool ``cron``, la stanza dei promemoria e il cassetto della bacheca. Fino al
     02/11/2026 il cassetto non avvisava, e la casa aperta altrove restava
     indietro. Restituisce l'esito di ``CronService.set_paused``. Sul loop.
     """
@@ -204,8 +204,8 @@ async def set_job_paused(cron: Any, job_id: str, paused: bool) -> str:
 async def detach_job(cron: Any, job_id: str) -> str:
     """Toglie un job e, se era di un quaderno, quel che ne resta sulla bacheca.
 
-    L'unico smontaggio di un cron: lo usano il tool ``cron``, l'officina e la
-    bacheca. Restituisce l'esito di ``CronService.remove_job`` (``removed``,
+    L'unico smontaggio di un cron: lo usano il tool ``cron``, la stanza dei
+    promemoria e la bacheca. Restituisce l'esito di ``CronService.remove_job`` (``removed``,
     ``protected``, ``not_found``). Va chiamata sul loop, come ogni gesto sullo
     scheduler.
     """
@@ -384,7 +384,7 @@ def job_snapshot(job: Any) -> dict[str, Any]:
         "name": job_display_name(job),
         "message": (job.payload.message or "")[:300],
         "mode": job.payload.mode,
-        # La forma dell'officina: il cassetto lo racconta con lo stesso ``describeSchedule``.
+        # La forma di ``webui/cron_api.py``: il cassetto lo racconta con lo stesso ``describeSchedule``.
         "schedule": schedule_payload(job.schedule),
         "nextRunAtMs": job.state.next_run_at_ms,
         "lastRunAtMs": job.state.last_run_at_ms,

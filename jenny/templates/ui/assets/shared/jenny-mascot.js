@@ -1,17 +1,8 @@
-/** Jenny — la mascotte, una sola per tutti e due i gusci.
+/** Jenny — la mascotte.
  *
- *  Fino al 24/09/2026 le mascotte erano due: `mobile-jenny.js` in officina e
- *  `casa-mascot.js` in casa, con la fisica e gli ancoraggi in comune ma il
- *  *cervello* — stati, parlato, umore, lettura dei frame — scritto due volte.
- *  Le due copie si erano allontanate: in casa mancava il gesto della mano nel
- *  parlato, un umore vivo congelava la bocca per dodici secondi, l'errore non
- *  aveva la sua faccia, e un avviso proattivo atterrato in mezzo a una
- *  risposta la fermava a meta'. Nessuna di queste era una scelta.
- *
- *  Adesso il cervello e' qui, ed e' quello dell'officina: il ramo che aveva gia'
- *  preso le correzioni misurate sul telefono. **Fra i due gusci cambia solo il
- *  pavimento** — dove appoggia i piedi, cioe' `--jenny-floor`, che ciascun
- *  foglio di stile dichiara per se' (`:root` in mobile-style.css,
+ *  Il *cervello* — stati, parlato, umore, lettura dei frame — e' qui, una volta
+ *  sola. Chi la ospita decide solo il **pavimento**: dove appoggia i piedi,
+ *  cioe' `--jenny-floor` (`:root` in mobile-style.css, riscritto su
  *  `.home-shell` in home-style.css).
  *
  *  Dal 05/10/2026 e' anche **la porta della chat** (v. `_onTap`): dove la chat
@@ -111,14 +102,14 @@ const SLIDE_MS = 300;
 
 export class JennyMascot {
   /**
-   * @param {HTMLElement} host  dove vive lo sprite (`#app` in officina,
-   *   `.home-shell` in casa): e' il suo riferimento per `position: absolute`.
+   * @param {HTMLElement} host  dove vive lo sprite (`.home-shell`):
+   *   e' il suo riferimento per `position: absolute`.
    * @param {{mode?: string, chat?: object}} [opts]  `mode` e' la vista di
-   *   partenza (conta solo per l'officina, che ne ha piu' d'una). `chat` e' la
+   *   partenza (conta solo per un guscio che ne abbia piu' d'una). `chat` e' la
    *   porta della conversazione, l'adattatore del guscio:
    *   `{ isOpen(), onScreen(), canOpen?(), open({gesture}), close() }` —
    *   `isOpen` vuol dire «la chat e' aperta SOPRA una pagina», `onScreen` «la
-   *   chat e' a schermo da se'» (la pagina chat, la Console). Senza, il tocco
+   *   chat e' a schermo da se'» (la pagina chat). Senza, il tocco
    *   la manda al bordo o la fa uscire, come prima del 05/10/2026.
    */
   constructor(host, { mode = 'chat', chat = null } = {}) {
@@ -201,8 +192,7 @@ export class JennyMascot {
     this._updateGestureExclusion();
   }
 
-  /* Nella chat vera Jenny nasce fuori, all'angolo sopra il campo di scrittura.
-     L'officina, che ha altre viste, lo decide da `setMode`. */
+  /* Nella chat vera Jenny nasce fuori, all'angolo sopra il campo di scrittura. */
   _enterInitialState() {
     this.el.classList.add('in-chat', 'out');
     this._syncArt();

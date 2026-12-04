@@ -29,7 +29,7 @@ OUTBOUND_META_SUBAGENT_ACTIVITY = "_subagent_activity"
 
 # Su un messaggio di testo: l'id del lavoro di cui quel testo è il resoconto. La
 # home, che quel lavoro lo mostra già come bolla, non lo disegna una seconda
-# volta; l'officina, che la bolla non ce l'ha, lo legge come prima.
+# volta; un canale che la bolla non ce l'ha lo consegna come ogni altro testo.
 OUTBOUND_META_WORK_ID = "_work_id"
 
 # Accanto a ``_work_id``: questo testo e' l'**annuncio** del lavoro («Gardening

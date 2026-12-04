@@ -22,7 +22,7 @@ via da un percorso che non sa di doverlo chiedere — e tre cinture diverse:
   appesa per sempre, e con lei ``_busy`` a true — export, import e restore
   morivano in silenzio **per tutta la vita della pagina**.
 
-* **Salvataggio di un provider** (``mobile-settings.js``). ``_saveProvider`` non
+* **Salvataggio di un provider.** Il salvataggio non
   attendeva e non marcava il dialog: un Indietro durante la richiesta
   dispatchava un ``cancel`` che nessuno preveniva, il listener ``close`` faceva
   ``remove()``, e la chiave API appena digitata se ne andava col DOM lasciando

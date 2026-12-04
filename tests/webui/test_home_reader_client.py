@@ -3,7 +3,7 @@
 Il testo lo rende il server; qui c'e' l'unica logica che la casa ci mette
 attorno, e il suo valore sta nella terza uscita: **`null` vuol dire «non da
 qui»**, e chi chiama lo deve dire invece di ingoiarlo. Un link inerte che non
-spiega perche' e' il difetto che l'officina ha gia' avuto e riparato.
+spiega perche' e' un difetto gia' avuto e riparato.
 
 Due cose si rifiutano e non si normalizzano — la risalita (`..`) e il percorso
 assoluto. Il server la sua guardia ce l'ha (``safe_wiki_page_path``), e due
@@ -29,7 +29,7 @@ def _run(script: str) -> None:
     src = READER_JS.read_text(encoding="utf-8")
     harness = (
         "import assert from 'node:assert/strict';\n"
-        # La regola degli indirizzi assoluti e' dei due gusci: si importa vera.
+        # La regola degli indirizzi assoluti e' condivisa: si importa vera.
         f"const {{ contentLinkTarget }} = await import('{CONTENT_LINK_JS.as_uri()}');\n"
         "globalThis.location = { href: 'http://127.0.0.1:18790/html-mobile/index.html',"
         " origin: 'http://127.0.0.1:18790' };\n"

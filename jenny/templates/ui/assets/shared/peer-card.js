@@ -171,7 +171,7 @@ function lineCardNode(card) {
 }
 
 /** La chiave del motivo: un computer (opencode) rifiuta per altre ragioni di un
- *  telefono, quindi niente «si accende nell'Officina», che lì non c'è. */
+ *  telefono, quindi niente «si accende sul suo telefono», che lì non c'è. */
 function statusKey(card, status) {
   const computer = card.kind === 'opencode';
   if (status === 'refused') return (card.mode === 'act' ? 'refused_act' : 'refused') + (computer ? '_computer' : '');

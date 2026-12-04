@@ -2,8 +2,8 @@
 
 Il gateway lega ogni messaggio alla connessione che l'ha mandato
 (``metadata["conn_id"]`` in ``jenny/channels/websocket.py``) e ``ui_view``
-interroga **quella**. Solo l'officina rispondeva: scrivendo dalla casa Jenny
-aspettava sei secondi e poi diceva che l'app era in background.
+interroga **quella**. Se la casa non risponde, Jenny
+aspetta sei secondi e poi dice che l'app era in background.
 
 Qui girano i moduli veri — ``home-ui-query.js`` e ``shared/ui-query.js`` — con
 un ``ws-manager`` finto che registra cosa parte sul filo. ``DOMParser`` in node
@@ -213,8 +213,8 @@ def test_a_frame_answer_is_taken_only_from_that_frame_and_nonce() -> None:
 
 def test_a_room_under_the_chat_is_not_described_as_disabled() -> None:
     """Con la chat sopra (``home-over.js``) le stanze sotto sono ``inert``: per
-    chi guarda sono coperte, non spente. L'officina lo toglieva, la casa no, e
-    Jenny leggeva la stanza come disabilitata. Lo toglie la potatura condivisa."""
+    chi guarda sono coperte, non spente. Lasciato li',
+    Jenny leggerebbe la stanza come disabilitata. Lo toglie la potatura condivisa."""
     _run("""
       nodes['home-reader'].outerHTML = '<section id="home-reader" class="home-beneath" inert="">una pagina</section>';
       app.view = 'reader';

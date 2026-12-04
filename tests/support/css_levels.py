@@ -4,7 +4,7 @@ Serve ai banchi di «Jenny sempre sopra» (D3, 25/09/2026): la casa carica
 **due** fogli, `mobile-style.css` e `home-style.css`, e un livello che la copre
 puo' arrivare da tutti e due. Il banco di prima contava i `z-index` di
 `home-style.css` soltanto, e intanto mini-app e lightbox — regole
-dell'officina, costruite dal JS condiviso — le passavano davanti.
+dell'altro foglio, costruite dal JS condiviso — le passavano davanti.
 
 - :func:`rules`: le regole di un foglio, con le at-rule che le contengono;
   i commenti non contano (un `z-index` citato in un commento non e' un livello).

@@ -35,11 +35,11 @@ def _app() -> str:
 
 
 def test_settings_is_a_page_and_the_avatar_is_gone() -> None:
-    """Il bottone in testa — chiave inglese, poi avatar — apriva «Tu e Jenny»
-    e, tenuto premuto, l'officina. Dal 23/09/2026 «Tu e Jenny» e' la pagina
+    """Il bottone in testa — chiave inglese, poi avatar — apriva «Tu e Jenny».
+    Dal 23/09/2026 «Tu e Jenny» e' la pagina
     Impostazioni, e il suo nome sta nella fila in alto.
 
-    La scorciatoia per l'officina non si e' spostata sul nome: la pressione
+    Non c'e' una scorciatoia per l'officina sul nome: la pressione
     lunga su un nome della fila apre la modalita' ordina, e due gesti non
     possono condividerla. All'officina si arriva dalla sua riga, in fondo alla
     pagina — la porta che la tavola ha sempre disegnato.
@@ -75,7 +75,7 @@ def test_the_workshop_card_is_the_other_way_in() -> None:
 
 def test_the_rooms_arrive_on_the_phone() -> None:
     """Un file fuori dal manifest non da' 404: `_serve_static` ricade
-    sull'officina. Il difetto si vede solo sul telefono, ed e' una stanza che
+    su `index.html`. Il difetto si vede solo sul telefono, ed e' una stanza che
     non si apre."""
     for asset in (
         "assets/home-you.js",
@@ -279,7 +279,7 @@ def _rule(css: str, selector: str) -> str:
 
 
 def _expand_is(selector: str) -> set[str]:
-    """`:is(.a, .b) a` vale `.a a` e `.b a`: le regole che casa e officina
+    """`:is(.a, .b) a` vale `.a a` e `.b a`: le regole che due superfici
     dicono uguali stanno in una (v. la tipografia del markdown)."""
     parts = []
     for part in re.findall(r":is\([^)]*\)|\S+", " ".join(selector.split())):
@@ -298,13 +298,13 @@ def test_she_is_on_top_of_everything_in_the_house() -> None:
     da un nome sbagliato, «Jenny dietro la chat».
 
     **Questo banco guardava un foglio solo, e il difetto stava nell'altro.** La
-    casa carica anche `mobile-style.css`, e il JS che condivide con l'officina
+    casa carica anche `mobile-style.css`, e il JS condiviso
     ci costruisce dentro la mini-app (`.app-frame-overlay`, 110) e la lightbox
     (`.image-lightbox`, allora 1000): col suo 5, lei finiva sotto tutte e due.
     Misurato con `elementFromPoint` il 25/09/2026; la
     decisione dell'utente (D3) e' «Jenny sempre sopra», anche a mini-app e
-    immagini. Adesso il suo livello e' quello di `.jenny-duo` nel foglio
-    dell'officina, lo stesso nelle due interfacce, e qui si controlla ogni
+    immagini. Adesso il suo livello e' quello di `.jenny-duo` in
+    `mobile-style.css`, e qui si controlla ogni
     `z-index` di quel foglio che puo' colpire il DOM della casa. Sopra di lei
     restano solo `<dialog>` e toast, che vivono nel top layer.
 
@@ -334,7 +334,7 @@ def test_she_is_on_top_of_everything_in_the_house() -> None:
     assert not tweaks, f"qualcuno cambia il suo livello in un caso: {tweaks}"
 
     words = css_levels.home_vocabulary()
-    # L'unica eccezione, la stessa del gemello dell'officina: la sua minichat,
+    # L'unica eccezione: la sua minichat,
     # col fumetto sopra la sua testa. E' di lei, e dal 28/09/2026 anche la casa
     # la apre.
     allowed = {".jenny-mc"}
@@ -826,8 +826,8 @@ def test_the_house_takes_its_typefaces_from_the_theme() -> None:
 
     Il tema Fumetto cambia `--font-sans`; il corpo della casa, il codice nei
     messaggi e le etichette della mappa avevano il carattere scritto a mano
-    ('Inter', 'Fira Code'), e in Fumetto la casa restava in Inter mentre
-    l'officina passava a Comic Neue (misurato il 25/09/2026).
+    ('Inter', 'Fira Code'), e in Fumetto la casa restava in Inter invece
+    di passare a Comic Neue (misurato il 25/09/2026).
     """
     css = re.sub(r"/\*.*?\*/", "", CSS.read_text(encoding="utf-8"), flags=re.S)
     by_hand = [

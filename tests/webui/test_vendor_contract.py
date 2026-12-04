@@ -2,7 +2,7 @@
 
 Il 21/09/2026 KaTeX e Mermaid sono stati cancellati con questa motivazione,
 scritta nel commit **e in un banco**: «avevano un solo lettore ciascuno, ed era
-la wiki». Per KaTeX era falso — la chat dell'officina la chiamava da quattro
+la wiki». Per KaTeX era falso — una chat la chiamava da quattro
 punti — e il banco non se n'e' accorto perche' chiedeva che i **file** fossero
 spariti, non che non fosse rimasto un **chiamante**.
 
@@ -125,11 +125,11 @@ def test_the_heavy_ones_are_fetched_on_demand() -> None:
     """Quanto pesa nel pacchetto e quanto pesa **all'avvio** sono due domande
     diverse, e la seconda e' quella che si sente.
 
-    KaTeX stava in due `<script defer>` dentro `workshop.html`: 275 kB di codice
+    KaTeX stava in due `<script defer>` del documento: 275 kB di codice
     piu' il foglio di stile a ogni singola partenza, anche solo per aprire la
     chat — per una cosa che compare in un messaggio su cento. Mermaid invece e'
     sempre stato pigro. Adesso lo sono tutte e due, e nessun documento le
-    nomina (l'officina e' stata tolta il 04/12/2026).
+    nomina.
     """
     for shell in ("index.html", "onboarding.html"):
         html = (ASSETS.parent / shell).read_text(encoding="utf-8")

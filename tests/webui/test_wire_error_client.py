@@ -1,8 +1,8 @@
 """Un rifiuto del gateway, detto a parole — e a chi appartiene.
 
-Il difetto da cui veniamo: l'officina mostrava «Errore: image_rejected», cioè il
-nome che quel rifiuto ha nel codice sorgente, a chi stava mandando una foto; e
-la casa non mostrava niente. Il motivo vero (`decode`, `size`, `too_many_files`)
+Il difetto da cui veniamo: a schermo «Errore: image_rejected», cioè il
+nome che quel rifiuto ha nel codice sorgente, a chi stava mandando una foto —
+o niente del tutto. Il motivo vero (`decode`, `size`, `too_many_files`)
 c'era nel frame e veniva scartato.
 
 Qui si misura **quel che si legge**, non che una funzione sia stata chiamata: il
@@ -62,7 +62,7 @@ def test_a_rejected_photo_is_explained_in_words() -> None:
 
 
 def test_the_raw_code_is_never_the_message() -> None:
-    """Il test che avrebbe preso lo stato dell'officina prima di questo lavoro."""
+    """Il test che avrebbe preso il difetto da cui questo lavoro e' partito."""
     _run_js("""
       const codes = ['decode', 'size', 'malformed', 'too_many_images', 'too_many_videos',
                      'too_many_files', 'missing_content', 'unknown_type', 'invalid_task_id',

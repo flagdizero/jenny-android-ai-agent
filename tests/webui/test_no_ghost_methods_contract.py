@@ -39,8 +39,8 @@ SOURCES = sorted(
 # dall'esterno. Si dichiarano uno per uno — allargare il filtro al posto di
 # nominarli rimetterebbe il difetto sotto il tappeto.
 ALLOWED = {
-    # `AppState` e i controller condividono un paio di ganci che il guscio
-    # chiama su di loro (v. mobile-app.js), non definiti nella classe.
+    # Un gancio che il guscio chiama sui controller senza che la classe lo
+    # definisca.
     "_onPowerVisible",
 }
 
@@ -71,8 +71,7 @@ def _defined(src: str) -> set[str]:
 def _inherited(source: Path, src: str) -> set[str]:
     """Quel che arriva da una classe madre importata (`class A extends B`).
 
-    Dal 24/09/2026 la companion dell'officina estende la mascotte condivisa
-    (`shared/jenny-mascot.js`): i metodi che chiama sono definiti la'. Si segue
+    Una classe che ne estende un'altra chiama metodi definiti la'. Si segue
     l'`import` fino al file vero invece di dichiarare i nomi uno per uno — una
     lista di concessioni lunga quanto la classe madre non proverebbe niente, e
     un metodo tolto dalla madre deve far diventare rosso anche il figlio.

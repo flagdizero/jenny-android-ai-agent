@@ -1,6 +1,6 @@
 /* «Posizione», nella stanza di Jenny: se lei puo' sapere dove sei.
  *
- * Stava nell'officina, fra i collegamenti; ma e' una cosa che Jenny sa di te,
+ * E' una cosa che Jenny sa di te,
  * come «Usa il telefono» e' una cosa che fa per te, e sta accanto a quella.
  *
  * L'interruttore dice la preferenza, non se Android la concede: acceso col

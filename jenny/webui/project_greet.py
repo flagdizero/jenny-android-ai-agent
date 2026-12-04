@@ -1,6 +1,6 @@
 """Il saluto di un quaderno appena nato: Jenny parla per prima.
 
-Creato un quaderno, la casa e l'officina portano dritti nella sua chat, e la
+Creato un quaderno, la casa porta dritto nella sua chat, e la
 chat vuota non dice niente. Qui Jenny scrive il primo messaggio — chi sei, se lo
 sa, di cosa parlera' questo quaderno, e una domanda per cominciare — con una
 chiamata breve al modello, **non** un turno dell'agente: niente strumenti,

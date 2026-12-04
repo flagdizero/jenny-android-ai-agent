@@ -4,8 +4,7 @@
 richiesta scritta nella conversazione personale. Prima passavano da Home: l'app
 si chiudeva, si usciva dal quaderno e la mezza frase che avevi nel campo veniva
 sovrascritta. Ora la chat sale sopra la pagina (il velo) e la bozza si mette da
-parte finche' la frase non parte — la stessa regola dell'officina
-(``test_prefill_keeps_the_draft_client.py``).
+parte finche' la frase non parte.
 """
 
 from __future__ import annotations

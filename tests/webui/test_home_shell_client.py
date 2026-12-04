@@ -97,7 +97,7 @@ def test_the_row_is_first_drawn_once_the_words_have_arrived() -> None:
 
 def test_the_shell_keeps_the_native_contract_and_no_dead_doors() -> None:
     """``whenShellReady`` (con la sua coda ``_shellReadyCbs``) e ``openLauncher``
-    erano copiati dall'officina e in casa non li chiamava nessuno: ne' il
+    in casa non li chiamava nessuno: ne' il
     Kotlin (che chiama i sei metodi del contratto), ne' i moduli che la casa
     carica — il wizard del primo avvio, l'unico che chiama ``whenShellReady``,
     ha un documento suo (``onboarding.html``). Codice morto che sembra un

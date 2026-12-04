@@ -1,8 +1,7 @@
 """Il velo sotto la chat aperta sopra una pagina: leggibile in ogni tema.
 
 Dal 05/10/2026 Jenny e' la porta della chat: toccata dove la chat non c'e', la
-chat vera sale a tutto schermo sopra la pagina (`#home-over` in casa,
-`:root.chat-over` nell'officina), e la pagina resta visibile sotto un velo
+chat vera sale a tutto schermo sopra la pagina (`#home-over`), e la pagina resta visibile sotto un velo
 (`--chat-veil`) ed e' sfocata (`--chat-veil-blur`). Il velo deve lasciar
 leggere la chat sopra **anche** dove sotto passa il testo della pagina.
 
@@ -134,8 +133,8 @@ def test_the_line_under_a_reply_reads_on_the_veil() -> None:
 
 
 def test_the_workshop_bars_over_the_veil_hide_the_text_that_scrolls_under_them() -> None:
-    """Nell'officina il filo scorre sotto la testata e il campo: sopra il velo
-    sono una banda quasi opaca, perche' il testo sotto non traspaia."""
+    """Una barra ferma sopra il velo e' una banda quasi opaca, perche' il
+    testo che le scorre sotto non traspaia."""
     for theme in theme_tokens.themes():
         alpha = theme_tokens.rgba(theme_tokens.tokens(theme)["chat-band"])[3]
         assert alpha >= 0.9, f"{theme}: la banda al {alpha:.0%} lascia passare il testo"

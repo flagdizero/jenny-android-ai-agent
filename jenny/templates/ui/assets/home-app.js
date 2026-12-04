@@ -1,10 +1,8 @@
 /** La casa — guscio.
  *
- *  La seconda interfaccia di Jenny, quella il cui unico mestiere e' la
- *  conversazione. L'officina (`mobile-app.js`) resta intera e resta dov'e': i
- *  due gusci non si vedono fra loro, non condividono un nodo del DOM e non si
- *  possono rompere a vicenda. Condividono le fondamenta — `assets/shared/*` —
- *  e nient'altro.
+ *  L'interfaccia di Jenny: la conversazione, i quaderni, le app e le
+ *  impostazioni, in un documento solo. Le fondamenta — rete, stato, markdown,
+ *  la mascotte — stanno in `assets/shared/*`.
  *
  *  **Il contratto col guscio nativo e' di sei metodi.** Android chiama
  *  `window.mobileApp.onNativeReady()`, `.goHome()`, `.onPackageChanged()`,
@@ -13,9 +11,8 @@
  *  quelle che mancavano non si trovano cercando `window.mobileApp.<name>`
  *  perche' il Kotlin le invoca su una variabile locale (`var app =
  *  window.mobileApp; … app.handleHardwareBack()`). Il ponte verso il JS si
- *  conta sulle **chiamate**, non sul nome dell'oggetto. La sesta era scritta
- *  per l'officina (`app.currentMode === 'chat'`), qui non c'era, e in casa gli
- *  avvisi in coda non si cancellavano mai (trovato il 24/09/2026).
+ *  conta sulle **chiamate**, non sul nome dell'oggetto. Finche' la sesta mancava,
+ *  in casa gli avvisi in coda non si cancellavano mai (trovato il 24/09/2026).
  *
  *  Nell'altro verso la casa chiama `JennyNative.chatOpened()` quando la chat
  *  personale arriva a schermo e `JennyNative.chatClosed()` quando ne esce
@@ -47,10 +44,8 @@ import { prepareExtensions, mountExtensions } from './shared/extensions.js';
 import { HomeYou } from './home-you.js';
 import { WhoPanel } from './home-who.js';
 import { dotColor } from './shared/spines.js';
-/* Il cassetto delle app, **preso dall'officina e non ricopiato**: e' lo stesso
-   modulo per i due gusci. I dati e le azioni stanno in `shared/`, fuori da
-   qualunque schermata — ci sono usciti il 21/09/2026, quando la scheda «App»
-   che li ospitava e' stata cancellata. */
+/* Il cassetto delle app. I dati e le azioni stanno in `shared/`, fuori da
+   qualunque schermata. */
 import { HomeBand } from './home-band.js';
 import { JennyMascot } from './shared/jenny-mascot.js';
 import { mascotHidden } from './shared/mascot.js';
@@ -319,7 +314,7 @@ class HomeApp {
     /* `jennyRoom` e non `jenny`: quella e' lei, lo sprite che cammina sul
        bordo. Questa e' la stanza che dice com'e' fatta. */
     this.phoneRows = new HomePhone();
-    /* «Posizione», accanto: veniva dall'officina (`home-location.js`). */
+    /* «Posizione», accanto (`home-location.js`). */
     this.locationRows = new HomeLocation();
     this.jennyRoom = new HomeJenny({
       onChange: () => this.you.sayJenny(this.jennyRoom.value()),
@@ -331,8 +326,7 @@ class HomeApp {
        `/api/settings`: lo si rimette nella cache invece di richiederlo, o la
        riga di «Tu e Jenny» resterebbe sulla marca di prima. */
     this.modelRoom = new HomeModel({ onSettings: (data) => this._keepSettings(data) });
-    /* Gli aggiornamenti: la seconda vista di `shared/update-flow.js`, di cui
-       l'officina e' la prima. Un controllo riuscito porta una versione fresca,
+    /* Gli aggiornamenti: la vista di `shared/update-flow.js`. Un controllo riuscito porta una versione fresca,
        e quella deve riscrivere la riga **e** la cache del guscio. */
     this.updatesRoom = new HomeUpdates({
       onVersion: (version) => this._keepVersion(version),
@@ -398,8 +392,7 @@ class HomeApp {
       onHead: () => { if (this.view === 'peers') this._applyHead(); },
     });
     /* «Officina»: l'indice e le sue pagine. La porta in fondo a Impostazioni
-       apre questa stanza; l'officina di prima resta raggiungibile dall'ultima
-       riga finche' non e' tolta. */
+       apre questa stanza. */
     this.workshopRoom = new HomeWorkshop({
       body: document.getElementById('home-workshop-body'),
       settings: (opts) => this._askSettings(opts),
@@ -562,7 +555,7 @@ class HomeApp {
         && !this.chatOver && !document.querySelector('dialog[open]'),
     });
 
-    /* Il selettore di allegati e' lo stesso dell'officina, con gli stessi tetti
+    /* Il selettore di allegati ha gli stessi tetti
        del server (4 immagini, 8 MB l'una): superarli fa rifiutare il messaggio
        intero, quindi i limiti devono stare da una parte sola. */
     /* **Uno per conversazione**, come le bozze: una foto scelta dentro un
@@ -693,7 +686,7 @@ class HomeApp {
     /* Un QR d'abbinamento di un'altra Jenny, inquadrato con la fotocamera:
        Android lo passa qui (`shared/peer-link.js`), e lo si apre nella stanza
        «Altre Jenny», col modulo già compilato e il terzo passo (il nome, la
-       linea). L'officina resta per chi ci sta già: lo prende da sé. */
+       linea). */
     watchPairLinks((link) => this.openPeers({ link }));
 
     // La barra di selezione che riappariva al rientro: v. `releaseSelectionOnBlur`.
@@ -703,8 +696,7 @@ class HomeApp {
        del turno in volo arrivera' a una chat che non guardiamo piu' e verra'
        scartato da `_belongsHere`: chi tiene stato *per turno* — la faccia di
        Jenny, la riga di lavoro, il bottone Ferma — resterebbe ad aspettarlo per
-       sempre. In officina lo stesso evento serve alla stessa cosa
-       (`mobile-jenny.js`, `_releaseTrackedTurn`). */
+       sempre. */
     sessionManager.addEventListener('chat:switch', () => this._releaseTurn());
     /* La riga «Nuovo» e' di un quaderno: cambiata conversazione, non vale piu'. */
     sessionManager.addEventListener('chat:switch', () => { this._newMark = null; });
@@ -1051,8 +1043,7 @@ class HomeApp {
   /** Un quaderno nuovo, e ci si entra: **nella sua chat**, dove Jenny saluta.
    *
    *  Le due domande — come si chiama, di cosa si occupa — e tutto quel che puo'
-   *  andare storto stanno in `shared/project-create.js`, che e' lo stesso giro
-   *  che fa l'officina, con le stesse parole. Qui c'e' quel che e' di casa: i nomi
+   *  andare storto stanno in `shared/project-create.js`. Qui c'e' quel che e' di casa: i nomi
    *  gia' noti per l'avviso, e dove si va dopo.
    *
    *  Dove si va: il quaderno si apre come sempre, e sopra la sua bacheca sale
@@ -2333,9 +2324,8 @@ class HomeApp {
 
   /** Chiamato da MainActivity.hideLoading a dissolvenza finita.
    *
-   *  In casa non aspetta niente: la coda di chi aspettava la pagina visibile
-   *  era copiata dall'officina, dove la usa l'onboarding, e qui nessuno ci
-   *  metteva niente. Il metodo resta perche' il
+   *  In casa non aspetta niente: nessuno qui accoda qualcosa in attesa
+   *  della pagina visibile (lo fa l'onboarding, nel suo documento). Il metodo resta perche' il
    *  guscio nativo lo chiama comunque, e un `undefined` sarebbe un TypeError
    *  dentro la sua `evaluateJavascript`. */
   onNativeReady() {
@@ -2377,10 +2367,8 @@ class HomeApp {
   /** Quel che le schede — dell'app, del quaderno — possono chiedere alle
    *  pagine, e nient'altro.
    *
-   *  La scheda dell'app e' **condivisa con l'officina**, che le pagine non le
-   *  ha: la riga «Metti come pagina» compare solo se il guscio le passa questa
-   *  porta, e l'officina non gliela passa. Cosi' la scheda non deve sapere in
-   *  che guscio vive.
+   *  La riga «Metti come pagina» della scheda dell'app compare solo se il
+   *  guscio le passa questa porta: la scheda non sa niente delle pagine.
    *
    *  Appendere **chiude tutto quel che c'e' sopra** prima di atterrare sulla
    *  pagina nuova: si appende da una scheda aperta sopra la pagina App o i
@@ -2426,8 +2414,7 @@ class HomeApp {
    *
    *  La bozza che c'era — se diversa — si mette da parte per la conversazione
    *  in cui e' scritta, e torna nel campo quando il messaggio pronto parte
-   *  (`_send`), o resta nel campo se il gateway lo rifiuta. E' la regola di
-   *  `prefillComposer` nell'officina (`test_prefill_keeps_the_draft_client`):
+   *  (`_send`), o resta nel campo se il gateway lo rifiuta. La regola:
    *  una frase pronta non vale piu' di quel che stavi scrivendo. */
   _prefill(text) {
     if (!this.input) return;
@@ -2458,9 +2445,7 @@ class HomeApp {
    *  lasciata (v. `MainActivity.onNewIntent`). E' la regola dei launcher:
    *  il primo Home riporta a casa, il secondo alla pagina di partenza.
    *
-   *  In officina Home smonta cinque livelli di overlay e collassa il
-   *  sotto-stato di ogni sezione. Qui Home vuol dire una cosa sola: **sei a
-   *  casa**. Si chiude quel che sta sopra, si torna nella conversazione
+   *  Home vuol dire una cosa sola: **sei a casa**. Si chiude quel che sta sopra, si torna nella conversazione
    *  personale — se eri dentro un quaderno, quella e' la casa da cui il tasto
    *  prende il nome — si chiude la tastiera a schermo (con quella fisica il
    *  campo tiene il fuoco) e si torna in fondo al filo, che e' il presente
@@ -2485,8 +2470,7 @@ class HomeApp {
 
   /** Il tasto Indietro di Android.
    *
-   *  In officina e' una catena di cinque livelli di overlay piu' lo stack di
-   *  navigazione. In casa gli strati sono pochi — una scheda, un'app aperta,
+   *  Gli strati sono pochi — una scheda, un'app aperta,
    *  la modalita' ordina, l'immagine ingrandita — poi le stanze, poi le
    *  pagine, che tornano alla chat; e sotto la chat c'e' una cosa sola da cui
    *  si puo' tornare: un quaderno. Indietro allora e' la porta di casa, cioe'
@@ -2523,8 +2507,8 @@ class HomeApp {
   _closeOverlays({ editor = true } = {}) {
     /* Prima di tutto i `<dialog>`: fogli e domande, aperti con `showModal()`,
        stanno nel top layer sopra ogni altra cosa — il piu' in alto per primo
-       (`dismissTopDialog`). Si congedano con la semantica di Esc, come in
-       officina: chi aspettava una risposta riceve un no. Fra loro c'e' anche la
+       (`dismissTopDialog`). Si congedano con la semantica di Esc:
+       chi aspettava una risposta riceve un no. Fra loro c'e' anche la
        foto della galleria a tutto schermo, aperta *dal* foglio della bacheca e
        quindi sopra di lui: si chiude prima del foglio. */
     if (dismissTopDialog()) return true;
@@ -2769,7 +2753,7 @@ class HomeApp {
   /* Il secondo dei tre modi in cui la chat arriva a schermo (v.
      `NotifierBridge.clearAlerts`): un cambio di pagina o di conversazione dentro
      la WebView, che il guscio nativo non puo' vedere da se'. Si chiama su ogni
-     occasione e decide qui; l'officina lo fa da `ChatController.activate`.
+     occasione e decide qui.
 
      E anche il contrario, dal 10/10/2026: quando la chat esce di scena il
      guscio lo deve sapere, perche' un avviso con Jenny davanti si sopprime
@@ -2790,7 +2774,7 @@ class HomeApp {
     if (!on && this._chatReported === '') return;
     this._chatReported = on;
     try {
-      /* La personale senza argomento, come l'officina; un quaderno col suo
+      /* La personale senza argomento; un quaderno col suo
          nome, perche' il guscio cancelli gli avvisi di quello. */
       if (on === 'personal') window.JennyNative?.chatOpened?.();
       else if (on) window.JennyNative?.chatOpened?.(on);
@@ -2802,7 +2786,7 @@ class HomeApp {
    *
    *  La pagina App lo deve sapere: Jenny e' il launcher, e un'app appena presa
    *  dal Play Store che non compare li' fino al riavvio della casa e' un'app
-   *  che non si trova. Il lavoro lo fa la sorgente condivisa con l'officina
+   *  che non si trova. Il lavoro lo fa la sorgente dei dati
    *  (`AppsSource.onPackageChanged`: toglie subito una rimossa, rilegge
    *  l'elenco). Solo se esiste gia': se la pagina App non si e' mai accesa
    *  l'elenco non e' mai stato letto, e quando lo sara' sara' gia' fresco —
@@ -3064,7 +3048,7 @@ class HomeApp {
     return true;
   }
 
-  /* Fermare un turno e' `/stop`, come in officina: non esiste un frame apposta,
+  /* Fermare un turno e' `/stop`: non esiste un frame apposta,
      e il gateway lo riconosce come comando. Non diventa una bolla — ne' qui ne'
      nel transcript, che lo esclude esplicitamente dall'eco. */
   _stop() {
@@ -3075,10 +3059,10 @@ class HomeApp {
 
   /* Gli stessi frame che la chat butta via, qui diventano una parola sola.
      Nessuno di questi arriva per la riga: arrivano perche' il canale websocket
-     li manda comunque, e in officina disegnano pannelli.
+     li manda comunque.
 
-     Jenny no: legge i frame da se' (`shared/jenny-mascot.js`), con le stesse
-     regole dell'officina, e qui non la si pilota piu' a mano. */
+     Jenny no: legge i frame da se' (`shared/jenny-mascot.js`), e qui non la si
+     pilota a mano. */
   _readActivity(msg) {
     if (!msg || !this._frameIsHere(msg)) return;
     if (msg.turn_id) this.activity.turnId = msg.turn_id;
@@ -3147,8 +3131,8 @@ class HomeApp {
   }
 
   /* `runtime_model_updated`: chi risponde e' cambiato (un `/model`, un
-     salvataggio dall'officina). Non e' di una conversazione: lo manda il
-     gateway a tutte le connessioni, come all'officina (`mobile-chat.js`).
+     salvataggio da un'altra finestra). Non e' di una conversazione: lo manda il
+     gateway a tutte le connessioni.
      Si ridisegna da quel che si sa gia', senza richiedere `/api/settings`:
      direbbe il modello del file, non quello che risponde. */
   _readRuntimeModel(msg) {
@@ -3263,9 +3247,8 @@ class HomeApp {
    *
    *  **Il filo.** Una caduta lascia una risposta tronca, o un messaggio
    *  arrivato mentre il socket era giu' che non arrivera' piu'. Si butta e si
-   *  rilegge, come fa l'officina (`_resyncThreadAfterReconnect`) e per le
-   *  stesse ragioni: gli id del thread non sono un'ancora, quindi non c'e'
-   *  niente con cui riconciliare. E, come la', **solo se si era in fondo**:
+   *  rilegge: gli id del thread non sono un'ancora, quindi non c'e'
+   *  niente con cui riconciliare. E **solo se si era in fondo**:
    *  chi sta rileggendo piu' su perderebbe le pagine che guarda per un
    *  messaggio in coda che non sta guardando. Un filo che non e' mai arrivato
    *  si riprova sempre: la riconnessione e' il segno che il gateway c'e'. */
@@ -3423,8 +3406,8 @@ class HomeApp {
       this.send.setAttribute('aria-label', i18n.t(this._running ? 'home.stop' : 'home.send'));
     }
     if (this.attach) this.attach.setAttribute('aria-label', i18n.t('home.attach'));
-    /* Due etichette scritte in italiano nel markup: la casa non ha la passata
-       `data-i18n-aria` dell'officina, e in inglese restavano «Nuovo quaderno»
+    /* Due etichette scritte in italiano nel markup: la casa non ha una passata
+       `data-i18n-aria`, e in inglese restavano «Nuovo quaderno»
        e «Pulisci» (visto su jenny_square, 23/11). */
     document.getElementById('home-notebooks-new')
       ?.setAttribute('aria-label', i18n.t('home.who.newNotebook'));

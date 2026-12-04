@@ -1,9 +1,8 @@
 """Niente import mai usati.
 
 Un nome importato deve comparire anche fuori dalla riga che lo importa: vale
-per ogni file della casa e di ``shared/``. (Nato per l'officina, dove
-``batteryExemptionNeeded`` era importato e mai chiamato; tolta l'officina il
-04/12/2026, il controllo e' rimasto ed e' stato allargato a tutti i file.)
+per ogni file della casa e di ``shared/``. (Il caso che l'ha fatto nascere:
+``batteryExemptionNeeded`` importato e mai chiamato.)
 """
 
 from __future__ import annotations

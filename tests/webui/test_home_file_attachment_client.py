@@ -4,11 +4,11 @@ Un PDF, un vocale: il filo li mostra come una pastiglia col nome. Era un
 ``<a>`` verso l'URL firmato, e da ``a1b8b1e3`` ogni ``<a>`` del filo passa da
 ``shared/content-link.js`` — giusto per il markdown di Jenny, che non deve
 poter navigare la casa — e un indirizzo della stessa origine li' e' «link non
-apribile»: la pastiglia non apriva piu' niente. Adesso e' un ``<button>``,
-come in officina: aprire un file e' un'azione, non una navigazione.
+apribile»: la pastiglia non apriva piu' niente. Adesso e' un ``<button>``:
+aprire un file e' un'azione, non una navigazione.
 
-Gli allegati li disegna ``renderMediaList`` (``shared/media.js``) per tutti e
-due i gusci, e si aprono con ``openMediaFile``: col ponte nativo, che lo passa
+Gli allegati li disegna ``renderMediaList`` (``shared/media.js``),
+e si aprono con ``openMediaFile``: col ponte nativo, che lo passa
 al visore di sistema; se il ponte c'e' e fallisce lo si dice; fuori dal guscio
 nativo, una scheda nuova.
 """
@@ -73,7 +73,7 @@ assert.deepEqual(tabs, [['/api/media/abc/voice.ogg?sig=1', '_blank']]);
 
 
 def test_a_file_without_a_name_says_file_in_the_user_s_language() -> None:
-    """L'officina scriveva ``'file'`` a mano, la casa l'URL firmato intero."""
+    """Non la parola ``'file'`` scritta a mano, ne' l'URL firmato intero."""
     run_home(_HEAD + """
 const chips = [...document.querySelectorAll('#home-thread button.home-file')];
 assert.equal(chips.length, 2);

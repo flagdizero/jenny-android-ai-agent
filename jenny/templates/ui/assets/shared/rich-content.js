@@ -1,15 +1,12 @@
 /** Formule e diagrammi dentro contenuto gia' disegnato.
  *
- *  **Un modulo solo, ed e' il punto.** Prima ce n'erano due copie — una nella
- *  chat dell'officina, una nel lettore della wiki — e il 21/09/2026 e' morta
- *  quella della wiki senza che nessuno guardasse l'altra: le librerie sono
- *  state cancellate «perche' aveva un lettore solo», e i quattro chiamanti
- *  rimasti in chat hanno smesso di fare qualcosa **in silenzio**, perche'
- *  cominciavano tutti con «se la libreria c'e'».
+ *  **Un modulo solo, ed e' il punto.** Chi disegna formule comincia con «se la
+ *  libreria c'e'»: con due copie, togliere le librerie a una ferma l'altra
+ *  **in silenzio** (successo il 21/09/2026).
  *
- *  **Pigro, non all'avvio.** KaTeX stava in due `<script defer>` in
- *  `workshop.html`: 275 kB di codice piu' il CSS a ogni singola partenza, anche
- *  solo per aprire la chat. Qui si carica quando nel contenuto appena disegnato
+ *  **Pigro, non all'avvio.** KaTeX sono 275 kB di codice piu' il CSS: in due
+ *  `<script defer>` peserebbero a ogni singola partenza, anche solo per aprire
+ *  la chat. Qui si carica quando nel contenuto appena disegnato
  *  c'e' davvero una formula, come ha sempre fatto mermaid. Nel pacchetto pesa,
  *  all'avvio no.
  */

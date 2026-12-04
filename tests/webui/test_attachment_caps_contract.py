@@ -7,8 +7,7 @@ stati: `image-handler.js` aveva **due** secchi — immagini e tutto-il-resto, 4 
 messaggio.
 
 Quindi due video passavano il telefono e li rifiutava il gateway a messaggio già
-partito: in officina si leggeva `Errore: image_rejected`, in casa non succedeva
-niente del tutto. Il commento nel client diceva «cap per-tipo allineati al
+partito: a schermo `Errore: image_rejected`, o niente del tutto. Il commento nel client diceva «cap per-tipo allineati al
 server», ed era la cosa che nessuno aveva mai verificato.
 
 Questo test lo verifica. Non è teorico: è la misura che avrebbe trovato quel

@@ -2,7 +2,7 @@
 
 Sul Titan 2, uscendo verso un'altra app e tornando con Home (o dal selettore
 file), la barra nativa Copia/Condividi/Seleziona tutto riappariva sopra il
-composer senza niente di evidenziato, in casa e in officina. Chromium ripristina
+composer senza niente di evidenziato. Chromium ripristina
 la barra di una selezione che al rientro pensa ancora viva, mentre la pagina
 nascosta aveva gia' cambiato vista (v. ``releaseSelectionOnBlur`` in
 ``shared/selection.js``).

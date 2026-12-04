@@ -2,7 +2,7 @@
 e il gancio per un'estensione.
 
 Il giro — passphrase, cifratura, i due picker SAF, il riavvio — sta in
-`shared/backup-flow.js` e lo usano gia' l'officina e l'onboarding. Qui si
+`shared/backup-flow.js`, e lo usa anche l'onboarding. Qui si
 misura solo cio' che e' di questa stanza:
 
 **«Mai fatto» si dice.** E' l'informazione piu' utile che quella riga possa
@@ -16,8 +16,7 @@ questa pagina.
 
 **La storia locale non e' un backup**, e somiglia abbastanza da essere
 scambiata per uno: vive sullo stesso telefono, quindi di un telefono perso non
-salva niente. La sua riga lo dice; e aperta si sfoglia e si ripristina qui,
-senza passare dall'officina.
+salva niente. La sua riga lo dice; e aperta si sfoglia e si ripristina qui.
 
 **Un'estensione si aggancia, il core non la conosce.** Senza estensioni (la
 build ``foss``) le righe sono la pagina, tutte aperte, e «Altre opzioni» non
@@ -391,8 +390,8 @@ const snap = (i, extra = {}) => ({
 
 
 def test_local_history_opens_here_and_restores_after_a_confirmation() -> None:
-    """Non porta in officina: l'elenco si apre sotto la riga, e un tocco su uno
-    snapshot chiede conferma e poi fa lo stesso ripristino dell'officina."""
+    """L'elenco si apre sotto la riga, e un tocco su uno snapshot chiede
+    conferma e poi ripristina."""
     _run_js(_TAP + """
       SNAPS.list = [snap(1), snap(2, { trigger: 'pre_gardener' }), snap(3, { trigger: 'boh', label: 'prima del trasloco' })];
       room({ snapshots_enabled: true });
@@ -434,8 +433,7 @@ def test_local_history_shows_eight_then_the_others() -> None:
 
 
 def test_a_snapshot_by_hand_and_how_long_to_keep_them() -> None:
-    """Erano dell'officina: «fanne uno adesso» e la durata stanno in cima
-    all'elenco aperto. Una durata scritta a mano nel file ha la sua pastiglia."""
+    """«Fanne uno adesso» e la durata stanno in cima all'elenco aperto. Una durata scritta a mano nel file ha la sua pastiglia."""
     _run_js(_TAP + """
       SNAPS.list = [snap(1)];
       SNAPS.keep = 30;

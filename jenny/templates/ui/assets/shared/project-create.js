@@ -1,9 +1,8 @@
 /** Creare una conversazione nuova: due domande, e cosa fare di ogni risposta.
  *
- *  L'officina la chiama «progetto», la casa la chiama «quaderno», ed è la stessa
- *  cosa: una cartella dentro `wikis/` con una sessione sua. Le regole di questo
- *  giro sono costate care e non possono esistere in due copie — la prima volta
- *  che una delle due venisse corretta, l'altra comincerebbe a mentire.
+ *  Il codice la chiama «progetto», la casa «quaderno», ed è la stessa cosa:
+ *  una cartella dentro `wikis/` con una sessione sua. Le regole di questo giro
+ *  sono costate care, e stanno qui una volta sola.
  *
  *  **Le parole invece sono di chi chiama.** Questo modulo non sa come si chiama
  *  quel che sta creando: riceve `words` (le chiavi i18n da usare) e `t` (il
@@ -58,7 +57,7 @@ export const CREATE_ERROR_KEYS = {
   internal: 'internal',
 };
 
-/** Le parole del giro: quel che si crea è un **quaderno**, in casa come in officina. */
+/** Le parole del giro: quel che si crea è un **quaderno**. */
 export const NOTEBOOK_WORDS = {
   namePrompt: 'scope.newProjectName',
   namePlaceholder: 'scope.newProjectPlaceholder',

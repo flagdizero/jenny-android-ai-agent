@@ -33,7 +33,7 @@ def list_apps_payload(workspace: Path) -> dict:
                     "has_server": app.manifest.server_base_url is not None,
                     # La SPA deve saperlo *prima* di aprire: una vista esterna
                     # non incornicia app/index.html, chiede l'URL del proxy e
-                    # usa un sandbox diverso (v. openApp in mobile-apps.js).
+                    # usa un sandbox diverso (v. openApp in shared/apps-actions.js).
                     "view_kind": app.manifest.view_kind,
                     # Un'app senza schermo (solo un lettore) non si apre: il
                     # tocco mostra il suo foglio, col valore.

@@ -2,7 +2,7 @@
 
 Ognuno era riproducibile sul codice unito con le PR #83–#86:
 
-- un permesso abbassato dall'Officina non arrivava al cancello;
+- un permesso abbassato dalla stanza «Altre Jenny» non arrivava al cancello;
 - con ``confirm`` i comandi SSH uscivano senza chiedere;
 - un turno che risponde a un'altra Jenny leggeva ``config.json``;
 - un pezzo di file illeggibile fermava per sempre la coda;

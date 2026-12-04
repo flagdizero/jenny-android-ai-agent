@@ -1,9 +1,8 @@
 """«Officina» in casa: la stanza a indice e le sue pagine, sulla casa vera.
 
-Quel che si regolava solo nell'officina (`workshop.html`) si regola in una
-stanza della casa (``home-workshop.js``), con le stesse rotte e gli stessi RPC.
-Qui si fissa che la porta in fondo a Impostazioni apra la stanza e non l'altro
-documento, che l'indice dica lo stato di ogni cosa, che Indietro faccia un passo
+Quel che si regola di rado sta in una stanza della casa
+(``home-workshop.js``). Qui si fissa che la porta in fondo a Impostazioni apra
+la stanza, che l'indice dica lo stato di ogni cosa, che Indietro faccia un passo
 alla volta, e che ogni tocco mandi quel che mandava prima: il web, un server
 SSH, un indirizzo di casa, la CPU sveglia. E che «Posizione» stia da Jenny.
 """
@@ -55,7 +54,7 @@ assert.ok(row('remote').textContent.includes(S.remote.summaryOff));
 assert.ok(row('ssh').textContent.includes('1 server'));
 assert.ok(row('network').textContent.includes('1 address'));
 assert.equal(row('web').querySelector('.home-switch').getAttribute('aria-checked'), 'true');
-// L'officina di prima non c'e' piu': nessuna riga ci porta.
+// Nessuna riga porta fuori dalla casa.
 assert.equal(row('old'), null);
 """)
 

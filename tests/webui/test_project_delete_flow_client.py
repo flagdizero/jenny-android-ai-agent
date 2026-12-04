@@ -4,8 +4,7 @@ Dal 25/09/2026 il gateway rifiuta ``project.delete`` con
 ``conflict`` mentre qualcuno sta ancora scrivendo in quel quaderno (un turno, un
 subagent, una passata del giardiniere). È una condizione attesa, e va detta com'è
 — «sto ancora lavorando lì» — invece del fallimento generico «non ho potuto
-eliminare». Chi chiama passa le sue parole: in casa un *quaderno*, in officina un
-*progetto*; chi non ha la frase ricade su quella di sempre.
+eliminare». Chi chiama passa le sue parole; chi non ha la frase ricade su quella di sempre.
 """
 
 from __future__ import annotations
@@ -75,7 +74,7 @@ _EXPECTED = {
 
 
 @pytest.mark.parametrize(("code", "words"), list(_EXPECTED), ids=[
-    "officina-conflict", "casa-conflict", "casa-altro-errore", "senza-frase-busy", "riuscita",
+    "predefinite-conflict", "casa-conflict", "casa-altro-errore", "senza-frase-busy", "riuscita",
 ])
 def test_the_refusal_says_what_happened(code, words) -> None:
     _run(code, words)

@@ -1,9 +1,7 @@
-/* La lingua e' quella del telefono, e non si cambia da dentro l'app: il
-   selettore dell'officina e' uscito col «Trim 2/5» (3d57980) e la casa non ne
-   ha uno per scelta (casa-tu-e-jenny-checklist). Fino al 24/09/2026 qui si
-   leggeva ancora `localStorage.locale`, che solo quel selettore scriveva: chi
-   l'aveva usato restava fermo sulla lingua scelta allora, senza piu' un modo
-   di cambiarla. Se tornera' una scelta per-app sara' `android:localeConfig`,
+/* La lingua e' quella del telefono, e non si cambia da dentro l'app: la casa
+   non ha un selettore, per scelta. `localStorage.locale` non si legge: chi ne
+   avesse una rimasta da un selettore di prima resterebbe fermo su quella
+   lingua, senza un modo di cambiarla. Se tornera' una scelta per-app sara' `android:localeConfig`,
    che ricrea l'Activity: un cambio a caldo non serve. */
 class I18n {
   constructor() {

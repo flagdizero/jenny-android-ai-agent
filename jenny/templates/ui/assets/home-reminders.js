@@ -1,10 +1,9 @@
 /** La casa — «Promemoria».
  *
  *  Tutto quel che Jenny fara' dopo, nella chat personale: un orario, un ritmo,
- *  un arrivo in un posto, un riepilogo chiesto a un'altra Jenny. Fino al
- *  25/11/2026 in casa si vedevano solo quando erano troppi (la pastiglia dei
- *  risvegli, `home-wakes.js`), e il suo «Tutti i promemoria» portava in
- *  officina.
+ *  un arrivo in un posto, un riepilogo chiesto a un'altra Jenny. La pastiglia
+ *  dei risvegli (`home-wakes.js`) li mostra solo quando sono troppi, e il suo
+ *  «Tutti i promemoria» porta qui.
  *
  *  I gruppi: quelli **chiesti da te** e quelli **messi da Jenny** da sola,
  *  svegliata da un altro promemoria (`payload.autonomous`), poi uno per
@@ -12,14 +11,13 @@
  *  della pausa e il cestino; il cestino toglie subito e offre «Annulla»
  *  (`CronService.restore_job`), senza domande prima.
  *
- *  Fino al 25/11/2026 quelli dei quaderni restavano fuori («stanno sulle loro
- *  bacheche»): non c'era un posto solo per vedere cosa fara' Jenny domani, e
- *  l'officina li mostrava gia' tutti. **Cosa resta fuori**: i lavori di sistema
+ *  Quelli dei quaderni ci sono anche loro: e' il posto solo in cui vedere cosa
+ *  fara' Jenny domani. **Cosa resta fuori**: i lavori di sistema
  *  (Dream, i job di sistema), che non sono dell'utente. Un promemoria nuovo si
  *  chiede in chat: questa stanza serve a vederli e a fermarli.
  *
  *  I dati sono gli stessi della pastiglia (`/api/webui/cron`), e le righe le
- *  costruisce la stessa vista condivisa dell'officina (`shared/cron-view.js`).
+ *  costruisce `shared/cron-view.js`.
  */
 
 import { api } from './shared/api-client.js';

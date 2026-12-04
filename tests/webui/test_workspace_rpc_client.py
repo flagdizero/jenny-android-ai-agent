@@ -7,9 +7,9 @@ stessa firma — ``mobile-workspace.js`` li chiama da ``rpc`` — e un errore
 lanciato col messaggio del server.
 
 Secondo pezzo: ``rpc-client.js`` apre il socket se nessuno l'ha ancora aperto.
-Nell'officina lo apre il controller della chat, che nasce pigro: nell'onboarding
-(dove ora passano le chiavi del provider) o sul file manager aperto per
-primo, ogni comando rifiutava con «gateway offline».
+Il socket lo apre chi disegna la chat: nell'onboarding
+(dove passano le chiavi del provider) nessuno l'ha ancora aperto, e ogni
+comando rifiutava con «gateway offline».
 
 In node sui file veri: ``api-client.js`` e ``rpc-client.js`` si importano davvero,
 ``ws-manager.js`` e' finto.

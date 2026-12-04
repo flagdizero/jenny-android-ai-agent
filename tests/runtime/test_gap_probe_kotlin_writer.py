@@ -2,7 +2,7 @@
 
 ``gap_history.read_probe`` legge due chiavi delle preferenze che solo il Kotlin
 può scrivere. Fino al 02/11/2026 nessun Kotlin le scriveva: lo storico delle
-interruzioni restava vuoto e l'officina diceva «nessuna interruzione», mentre i
+interruzioni restava vuoto e a schermo si leggeva «nessuna interruzione», mentre i
 test di Python passavano perché esercitavano solo la metà di Python. Qui si
 fissano le due cose che il codice Python non vede: chi scrive le chiavi, e che
 lo fa prima che ``GatewayService.onCreate`` rinfreschi il battito — dopo, la

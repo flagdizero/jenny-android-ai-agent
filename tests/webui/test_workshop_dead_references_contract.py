@@ -1,4 +1,4 @@
-"""L'officina non parla piu' con cio' che se n'e' andato.
+"""Il codice non parla con cio' che se n'e' andato.
 
 La scheda «App» e' uscita il 21/09/2026, e il codice che la chiamava e' rimasto:
 ``this.controllers.apps`` (sempre ``undefined``) teneva spenti Indietro e Home
@@ -8,7 +8,7 @@ con ``view === 'apps'``. Nessuno di questi fallisce ad alta voce: l'optional
 chaining li rende muti.
 
 Il banco legge il **codice** (commenti esclusi, perche' i commenti possono
-raccontare cosa c'era) della WebUI dell'officina e dei moduli condivisi, e
+raccontare cosa c'era) dei moduli `mobile-*` e di quelli condivisi, e
 rifiuta i riferimenti ai modi che non esistono piu'. Rifiuta anche i rimandi a
 una riga di un altro file (``mobile-style.css:1617``): il file cambia e il
 numero resta, a indicare una regola che li' non c'e' piu'.

@@ -24,7 +24,7 @@ Asserzioni sul sorgente, nello stile di ``test_back_navigation_contract.py``: la
 WebUI non ha un runner JS con DOM.
 
 **La meta' della wiki e' uscita di qui il 21/09/2026.** Tre banchi guardavano
-``_wireWikiLinks`` in ``mobile-wiki.js``: quella vista non e' piu' in officina.
+``_wireWikiLinks`` in ``mobile-wiki.js``: quel file non c'e' piu'.
 La stessa regola vale ora per il lettore della casa, e la' e' **misurata** e non
 grepata — ``test_home_reader_client.py`` la fa girare in node su un DOM finto:
 relativo, wikilink dello stesso quaderno, wikilink di un altro, web, ancora,
@@ -65,7 +65,7 @@ def test_the_shell_calls_the_spa_pages_internal_only_by_exact_path() -> None:
     assert "endsWith" not in code, "un confronto per suffisso riapre il buco"
     # I due documenti, per nome: se uno sparisce, la sua porta smette di aprirsi.
     assert "index.html" in code and "onboarding.html" in code
-    assert "workshop.html" not in code, "l'officina e' stata tolta il 04/12/2026"
+    assert "workshop.html" not in code, "workshop.html non e' piu' un documento-guscio"
     # E il predicato usato dal WebViewClient deve passare di qui, non altrove.
     caller = re.search(
         r"private fun isInternalGatewayUrl\(uri: Uri\): Boolean \{(.*?)\n    \}", kotlin, re.S

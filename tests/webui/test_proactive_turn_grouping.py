@@ -1,6 +1,6 @@
 """Ogni avviso proattivo deve arrivare al client come un turno proprio.
 
-Il client raggruppa i messaggi assistant per ``turnId`` (``mobile-chat.js``,
+Il client raggruppa i messaggi assistant per ``turnId`` (``home-chat.js``,
 ``_buildTurns``): finché due messaggi consecutivi condividono l'id vengono
 concatenati in una bolla sola. Con ``turnId`` assente su entrambi i lati
 l'uguaglianza ``undefined !== undefined`` è falsa, quindi **tutti** gli avvisi

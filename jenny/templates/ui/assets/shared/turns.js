@@ -1,12 +1,9 @@
 /** I turni di una conversazione: come la storia si raggruppa, e dove un turno
  *  dal vivo finisce.
  *
- *  Casa (`home-chat.js`) e officina (`mobile-chat.js`) avevano ciascuna la sua
- *  copia di tutte e due le regole, e avevano gia' cominciato a divergere: la
- *  casa teneva l'errore del modello e il dispositivo di chi scrive, l'officina
- *  il testo del confine. Qui la spina dorsale, una volta; ognuna ci appende
- *  quel che di un turno le serve (`absorb`). La mascotte segue i turni a modo
- *  suo, e resta a parte (`mobile-jenny.js`).
+ *  Qui la spina dorsale, una volta; chi disegna ci appende quel che di un
+ *  turno gli serve (`absorb`). La mascotte segue i turni a modo suo, e resta
+ *  a parte (`shared/jenny-mascot.js`).
  *
  *  Le regole sono quelle del server (`jenny/webui/transcript_replay.py`):
  *

@@ -1,17 +1,14 @@
 /** Il markdown di un messaggio, reso in HTML sanificato. Fallisce chiuso.
  *
- *  Era scritto due volte — la chat della casa e quella dell'officina — con la
- *  stessa regola di sicurezza: se il sanificatore (DOMPurify) non c'e', o se il
+ *  La regola di sicurezza: se il sanificatore (DOMPurify) non c'e', o se il
  *  parse fallisce, il testo esce con l'HTML neutralizzato, mai iniettato
  *  com'e'. Un testo del modello e' un input non fidato, e `innerHTML` non
  *  perdona.
  *
- *  **Le opzioni di base sono qui** (`MARKED_OPTIONS`), per tutte e due: una
- *  riga singola va a capo. Fino al 24/09/2026 le metteva solo l'officina, e in
- *  casa una lista scritta a righe singole si fondeva in un paragrafo — la
- *  stessa risposta letta in due modi (la finestra flottante, con Markwon, sta
- *  con l'officina). highlight.js e la riga «Copia» sui blocchi di codice
- *  erano dell'officina, e se ne sono andati con lei il 04/12/2026.
+ *  **Le opzioni di base sono qui** (`MARKED_OPTIONS`): una riga singola va a
+ *  capo. Senza, una lista scritta a righe singole si fonde in un paragrafo
+ *  (la finestra flottante, con Markwon, va a capo allo stesso modo). I blocchi
+ *  di codice non hanno colori ne' una riga «Copia».
  */
 
 import { escapeHtml } from './utils.js';
@@ -128,7 +125,7 @@ export function sanitizeContent(html) {
 let configured = false;
 
 /* Una volta, alla prima resa con la libreria caricata. `setOptions` fonde con
-   quel che c'e': un renderer messo prima (quello dell'officina) resta.
+   quel che c'e': un renderer messo prima resta.
 
    La casella di una lista di cose da fare (`- [ ] latte`) marked la scrive come
    `<input type="checkbox" disabled>`, cioe' un tag che `SANITIZE_CONFIG` toglie:

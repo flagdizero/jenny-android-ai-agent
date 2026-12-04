@@ -1,6 +1,6 @@
-/** Il primo avvio: la domanda che fanno tutti e tre i documenti della WebUI.
+/** Il primo avvio: la domanda che fanno tutti e due i documenti della WebUI.
  *
- *  La casa e l'officina rimandano a `onboarding.html` quando la risposta e' si';
+ *  La casa rimanda a `onboarding.html` quando la risposta e' si';
  *  l'onboarding rimanda alla casa quando e' no. La risposta e' `first_run` di
  *  `/api/settings` (vero se non c'e' ancora nessun provider).
  *

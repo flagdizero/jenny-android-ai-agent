@@ -7,8 +7,8 @@ Due costi che crescevano col quadrato, misurati contando le chiamate:
   forzato a ogni giro; e ``load()``/``prependTurns()`` appendono un turno alla
   volta. Adesso la sagoma si rifa una volta a pagina finita;
 * **lo stream**: ogni ``delta`` ridisegnava in modo sincrono il markdown del
-  buffer intero. L'officina raccoglie i delta e disegna una volta per
-  fotogramma (``_scheduleFlush``); adesso anche la casa, e la resa finale la fa
+  buffer intero. Adesso i delta si raccolgono e si disegna una volta per
+  fotogramma, e la resa finale la fa
   ``stream_end`` senza aspettare il fotogramma.
 
 I metodi si ritagliano da ``home-chat.js`` e girano in node su un filo finto.

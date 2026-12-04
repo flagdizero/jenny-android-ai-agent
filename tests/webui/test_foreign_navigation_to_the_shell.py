@@ -58,7 +58,7 @@ async def test_a_navigation_from_another_origin_is_refused(tmp_path, path, site)
                                        ("same-origin", "iframe")])
 async def test_the_shell_and_the_spa_still_navigate(tmp_path, site, dest):
     """``none`` e' il ``loadUrl`` del guscio nativo, ``same-origin`` la SPA che
-    passa dalla casa all'officina."""
+    passa da un suo documento all'altro."""
     response = await _get(_handler(tmp_path), "/html-mobile/index.html", _nav(site, dest))
     assert response.status_code == 200
 

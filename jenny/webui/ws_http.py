@@ -107,8 +107,7 @@ _ANDROID_PACKAGE_RE = re.compile(r"\A[A-Za-z0-9_.]{1,255}\Z")
 # I documenti-guscio della WebUI: le pagine che *ospitano* una SPA, non i suoi
 # asset. Sono la casa (``index.html``, cioe' l'ingresso: e' quel che il guscio
 # nativo carica) e il primo avvio (``onboarding.html``), a cui la casa rimanda
-# finche' non c'e' un provider; fino al 04/12/2026 c'era anche l'officina
-# (``workshop.html``). Tutto cio' che vale a livello di pagina (oggi la CSP) deve
+# finche' non c'e' un provider. Tutto cio' che vale a livello di pagina (oggi la CSP) deve
 # valere per ciascuno.
 #
 # Il perche' di un insieme invece del confronto con un nome solo: la CSP era

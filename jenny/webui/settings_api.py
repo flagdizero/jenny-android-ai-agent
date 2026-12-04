@@ -1062,7 +1062,7 @@ def settings_payload(
         "location": {
             "enabled": config.tools.location.enable,
         },
-        # «Rete di casa» in officina (Mani): gli indirizzi che gli strumenti di
+        # «Rete di casa» in officina: gli indirizzi che gli strumenti di
         # Jenny possono raggiungere pur essendo privati, coi loro nomi.
         "home_network": _home_network(config),
         # Il wakelock di servizio si prende una volta sola all'avvio: qui si

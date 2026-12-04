@@ -317,7 +317,7 @@ async def test_routes_are_reachable_from_the_main_dispatch(env) -> None:
 # -- appartenenza alla conversazione -----------------------------------------
 #
 # Con ``?session_key=`` le azioni e le letture rispondono solo per i subagent di
-# quella conversazione: l'officina che guarda un quaderno non deve poter fermare
+# quella conversazione: chi guarda un quaderno non deve poter fermare
 # il subagent della chat personale. Senza chiave resta tutto com'era (i test qui
 # sopra), così chi non dichiara una conversazione non perde niente.
 

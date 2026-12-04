@@ -3,7 +3,7 @@
 Il thread si legge **una volta sola** per caricamento di pagina — il latch
 ``_initialHistoryLoaded`` in ``loadInitialHistory()`` — e da lì in poi la vista si
 regge sui soli frame WebSocket accodati dal vivo. ``invalidateHistory()`` azzera
-quel latch, ma il suo unico chiamante era ``mobile-jenny.js`` al cambio di
+quel latch, ma il suo unico chiamante era il cambio di
 sessione: nessuno lo chiamava su una riconnessione. Un messaggio pubblicato mentre
 il socket era giù non arrivava mai alla vista, e non ci arrivava più.
 

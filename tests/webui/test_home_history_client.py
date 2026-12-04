@@ -1,9 +1,9 @@
 """La pagina precedente in casa: quel che si vede nel filo, prima e dopo.
 
-La macchina a stati è quella condivisa con l'officina e ha i suoi test
+La macchina a stati è `shared/history-pager.js` e ha i suoi test
 (`test_history_reach_client.py`, e i tre banchi che eseguono il pager
-per intero). Qui si misura la metà che la casa non condivide: **il disegno**.
-Un turno dell'officina porta pensieri, strumenti e modifiche ai file; in casa ne
+per intero). Qui si misura **il disegno**.
+Un turno porta pensieri, strumenti e modifiche ai file; a schermo ne
 sopravvivono il testo e gli allegati, e una pagina di lavoro muto può non
 lasciare niente a schermo.
 
@@ -258,9 +258,8 @@ def test_a_turn_takes_the_time_of_its_last_part() -> None:
 
 
 def test_the_house_measures_and_listens_on_the_same_element() -> None:
-    """In officina scroller ed emettitore sono due oggetti diversi (il documento
-    e `window`); in casa il filo è entrambi. È la sola asimmetria fra i gusci, e
-    scambiarla significa un bottone che non compare mai o non sparisce mai."""
+    """Il filo è insieme scroller ed emettitore (non il documento e `window`).
+    Scambiarli significa un bottone che non compare mai o non sparisce mai."""
     src = HOME_CHAT_JS.read_text(encoding="utf-8")
     ctor = member(src, "constructor")
     assert "scroller: () => this.el," in ctor

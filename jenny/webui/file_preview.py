@@ -29,7 +29,7 @@ def file_preview_payload(
     """Return a text preview for a file inside the session workspace.
 
     *workspace_root*, se passato, aggiunge ``workspace_path``: il percorso dal
-    workspace, che e' quello con cui l'officina apre il file nell'editor.
+    workspace, che e' quello con cui le route ``workspace`` aprono lo stesso file.
     """
 
     path = _clean_preview_path(raw_path)

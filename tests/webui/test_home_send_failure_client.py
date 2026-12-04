@@ -4,7 +4,7 @@ Prima la casa i rifiuti non li ascoltava affatto: il telefono disegnava la
 bolla, il gateway diceva no, e non succedeva più niente. Da fuori era identico a
 Jenny che ti ignora.
 
-Le parole e la famiglia le decide il modulo condiviso con l'officina, che ha i
+Le parole e la famiglia le decide `shared/wire-error.js`, che ha i
 suoi test; qui si misura la parte che la casa fa per conto suo — la bolla che se
 ne va, la riga che resta nel filo, e il testo che torna a chi lo deve rimettere
 nel campo.

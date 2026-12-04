@@ -9,10 +9,9 @@ gerarchia o stato deve essere mermaid», «ogni formula deve essere KaTeX».
 Il difetto che questo banco chiude e' che una superficie resti indietro senza
 che nessuno se ne accorga, ed e' successo due volte in due giorni:
 
-* la chat di casa non ha **mai** disegnato una formula, mentre quella
-  dell'officina (tolta il 04/12/2026) si';
-* e quando le librerie sono state cancellate, i quattro chiamanti rimasti in
-  officina si sono spenti in silenzio, perche' ognuno cominciava con «se la
+* una chat disegnava le formule e l'altra non ne ha **mai** disegnata una;
+* e quando le librerie sono state cancellate, i quattro chiamanti rimasti
+  si sono spenti in silenzio, perche' ognuno cominciava con «se la
   libreria c'e'».
 
 Le due meta' della stessa cosa: il *come* deve stare in un posto solo

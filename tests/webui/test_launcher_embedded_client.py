@@ -1,13 +1,10 @@
 """Il cassetto delle app come **pagina**: la pagina App della casa (23/09/2026).
 
-Lo stesso `LauncherController` dell'officina, con `incorporato: true`.
 Le cose di un foglio che sale sopra la chat —
 velo, sfondo inerte, trascinamento per chiudere, geometria della tastiera, fuoco
-spostato all'apertura — qui non devono esserci; e «aperto» vuol dire **la
+spostato all'apertura — qui non ci sono; e «aperto» vuol dire **la
 pagina che guardi**: i tasti sono suoi solo in quel mentre, e sul Titan quei
 tasti sono una tastiera fisica, cioe' il modo in cui si cercano le app.
-
-L'officina non lo passa: l'ultimo caso prova che il suo foglio e' rimasto com'era.
 
 In node sul modulo vero, con classifica e type-ahead veri e il resto finto.
 """

@@ -551,9 +551,9 @@ def test_swiping_right_comes_back() -> None:
 
 
 def test_the_ends_do_not_wrap_around() -> None:
-    """Le linguette dell'officina si richiudono in cerchio, le pagine no.
+    """Le pagine non si richiudono in cerchio.
 
-    Li' le voci sono quattro e note; qui quante siano lo decide l'utente, e
+    Quante siano lo decide l'utente, e
     girando in tondo fra otto pagine non si sa piu' dove si e'.
     """
     _run("scroll(RIGHT); scroll(RIGHT); assert.equal(homePages.index, 0);", pages=DUE)

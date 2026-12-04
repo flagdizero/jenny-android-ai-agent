@@ -289,7 +289,7 @@ _UI_MANIFEST = [
     "assets/mobile-launcher.js",
     "assets/mobile-remote-access.js",
     "assets/mobile-style.css",
-    # Il primo avvio: un documento suo, di nessuno dei due gusci.
+    # Il primo avvio: un documento suo.
     "assets/onboarding-app.js",
     "assets/onboarding-wizard.js",
     "assets/shared/api-base.js",
@@ -430,8 +430,7 @@ _UI_MANIFEST = [
     # ``index.html`` e' **la casa**: e' il documento che il guscio nativo carica
     # (GATEWAY_PATH = "/html-mobile/") e su cui ricade ogni percorso ignoto.
     # L'onboarding e' il primo avvio, e la casa ci rimanda quando non c'e'
-    # ancora un provider. L'officina (``workshop.html``) non c'e' piu' dal
-    # 04/12/2026: quel che aveva solo lei e' una stanza della casa.
+    # ancora un provider. Non ci sono altri documenti.
     "index.html",
     "onboarding.html",
 ]

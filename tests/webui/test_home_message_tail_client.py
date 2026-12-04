@@ -144,7 +144,7 @@ def _run_js(script: str) -> None:
 
 
 def test_a_history_answer_gets_copy_then_the_seconds() -> None:
-    """L'ordine è metà del contratto: icona, poi tempo. Come in officina."""
+    """L'ordine è metà del contratto: icona, poi tempo."""
     _run_js("""
       const c = makeChat();
       c._appendAssistant('una risposta', [], false, 4000);
@@ -397,7 +397,7 @@ def test_history_keeps_the_seconds() -> None:
     """La cronologia li ha: se `_buildTurns` li butta, riaprire l'app toglie il
     tempo a tutto quello che è già stato detto."""
     src = HOME_CHAT_JS.read_text(encoding="utf-8")
-    # La spina dorsale dei turni e' comune con l'officina (`shared/turns.js`).
+    # La spina dorsale dei turni sta in `shared/turns.js`.
     assert "groupTurns(messages" in member(src, "_buildTurns")
     turns = (HOME_CHAT_JS.parent / "shared" / "turns.js").read_text(encoding="utf-8")
     assert "current.latencyMs = msg.latencyMs" in turns, (

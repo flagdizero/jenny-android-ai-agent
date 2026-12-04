@@ -1,9 +1,9 @@
-"""La casa segue `runtime_model_updated`, come l'officina.
+"""La casa segue `runtime_model_updated`.
 
 Un ``/model`` cambia il modello che risponde a runtime senza scrivere
-``config.json``: ``/api/settings`` continua a dire quello di prima. Prima solo
-l'officina ascoltava il frame (``mobile-chat.js``), e nella casa «Chi risponde»
-restava sul modello del file. ``HomeApp._readRuntimeModel`` lo tiene da parte e
+``config.json``: ``/api/settings`` continua a dire quello di prima. Senza
+ascoltare il frame, «Chi risponde»
+resterebbe sul modello del file. ``HomeApp._readRuntimeModel`` lo tiene da parte e
 ridisegna da quel che sa gia'; ``_withRuntimeModel`` lo posa sopra a ogni
 ridisegno delle Impostazioni, anche dopo una rilettura del server.
 

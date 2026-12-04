@@ -1,8 +1,8 @@
-/** Quel che casa e officina fanno uguale a una risposta di Jenny.
+/** Quel che ogni risposta di Jenny riceve, dovunque la si disegni.
  *
- *  Erano scritte due volte ciascuna: le due passate che un blocco di testo
+ *  Le due passate che un blocco di testo
  *  riceve dopo il markdown (formule, diagrammi, blocchi di codice, e le schede
- *  dei posti), in sette punti; il Copia col suo toast; i secondi del turno.
+ *  dei posti); il Copia col suo toast; i secondi del turno.
  */
 
 import { i18n } from './i18n.js';

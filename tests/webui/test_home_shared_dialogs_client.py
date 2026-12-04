@@ -9,7 +9,7 @@ aperta sopra un'altra pagina — un «Conferma» che cancellava un quaderno da
 una stanza in cui non eri piu'. E la chat che ci stava
 sotto contava come vista, cancellando avvisi mai letti.
 
-Come l'officina (``shared/dialog.js``, ``dismissTopDialog``): il dialogo si
+Il dialogo (``shared/dialog.js``, ``dismissTopDialog``) si
 congeda con la semantica di Esc — l'evento ``cancel`` — cosi' chi aspettava la
 risposta la riceve, ed e' un no.
 """

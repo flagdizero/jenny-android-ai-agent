@@ -84,8 +84,7 @@ export class TelegramPairingWidget {
     }
   }
 
-  /* La riga del toggle, sullo stampo di `_renderSshBlock` in mobile-settings.js:
-     stesso markup e stesse classi, così le sezioni delle impostazioni si
+  /* La riga del toggle: lo stesso markup e le stesse classi delle altre, così le sezioni delle impostazioni si
      somigliano invece di avere ognuna il suo interruttore. */
   _toggleRowHtml(checked) {
     return `
@@ -274,8 +273,7 @@ export class TelegramPairingWidget {
 
   /* Scollegare chiede conferma. Il token resta, ma da quel momento Jenny non
      risponde su Telegram e non ci manda avvisi finche' qualcuno non manda al
-     bot il codice nuovo — e niente lo segnala. Era l'unica azione distruttiva
-     dell'officina senza conferma (audit sul Titan 2, 26/09/2026). La domanda
+     bot il codice nuovo — e niente lo segnala (audit sul Titan 2, 26/09/2026). La domanda
      viene prima di `_busy`: un secondo tocco a dialogo aperto e' gia' un
      «annulla» per `confirmDialog`, e un no non deve lasciare il widget bloccato. */
   async _unpair() {

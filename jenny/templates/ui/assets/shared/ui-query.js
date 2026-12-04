@@ -5,8 +5,7 @@
  *  quando le serve. Il gateway lega ogni messaggio alla connessione che l'ha
  *  mandato (`metadata["conn_id"]` in `jenny/channels/websocket.py`) e il tool
  *  interroga **quella**: un guscio che non risponde fa aspettare Jenny sei
- *  secondi, e poi le fa dire che l'app e' in background. Fino al 26/09/2026
- *  rispondeva solo l'officina, e la casa — il guscio di default — no.
+ *  secondi, e poi le fa dire che l'app e' in background.
  *
  *  Qui c'e' il giro del filo (domanda → raccolta → `ui_result`), la potatura
  *  dell'HTML e la domanda a una cornice di Jenny App. **Cosa** descrivere lo

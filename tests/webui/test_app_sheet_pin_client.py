@@ -2,8 +2,8 @@
 
 In casa ha quattro righe — Apri · Metti come pagina · Modifica · Elimina — nello
 stesso ordine della scheda di un quaderno: **una cosa si appende dal posto dove
-vive**. La stessa scheda la disegna
-l'officina, che le pagine non le ha: li' deve restare **identica a prima**.
+vive**. La seconda riga c'e' solo se il guscio passa la porta delle pagine:
+senza, la scheda ne ha tre e il markup di sempre.
 
 In node sui file veri, come `test_home_track_client.py`: il modulo si importa
 davvero, i suoi vicini sono finti. Il DOM finto non analizza l'HTML — la scheda
@@ -102,7 +102,7 @@ function rows() {
 
 
 def _run(body: str, *, app: dict, pages: str | None) -> None:
-    """*pagine*: il JS della porta che il guscio passa, o `None` per l'officina."""
+    """*pagine*: il JS della porta che il guscio passa, o `None` per un guscio senza pagine."""
     door = "null" if pages is None else pages
     script = (
         "import assert from 'node:assert/strict';\n"
@@ -166,16 +166,14 @@ def test_in_the_home_the_sheet_has_four_rows_in_order() -> None:
 
 
 def test_in_the_workshop_the_sheet_is_exactly_as_before() -> None:
-    """L'officina le pagine non le ha: niente riga, e il markup di sempre.
+    """Senza la porta delle pagine: niente riga, e il markup di sempre.
 
-    «Senza rompere niente» vuol dire anche questo: la stessa funzione disegna
-    le due schede, e l'unica differenza deve essere la porta che il guscio le
-    passa — o non le passa.
+    L'unica differenza deve essere la porta che il guscio passa — o non passa.
     """
     _run(
         "assert.deepEqual(rows().map((r) => r.action), ['open', 'edit', 'delete']);\n"
         "const html = document.getElementById('jenny-app-sheet-actions').innerHTML;\n"
-        "assert.ok(!html.includes('oc-sheet-label'), 'le righe dell officina hanno cambiato forma');\n"
+        "assert.ok(!html.includes('oc-sheet-label'), 'le righe senza un perche hanno cambiato forma');\n"
         "assert.ok(!html.includes('disabled'));\n",
         app=GARDEN,
         pages=None,
@@ -269,9 +267,9 @@ def test_deleting_from_the_workshop_needs_no_pages() -> None:
 
 
 def test_back_on_an_app_opened_from_the_home_closes_it() -> None:
-    """In casa non ci sono le schede dell'officina: chiusa l'app, sotto c'e'
-    gia' la pagina da cui l'hai aperta. `handleBack` chiamava lo `switchMode`
-    dell'officina, che in casa non esiste — un TypeError a ogni Indietro, e
+    """Chiusa l'app, sotto c'e' gia' la pagina da cui l'hai aperta.
+    `handleBack` chiamava uno `switchMode` che in casa non esiste — un
+    TypeError a ogni Indietro, e
     l'app restava aperta (trovato il 23/09/2026 scrivendo la pagina App)."""
     _run(
         "let tolta = false;\n"

@@ -465,7 +465,7 @@ export class BoardDrawer {
     const key = [whenLabel(rem.when)];
     if (rem.when?.kind === 'date' && rem.when.precision !== 'month') key.push(untilLabel(rem.when.date));
     key.push(everyLabel(rem.when));
-    /* In pausa: il job non suona finché l'utente non lo riprende (dall'officina). */
+    /* In pausa: il job non suona finché l'utente non lo riprende (dalla stanza dei promemoria). */
     if (rem.paused) key.push(i18n.t('board.cron.paused'));
     card.append(el('div', 'home-drawer-cal-next-key', key.filter(Boolean).join(' · ')),
       el('p', 'home-drawer-cal-next-text', rem.text));

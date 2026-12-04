@@ -37,12 +37,10 @@ const WS_OPEN = 1;
 
 /** Il socket aperto, se si puo' aprire.
  *
- *  Il WebSocket della chat lo apre il controller della chat, e i controller
- *  dell'officina nascono pigri: nell'onboarding, o in un'officina aperta
- *  direttamente sul file manager, nessuno lo aveva ancora aperto e ogni comando
- *  rifiutava con «gateway offline» su un gateway vivo. Da quando qui passano
- *  anche le chiavi del provider e i comandi del file manager, quel caso non
- *  e' piu' raro. `connectChat` e' idempotente. Un
+ *  Il WebSocket della chat lo apre chi disegna la chat: nell'onboarding
+ *  nessuno l'ha ancora aperto, e senza questo ogni comando rifiuterebbe con
+ *  «gateway offline» su un gateway vivo — e di qui passano anche le chiavi
+ *  del provider. `connectChat` e' idempotente. Un
  *  `wsManager` senza `connectChat` (i finti dei banchi) si usa com'e'. */
 function whenOpen() {
   if (typeof wsManager.connectChat !== 'function') return Promise.resolve();

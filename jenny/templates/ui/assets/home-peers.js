@@ -1,14 +1,12 @@
 /** La casa — la stanza «Altre Jenny».
  *
- *  Fino al 22/11/2026 le altre Jenny stavano solo in officina (`mobile-peers.js`,
- *  cassetto Mani). Da quando la linea si passa dalla chat (`home-line.js`) sono
- *  una cosa di chi usa Jenny, non di chi la regola.
+ *  Da quando la linea si passa dalla chat (`home-line.js`) le altre Jenny sono
+ *  una cosa di chi usa Jenny, non di chi la regola: per questo stanno in
+ *  Impostazioni.
  *
- *  Dal 25/11/2026 la stanza è un menu. Prima ogni collegata era una scheda con
- *  dentro tutto — stato, «Parla», interruttore, livello — e con tre collegate la
- *  pagina era piena; file, cronologia e scollegamento erano un rimando
- *  all'officina. Ora l'elenco è solo un elenco, e ogni collegata ha la sua
- *  pagina, dove sta tutto quel che la riguarda.
+ *  La stanza è un menu: l'elenco è solo un elenco, e ogni collegata ha la sua
+ *  pagina, dove sta tutto quel che la riguarda — stato, «Parla», permessi,
+ *  file, cronologia, scollegamento.
  *
  *  Le viste, una alla volta:
  *  - **l'elenco** (`list`): una riga per collegata, nome e stato; sotto,
@@ -25,8 +23,7 @@
  *    due permessi.
  *
  *  I due permessi fini — la conferma dell'uso del telefono dal suo, e le due
- *  righe di riassunto dopo una linea — sono qui dal 04/12/2026, quando
- *  l'officina vecchia è stata tolta.
+ *  righe di riassunto dopo una linea — stanno in fondo ai permessi.
  *
  *  Lo stato arriva da `rpc.peer` (`jenny/peers/rpc.py`): qui non c'è una
  *  seconda verità.
@@ -40,8 +37,8 @@ import { showToast } from './shared/utils.js';
 import { isComputer, peerGlyph } from './home-line.js';
 
 const t = (key, params) => i18n.t(`home.peers.${key}`, params);
-/* Le frasi della cronologia e delle richieste di fare sono quelle dell'officina:
-   una riga del registro si legge uguale nei due posti. */
+/* Le frasi della cronologia e delle richieste di fare stanno sotto
+   `settings.peers.*`, il nome con cui sono nate. */
 const tw = (key, params) => i18n.t(`settings.peers.${key}`, params);
 
 const POLL_MS = 4000;
@@ -102,8 +99,8 @@ export function netUp(status) {
   return status?.tailscale?.state === 'up';
 }
 
-/* Le righe della cronologia: `direzione:tipo` → la frase (le stesse
-   dell'officina, `settings.peers.log.*`) e i suoi parametri. Un tipo che qui
+/* Le righe della cronologia: `direzione:tipo` → la frase
+   (`settings.peers.log.*`) e i suoi parametri. Un tipo che qui
    non c'è non si mostra: sono i pezzi di un file, gli `ack`. */
 const LOG_LINES = {
   'out:ask': (d) => ['askOut', { text: d.text || '' }],
@@ -633,7 +630,7 @@ export class HomePeers {
           on: Boolean(p.send_files),
           toggle: (on) => this._run(() => rpc.peer('permissions', { id: p.id, send_files: on })),
         }),
-        /* Le due piu' fini, che fino al 04/12/2026 stavano solo in officina:
+        /* Le due piu' fini:
            dire di si' all'uso del telefono dal suo, e le due righe che le
            restano quando una linea si chiude. */
         this._row({
@@ -931,9 +928,9 @@ export class HomePeers {
   }
 
   _join() {
-    /* Dal QR (`open({ link })`): indirizzo e codice già scritti. Fino al 23/11
-       il QR portava sempre in officina, che non ha il terzo passo: la linea
-       restava spenta anche per chi l'avrebbe accesa. */
+    /* Dal QR (`open({ link })`): indirizzo e codice già scritti. Il terzo
+       passo c'è anche da qui: senza, la linea resterebbe spenta anche per
+       chi l'avrebbe accesa. */
     const link = this._link || null;
     const shown = link ? (link.host || link.ip) : '';
     const card = el('div', 'home-card home-peers-form');

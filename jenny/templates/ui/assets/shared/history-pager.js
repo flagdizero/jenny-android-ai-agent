@@ -1,11 +1,8 @@
-/** La pagina precedente della conversazione — per tutti e due i gusci.
+/** La pagina precedente della conversazione.
  *
- *  Estratto da `mobile-chat.js` il 18/09/2026 **senza riscriverlo**: cursore,
- *  chiavistello, ancoraggio dello scorrimento e bottone di ripiego sono
- *  identici a com'erano, cambia solo da dove prendono i loro appigli. Il motivo
- *  e' lo stesso del volo pegman: le interfacce sono due, e una seconda copia di
- *  questa macchina a stati diverge in silenzio — un cursore sbagliato non si
- *  vede, ripaga la pagina che hai gia' a schermo e sembra che la conversazione
+ *  Cursore, chiavistello, ancoraggio dello scorrimento e bottone di ripiego.
+ *  Sta in un posto solo perche' qui un errore e' muto: un cursore sbagliato
+ *  non si vede, ripaga la pagina che hai gia' a schermo e sembra che la conversazione
  *  si ripeta.
  *
  *  **Due modi di raggiungere il passato, e servono tutti e due.** Lo scorrimento
@@ -16,9 +13,7 @@
  *  quello stato e sparisce da solo appena la chat cresce abbastanza.
  *
  *  Chi lo usa passa un *host*: dove si guarda, dove si ascolta, come si chiede
- *  una pagina, come si disegna. Il disegno non si condivide — l'officina
- *  antepone turni con pensieri e strumenti, la casa solo testo e allegati — e
- *  infatti non sta qui.
+ *  una pagina, come si disegna. Il disegno non sta qui.
  */
 
 /* Scarto sotto il quale il contenitore si considera "non traboccante". Non e'
@@ -32,10 +27,10 @@ export class HistoryPager {
   /**
    *  @param {object} host
    *  @param {() => Element} host.scroller   chi ha scrollTop/scrollHeight/clientHeight
-   *  @param {EventTarget}   host.listenOn   chi emette `scroll` (in officina non
-   *                                         coincide con lo scroller: lo scroller
-   *                                         e' il documento, l'evento arriva a
-   *                                         `window`)
+   *  @param {EventTarget}   host.listenOn   chi emette `scroll` (puo' non
+   *                                         coincidere con lo scroller: se lo
+   *                                         scroller e' il documento, l'evento
+   *                                         arriva a `window`)
    *  @param {() => Element} host.container  dove cercare un bottone gia' attaccato
    *  @param {number}        host.pageSize   quante ancore chiedere per pagina
    *  @param {() => object|null} host.begin  apre un caricamento: torna
@@ -50,8 +45,8 @@ export class HistoryPager {
    *  `label` è un appiglio e non un `i18n.t` qui dentro di proposito: `i18n`
    *  costruisce la sua istanza al caricamento del modulo e legge `localStorage`,
    *  quindi importarlo renderebbe questo file impossibile da esercitare fuori da
-   *  un browser — e questa è roba che si prova in node. I due gusci passano la
-   *  stessa chiave, e un test lo pretende.
+   *  un browser — e questa è roba che si prova in node. Chi chiama passa la
+   *  chiave, e un test la pretende.
    */
   constructor(host) {
     this._host = host;

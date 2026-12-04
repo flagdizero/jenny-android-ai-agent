@@ -1,14 +1,9 @@
-"""Una Jenny sola: la casa e l'officina disegnano la stessa mascotte.
+"""Una Jenny sola: la mascotte ha un cervello solo.
 
-Fino al 24/09/2026 le mascotte erano due — `mobile-jenny.js` e `casa-mascot.js`
-— con la fisica in comune e il cervello scritto due volte. Una copia la teneva
-onesta solo sui nomi dei file (un test ne confrontava le tabelle), e intanto le
-due si erano allontanate dove nessuno guardava: in casa il gesto della mano nel
-parlato non c'era, un umore vivo congelava la bocca, l'errore non aveva la sua
-faccia, un avviso proattivo la fermava a meta' risposta.
-
-Adesso il cervello e' `shared/jenny-mascot.js` e **fra i due gusci cambia solo
-il pavimento**. Qui si tiene ferma quella frase: ciascuna asserzione e' una
+Il cervello e' `shared/jenny-mascot.js`, e **chi la ospita decide solo il
+pavimento**. Con due copie, le due si allontanano dove nessuno guarda (successo
+fino al 24/09/2026: un gesto mancante, la bocca congelata, un avviso che la
+fermava a meta' risposta). Qui si tiene ferma quella frase: ciascuna asserzione e' una
 porta da cui la seconda Jenny potrebbe rientrare. Il comportamento vero —
 stati, parlato, umore, turni — lo provano in node `test_mascot_mood_client.py`
 e `test_live_turn_boundary_client.py`, sul modulo condiviso: quindi per tutti e
@@ -57,7 +52,7 @@ def test_talking_uses_the_raised_hand() -> None:
 
 
 def test_the_house_does_not_drive_her_by_hand() -> None:
-    """In casa lei legge i frame da se', con le regole dell'officina. Una
+    """Lei legge i frame da se'. Una
     chiamata a mano da `home-app.js` sarebbe una seconda macchina a stati
     sopra la prima — ed e' esattamente come le due erano divergite."""
     home = (ASSETS / "home-app.js").read_text(encoding="utf-8")
@@ -76,7 +71,7 @@ def test_the_house_sheet_only_moves_the_floor() -> None:
 
     Dal 28/09/2026 il pavimento si dichiara come variabile, `--jenny-floor`, e
     non come `bottom` dello sprite: la leggono anche il fumetto e il pensa della
-    minichat, che in casa rifacevano il conto dell'officina (col dock che qui
+    minichat, che rifacevano il conto per proprio conto (con un dock che qui
     non c'e'). Resta una dichiarazione sola, e resta il composer."""
     css = HOME_CSS.read_text(encoding="utf-8")
     sprite = _rules(css, r"\.jenny-duo")
@@ -104,17 +99,12 @@ def test_the_house_sheet_only_moves_the_floor() -> None:
 
 
 def test_she_stands_where_the_minichat_wants_her() -> None:
-    """Il pavimento e' uno: appena sopra il campo della minichat, **aperta o
-    chiusa** che sia, in ogni vista dell'officina — console compresa — e in
-    ogni pagina della casa senza composer.
+    """Il pavimento e' uno, in ogni pagina della casa senza composer: l'altezza
+    di una riga del composer sopra il bordo.
 
-    Dall'utente, il 28/09/2026, in tre passi. Nell'officina lei stava
-    all'altezza della barra di input anche dove la barra non c'e' (sospesa sopra
-    Cervello, Mani e Memoria); poi e' scesa a 20 px e all'apertura della
-    minichat saltava su di 46 («il pavimento e' dove appare nella minichat,
-    sempre, in ogni schermata»); e in console restava sopra tutta la barra di
-    input, alta sopra la riga dei chip («deve essere uguale agli altri»). In casa
-    la chat ha il suo composer, e lei ci sta sopra."""
+    Dall'utente, il 28/09/2026: «il pavimento e' dove appare nella minichat,
+    sempre, in ogni schermata». Nella chat c'e' il composer, e lei ci sta
+    sopra."""
     home = HOME_CSS.read_text(encoding="utf-8")
     workshop = WORKSHOP_CSS.read_text(encoding="utf-8")
     app_js = (ASSETS / "home-app.js").read_text(encoding="utf-8")
@@ -123,13 +113,13 @@ def test_she_stands_where_the_minichat_wants_her() -> None:
     assert token, "il pavimento non e' piu' un token"
     const = re.search(r"const FLOOR_NO_COMPOSER = (\d+);", app_js)
     assert const and const.group(1) == token.group(1), (
-        "la casa appoggia i piedi a un'altezza diversa dall'officina"
+        "la casa appoggia i piedi a un'altezza diversa dal token"
     )
 
     floors = re.findall(r"--jenny-floor:\s*([^;]+);", workshop)
     assert floors == [
         "calc(var(--dock-height) + var(--jenny-away-floor) - var(--jenny-size) * 0.1224)"
-    ], f"l'officina ha di nuovo piu' di un pavimento, o un altro: {floors}"
+    ], f"mobile-style.css ha di nuovo piu' di un pavimento, o un altro: {floors}"
     house = re.findall(r"--jenny-floor:\s*([^;]+);", home)
     assert len(house) == 1 and "var(--jenny-size) * 0.1224" in house[0], (
         "i due pavimenti non tolgono lo stesso margine sotto i piedi"

@@ -1,8 +1,7 @@
 /** «Da altri dispositivi»: il pannello che apre Jenny al tailnet.
  *
  * Vive nella stanza «Officina» della casa, dietro la riga «Da altri
- * dispositivi» (fino al 04/12/2026 nel cassetto Mani dell'officina vecchia,
- * da cui il nome del file). Lo stato arriva dal canale (`rpc.remote`), che ha l'ascoltatore:
+ * dispositivi». Lo stato arriva dal canale (`rpc.remote`), che ha l'ascoltatore:
  * `jenny/channels/ws_remote.py`.
  *
  * Tre cose che il pannello deve sapere di se':
@@ -79,7 +78,7 @@ export class RemoteAccessPanel {
   constructor(container, opts = {}) {
     this.el = container;
     this.onStatus = opts.onStatus || null;
-    /* Chi lo monta fuori da un cassetto (la stanza «Officina» della casa) dice
+    /* Chi lo monta (la stanza «Officina») dice
        lui quando il pannello e' ancora a schermo. */
     this.alive = opts.alive || null;
     this.status = null;

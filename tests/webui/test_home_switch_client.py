@@ -855,10 +855,9 @@ def test_a_reading_that_works_takes_the_error_back() -> None:
 
 
 def test_the_house_asks_in_the_shared_words() -> None:
-    """Officina e casa dicono «quaderno» con le stesse parole: il giro di
-    creazione ha un vocabolario solo, e la casa non ne passa uno suo. Se
-    tornasse un `words` qui, i due tornerebbero a divergere senza che nessun
-    test se ne accorga."""
+    """Il giro di creazione ha un vocabolario solo, e la casa non ne passa uno
+    suo. Se tornasse un `words` qui, le parole tornerebbero a essere due
+    senza che nessun test se ne accorga."""
     _run_js("""
       const app = home();
       createOutcome = null;

@@ -3,7 +3,7 @@
 Il pannello dice due cose: con quale conversazione stai parlando, e quali
 quaderni ci sono. Le regole dell'elenco — l'ordine, la divisione fra apribili e
 non, la cache che sopravvive a una lettura fallita — stanno in
-`conversation-list.js` e hanno i loro test dalla parte dell'officina; qui si
+`conversation-list.js` e hanno i loro test; qui si
 misura **quel che finisce a schermo**, che e' l'altra meta' e non si deduce
 dalla prima: un elenco giusto disegnato nell'ordine sbagliato resta sbagliato.
 

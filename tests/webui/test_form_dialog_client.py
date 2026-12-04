@@ -1,7 +1,7 @@
 """``formDialog`` (``shared/dialog.js``): un modulo in una finestra, che non si
 chiude a metà.
 
-Erano cinque finestre costruite a mano. Quella dell'host SSH in officina non
+Erano cinque finestre costruite a mano. Quella dell'host SSH non
 aveva nessuna difesa: Indietro (o Esc) durante il salvataggio la smontava sotto
 la richiesta, e un secondo tocco su Salva ne mandava una seconda. Qui gira la
 funzione vera, sul DOM della casa (jsdom).

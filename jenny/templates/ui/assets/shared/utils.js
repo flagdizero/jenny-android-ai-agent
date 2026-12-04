@@ -147,10 +147,8 @@ export function ensureVendorStyle(href) {
  * Il fallback non è prudenza generica: la Clipboard API può mancare in una
  * WebView, e la WebView Android è l'unico runtime che spediamo — quindi il
  * ramo `execCommand` è la strada normale su una fetta dei dispositivi, non
- * un caso limite. Esisteva già, in `mobile-settings.js`, per la chiave SSH;
- * il pulsante Copia dei blocchi di codice chiamava invece `writeText` nudo,
- * senza controllo e senza `.catch`, quindi lì non copiava niente **in
- * silenzio** e lasciava una promise rifiutata.
+ * un caso limite. Un `writeText` nudo, senza controllo e senza `.catch`, lì
+ * non copia niente **in silenzio** e lascia una promise rifiutata.
  */
 export async function copyToClipboard(text) {
   try {
@@ -173,9 +171,7 @@ export async function copyToClipboard(text) {
 }
 
 /** «8,4 MB», nel formato numerico di *locale* (di solito `i18n.locale`): la
- *  virgola in italiano, i GB oltre il miliardo, mai meno di «1 kB». Era della
- *  copia su Drive; l'officina scriveva «8.4 KB» col punto anche in italiano
- *  (le istantanee) e contava a 1024 senza MB (l'anteprima di un file). */
+ *  virgola in italiano, i GB oltre il miliardo, mai meno di «1 kB». */
 export function sizeText(bytes, locale) {
   const n = Number(bytes) || 0;
   const fmt = (v, unit) => `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(v)} ${unit}`;

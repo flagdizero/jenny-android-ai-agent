@@ -2,7 +2,7 @@
 
 ``_on_timer`` calcola i job dovuti una volta sola e poi li esegue uno dopo
 l'altro, e ogni esecuzione e' un turno d'agente che dura secondi o minuti. In
-mezzo succedono cose: l'officina mette in pausa o elimina un job, lo
+mezzo succedono cose: l'utente mette in pausa o elimina un job, lo
 spegnimento ferma il servizio, Android uccide il processo.
 """
 

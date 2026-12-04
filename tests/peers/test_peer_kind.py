@@ -212,7 +212,7 @@ async def test_a_question_from_an_opencode_peer_is_refused_without_a_turn(two):
 
 async def test_the_card_of_an_answer_from_a_computer_says_it_is_one(two):
     # La scheda porta il tipo: un rifiuto del Mac non manda l'utente
-    # nell'Officina di un telefono che non c'è (``shared/peer-card.js``).
+    # nelle Impostazioni di un telefono che non c'è (``shared/peer-card.js``).
     a, b = two
     await pair(a, b)
     cfg = load_config(a.config_path)

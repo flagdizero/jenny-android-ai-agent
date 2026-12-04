@@ -1,4 +1,4 @@
-"""I comandi ``peer.*`` dell'Officina: stato, abbinamento, rinomina, scollega, prova.
+"""I comandi ``peer.*`` della stanza «Altre Jenny»: stato, abbinamento, rinomina, scollega, prova.
 
 Li serve il canale WebSocket (``WebSocketChannel._handle_peer_rpc``), come
 ``remote.*``: accendere il collegamento vuol dire tenere su il secondo

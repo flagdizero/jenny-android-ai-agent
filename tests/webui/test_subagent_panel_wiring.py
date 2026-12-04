@@ -1,8 +1,7 @@
 """Il pannello subagent è cablato alla policy, e non ha modi di aggirarla.
 
-``test_subagent_panel_policy.py`` esegue le regole; qui si controlla che
-``mobile-chat.js`` le *usi* — un pannello che ricalcolasse a mano quali card
-mostrare passerebbe quei test e regredirebbe comunque. Sono asserzioni sul
+``test_subagent_panel_policy.py`` esegue le regole; qui si controlla cio' che
+le sta attorno: la forma del dettaglio e il rilancio a mano. Sono asserzioni sul
 sorgente, nello stile di ``test_mascot_size_contract.py``: la WebUI non ha un
 runner JS con DOM, e queste poche righe coprono proprio i punti che sul device
 sono già andati storti una volta.

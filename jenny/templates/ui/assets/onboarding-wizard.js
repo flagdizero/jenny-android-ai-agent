@@ -1,9 +1,8 @@
 /** Il wizard del primo avvio, in quattro passi.
  *
  *  Vive in un documento suo, `onboarding.html`, ospitato da `onboarding-app.js`:
- *  non appartiene ne' alla casa ne' all'officina. Era un «modo» dell'officina, e
- *  quando la casa e' diventata il documento di partenza nessuno ci arrivava piu',
- *  perche' il controllo del primo avvio stava solo nell'officina. Dall'host
+ *  non appartiene alla casa, che ci rimanda finche' non c'e' un provider.
+ *  Dall'host
  *  vuole soltanto `window.mobileApp.whenShellReady`. */
 
 import { api } from './shared/api-client.js';
@@ -383,7 +382,7 @@ export class OnboardingController {
       this.models = (resp.models || []).map(m => m.id || m);
       // Il backend risponde 200 anche quando la lista è vuota (credenziale
       // rifiutata, errore di rete, base URL mancante, ...) e dice il perché in
-      // `status`. Si dice con la frase della casa e dell'officina, non col
+      // `status`. Si dice con la frase della casa, non col
       // `message` del server, che è inglese.
       this._modelsStatus = this.models.length ? '' : (resp.status || '');
       this._renderModelList();

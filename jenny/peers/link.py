@@ -298,7 +298,7 @@ class PeerLink:
             logger.opt(exception=True).warning("peers: wake failed")
         self.kick()
 
-    # -- Stato per l'Officina ---------------------------------------------------
+    # -- Stato per la stanza «Altre Jenny» ---------------------------------------------------
 
     async def status(self) -> dict[str, Any]:
         cfg = await self._config()

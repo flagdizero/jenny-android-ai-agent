@@ -6,8 +6,8 @@ intera (il progetto col nome non valido), a volte una stringa da debug
 (``unknown type: 'foo'``). ``reason`` — la sola parte su cui un client possa
 decidere cosa scrivere — c'era su due errori su sei.
 
-Il risultato a schermo, in officina, era «Errore: image_rejected»: un codice
-sorgente mostrato a chi sta mandando una foto. E in casa niente del tutto.
+Il risultato a schermo era «Errore: image_rejected»: un codice sorgente
+mostrato a chi sta mandando una foto — o niente del tutto.
 
 L'invariante, da qui in avanti:
 

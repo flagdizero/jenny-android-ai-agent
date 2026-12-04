@@ -903,7 +903,7 @@ class PeerLines:
             pass
 
     def incoming(self) -> list[dict[str, Any]]:
-        """Le linee che altre Jenny tengono aperte qui (per l'Officina)."""
+        """Le linee che altre Jenny tengono aperte qui (per la stanza «Altre Jenny»)."""
         return self.store.lines("in")
 
     async def on_outbound(self, msg: Any) -> None:

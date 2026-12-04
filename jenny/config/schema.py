@@ -598,7 +598,7 @@ class PeerConfig(Base):
 
 
 class PeerPermissionsUpdate(Base):
-    """Il cambio di un permesso dall'Officina (``peer.permissions``)."""
+    """Il cambio di un permesso dalla stanza «Altre Jenny» (``peer.permissions``)."""
 
     can_ask: bool | None = None
     send_files: bool | None = None

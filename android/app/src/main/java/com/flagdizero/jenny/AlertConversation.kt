@@ -32,8 +32,7 @@ internal object AlertConversation {
      *
      * Come lo fa lo decide la SPA: la casa apre la personale sopra la pagina in
      * cui eri, senza togliertela, e per l'alert di un quaderno entra nel
-     * quaderno con la sua chat sopra; l'officina torna alla casa e risponde
-     * `false`. `false` anche se la SPA non c'è o non ha potuto aprirla (una
+     * quaderno con la sua chat sopra. `false` se la SPA non c'è o non ha potuto aprirla (una
      * domanda aperta): allora gli alert NON vengono cancellati. Comporlo qui
      * da goHome + switchMode lasciava la entry di radice a descrivere la vista
      * home mentre a schermo c'era la chat.

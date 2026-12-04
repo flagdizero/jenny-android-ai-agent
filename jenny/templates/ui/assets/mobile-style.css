@@ -86,13 +86,11 @@
      altre taglie la riscrivono su <html> (v. shared/mascot.js). Tutta la
      geometria di .jenny-duo ne deriva. */
   --jenny-size:    120px;
-  /* Dove appoggia i piedi, dal fondo (in casa) o dal dock (in officina):
-     l'altezza di una riga del composer sopra il bordo, **sempre**, in ogni
-     vista dell'officina — console compresa. Dall'utente, il 28/09/2026: «il
-     pavimento e' dove appare nella minichat, sempre, in ogni schermata» (la
-     minichat non c'e' piu' dal 05/10/2026, il posto le e' rimasto), e della
-     console: «deve essere uguale agli altri». `FLOOR_NO_COMPOSER` in
-     home-app.js e' lo stesso numero. */
+  /* Dove appoggia i piedi, dal fondo, quando sotto non c'e' il composer:
+     l'altezza di una sua riga sopra il bordo, **sempre**. Dall'utente, il
+     28/09/2026: «il pavimento e' dove appare nella minichat, sempre, in ogni
+     schermata» (la minichat non c'e' piu' dal 05/10/2026, il posto le e'
+     rimasto). `FLOOR_NO_COMPOSER` in home-app.js e' lo stesso numero. */
   --jenny-away-floor: 66px;
   /* Il pavimento di Jenny: dove poggia il bordo basso del suo quadrato, cioe'
      i piedi meno il margine trasparente sotto di loro (il 12,24% del lato, lo
@@ -432,8 +430,7 @@
 :root {
   --chat-veil: rgba(8, 7, 10, 0.6);
   --chat-veil-blur: 18px;
-  /* Le barre ferme dell'officina sopra il velo (v. `:root.chat-over
-     #title-chat`): la tinta del velo, quasi opaca. */
+  /* Per una barra ferma sopra il velo: la tinta del velo, quasi opaca. */
   --chat-band: rgba(8, 7, 10, 0.97);
 }
 [data-theme="comic"],
@@ -451,9 +448,8 @@
    **Le risposte di Jenny non hanno scheda**, apposta: le bolle le hai solo tu,
    e lei scrive sul fondo, come una pagina, perche' le sue risposte sono la
    cosa lunga della chat e su uno schermo quadrato ogni margine e' una riga in
-   meno (provata sulla tela e tolta il 06/10/2026). Fino a quel giorno, in
-   officina, Fumetto e Sticker la scheda l'avevano: tolta anche li', perche'
-   la regola e' la stessa per tutti.
+   meno (provata sulla tela e tolta il 06/10/2026). Vale per tutti i temi,
+   Fumetto e Sticker compresi.
 
    **Solo trasparenza, mai `backdrop-filter`**: dietro c'e' gia' una pagina
    sfocata e ferma, quindi il vetro costa come un colore. E **niente ombre
@@ -767,10 +763,9 @@ body {
 
 /* Una tabella larga scorre **di lato da sola**, dentro la sua scatola, e non
    si stringe sotto le parole che contiene: nessuna parola spezzata a meta'
-   in una cella, e la pagina resta ferma. La stessa resa in tre posti — la
-   chat e il lettore della casa, la chat dell'officina — perche' e' la stessa
-   tabella: per questo e' **una regola**, qui, nel foglio che tutti e due i
-   gusci caricano (prima era scritta tre volte, uguale). `fit-content`: la
+   in una cella, e la pagina resta ferma. La stessa resa nella chat e nel
+   lettore, perche' e' la stessa tabella: per questo e' **una regola**.
+   `fit-content`: la
    scatola e' larga quanto la tabella, cosi' il bordo non gira attorno a un
    vuoto. Il resto — bordi, corpo, intestazioni — e' di ogni superficie. */
 :is(.home-block, .home-reader-body) table {
@@ -1232,10 +1227,8 @@ dialog.image-lightbox::backdrop { background: transparent; }
 }
 
 /* ══ Il cassetto delle app ════════════════════════════════════════════════
-   Le righe, il campo e gli stati del cassetto. Dal 04/12/2026 il cassetto e'
-   solo la pagina App della casa (`#launcher-sheet`, disegnata a griglia in
-   home-style.css): il foglio che saliva sopra la chat dell'officina, col suo
-   velo, il trascinamento e la geometria della tastiera, non c'e' piu'. */
+   Le righe, il campo e gli stati del cassetto: la pagina App della casa
+   (`#launcher-sheet`), che home-style.css disegna a griglia. */
 
 
 .launcher-head {
@@ -2190,7 +2183,7 @@ dialog.image-lightbox::backdrop { background: transparent; }
 .remote-peer i { font-size: 18px; color: var(--text-muted); }
 .remote-peer-ip { font: 11px var(--font-mono, monospace); color: var(--text-faint); }
 .remote-peer-when { font-size: 12px; color: var(--text-faint); }
-/* «Altre Jenny» (`mobile-peers.js`): una scheda per Jenny collegata, e i
+/* «Altre Jenny»: una scheda per Jenny collegata, e i
    dati da scrivere a mano sotto il QR. Riusa i pezzi di «Da altri dispositivi». */
 .peer-card {
   padding: 10px 0;
@@ -2864,8 +2857,8 @@ dialog.image-lightbox::backdrop { background: transparent; }
      `test_she_is_on_top_of_everything_in_the_workshop`. */
   right: calc(var(--jenny-size) * var(--jenny-dock) * -1);
   /* Il pavimento del guscio (v. `--jenny-floor`): uguale per tutti gli stati
-     di lei — fuori, al bordo, pensa, parla, con la chat aperta sopra. In
-     officina e' uno per ogni vista; in casa cambia fra la chat e le pagine. */
+     di lei — fuori, al bordo, pensa, parla, con la chat aperta sopra.
+     Cambia fra la chat e le pagine. */
   bottom: var(--jenny-floor);
   width: var(--jenny-size);
   z-index: 120;

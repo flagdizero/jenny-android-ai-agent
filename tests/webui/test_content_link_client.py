@@ -92,7 +92,7 @@ def test_without_a_known_origin_the_web_stays_inert() -> None:
     )
 
 
-# ── I due gusci, col loro codice vero ────────────────────────────────────────
+# ── La casa, col suo codice vero ────────────────────────────────────────────
 
 _CLICK_HARNESS = """
 import assert from 'node:assert/strict';

@@ -9,12 +9,9 @@
  *  `order`, che il gateway salva accanto alle `pages`.
  *
  *  **Che cosa muove.** Una pista in fila orizzontale, un pannello per pagina,
- *  e un `translateX`. Non e' la stessa risposta visiva del carosello
- *  dell'officina — li' si trascina la vista corrente con una sbirciata
- *  smorzata e la vicina non si disegna mai — e non per capriccio: la tavola
- *  mostra la pagina di fianco che **entra davvero**, affiancata, non che
- *  sbircia. Quel che i due gusci condividono e' il *riconoscimento* del gesto
- *  (`shared/horizontal-swipe.js`), non la risposta.
+ *  e un `translateX`. La pagina di fianco **entra davvero**, affiancata: non
+ *  e' una sbirciata smorzata della vista corrente. Il *riconoscimento* del
+ *  gesto sta in `shared/horizontal-swipe.js`; qui c'e' la risposta.
  *
  *  **I pannelli delle quattro fisse sono nell'HTML**, come la chat e' sempre
  *  stata: qui si spostano, non si creano e non si distruggono. Il 22-23/09 le
@@ -747,9 +744,8 @@ export class HomePages {
 
       drag: (dx) => {
         /* Ai due capi il dito tira, ma di meno: la pista non si richiude in
-           cerchio come le linguette dell'officina. Li' le voci sono quattro e
-           note; qui quante siano lo decide l'utente, e girando in tondo fra
-           dodici pagine non si sa piu' dove si e'. */
+           cerchio. Quante siano le pagine lo decide l'utente, e girando in
+           tondo fra dodici non si sa piu' dove si e'. */
         let offset = dx;
         const toFirst = this.index === 0 && dx > 0;
         const toLast = this.index === this.howMany - 1 && dx < 0;

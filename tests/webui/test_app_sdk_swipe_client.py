@@ -3,7 +3,7 @@
 Il kit si prende il gesto laterale in esclusiva: quando diventa suo, l'app
 riceve un annullo e perde il dito fino al rilascio. In una pagina della casa e'
 giusto — il guscio ne fa un cambio di pagina. Nel velo a tutto schermo (la
-mini-app aperta, in casa e in officina) quel gesto non lo ascolta nessuno, e
+mini-app aperta) quel gesto non lo ascolta nessuno, e
 l'app perdeva il dito a ogni movimento di lato, per niente.
 
 La cornice del velo porta ``overlay=1`` (``frameForApp(slug, {overlay: true})``);

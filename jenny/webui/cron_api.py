@@ -146,7 +146,7 @@ def _zone_watch_state() -> str | None:
 
 
 def _job_actions(job: CronJob, now_ms: int) -> list[str]:
-    """Cosa l'officina puo' fare di questo job: le route di ``cron_routes``.
+    """Cosa la stanza dei promemoria puo' fare di questo job: le route di ``cron_routes``.
 
     Solo i job dell'utente: un job di sistema ha il suo interruttore in config,
     e il servizio lo rifiuterebbe comunque (``protected``). «Riprendi» solo se
@@ -183,10 +183,10 @@ def _job_payload(
         # Se l'e' messo Jenny da sola, svegliata da un altro job: la firma piccola.
         "autonomous": job.payload.autonomous,
         # Un singolo e' il suo ``schedule``: ``delete_after_run`` lo portano anche i
-        # job di uno store vecchio che non lo avevano, e l'officina mostrava loro
-        # una «prossima volta» che non c'e'.
+        # job di uno store vecchio che non lo avevano, e senza questo campo si
+        # mostrerebbe loro una «prossima volta» che non c'e'.
         "one_shot": job.schedule.kind == "at",
-        # Un cron del quaderno: dove sta, cosi' l'elenco dell'officina lo dice
+        # Un cron del quaderno: dove sta, cosi' l'elenco dei promemoria lo dice
         # «Piante › Acero», o «Piante» per tutto il quaderno. ``None`` per gli altri.
         "place": _place(job.payload.board),
         # Il testo del promemoria e' contenuto dell'utente: l'anteprima

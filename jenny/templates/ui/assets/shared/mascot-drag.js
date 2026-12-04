@@ -1,24 +1,16 @@
 /** Il volo pegman — la fisica del trascinamento della mascotte.
  *
- *  Estratto da `mobile-jenny.js` il 18/09/2026 **senza riscriverlo**: la
- *  fisica e' identica riga per riga, cambia solo da dove prende i suoi
- *  appigli. Il motivo dell'estrazione e' che le interfacce sono due — la casa e
- *  l'officina — e una seconda copia di 427 righe di pendoli e rimbalzi non si
- *  tiene allineata: diverge, e diverge in silenzio, perche' su questa roba non
- *  c'e' un test che possa accorgersene. Si vede solo lanciandola.
+ *  Su questa roba non c'e' un test che possa accorgersi di un errore: si vede
+ *  solo lanciandola. Per questo sta in un posto solo.
  *
  *  Chi la usa passa un *host*: lo sprite, il livello di volo, e le poche cose
- *  che i due gusci fanno in modo diverso. Tutto il resto — pendolo appeso alla
+ *  che dipendono da dove vive. Tutto il resto — pendolo appeso alla
  *  mano, molla della presa, rimbalzo su pareti e pavimento, tonfo, rialzata e
  *  camminata di rientro — non sa dove vive.
  *
- *  Lo stato `out` — al bordo o venuta fuori — e' stato per un giorno il solo
- *  concetto di un guscio solo, e non lo e' piu': dal 19/09/2026 la si tocca
- *  per nasconderla anche in casa, con lo stesso gesto e gli stessi ancoraggi
- *  (v. `DOCK_RATIO`/`OUT_RATIO` in `mascot.js`). L'interruttore `hasOut` e'
- *  sparito con la sua eccezione: chi usa questo modulo ha lo stato, punto.
- *  Dal 24/09/2026 chi lo usa e' uno solo, `shared/jenny-mascot.js`, perche'
- *  la Jenny della casa e quella dell'officina sono la stessa.
+ *  Lo stato `out` — al bordo o venuta fuori — c'e' sempre: la si tocca per
+ *  nasconderla (v. `DOCK_RATIO`/`OUT_RATIO` in `mascot.js`). Chi usa il modulo
+ *  e' uno solo, `shared/jenny-mascot.js`.
  */
 
 import { OUT_SHIFT_RATIO } from './mascot.js';

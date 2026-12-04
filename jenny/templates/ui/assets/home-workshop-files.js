@@ -2,13 +2,12 @@
  *  per un testo, da correggere a mano.
  *
  *  Due pagine di `home-workshop.js`: l'elenco di una cartella e un file aperto.
- *  Le rotte sono quelle del gestore file dell'officina (`/api/workspace/*`,
- *  l'RPC `workspace.write`); qui non c'e' l'editor coi colori, ne' rinomina,
- *  elimina o «crea cartella»: un testo si apre in lettura, e «Modifica» lo
+ *  Le rotte sono `/api/workspace/*` e l'RPC `workspace.write`. Non c'e' un
+ *  editor coi colori, ne' rinomina, elimina o «crea cartella»: un testo si apre in lettura, e «Modifica» lo
  *  mette in un campo semplice con Annulla e Salva.
  *
- *  I file di servizio (`internal`, fra cui la configurazione) non si elencano,
- *  come gia' nell'officina. Un'immagine o un file che non e' testo va all'app
+ *  I file di servizio (`internal`, fra cui la configurazione) non si elencano.
+ *  Un'immagine o un file che non e' testo va all'app
  *  di sistema, dal ponte nativo.
  */
 

@@ -7,8 +7,8 @@ caratteri e una tabella di sei colonne), prima della correzione:
   di lato; a 360 la tabella usciva di 84 px;
 - **chat della casa**, 360 px: 9 parole su 28 spezzate a meta' nelle celle
   (`overflow-wrap: anywhere` del messaggio arriva fino alle celle);
-- **chat dell'officina** (tolta il 04/12/2026), 360 px: le stesse 9 parole
-  spezzate, e la tabella tagliata da `overflow: hidden`.
+- con `overflow: hidden` sul messaggio, 360 px: le stesse 9 parole
+  spezzate, e la tabella tagliata.
 
 Dopo: la pagina resta ferma, nessuna parola spezzata, e la tabella scorre di
 lato da sola. Qui il contratto che tiene in piedi quella misura.

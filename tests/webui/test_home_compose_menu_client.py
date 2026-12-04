@@ -1,7 +1,7 @@
 """Il tasto del composer nella casa vera: un tasto, un foglio, un modo alla volta.
 
-Piano e la linea avevano ognuno il suo tasto nel campo, e la sola lettura e i
-comandi c'erano solo nell'officina. Qui si fissa cosa fa il tasto unico
+Piano, la linea, la sola lettura e i comandi stanno dietro un tasto solo. Qui
+si fissa cosa fa il tasto unico
 (``home-compose-menu.js``): quali righe ha il foglio secondo dove si scrive, che
 la sola lettura viaggi nel messaggio e sia della conversazione, che due modi non
 restino accesi insieme, e che un comando toccato parta come se lo avessi scritto.

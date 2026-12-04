@@ -3,7 +3,7 @@
 **T4.11 (23/08).** ``test_project_views_contract.py`` inchioda con dieci
 asserzioni sul sorgente il fatto che dentro un progetto le viste wiki e grafo
 mostrino quel progetto e basta. Sono asserzioni sul *client*: leggono
-``mobile-wiki.js`` e ``mobile-graph.js``. Il server, intanto, accetta qualunque
+le viste del client. Il server, intanto, accetta qualunque
 nome che ``discover_wikis`` conosca, quale che sia la conversazione aperta.
 
 La domanda posta era se l'isolamento debba esistere anche qui. **No, e la

@@ -42,11 +42,8 @@ function closeThenResolve(dialog, resolve, value) {
 
 /** Il markup dei tre modali.
  *
- *  **Sta qui e non nel documento** perché i documenti sono due: l'officina e la
- *  casa. Finché a usarli era un guscio solo, viverci dentro andava bene; dal
- *  momento in cui anche la casa crea un quaderno — due prompt, una conferma e a
- *  volte un dettaglio a tre uscite — la seconda copia sarebbe stata una seconda
- *  cosa da tenere allineata per disegnare la stessa finestra.
+ *  **Sta qui e non nel documento**: chi importa questo modulo ha le finestre,
+ *  senza doverne tenere una copia nel proprio markup.
  *
  *  Gli `id` restano quelli: sono l'interfaccia che le tre funzioni qui sotto
  *  cercano, e un modulo che monta il proprio markup e poi lo ritrova per `id`
@@ -54,10 +51,8 @@ function closeThenResolve(dialog, resolve, value) {
  *  compatibile con chi quegli `id` li conosce già (il pannello subagent, i
  *  fogli di stile, i banchi).
  *
- *  I `data-i18n` servono al giro di traduzioni dell'officina, che cammina sul
- *  documento: per questo il montaggio è **all'import** e non alla prima
- *  apertura — un nodo che compare dopo quel giro resterebbe nella lingua
- *  sbagliata fino al cambio di lingua successivo.
+ *  Il montaggio è **all'import** e non alla prima apertura: i nodi ci sono
+ *  già quando qualcuno li cerca.
  */
 const MARKUP = `
 <dialog class="oc-dialog" id="oc-confirm-dialog" aria-labelledby="oc-confirm-title">
@@ -425,8 +420,8 @@ export function promptDialog(message, {
 
 /** Un modulo in una finestra: titolo, campi, Annulla e un bottone pieno.
  *
- *  Erano cinque finestre costruite a mano — l'host SSH e il provider in
- *  officina, la passphrase e il riavvio del backup, la password del Drive —
+ *  Erano cinque finestre costruite a mano — l'host SSH e il provider,
+ *  la passphrase e il riavvio del backup, la password del Drive —
  *  con lo stesso titolo a stile in linea e tre modi diversi di non farsi
  *  chiudere a metà; quella dell'host SSH nessuno: Indietro durante il
  *  salvataggio la smontava sotto la richiesta, e un secondo tocco su Salva

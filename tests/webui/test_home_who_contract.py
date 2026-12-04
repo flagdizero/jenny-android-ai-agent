@@ -100,9 +100,9 @@ def test_a_switch_releases_the_turn_that_was_running() -> None:
 
 
 def test_the_house_has_the_dialogs_it_needs_to_make_a_notebook() -> None:
-    """«Nuovo quaderno» fa due domande, e i tre modali vivevano nel markup
-    dell'officina: in casa `document.getElementById('oc-prompt-dialog')` sarebbe
-    stato `null`, e `promptDialog` torna `false` quando non trova il suo nodo —
+    """«Nuovo quaderno» fa due domande, e i tre modali non sono nel markup
+    della casa: senza chi li monta, `document.getElementById('oc-prompt-dialog')`
+    sarebbe `null`, e `promptDialog` torna `false` quando non trova il suo nodo —
     cioè il giro si sarebbe annullato da sé, in silenzio, per sempre.
 
     Ora il markup se lo porta il modulo e lo monta all'import. Se quella
@@ -165,7 +165,7 @@ def test_the_notebooks_borrow_the_words_the_workshop_already_has() -> None:
     allineata per dire la stessa identica frase."""
     src = WHO_JS.read_text(encoding="utf-8")
     for key in ("scope.loading", "scope.unopenableSection", "scope.invalidName"):
-        assert f"'{key}'" in src, f"{key} non è più quella dell'officina"
+        assert f"'{key}'" in src, f"{key} non è più quella condivisa"
     assert "UNOPENABLE_HINT_KEYS" in src, "la mappa dei motivi non è più quella condivisa"
 
 

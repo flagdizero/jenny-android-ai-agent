@@ -1,6 +1,6 @@
 """L'ora sotto un messaggio, come si scrive (``shared/chat-time.js``).
 
-Dal 06/10/2026 sotto ogni messaggio, in casa e in officina, c'e' l'ora: solo
+Dal 06/10/2026 sotto ogni messaggio c'e' l'ora: solo
 l'ora se e' di oggi, data e ora se e' di prima, e l'anno se e' di un altro.
 Qui gira il modulo vero in node, nelle due lingue dell'app, con «adesso»
 fissato: il resto dei banchi lo finge, e misura solo dove l'ora si posa.

@@ -1,10 +1,9 @@
-"""Una riga singola va a capo in tutte e due le chat.
+"""Una riga singola va a capo.
 
-L'officina configurava ``marked`` con ``breaks: true``; la casa non lo
-configurava affatto, e una lista scritta a righe singole («latte\\npane») si
-fondeva in un paragrafo solo — la stessa risposta si leggeva in due modi, e la
-finestra flottante (Markwon, ``SoftBreakAddsNewLinePlugin``) stava con
-l'officina. Dal 24/09/2026 le opzioni stanno in ``shared/markdown.js``.
+Senza ``breaks: true`` una lista scritta a righe singole («latte\\npane») si
+fonde in un paragrafo solo, mentre la finestra flottante (Markwon,
+``SoftBreakAddsNewLinePlugin``) va a capo: la stessa risposta letta in due
+modi. Le opzioni stanno in ``shared/markdown.js``.
 
 Con la libreria vera, quella vendorizzata, non un finto.
 """
@@ -62,8 +61,8 @@ def test_gfm_tables_still_render() -> None:
 
 
 def test_the_workshop_renderer_survives_the_shared_configuration() -> None:
-    """L'officina mette il suo renderer (highlight + «Copia») e poi il modulo
-    condiviso chiama ``setOptions`` con le opzioni di base: il renderer deve
+    """Chi mette un suo renderer prima che il modulo condiviso chiami
+    ``setOptions`` con le opzioni di base lo ritrova: il renderer deve
     restare. ``setOptions`` fonde, non sostituisce — qui lo si verifica."""
     script = (
         "const { createRequire } = require('node:module');\n"

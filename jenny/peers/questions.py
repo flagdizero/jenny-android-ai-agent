@@ -402,7 +402,7 @@ class PeerQuestions:
         }
         if peer_kind(kind) == KIND_OPENCODE:
             # Dall'altra parte c'è un computer: la scheda non gli fa dire cose da
-            # telefono («si accende nell'Officina di …»).
+            # telefono («si accende sul telefono di …»).
             card["kind"] = KIND_OPENCODE
         if unlock:
             card["unlock"] = unlock

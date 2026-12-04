@@ -211,7 +211,7 @@ def test_picking_a_theme_moves_the_ring_without_redrawing_the_strip() -> None:
 
 def test_the_name_and_the_phrase_follow_the_theme_that_is_on() -> None:
     """Il nome non si traduce — «Jenny Kyoto» e' un nome — ma la frase che lo
-    racconta si', ed e' quella dell'officina: gia' tradotta, e una sola."""
+    racconta si'."""
     _run_js("""
       const you = room();
       you.open();
@@ -254,8 +254,7 @@ def test_the_pill_keeps_the_word_that_tells_the_themes_apart() -> None:
     """Sei nomi su sette cominciano per «Jenny»: in una fila di pastiglie larghe
     56 px quella parola mangia il posto di quella che distingue, e a schermo
     restavano «Jenny Ky…», «Jenny Sti…», «Jenny Fu…» — tre pastiglie diverse
-    che dicono la stessa cosa. Il nome intero resta nelle schede larghe
-    dell'officina."""
+    che dicono la stessa cosa. Il nome intero resta dove c'e' posto."""
     _run_js("""
       assert.equal(shortThemeName('Jenny Kyoto'), 'Kyoto');
       assert.equal(shortThemeName("Synthwave '84"), 'Synthwave', 'l\u2019anno e\u2019 la coda del nome');

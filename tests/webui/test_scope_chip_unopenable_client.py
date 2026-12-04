@@ -8,7 +8,7 @@ all'agente dalla chat personale, e per chiederlo l'utente deve sapere che quella
 cartella esiste. Sparire dall'elenco è indistinguibile dall'essere stata
 cancellata.
 
-`scope-chip.js` **ignorava** l'array. Quindi metà del lavoro era atterrata sul
+Il selettore delle conversazioni **ignorava** l'array. Quindi metà del lavoro era atterrata sul
 server e dal lato dell'utente quella cartella era semplicemente assente, cioè
 esattamente lo stato che quella decisione aveva giudicato il peggiore dei due.
 

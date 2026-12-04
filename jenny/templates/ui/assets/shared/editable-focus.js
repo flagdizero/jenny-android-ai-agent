@@ -7,7 +7,7 @@
  * lunga di Pastiera, sul Titan 2, per prima. Il guscio controlla e rilega
  * (v. `ImeBinding.kt`); questo script gli dice soltanto dov'è il fuoco.
  *
- * Un ascolto solo, sul documento, per ogni campo di ogni guscio (casa, officina,
+ * Un ascolto solo, sul documento, per ogni campo di ogni documento (casa,
  * onboarding): non c'è un sito di `focus()` da ricordarsi di avvisare, né oggi
  * né domani.
  *

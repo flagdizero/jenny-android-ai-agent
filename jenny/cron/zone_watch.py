@@ -74,7 +74,7 @@ class ZoneStats:
 
 
 # La sentinella del gateway, per chi deve chiederle lo stato senza averla in
-# mano (lo snapshot dei job della bacheca e dell'officina). Una sola per processo.
+# mano (lo snapshot dei job della bacheca e della stanza dei promemoria). Una sola per processo.
 _CURRENT: "ZoneWatcher | None" = None
 
 

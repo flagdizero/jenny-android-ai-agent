@@ -1,6 +1,6 @@
-"""Il pannello Subagent dell'officina è della conversazione aperta.
+"""Gli aiutanti che si mostrano sono quelli della conversazione aperta.
 
-Lo alimentavano due strade che non si accordavano: il frame ``subagent_status``,
+Un pannello li mostrava da due strade che non si accordavano: il frame ``subagent_status``,
 già filtrato sulla sessione che ha lanciato i subagent, e un poll ogni 5 s su
 ``GET /api/subagents`` **senza** ``session_key`` — cioè i subagent di tutte le
 sessioni, cron, Dream, giardiniere e gli altri quaderni compresi. Il pannello
