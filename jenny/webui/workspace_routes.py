@@ -22,6 +22,7 @@ import asyncio
 import mimetypes
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 from websockets.datastructures import Headers
@@ -120,7 +121,7 @@ class WorkspaceRoutes:
             return http_error(400, os_error_text(e))
 
     async def _list(self, request: WsRequest) -> Response:
-        from jenny.webui.workspace_files import list_directory, validate_path
+        from jenny.webui.workspace_files import validate_path
 
         query = parse_query(request.path)
         rel_path = query_first(query, "path") or ""
@@ -129,10 +130,24 @@ class WorkspaceRoutes:
         # Il disco fuori dal loop: una cartella grande
         # sono centinaia di ``stat``, e un file da aprire fino a ``max_size`` di
         # ``read_bytes`` — in cui il gateway non risponderebbe a nessuno.
-        items = await asyncio.to_thread(
-            list_directory, full_path, workspace_root=workspace_root
-        )
+        items = await asyncio.to_thread(self._listed, full_path, workspace_root)
         return http_json_response({"items": items, "path": rel_path})
+
+    @staticmethod
+    def _listed(full_path: Any, workspace_root: Any) -> list[dict[str, Any]]:
+        """L'elenco, con ``held`` sulle cartelle che da qui non si rinominano né
+        si eliminano: un quaderno, o una cartella che ne contiene. Il rifiuto
+        resta dei comandi; il segno serve a chi disegna, per dirlo prima invece
+        di offrire due tasti che falliscono."""
+        from jenny.webui.commands import _rename_refusal
+        from jenny.webui.workspace_files import list_directory
+
+        items = list_directory(full_path, workspace_root=workspace_root)
+        root = workspace_root.resolve()
+        for item in items:
+            if item["type"] == "directory" and _rename_refusal(root, full_path / item["name"]):
+                item["held"] = True
+        return items
 
     async def _read(self, request: WsRequest) -> Response:
         from jenny.webui.workspace_files import (
