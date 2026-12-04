@@ -58,7 +58,7 @@ def _label(name: str, kind: str) -> str:
     tool_parameters_schema(
         peer=StringSchema(
             "The name of the user's other Jenny to ask, as the user calls it (e.g. its "
-            "name in the workshop). Empty when only one is linked.",
+            "name in Settings → Other Jennys). Empty when only one is linked.",
             nullable=True,
         ),
         question=StringSchema(

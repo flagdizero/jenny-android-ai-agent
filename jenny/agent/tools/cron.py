@@ -882,7 +882,7 @@ class CronTool(Tool, ContextAware):
                 since = self._format_timestamp(j.paused_at_ms, self._display_timezone(j.schedule))
                 parts.append(
                     f"  Paused since {since}: it does not run until it is resumed "
-                    "(action='resume', or the workshop). Do not recreate it; "
+                    "(action='resume', or Settings → Reminders). Do not recreate it; "
                     "remove it only if they ask to drop it for good."
                 )
             parts.extend(self._format_state(j.state, j.schedule))
