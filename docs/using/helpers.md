@@ -12,6 +12,12 @@ When a helper finishes, a short bubble says *My mini-me is done: plant cards*, a
 
 What a helper works with — its model, how much it keeps in mind, how many steps it may take — is set in **Settings → Workshop → Helpers**, for all of them or one trade at a time. See [Settings](../reference/settings.md#helpers).
 
+## Watching a helper work
+
+Tap **Watch** on the bubble. A drawer comes up from the bottom with her steps, one per line as she takes them: the tool she used and on what, how much came back, how long it took. The last line is what she is doing now. With several helpers at work, their names are at the top and you pick whose steps to see. **Stop her** is at the bottom of the drawer too.
+
+You see what she does, not what she reads: a line names the file, the search or the address, never the content of a page or a file. The lines are written by the phone, in English. The phone keeps only the most recent steps of a helper; when older ones have been dropped, a line at the top says so.
+
 ## Stopping a helper
 
 <p align="center"><img src="../img/helper-stop.png" alt="The sheet to stop a helper: Let her work, Stop and keep what she did, Stop and undo her changes" width="300"></p>

@@ -1042,6 +1042,17 @@
       "helperContinue": "Let her continue",
       "helperContinueFailed": "I couldn't get her going again.",
       "helperStop": "Stop her",
+      "watch": {
+        "key": "Watch",
+        "running": "Working",
+        "ended": "No longer working",
+        "now": "now",
+        "waiting": "She has not taken a step yet.",
+        "nothing": "There is nothing left to see here.",
+        "missing": "The older steps are no longer in memory.",
+        "stale": "This view no longer updates: close it and open it again.",
+        "note": "You see what she does, not what she reads."
+      },
       "helperStopNamed": "Stop the mini-me: {label}",
       "helperStoppedByYou": "You stopped the mini-me: {label}",
       "helperStoppedByYouUnnamed": "You stopped the mini-me",

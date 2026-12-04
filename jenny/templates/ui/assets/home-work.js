@@ -208,9 +208,13 @@ export class WorkBubbles {
       || (Number(e.idle_s) || 0) * 1000 + since > SLOW_AFTER_MS);
     this._slow(node, stalled ? i18n.t('home.work.helperSlow') : '');
     this._note(node, '');
-    this._action(node, null);
     /* Con piu' mini-me il tasto sta su ogni riga: uno solo qui non direbbe quale. */
     const single = running.length === 1 ? running[0] : null;
+    /* «Guarda» apre il cassetto dei passi (`home-work-watch.js`); con piu'
+       mini-me si sceglie la' quale. */
+    this._action(node, this.deps.onWatch
+      ? { label: i18n.t('home.work.watch.key'), run: () => this.deps.onWatch(single ? single.task_id : null) }
+      : null);
     this._action2(node, single && canStop
       ? { label: i18n.t('home.work.helperStop'), run: () => this.openStop(single.task_id) }
       : null);

@@ -1495,6 +1495,52 @@ body.home {
 .home-work-action2[hidden] { display: none; }
 .home-work-action2:active { background: var(--active); }
 
+/* «Guarda»: il cassetto dei passi di una mini-me. L'elenco scorre dentro il
+   cassetto, che cosi' tiene ferme la testa e la riga di «Fermala». */
+.home-watch-sheet .home-plan-sheet-inner { overflow: hidden; }
+.home-watch-names { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
+.home-watch-names .home-key-btn { color: var(--text-muted); }
+.home-watch-names .home-key-btn.is-on { border-color: var(--text); color: var(--text); }
+.home-watch-steps {
+  flex: 1 1 auto;
+  min-height: 96px;
+  max-height: 56vh;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.home-watch-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.home-watch-step > .ti { flex: none; margin-top: 1px; font-size: 16px; color: var(--text-muted); }
+.home-watch-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.home-watch-found { display: block; color: var(--text-muted); font-size: 12px; }
+.home-watch-time { flex: none; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.home-watch-step.is-now,
+.home-watch-step.is-now > .ti,
+.home-watch-step.is-now .home-watch-time { color: var(--accent); }
+.home-watch-step.is-bad .home-watch-found { color: var(--error); }
+.home-watch-gap,
+.home-watch-empty { padding: 10px 0; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 12.5px; }
+.home-watch-gap { color: var(--warning); }
+.home-watch-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.home-watch-note { flex: 1; min-width: 0; color: var(--text-muted); font-size: 12px; }
+
 /* Con piu' mini-me, il «ferma» di ciascuna in fondo alla sua riga: un tondo
    piccolo da vedere, col bersaglio da dito. */
 .home-work-row { align-items: center; }
