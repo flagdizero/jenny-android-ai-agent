@@ -184,21 +184,6 @@ export function sizeText(bytes, locale) {
   return fmt(Math.max(1, Math.round(n / 1e3)), 'kB');
 }
 
-/** Vero se *reason* e' un fallimento della rete, e non un errore qualunque.
- *
- *  `fetch` rifiuta con un `TypeError` quando la richiesta non parte o non
- *  torna: «Failed to fetch» in Chromium (la WebView), «NetworkError when
- *  attempting to fetch resource» in Firefox, «Load failed» in Safari. Tutto il
- *  resto — un `TypeError` del codice, un `Error('Cron failed: 500')` — non e'
- *  la rete, e dire «errore di rete» a chi ha il Wi-Fi acceso lo manda a
- *  cercare il guasto nel posto sbagliato. */
-export function isNetworkFailure(reason) {
-  if (!reason || reason.name !== 'TypeError') return reason?.name === 'NetworkError';
-  return /failed to fetch|networkerror|load failed|network request failed/i.test(
-    String(reason.message || ''),
-  );
-}
-
 /* ── `localStorage`, senza che un accesso negato butti giu' chi chiama ─────
    Nella WebView con i dati del sito bloccati, in un'anteprima o con la quota
    piena, `localStorage` **solleva** — gia' leggendo la proprieta', non solo

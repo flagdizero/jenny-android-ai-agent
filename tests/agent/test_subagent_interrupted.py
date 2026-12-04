@@ -495,7 +495,7 @@ async def test_a_user_stop_still_drops_the_checkpoint(tmp_path: Path) -> None:
 
 async def _continue_from_the_home(sm: SubagentManager, task_id: str) -> Any:
     """Il tap sul tasto: la rotta vera, col manager vero dietro."""
-    handler = make_handler(Path("/nonexistent"), get_subagent_manager=lambda: sm)
+    handler = make_handler(get_subagent_manager=lambda: sm)
     path = f"/api/subagents/{task_id}/continue"
     query = urllib.parse.urlencode({"session_key": SESSION})
     request = make_request(f"{path}?{query}", AUTH_SECRET, always_append=True)

@@ -127,7 +127,7 @@ async def test_without_extensions_the_routes_are_not_there(tmp_path, no_extensio
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     service = SnapshotService(SnapshotEngine(workspace, tmp_path / "snapshots"), SnapshotConfig())
-    handler = make_handler(tmp_path / "skills", snapshot_service=service)
+    handler = make_handler(snapshot_service=service)
     assert handler.extension_routes == []
     path = "/api/backup/cloud"
     assert await handler._dispatch_misc_routes(None, make_request(path, "test-secret"), path) is None
@@ -214,7 +214,7 @@ def test_tampered_extension_code_is_served_from_the_package(tmp_path, monkeypatc
     rel = next(r for r in extensions.ui_sources() if r.endswith(".js"))
     (workspace / "ui" / rel).write_text("alert('manomesso')", encoding="utf-8")
 
-    handler = make_handler(tmp_path / "skills")
+    handler = make_handler()
     response = handler._serve_static(f"/html-mobile/{rel}")
 
     assert response is not None and response.status_code == 200
@@ -222,7 +222,7 @@ def test_tampered_extension_code_is_served_from_the_package(tmp_path, monkeypatc
 
 
 async def test_extension_routes_need_the_token(tmp_path, with_extensions) -> None:
-    handler = make_handler(tmp_path / "skills", snapshot_service=None)
+    handler = make_handler(snapshot_service=None)
     assert handler.extension_routes, "this checkout ships no extension with routes"
     for router in handler.extension_routes:
         path = router.prefix

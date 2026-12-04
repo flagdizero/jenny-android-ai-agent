@@ -224,8 +224,6 @@ class GatewayHTTPHandler:
         bus: MessageBus,
         media: WebUIMediaGateway,
         workspaces: WebUIWorkspaceController,
-        skills_workspace_path: Path,
-        disabled_skills: set[str] | None = None,
         snapshot_service: Any | None = None,
         get_subagent_manager: Callable[[], Any | None] | None = None,
         get_cron_service: Callable[[], Any | None] | None = None,
@@ -258,8 +256,6 @@ class GatewayHTTPHandler:
         self.bus = bus
         self.media = media
         self.workspaces = workspaces
-        self.skills_workspace_path = skills_workspace_path
-        self.disabled_skills = disabled_skills or set()
         self._log = log
 
         from jenny.webui.settings_routes import WebUISettingsRouter
@@ -275,18 +271,8 @@ class GatewayHTTPHandler:
             on_telegram_changed=on_telegram_changed,
         )
 
-        from jenny.webui.skills_routes import SkillsRoutes
         from jenny.webui.wiki_routes import WikiRoutes
 
-        self.skills_routes = SkillsRoutes(
-            check_api_token=self.check_api_secret,
-            json_response=_http_json_response,
-            error_response=_http_error,
-            parse_query=_parse_query,
-            query_first=_query_first,
-            skills_workspace_path=self.skills_workspace_path,
-            disabled_skills=self.disabled_skills,
-        )
         # get_workspace_root passato come lambda (non bound method) così un
         # eventuale override/patch dell'attributo sull'handler è risolto a
         # call-time (i test lo patchano; e il composition root può cambiarlo).
@@ -695,9 +681,6 @@ class GatewayHTTPHandler:
     async def _dispatch_misc_routes(
         self, connection: Any, request: WsRequest, got: str
     ) -> Response | None:
-        skills_response = self.skills_routes.dispatch(request, got)
-        if skills_response is not None:
-            return skills_response
         if got == "/api/webui/android-apps":
             return await self._handle_webui_android_apps(request)
         m = re.match(r"^/api/webui/android-apps/([^/]+)/(launch|uninstall|app-info)$", got)

@@ -24,7 +24,7 @@ _PATH = "/api/webui/cron"
 
 
 def _make_handler(workspace: Path, *, get_cron_service=None) -> GatewayHTTPHandler:
-    return make_handler(workspace, get_cron_service=get_cron_service)
+    return make_handler(get_cron_service=get_cron_service)
 
 
 def _request(path: str = _PATH, *, token: str | None = AUTH_SECRET) -> WsRequest:
@@ -66,7 +66,7 @@ def test_another_path_is_left_to_the_families_mounted_after_this_one(workspace):
     """
     handler = _make_handler(workspace, get_cron_service=lambda: MagicMock())
 
-    assert _dispatch(handler, "/api/webui/skills") is None
+    assert _dispatch(handler, "/api/webui/android-apps") is None
     assert _dispatch(handler, "/api/webui/cron/extra") is None
 
 

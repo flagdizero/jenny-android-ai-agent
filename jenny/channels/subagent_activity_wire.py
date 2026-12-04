@@ -25,6 +25,15 @@ Il modulo non importa ``jenny.agent``: il log e lo store arrivano come
 dipendenze opache (duck-typing su ``tail_window`` / ``digest`` / ``load``) e i
 tetti sono ridefiniti qui con il loro perché. È lo stesso vincolo di layering
 già documentato in ``webui/subagent_routes.py``.
+
+**Oggi nessuna schermata lo chiede, ed è voluto.** Il dettaglio in diretta di un
+aiutante lo apriva l'officina, tolta il 04/12/2026: la casa mostra la bolla
+degli aiutanti e il resoconto, non i passi uno per uno. Il filo resta — i frame
+``subagent_activity`` / ``subagent_unwatched``, il watch del client
+(``sendSubagentWatch`` in ``shared/ws-manager.js``) e la finestra
+``oc-detail-dialog`` di ``shared/dialog.js`` — perché è il pezzo da cui un
+dettaglio in diretta nella casa ripartirebbe, aperto dalla bolla. Non è codice
+morto da togliere: a watch non mandato il costo sul server è zero.
 """
 
 from __future__ import annotations

@@ -26,7 +26,7 @@ from jenny.webui.ws_http import GatewayHTTPHandler
 
 
 def _handler(tmp_path: Path) -> GatewayHTTPHandler:
-    handler = make_handler(tmp_path / "skills")
+    handler = make_handler()
     ui_dir = (tmp_path / "ui").resolve()
     ui_dir.mkdir(parents=True, exist_ok=True)
     (ui_dir / "index.html").write_text("<!DOCTYPE html><html></html>", encoding="utf-8")
@@ -80,7 +80,7 @@ async def test_without_fetch_metadata_nothing_changes(tmp_path):
 def test_an_app_page_carries_its_own_sandbox(tmp_path):
     """Opaca anche fuori dalla sua cornice: stesse restrizioni dell'iframe,
     ``allow-scripts`` e basta — senza ``allow-same-origin``."""
-    handler = make_handler(tmp_path / "skills")
+    handler = make_handler()
     workspace = tmp_path / "workspace"
     app = workspace / "apps" / "note"
     (app / "app").mkdir(parents=True)

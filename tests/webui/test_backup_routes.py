@@ -48,7 +48,7 @@ def env(tmp_path: Path, monkeypatch):
     snap_cfg = SnapshotConfig(pbkdf2_iterations=100_000)
     service = SnapshotService(engine, snap_cfg)
 
-    handler = make_handler(workspace / "skills", snapshot_service=service)
+    handler = make_handler(snapshot_service=service)
     return SimpleNamespace(
         handler=handler,
         service=service,
@@ -73,7 +73,7 @@ async def test_unavailable_without_service(tmp_path: Path, monkeypatch) -> None:
     from jenny.config import paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "get_workspace_path", lambda: tmp_path)
-    handler = make_handler(tmp_path / "skills", runtime_model_name=lambda: None)
+    handler = make_handler(runtime_model_name=lambda: None)
     response = await handler.backup_routes.dispatch(
         _make_request("/api/backup/snapshots"), "/api/backup/snapshots"
     )

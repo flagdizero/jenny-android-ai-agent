@@ -455,7 +455,7 @@ async def test_the_writing_gets_are_gone(
     (workspace_root / "gone.txt").write_text("z", encoding="utf-8")
     route = path.split("?")[0]
     assert await routes.dispatch(_request(path), route) is None
-    reply = await make_handler(workspace_root).dispatch(MagicMock(), make_request(path))
+    reply = await make_handler().dispatch(MagicMock(), make_request(path))
     assert reply.status_code == 404
     assert (workspace_root / "gone.txt").read_text(encoding="utf-8") == "z"
     assert not (workspace_root / "new.txt").exists()

@@ -32,7 +32,7 @@ def _make_request(path: str, token: str | None = AUTH_SECRET) -> WsRequest:
 
 
 def _make_handler(tmp_path: Path) -> GatewayHTTPHandler:
-    return make_handler(tmp_path / "skills")
+    return make_handler()
 
 
 def _make_workspace(tmp_path: Path) -> Path:

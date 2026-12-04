@@ -241,23 +241,6 @@ class ApiClient {
     return res.json();
   }
 
-  /** Le skill, tutte: anche le spente e le `internal`, che Mani conta. */
-  async listSkills() {
-    const res = await this._fetch('/api/webui/skills');
-    if (!res.ok) throw new Error(`Skills failed: ${res.status}`);
-    return res.json();
-  }
-
-  /** Accende o spegne una skill **tua**. Su una integrata il gateway risponde
-   *  403: l'avvio la ri-estrarrebbe, e la scelta sparirebbe al riavvio. */
-  async setSkillDisabled(name, disabled) {
-    const res = await this._fetch(
-      `/api/webui/skills/${encodeURIComponent(name)}/update?disabled=${disabled ? 1 : 0}`,
-    );
-    if (!res.ok) throw new Error(`Skill update failed: ${res.status}`);
-    return res.json();
-  }
-
   /** Il token con cui si incornicia la Jenny App *slug* (v. `frameForApp`).
    *
    *  Non il segreto del gateway: quello apre ogni route e la WebSocket, e

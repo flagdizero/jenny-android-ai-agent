@@ -409,7 +409,7 @@ def handler(tmp_path: Path, monkeypatch):
     workspace.mkdir(parents=True)
     monkeypatch.setattr(paths_mod, "get_workspace_path", lambda: workspace)
 
-    return make_handler(workspace)
+    return make_handler()
 
 
 async def _graph_response(handler, wiki: str | None):

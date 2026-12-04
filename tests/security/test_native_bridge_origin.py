@@ -31,7 +31,6 @@ SHIM = UI / "assets" / "shared" / "native-bridge.js"
 # nessun dato dell'utente. Allargare questo insieme è una decisione di
 # sicurezza, non una comodità — v. il commento sopra installNativeBridges().
 HARMLESS_READS = {
-    "getBottomGestureInset",
     "hasHardwareKeyboard",
     "isBatteryExempt",
     # Dice solo se il permesso della posizione c'e', come `isBatteryExempt`
@@ -230,13 +229,13 @@ def test_a_frame_with_only_the_read_port_gets_only_reads() -> None:
     out = _run_shim(
         """
 window.JennyNativeInfo = {
-  getBottomGestureInset: () => 42, hasHardwareKeyboard: () => true,
+  hasHardwareKeyboard: () => true,
   isBatteryExempt: () => false, systemUpdatedSinceLastRun: () => false,
   deviceManufacturer: () => 'Unihertz',
 };""",
         """
 const n = window.JennyNative;
-assert.equal(n.getBottomGestureInset(), 42);
+assert.equal(n.hasHardwareKeyboard(), true);
 assert.equal(n.deviceManufacturer(), 'Unihertz');
 for (const m of ['saveToDownloads', 'restartApp', 'getLauncherUsage', 'exportBackup', 'chatOpened']) {
   assert.equal(n[m], undefined, m);

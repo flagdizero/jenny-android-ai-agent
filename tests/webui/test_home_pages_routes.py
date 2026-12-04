@@ -109,7 +109,6 @@ def env(tmp_path: Path, monkeypatch):
         bus=MagicMock(),
         media=MagicMock(),
         workspaces=MagicMock(),
-        skills_workspace_path=workspace / "skills",
     )
     ctx = SimpleNamespace(
         get_workspace_root=lambda: workspace,

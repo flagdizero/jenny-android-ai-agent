@@ -18,7 +18,7 @@ from jenny.webui.ws_http import GatewayHTTPHandler
 
 
 def _static_handler(tmp_path: Path) -> GatewayHTTPHandler:
-    handler = make_handler(tmp_path / "skills")
+    handler = make_handler()
     ui_dir = (tmp_path / "ui").resolve()
     (ui_dir / "assets").mkdir(parents=True, exist_ok=True)
     (ui_dir / "index.html").write_text("<!DOCTYPE html><html></html>", encoding="utf-8")

@@ -55,7 +55,6 @@ def build_gateway_services(
     workspace_path: Path,
     default_restrict_to_workspace: bool,
     runtime_model_name: Any | None,
-    disabled_skills: set[str] | None = None,
     snapshot_service: Any | None = None,
     # Getter late-binding del ``SubagentManager`` (attributo ``subagents``
     # dell'AgentLoop). Non un global: l'agente può essere creato dopo il
@@ -99,8 +98,6 @@ def build_gateway_services(
         bus=bus,
         media=media,
         workspaces=workspaces,
-        skills_workspace_path=workspace_path,
-        disabled_skills=disabled_skills,
         snapshot_service=snapshot_service,
         get_subagent_manager=get_subagent_manager,
         get_cron_service=get_cron_service,

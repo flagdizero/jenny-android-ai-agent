@@ -17,7 +17,7 @@ def _make_request(path: str, token: str | None = AUTH_SECRET) -> WsRequest:
 
 
 def _make_handler(tmp_path: Path) -> GatewayHTTPHandler:
-    return make_handler(tmp_path / "skills")
+    return make_handler()
 
 
 def test_client_log_writes_gateway_log(tmp_path):

@@ -715,38 +715,6 @@ body {
 }
 
 
-/* La crocetta, una per quattro pannelli: i cassetti, il cassetto delle app,
-   e i due pannelli sopra la chat (l'anteprima di un file e le informazioni
-   della sessione). Stessa taglia, stesso bordo, stessa molla al tocco — tranne
-   quella del cassetto delle app, che la molla non ce l'ha: nessuno stato le
-   da' un `transform`, quindi la transizione di `transform` qui sotto per lei
-   non parte mai. Erano tre regole ricopiate, identiche riga per riga. */
-.launcher-close {
-  position: relative;
-  width: 22px; height: 22px;
-  border-radius: var(--radius-sm);
-  border: 0.5px solid var(--border-strong);
-  background: var(--overlay); color: var(--text-faint);
-  cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  transition: color .2s cubic-bezier(.25,.1,.25,1), border-color .2s, background .2s, transform .25s cubic-bezier(.34,1.56,.64,1);
-}
-.launcher-close:active { background: var(--active); }
-.launcher-close:hover { color: var(--text); }
-.launcher-close:hover { background: var(--overlay-strong); }
-
-
-.launcher-close i { font-size: 13px; }
-/* L'area di tocco e' piu' grande del disegno: la crocetta resta da 22 px, ma
-   un anello invisibile di 5 px tutt'attorno porta il bersaglio a 32 px —
-   sopra i 24 di WCAG 2.5.8, che 22 px da soli non facevano. */
-.launcher-close::after {
-  content: '';
-  position: absolute;
-  inset: -5px;
-}
-
-
 /* Finché c'è una selezione la chrome non partecipa al hit-test: è la
    condizione perché il motore ritrovi il testo sotto il composer o il dock
    (misurato sul telefono con un banco di gesti adb). Il tap che così finirebbe sotto
@@ -1263,155 +1231,11 @@ dialog.image-lightbox::backdrop { background: transparent; }
   padding: 1px 4px; border-radius: 3px;
 }
 
-/* ══ Launcher sheet — il cassetto delle app ═══════════════════════════════
-   Sale dal basso sopra la vista corrente e si apre dal pulsante nella riga del
-   composer (D1). Gli z-index sono l'ordine dichiarato in
-   `MobileApp._overlayLayers()`, non una scelta grafica: **100 sta sotto la
-   mini-app (110) e sopra il drawer (21)**, che è esattamente la posizione del
-   livello `launcher` fra `miniapp` e `drawer` (D3). Cambiarli qui senza
-   spostare il livello là rimette in piedi il difetto che quel registro unico
-   ha chiuso: una pressione di Indietro che chiude ciò che sta sotto, mentre a
-   schermo non cambia niente.
-
-   L'entrata NON usa l'easing elastico dei drawer: quello supera la posizione di
-   riposo, e su un foglio ancorato a `bottom: 0` l'oltrepasso è una fessura di
-   sfondo sotto il foglio.
-
-   Col cassetto aperto la mascotte resta **sopra** foglio e scrim, come sopra
-   ogni altra cosa (D3, 25/09/2026). Qui scendeva a 98, sotto lo scrim, perche'
-   dipinta sulle righe sembrava un difetto; la decisione dell'utente e' che lo
-   stesso sprite non sta sopra in una stanza e sotto in un'altra. I tocchi non
-   li ruba: vive dentro `#app`, che il foglio rende `inert`
-   (`LauncherController._setBackgroundInert`), e un nodo inerte si lascia
-   attraversare — il dito arriva alla riga che ha sotto. */
-
-/* Il foglio riceve il fuoco all'apertura, ma solo come àncora: `tabindex="-1"`
-   lo tiene fuori dal giro di Tab, quindi da tastiera non ci si arriva mai e
-   l'anello non segnala niente a nessuno — si vede e basta, attorno a tutto il
-   pannello, a ogni apertura. Visto sul Titan 2 (tastiera fisica collegata: la
-   scorciatoia di `:focus-visible` si comporta diversamente da un telefono
-   senza). I controlli *dentro* il foglio tengono il loro anello. */
-.launcher-sheet:focus,
-.launcher-sheet:focus-visible { outline: none; }
-
-.launcher-scrim {
-  position: fixed; inset: 0; z-index: 99;
-  /* Il nero scende da 0,55 a 0,35: con la sfocatura sopra, il velo di prima
-     copriva tutto e la sfocatura non si sarebbe vista. */
-  background: rgba(0, 0, 0, 0.35);
-  /* **La sfocatura, malgrado il commento di `.swipe-scrim` qui sotto**, che
-     dice «no filter/backdrop-filter, so WebView never renders transparent
-     regions (icons) black». Quella nota vale per un altro elemento e per un
-     altro WebView: `.swipe-scrim` anima l'opacita' a **ogni frame** durante il
-     gesto, mentre questo sfuma una volta e poi sta fermo; e sul Titan 2 oggi
-     gira WebView 143.0.7499.192 (misurato il 20/09/2026), dove il difetto
-     delle zone trasparenti rese nere non c'e' piu'.
-     Le due cose da guardare sul telefono se un giorno tornasse: le icone delle
-     app nella lista e la mascotte, che e' il nodo trasparente piu' grosso
-     della casa. */
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  opacity: 0; pointer-events: none;
-  transition: opacity .25s cubic-bezier(.25,.1,.25,1);
-}
-.launcher-scrim.open { opacity: 1; pointer-events: auto; }
-
-.launcher-sheet {
-  /* `bottom` e `height` li scrive JS (`LauncherController._syncViewport`); i
-     valori qui sono il ripiego di prima che l'abbia fatto — il primo
-     fotogramma, o un browser senza `visualViewport`.
-     `--launcher-kb-inset` è quanto della finestra copre la tastiera software
-     **senza averla ridimensionata** (adjustPan): lì il foglio ci si appoggia
-     sopra invece di finirci sotto. Dove la finestra si ridimensiona davvero
-     vale 0, e il foglio resta ancorato al fondo. */
-  position: fixed; left: 0; right: 0; z-index: 100;
-  bottom: var(--launcher-kb-inset, 0px);
-  height: var(--launcher-height, 66%);
-  /* Il margine di 5.2 (D8): il contenuto del foglio finisce **sopra** la fascia
-     in cui la shell di sistema riconosce la gesture di home. Il valore arriva
-     dal ponte nativo via `LauncherController._syncGestureInset()`, già in px
-     CSS: non è una costante, e dal CSS non si può leggere —
-     `env(safe-area-inset-bottom)` vale `0px`, perché il decor di AppCompat
-     consuma gli inset prima della WebView. `box-sizing: border-box` (globale)
-     fa sì che stringa la lista invece di allungare il foglio. */
-  padding-bottom: var(--gesture-inset-bottom, 0px);
-  display: flex; flex-direction: column;
-  background:
-    radial-gradient(ellipse 80% 60% at 50% 100%, rgba(var(--accent-rgb), 0.05), transparent 60%),
-    var(--surface-2);
-  border: 0.5px solid var(--border-strong);
-  border-bottom: none;
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -16px 56px rgba(0,0,0,0.45), 0 -4px 16px rgba(0,0,0,0.25);
-  transform: translateY(100%);
-  /* Fuori schermo per solo `transform` il foglio resterebbe nella tab order e
-     leggibile da TalkBack: la visibility lo toglie, ritardata di quanto dura
-     l'uscita perché non si interpola (stesso idioma di `.drawer`). */
-  visibility: hidden;
-  transition: transform .32s cubic-bezier(.22,.61,.36,1), visibility 0s linear .32s;
-}
-.launcher-sheet.open {
-  transform: translateY(0);
-  visibility: visible;
-  transition: transform .32s cubic-bezier(.22,.61,.36,1), visibility 0s linear 0s;
-}
-/* Mentre il dito lo tiene, il foglio non si anima: segue, e basta. JS gli
-   scrive `transform` in linea a ogni `pointermove`, e con la transizione accesa
-   arriverebbe 320 ms dopo il dito. Al rilascio la classe se ne va e il tratto
-   che resta — il ritorno su, o la discesa — torna a essere del CSS. */
-.launcher-sheet.dragging { transition: none; }
-
-/* Con la tastiera software su, il fondo dello schermo è la tastiera: la fascia
-   della gesture di home non è più sotto il foglio, e quei pixel servono alla
-   lista. È una condizione diversa da `.compact` — uno schermo corto e basta dà
-   un foglio basso che **tocca ancora il fondo**, e lì la fascia c'è. */
-.launcher-sheet.kb-open { padding-bottom: 0; }
-
-/* Il foglio è troppo basso perché la cornice piena valga il suo prezzo: si
-   stringe tutto ciò che non è la lista. Il conto che decide la soglia sta in
-   `COMPACT_HEIGHT` (`mobile-launcher.js`). Si stringe, non si nasconde: la ✕ e
-   il titolo restano, e il titolo è ciò che `aria-labelledby` nomina. */
-.launcher-sheet.compact .launcher-handle-row { padding: 3px 10px 2px; }
-.launcher-sheet.compact .launcher-head { padding: 0 14px 3px; }
-.launcher-sheet.compact .launcher-search-row { padding: 4px 12px 2px; }
-.launcher-sheet.compact .launcher-search { height: 30px; }
-.launcher-sheet.compact .launcher-list { padding: 3px 12px 4px; gap: 4px; }
-/* Anche le righe stringono. Sullo schermo quadrato la tastiera si prende il 69%
-   dell'altezza, e senza questo la lista resta alta 44 px con dentro righe da 52:
-   **zero righe intere**, cioè il difetto che 5.5 esiste per chiudere, spostato
-   di un passo. Stringe l'aria, non il contenuto: nome e descrizione restano
-   dove sono. */
-.launcher-sheet.compact .launcher-row { padding: 6px 12px; }
-
-@media (prefers-reduced-motion: reduce) {
-  /* Il movimento ridotto vale anche per il trascinamento — cioè per il tratto
-     che il CSS anima da solo dopo il rilascio, perché quello sotto il dito non
-     è un'animazione ma una manipolazione diretta. Esplicito e non lasciato alla
-     regola generale `*` della sezione «Reduced Motion», più su in questo
-     foglio: quella è una rete di sicurezza, non una dichiarazione di intenti. */
-  .launcher-sheet, .launcher-sheet.open, .launcher-scrim { transition: none; }
-}
-
-/* ── La zona di trascinamento (5.1, D7) ──
-   Il foglio si trascina da qui — maniglia e riga del titolo — **e dalla lista
-   mai**. Sotto c'è una chat, dove i trascinamenti verticali sono già promessi
-   allo scroller da `setupSwipeNav`: un foglio che contendesse i verticali della
-   propria lista renderebbe lo scorrimento un tiro a indovinare.
-   `touch-action: none` è ciò che rende il gesto nostro senza doverlo strappare
-   con `preventDefault` a metà; `user-select: none` evita che trascinare sopra
-   il titolo lo selezioni. */
-.launcher-handle-row, .launcher-head {
-  touch-action: none;
-  -webkit-user-select: none; user-select: none;
-}
-
-.launcher-handle-row {
-  display: flex; justify-content: center;
-  padding: 8px 10px 6px;
-  flex-shrink: 0;
-  cursor: grab;
-}
-.launcher-sheet.dragging .launcher-handle-row { cursor: grabbing; }
+/* ══ Il cassetto delle app ════════════════════════════════════════════════
+   Le righe, il campo e gli stati del cassetto. Dal 04/12/2026 il cassetto e'
+   solo la pagina App della casa (`#launcher-sheet`, disegnata a griglia in
+   home-style.css): il foglio che saliva sopra la chat dell'officina, col suo
+   velo, il trascinamento e la geometria della tastiera, non c'e' piu'. */
 
 
 .launcher-head {
@@ -1490,12 +1314,6 @@ dialog.image-lightbox::backdrop { background: transparent; }
   overflow-y: auto;
   display: flex; flex-direction: column; gap: 6px;
   padding: 10px 12px 12px;
-  /* La lista **non arriva al fondo dello schermo**, e non per gusto: il
-     `padding-bottom` di `.launcher-sheet` la tiene sopra la fascia in cui la
-     shell riconosce la gesture di home (5.2 / D8). Una passata verso l'alto
-     partita là dentro non scorrerebbe: chiamerebbe `goHome()` — e siccome Jenny
-     è il launcher del dispositivo, non porterebbe via a un'altra app ma
-     smonterebbe tutti gli overlay e collasserebbe ogni controller. */
 }
 
 /* La riga è attivabile col tocco, e lo dice: `cursor`, stato premuto, anello di
@@ -1619,19 +1437,6 @@ dialog.image-lightbox::backdrop { background: transparent; }
 }
 .launcher-status-retry:active { background: var(--active); }
 .launcher-status-retry:disabled { opacity: 0.5; cursor: default; }
-
-
-/* Con la tastiera su, sullo schermo quadrato al foglio restano 116 px: la
-   cornice `.compact` esiste per far entrare **una riga intera** (5.5), e tutto
-   ciò che non è la lista se la riprende. Misurato con la tastiera su: l'avviso
-   di 6.2 costa 28 px, e quando c'era anche la riga «Gestisci» (altri 30) la
-   lista scendeva a **14 px, zero righe intere**, cioè esattamente il difetto
-   che 5.5 esiste per chiudere, reintrodotto da un bordo.
-   L'avviso sparisce, e torna appena la tastiera scende. Non si perde niente: è
-   un'informazione secondaria rispetto al vedere ciò che si sta cercando, e nel
-   caso in cui **tutto** sia fallito la lista è vuota e il guasto lo dice
-   comunque la nota là dentro, che di cornice non ne costa. */
-.launcher-sheet.compact .launcher-status { display: none; }
 
 
 /* ── Scrollbar ── */

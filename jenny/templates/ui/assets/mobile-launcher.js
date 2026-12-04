@@ -1,22 +1,15 @@
-/** Mobile Launcher — il foglio che sale dal composer.
+/** Il cassetto delle app — la pagina App della casa.
  *
- *  Dentro: l'impianto di navigazione, le
- *  tre liste vere, il campo di ricerca con sotto la lista ordinata e attivabile
- *  col tocco, **il modo di usarlo senza toccare lo schermo** (type-ahead,
- *  frecce, rotella, ⏎ e ⇧⏎), la geometria che schiva la gesture di home e
- *  sopravvive alla tastiera, e i bordi: la riga «Gestisci», gli stati vuoti
- *  distinti e un avvio fallito che lo dice.
+ *  Un campo di ricerca con sotto la griglia, ordinata e attivabile col tocco
+ *  e **senza toccare lo schermo** (type-ahead, frecce, rotella, ⏎ e ⇧⏎), le
+ *  suggerite in cima, gli stati vuoti distinti e un avvio fallito che lo dice.
  *
- *  Il passo 4 è la ragione per cui la direzione *Digita* è stata scelta su un
- *  telefono con tastiera fisica: due tasti invece di sei schermate. Da qui in
- *  poi il foglio si usa senza alzare un dito — si scrive, si sceglie con le
- *  frecce o con la rotella, si apre con ⏎.
- *
- *  Il foglio non è una vista: non sta in `controllerFactories`, non ha un
- *  `view-*` e non tocca la history. È un **livello** di
- *  `MobileApp._overlayLayers()`, fra `miniapp` e `drawer` (D3), ed è da lì che
- *  eredita gratis il tasto Indietro, Home e la guardia del type-ahead della
- *  chat.
+ *  Fino al 04/12/2026 era anche un foglio che saliva sopra la chat
+ *  dell'officina (da cui il nome del file e gli id `launcher-sheet`): velo,
+ *  sfondo inerte, trascinamento per chiudere e geometria della tastiera se ne
+ *  sono andati con lei. Qui «aperto» vuol dire **la pagina che guardi**: chi
+ *  lo ospita chiama `open()` quando ci arrivi e `close()` quando la lasci, e i
+ *  tasti sono suoi solo in quel mentre.
  *
  *  **Non possiede i dati.** Jenny App e app Android stanno in
  *  `shared/apps-source.js`, che ha il ricaricamento con annuncio delle
@@ -25,7 +18,7 @@
  *  Qui si legge di la' e ci si iscrive ai cambi: una seconda macchina di
  *  ricarica sarebbe una seconda verita' da tenere allineata, e si scoprirebbe
  *  disallineata proprio nei casi che il cassetto deve servire bene — una app
- *  disinstallata mentre il foglio e' aperto.
+ *  disinstallata mentre la pagina e' aperta.
  */
 
 import { i18n } from './shared/i18n.js';
@@ -56,8 +49,7 @@ const WHEEL_PIXELS_PER_STEP = 24;
    tutte dalla A alla Z. Le colonne sono **le stesse** di `repeat(5, …)` in
    home-style.css (`#launcher-sheet .launcher-list`): ↑↓ saltano di tante voci
    quante ne sta in una fila, e una cifra diversa qui farebbe scendere la
-   selezione in diagonale. L'officina resta un elenco, e queste due non la
-   toccano. */
+   selezione in diagonale. */
 const GRID_COLS = 5;
 /* Quante suggerite: una fila sola, cioè quanto le colonne. */
 const TOP_COUNT = GRID_COLS;
@@ -66,47 +58,11 @@ const TOP_COUNT = GRID_COLS;
    della griglia, con le stesse regole dell'ordine di sempre. */
 const NO_USAGE = { get: () => ({ count: 0, last: 0 }) };
 
-/* ── Geometria (passo 5) ───────────────────────────────────────────────────
-   Le tre costanti qui sotto sono **forma**, non misure del dispositivo: quelle
-   si leggono a runtime dal ponte nativo e dal `visualViewport`, e non compaiono
-   in questo file. Il numero misurato il 30/08 sull'emulatore quadrato (96 px
-   fisici di zona di gesture, di cui 8 px CSS dentro la WebView) è servito a
-   dimensionare il problema; cablarlo qui sarebbe sbagliato, perché la soglia la
-   decide la shell del dispositivo e il Titan 2 ha la propria. */
-
-/* Quanto del viewport **senza tastiera** occupa il foglio a riposo. */
-const SHEET_HEIGHT_RATIO = 0.66;
-/* Il minimo di sfondo che resta a vedersi sopra il foglio: senza, in uno spazio
-   stretto il foglio diventa a tutto schermo e smette di sembrare un foglio. */
-const SHEET_TOP_GAP = 8;
-/* Sotto questa altezza il foglio stringe la propria cornice (v. `.compact` nel
-   CSS). Il conto: cornice piena ≈ 105 px, una riga 52 — sotto le due righe la
-   cornice costa più di quanto renda, ed è la lista la ragione per cui il foglio
-   esiste. */
-const COMPACT_HEIGHT = 220;
-/* Quanto va trascinato in giù, in frazione della propria altezza, perché il
-   foglio si chiuda invece di tornare su. Distanza e basta: **nessuna soglia di
-   velocità** (D7). Un lancio veloce e corto e un trascinamento lento e lungo
-   fanno la stessa cosa, e non c'è una costante di velocità da tarare su un
-   dispositivo per poi scoprirla sbagliata su un altro. */
-const DRAG_CLOSE_RATIO = 0.3;
-
 export class LauncherController {
-  /** @param {object} app istanza di MobileApp (per il ritorno del fuoco).
-   *  @param {object} [opzioni]
-   *  @param {boolean} [opzioni.builtin] il cassetto **e' una pagina** e non
-   *         un foglio: la pagina App della casa, disegnata a griglia.
-   *         Niente velo, niente sfondo inerte, niente trascinamento per
-   *         chiudere e niente geometria della tastiera — cose di un foglio che
-   *         sale sopra la chat. «Aperto» vuol dire allora **la pagina che
-   *         guardi**: chi lo ospita chiama `open()` quando ci arrivi e `close()`
-   *         quando la lasci, e i tasti sono suoi solo in quel mentre.
-   *         L'officina non lo passa, e il suo foglio resta com'era. */
-  constructor(app, { builtin = false } = {}) {
+  /** @param {object} app chi lo ospita (la casa). */
+  constructor(app) {
     this.app = app;
-    this._builtin = builtin;
     this.sheet = document.getElementById('launcher-sheet');
-    this.scrim = document.getElementById('launcher-scrim');
     this.list = document.getElementById('launcher-list');
     this.search = document.getElementById('launcher-search');
     this.titleEl = document.getElementById('launcher-title');
@@ -114,8 +70,7 @@ export class LauncherController {
     this.statusEl = document.getElementById('launcher-status');
     this.retryBtn = document.getElementById('launcher-status-retry');
     /* Le suggerite della pagina App: le app che usi di più, in una fila sopra
-       la griglia. C'è solo in casa — l'officina non ha il nodo, e tutto ciò
-       che lo tocca passa da `?.`. */
+       la griglia. */
     this.topEl = document.getElementById('launcher-top');
     /* Qui c'era `manageBtn`, la riga «Gestisci app e skill». Portava alla
        scheda «App», che dal 21/09/2026 non esiste piu': il cassetto e' l'unico
@@ -129,9 +84,6 @@ export class LauncherController {
        "presente", per tutte e otto. Un flag scritto sincronamente da close()
        chiude quel ciclo alla prima iterazione. */
     this._open = false;
-    // Chi aveva il fuoco all'apertura: ci torna alla chiusura (idioma di
-    // DrawerManager._releaseContent).
-    this._lastFocus = null;
     // Il proprietario dei dati, agganciato alla prima apertura e mai più
     // lasciato: l'iscrizione ai suoi cambi deve sopravvivere alla chiusura del
     // foglio, altrimenti riaprirlo mostrerebbe l'elenco di quando si è chiuso.
@@ -181,23 +133,7 @@ export class LauncherController {
        processo — v. `shared/launcher-usage-store.js`, che sceglie il posto e
        porta di là il valore vecchio una volta sola. */
     this._usage = new UsageRanking(usageStore());
-    /* L'altezza del viewport **senza tastiera**, da cui si calcola quella del
-       foglio. Serve ricordarla perché su questo guscio la finestra si
-       ridimensiona davvero quando la tastiera software sale (misurato: 432 →
-       124 px CSS), e un foglio alto il 66% di *quel* che resta si accartoccia
-       proprio quando serve di più. Si riparte da capo quando cambia la
-       larghezza — cioè a una rotazione: la tastiera l'altezza la cambia, la
-       larghezza no. */
-    this._fullViewportH = window.innerHeight;
-    this._viewportWidth = window.innerWidth;
-    // Trascinamento in corso, o null. V. `_onDragStart`.
-    this._drag = null;
-
     if (!this.sheet) return;
-
-    this.closeBtn = document.getElementById('launcher-close');
-    this.closeBtn?.addEventListener('click', () => this.close());
-    this.scrim?.addEventListener('click', () => this.close());
 
     this.retryBtn?.addEventListener('click', () => this._retryFailedLists());
 
@@ -259,11 +195,6 @@ export class LauncherController {
        lista, così funziona anche partendo dalla riga di ricerca. */
     this.sheet.addEventListener('wheel', (e) => this._onWheel(e), { passive: false });
 
-    /* Un foglio si trascina e si adatta alla tastiera; una pagina no: sta
-       dentro la pista, e la sua altezza e' quella della pagina. */
-    if (this._builtin) return;
-    this._setupDrag();
-    this._setupGeometry();
   }
 
   /** Le stringhe che stanno **nel markup** e non le scrive nessun disegno.
@@ -292,233 +223,18 @@ export class LauncherController {
     const text = this.statusEl?.querySelector('.launcher-status-text');
     if (text) text.textContent = i18n.t('launcher.loadFailed');
     if (this.retryBtn) this.retryBtn.textContent = i18n.t('launcher.retry');
-    document.getElementById('launcher-close')
-      ?.setAttribute('aria-label', i18n.t('common.close'));
   }
 
-  /* ── Geometria: la zona di gesture e la tastiera (5.2, 5.3, 5.5) ────────── */
-
-  /** Aggancia le due misure che il foglio non può decidere da sé.
-   *
-   *  Entrambe vanno **rilette**, non prese una volta all'avvio: l'inset di
-   *  gesture cambia se si passa da gesture a tre pulsanti (o viceversa) mentre
-   *  l'app è viva, e la geometria del viewport cambia a ogni tastiera che sale
-   *  e a ogni rotazione.
-   */
-  _setupGeometry() {
-    const sync = () => { this._syncGestureInset(); this._syncViewport(); };
-    /* L'annuncio del lato nativo: `MainActivity.refreshGestureInsets()` lo
-       manda quando il valore **cambia davvero**, cioè su un cambio di modalità
-       di navigazione o di geometria della finestra. */
-    window.addEventListener('jenny-gesture-insets', sync);
-    window.addEventListener('resize', sync);
-    window.addEventListener('orientationchange', sync);
-    /* Il `visualViewport` è l'unico che vede la tastiera software su un guscio
-       che *non* ridimensiona la finestra (`adjustPan`/`adjustNothing`): lì
-       `innerHeight` non si muove e `resize` non parte. Dove invece la finestra
-       si ridimensiona — come su questo guscio — arrivano entrambi, e i due
-       percorsi convergono sullo stesso calcolo. */
-    window.visualViewport?.addEventListener('resize', sync);
-    window.visualViewport?.addEventListener('scroll', sync);
-    /* Subito, e non a shell pronta: `addJavascriptInterface` corre prima di
-       `loadUrl`, quindi `JennyNative` c'è già. E qui *non si può* aspettare —
-       questo costruttore gira dentro quello di `MobileApp`, prima che
-       `whenShellReady` abbia la sua coda: chiamarlo di qui lo faceva morire
-       sul nascere, e con lui tutta la SPA (visto girare, non dedotto).
-       Se il primo valore arrivasse comunque a zero perché la WebView non è
-       ancora stata misurata, il lato nativo manda `jenny-gesture-insets`
-       appena lo sa, e `open()` rilegge comunque. */
-    sync();
-  }
-
-  /** Porta al CSS l'inset di gesture in fondo, che il CSS non sa leggere.
-   *
-   *  `env(safe-area-inset-bottom)` **non** serve: misurato a `0px` su tutti e
-   *  quattro i lati, perché il decor di AppCompat consuma gli inset delle barre
-   *  prima della WebView. Il numero vero vive solo sul lato nativo
-   *  (`WindowInsets.getMandatorySystemGestureInsets()`), e arriva da
-   *  `JennyNative.getBottomGestureInset()` in px **fisici**.
-   *
-   *  Fuori da Android (browser, test) il ponte non c'è e la proprietà resta a
-   *  zero: nessuna zona di gesture da schivare, che è la verità.
-   */
-  _syncGestureInset() {
-    const native = window.JennyNative;
-    let px = 0;
-    if (typeof native?.getBottomGestureInset === 'function') {
-      try {
-        px = Number(native.getBottomGestureInset()) || 0;
-      } catch (_) {
-        /* bridge assente o troppo vecchio */
-      }
-    }
-    const dpr = window.devicePixelRatio || 1;
-    document.documentElement.style.setProperty(
-      /* `ceil`, non `round`: mezzo pixel di troppo non si vede, mezzo di
-         meno rimette la lista dentro la fascia in cui il tocco va alla
-         shell. A dpr 3 la differenza è reale — 25 px nativi fanno 8,33
-         CSS, e `round` li darebbe come 8. È l'unica riga in cui questo
-         margine si calcola: qui l'errore ha una direzione sicura sola. */
-      '--gesture-inset-bottom', `${Math.max(0, Math.ceil(px / dpr))}px`,
-    );
-  }
-
-  /** Ricalcola quanto spazio ha il foglio, e quanto ne prende (5.5).
-   *
-   *  Due grandezze, e non una sola:
-   *  - `--launcher-kb-inset`: quanto della finestra è coperto in basso da
-   *    qualcosa che non l'ha ridimensionata (la tastiera in `adjustPan`). Il
-   *    foglio ci si appoggia sopra con `bottom`, invece di finirci sotto.
-   *  - `--launcher-height`: l'altezza del foglio. È il 66% del viewport
-   *    **senza tastiera**, ma non più dello spazio che c'è davvero — il
-   *    secondo termine è quello che conta quando la tastiera è su.
-   *
-   *  Senza questo, col fuoco nel campo il foglio resta alto il 66% di ciò che
-   *  la tastiera gli ha lasciato: misurati 82 px CSS su 124, cioè maniglia,
-   *  titolo, campo — e **zero righe**. Si cerca alla cieca, che è esattamente
-   *  ciò che un cassetto che si digita non deve fare.
-   */
-  _syncViewport() {
-    if (!this.sheet) return;
-    const layoutH = window.innerHeight;
-    if (window.innerWidth !== this._viewportWidth) {
-      // Rotazione: l'altezza "piena" di prima non vale più.
-      this._viewportWidth = window.innerWidth;
-      this._fullViewportH = layoutH;
-    } else {
-      this._fullViewportH = Math.max(this._fullViewportH, layoutH);
-    }
-    const vv = window.visualViewport;
-    const kbInset = vv
-      ? Math.max(0, Math.round(layoutH - (vv.offsetTop + vv.height)))
-      : 0;
-    const available = layoutH - kbInset;
-    const height = Math.max(
-      0,
-      Math.min(Math.round(this._fullViewportH * SHEET_HEIGHT_RATIO), available - SHEET_TOP_GAP),
-    );
-    const root = document.documentElement.style;
-    root.setProperty('--launcher-kb-inset', `${kbInset}px`);
-    root.setProperty('--launcher-height', `${height}px`);
-    /* Qualcosa sta mangiando il viewport: la tastiera software, in uno dei due
-       modi. Non è la stessa domanda di `.compact` — uno schermo corto e basta
-       (un pieghevole chiuso, un landscape) dà un foglio basso **che tocca
-       ancora il fondo dello schermo**, e lì la zona di gesture c'è. */
-    this.sheet.classList.toggle('kb-open', kbInset > 0 || layoutH < this._fullViewportH);
-    this.sheet.classList.toggle('compact', height < COMPACT_HEIGHT);
-    // La riga scelta deve restare sotto gli occhi anche dopo che il foglio si è
-    // ristretto: è metà della casella 5.5, e senza è un foglio che si
-    // ridimensiona bene attorno al vuoto.
-    if (this._open) this._revealSelected();
-  }
-
-  /** Riporta in vista la riga selezionata, se ce n'è una. */
-  _revealSelected() {
-    const el = this._selectedKey ? this._rows.get(this._selectedKey)?.el : null;
-    if (el?.isConnected) el.scrollIntoView({ block: 'nearest' });
-  }
-
-  /* ── Trascinamento (5.1, D7) ────────────────────────────────────────────── */
-
-  /** Il foglio si trascina **dalla maniglia e dalla riga del titolo. Dalla
-   *  lista mai.**
-   *
-   *  È l'unica regola, e decide l'origine del tocco: niente axis-lock, niente
-   *  soglia di velocità, nessun arbitrato fra "scorrere" e "chiudere" da fare a
-   *  metà gesto. Il motivo è che qui sotto c'è una chat, e in chat i
-   *  trascinamenti verticali sono già promessi allo scroller da `setupSwipeNav`
-   *  (`mobile-app.js`), che fa axis-lock a 10 px e restituisce ogni gesto più
-   *  verticale che orizzontale. Un foglio che contendesse i verticali della
-   *  propria lista è precisamente la ragione per cui i bottom sheet dentro
-   *  contenuto scrollabile sembrano rotti: la lista a volte scorre e a volte no,
-   *  e chi guarda non ha modo di sapere quale delle due sta per succedere.
-   */
-  _setupDrag() {
-    const zones = [
-      document.getElementById('launcher-handle-row'),
-      this.sheet.querySelector('.launcher-head'),
-    ];
-    for (const zone of zones) {
-      zone?.addEventListener('pointerdown', (e) => this._onDragStart(e));
-    }
-    /* Move e up si ascoltano sul **foglio**, non sulla zona: col puntatore
-       catturato gli eventi arrivano lì, e il dito esce quasi subito dai 20 px
-       della maniglia. */
-    this.sheet.addEventListener('pointermove', (e) => this._onDragMove(e));
-    this.sheet.addEventListener('pointerup', (e) => this._onDragEnd(e, false));
-    this.sheet.addEventListener('pointercancel', (e) => this._onDragEnd(e, true));
-  }
-
-  _onDragStart(e) {
-    if (!this._open || this._drag) return;
-    // Solo il pulsante primario / il dito: un tasto destro non trascina.
-    if (e.button > 0) return;
-    /* La ✕ resta un pulsante. Sta dentro la zona di trascinamento perché la
-       riga del titolo *è* la zona, e senza questa riga un tocco su di lei
-       comincerebbe un trascinamento da zero pixel — innocuo a vedersi, ma il
-       `setPointerCapture` porterebbe via il `click`. */
-    if (e.target.closest?.('button')) return;
-    const rect = this.sheet.getBoundingClientRect();
-    this._drag = { id: e.pointerId, startY: e.clientY, dy: 0, height: rect.height };
-    try {
-      this.sheet.setPointerCapture(e.pointerId);
-    } catch (_) {
-      /* puntatore già rilasciato */
-    }
-    // Durante il trascinamento il foglio segue il dito e basta: la transizione
-    // di `.launcher-sheet` lo farebbe arrivare in ritardo di 320 ms.
-    this.sheet.classList.add('dragging');
-  }
-
-  _onDragMove(e) {
-    if (!this._drag || e.pointerId !== this._drag.id) return;
-    /* Solo verso il basso. Tirare in su un foglio già a fine corsa lo
-       staccherebbe dal fondo dello schermo, e sotto non c'è niente da mostrare:
-       il rimbalzo elastico dei drawer qui è una fessura di sfondo. */
-    const dy = Math.max(0, e.clientY - this._drag.startY);
-    this._drag.dy = dy;
-    this.sheet.style.transform = `translateY(${dy}px)`;
-    // Lo scrim segue: la chiusura si vede arrivare mentre la si decide, invece
-    // di essere un sì/no che si scopre al rilascio.
-    if (this.scrim) {
-      this.scrim.style.opacity = String(Math.max(0, 1 - dy / this._drag.height));
-    }
-  }
-
-  _onDragEnd(e, cancelled) {
-    if (!this._drag || e.pointerId !== this._drag.id) return;
-    const { dy, height } = this._drag;
-    this._drag = null;
-    try {
-      this.sheet.releasePointerCapture(e.pointerId);
-    } catch (_) {
-      /* già rilasciato */
-    }
-    /* Si torna al foglio "di CSS": si tolgono gli stili in linea **e** la
-       classe che spegneva la transizione, così il tratto che resta — il ritorno
-       su, o la discesa fino in fondo — lo anima il CSS. Che è anche il modo in
-       cui `prefers-reduced-motion` lo spegne: la transizione è una proprietà di
-       `.launcher-sheet`, e la regola per il movimento ridotto la azzera lì. */
-    this.sheet.style.transform = '';
-    if (this.scrim) this.scrim.style.opacity = '';
-    this.sheet.classList.remove('dragging');
-    // Un gesto annullato dal sistema (una chiamata, una gesture di sistema che
-    // se lo prende) non è una decisione di chi guarda: il foglio torna su.
-    if (!cancelled && dy > height * DRAG_CLOSE_RATIO) this.close();
-  }
-
-  /** Il foglio è a schermo e reattivo? Letto da `_overlayLayers().present`. */
+  /** Non e' uno strato sopra niente: chi chiede «e' aperto?» — Indietro, il
+   *  gesto fra le pagine — vuole sapere se c'e' un foglio da chiudere, e non
+   *  c'e'. Se la pagina e' quella che si guarda lo dice `this._open`. */
   isOpen() {
-    /* Incorporato non e' uno strato sopra niente: chi chiede «e' aperto?» —
-       Indietro, il gesto fra le pagine — vuole sapere se c'e' un foglio da
-       chiudere, e non c'e'. */
-    return this._builtin ? false : this._open;
+    return false;
   }
 
   open() {
     if (!this.sheet || this._open) return;
     this._open = true;
-    this._lastFocus = document.activeElement;
     /* Le stringhe del markup si riscrivono **qui**, non nel costruttore, e per
        la stessa ragione per cui il primo disegno è qui: al boot `i18n.load` non
        è ancora tornata, e `i18n.t()` restituisce la chiave. Provato a metterle
@@ -547,14 +263,6 @@ export class LauncherController {
     /* E senza l'anello: nella griglia la selezione si vede solo da quando la
        si muove (v. `_moveSelection`), e una visita nuova non l'ha mossa. */
     this.list?.classList.remove('kbd-nav');
-    /* La geometria può essere cambiata mentre il foglio era chiuso — si è
-       passati a tre pulsanti, si è ruotato lo schermo, la tastiera è su per il
-       composer della chat. Si rilegge prima di mostrarlo, non dopo: il foglio
-       arriva già dell'altezza giusta invece di assestarsi a fine corsa. */
-    if (!this._builtin) {
-      this._syncGestureInset();
-      this._syncViewport();
-    }
     // Prima di mostrarlo: la lista è già quella giusta quando il foglio arriva
     // a fine corsa, e non c'è un fotogramma con dentro l'elenco di ieri.
     this._attachSource();
@@ -562,65 +270,17 @@ export class LauncherController {
     /* Una pagina non sale e non copre niente: niente velo, niente sfondo
        inerte, e il fuoco resta dov'e'. Spostarlo qui vorrebbe dire far
        scorrere la vetrina della pista mentre la pagina sta ancora entrando. */
-    if (this._builtin) {
-      this.search?.setAttribute('aria-expanded', 'true');
-      return;
-    }
-    this.sheet.classList.add('open');
-    this.sheet.setAttribute('aria-hidden', 'false');
-    this.scrim?.classList.add('open');
-    // Il campo è un `combobox` e la sua lista è a schermo per tutto il tempo in
-    // cui il foglio lo è: non c'è un popup che si apre e si chiude a parte.
     this.search?.setAttribute('aria-expanded', 'true');
-    // Lo sfondo diventa inerte in un colpo solo: niente fuoco, niente tap,
-    // niente lettura TalkBack. Il foglio vive *fuori* da `.app` (in fondo al
-    // <body>, come .app-frame-overlay) proprio perché questa riga possa essere
-    // una riga sola — e perché una mini-app aperta sopra di esso resti viva.
-    this._setBackgroundInert(true);
-    /* Il fuoco entra nel foglio, altrimenti Tab ripartirebbe da dentro il
-       contenuto appena reso inerte, cioè da nessuna parte. Sul *campo* di
-       ricerca non ci va: alzerebbe la tastiera software e si mangerebbe il
-       foglio (D6, type-ahead invece di autofocus).
-
-       Va sul **contenitore** (`tabindex="-1"`, `role="dialog"`) e non più sulla
-       ✕ del passo 1, per due ragioni che il passo 4 ha reso vere insieme: ⏎
-       appena aperto deve aprire il primo risultato, e con il fuoco su un
-       pulsante quel ⏎ chiudeva il foglio invece; e TalkBack, entrando dal
-       dialog, ne annuncia il titolo prima del contenuto anziché leggere
-       "Chiudi" come prima cosa di un cassetto appena aperto. */
-    this.sheet.focus?.();
   }
 
   /** Chiusura completa. Idempotente: Home la chiama comunque. */
   close() {
     if (!this.sheet || !this._open) return;
     this._open = false;
-    if (this._builtin) {
-      this.search?.setAttribute('aria-expanded', 'false');
-      /* Lasciando la pagina, il fuoco non resta su un campo che non si vede:
-         i tasti che seguono andrebbero li' dentro. */
-      if (this.sheet.contains(document.activeElement)) document.activeElement.blur?.();
-      return;
-    }
-    /* Home può arrivare a metà trascinamento (1.8: `goHome()` smonta ogni
-       livello). Gli stili in linea del gesto vanno via qui, altrimenti alla
-       riapertura il foglio comparirebbe già spostato in giù di quanto era il
-       dito l'ultima volta. Il gesto in corso non si annulla: il suo
-       `pointerup` arriverà comunque e troverà `close()` già fatto, che è
-       idempotente. */
-    this.sheet.style.transform = '';
-    if (this.scrim) this.scrim.style.opacity = '';
-    this.sheet.classList.remove('dragging');
-    this.sheet.classList.remove('open');
-    this.sheet.setAttribute('aria-hidden', 'true');
-    this.scrim?.classList.remove('open');
     this.search?.setAttribute('aria-expanded', 'false');
-    this._setBackgroundInert(false);
-    const previous = this._lastFocus;
-    this._lastFocus = null;
-    // La vista sotto può essere stata ridisegnata mentre il foglio era aperto:
-    // in quel caso non si sposta niente.
-    if (previous && previous.isConnected) previous.focus?.();
+    /* Lasciando la pagina, il fuoco non resta su un campo che non si vede:
+       i tasti che seguono andrebbero li' dentro. */
+    if (this.sheet.contains(document.activeElement)) document.activeElement.blur?.();
   }
 
   /** Semantica del tasto Indietro — **e di Esc**, che non ha un handler
@@ -674,22 +334,6 @@ export class LauncherController {
     const failed = !!this._apps && this._apps.listsFailed();
     this.statusEl.hidden = !failed;
     if (this.retryBtn) this.retryBtn.disabled = false;
-  }
-
-  _setBackgroundInert(on) {
-    /* I due gusci chiamano la propria radice in due modi — `#app` in officina,
-       `.home-shell` in casa — e questo e' l'unico punto del cassetto che ne
-       tocca una. Si cercano tutte e due invece di passarla dal costruttore:
-       un argomento in piu' su ogni chiamante per un nodo che si trova da se'. */
-    const shell = document.getElementById('app')
-      || document.querySelector('.home-shell');
-    if (shell) shell.inert = on;
-    /* `inert` toglie fuoco e tocchi, **non** l'impilamento: la mascotte vive
-       dentro la radice (v. `JennyCompanion._buildDom`) a z-index 120, e resta
-       dipinta sopra foglio (100) e scrim (99). E' voluto (D3, 25/09/2026:
-       «Jenny sempre sopra»): fino ad allora qui si metteva `launcher-open` su
-       `<html>` per farla scendere sotto lo scrim. I tocchi non li ruba, perche'
-       un nodo inerte si lascia attraversare e il dito arriva alla riga. */
   }
 
   /** Aggancia la sorgente dei dati (D5) alla prima apertura, e ci resta.
@@ -789,7 +433,7 @@ export class LauncherController {
     const query = this.search?.value || '';
     this._syncHeading(query);
     this._syncStatus();
-    if (this._builtin) this._renderTop(query);
+    this._renderTop(query);
     if (!this._entries.length) {
       this._rankedKeys = [];
       this._select(null);
@@ -811,7 +455,7 @@ export class LauncherController {
     /* Nella griglia, a campo vuoto, l'ordine è A–Z: di cosa usi di più si
        occupano le suggerite, e una griglia che si rimescola a ogni avvio non
        si impara mai a memoria. Appena si scrive torna la classifica di sempre. */
-    const usage = (this._builtin && !query.trim()) ? NO_USAGE : this._usage;
+    const usage = !query.trim() ? NO_USAGE : this._usage;
     const ranked = rankEntries(this._entries, query, usage, i18n.locale);
     if (!ranked.length) {
       this._rankedKeys = [];
@@ -978,7 +622,7 @@ export class LauncherController {
     this._selectionPinned = true;
     /* Nella griglia l'anello compare da qui: chi muove la selezione vuole
        vederla, chi guarda la pagina e basta no. */
-    if (this._builtin) this.list?.classList.add('kbd-nav');
+    this.list?.classList.add('kbd-nav');
     this._select(keys[next], true);
   }
 
@@ -1006,7 +650,7 @@ export class LauncherController {
       // testo: qui il testo è una riga sola e la lista è l'unica cosa lunga.
       e.preventDefault();
       // Nella griglia ↑↓ cambiano fila: tante voci quante colonne.
-      const row = this._builtin ? GRID_COLS : 1;
+      const row = GRID_COLS;
       this._moveSelection(e.key === 'ArrowDown' ? row : -row);
       return;
     }
@@ -1020,7 +664,7 @@ export class LauncherController {
        modalita' ordina usa ←→ sui suoi nomi (`home-strip.js`), e quei tasti
        sono suoi. */
     const inside = !active || active === document.body || this.sheet.contains(active);
-    if (this._builtin && inside && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    if (inside && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
       this._moveSelection(e.key === 'ArrowRight' ? 1 : -1);
       return;
@@ -1077,7 +721,7 @@ export class LauncherController {
     e.preventDefault();
     // Nella griglia un passo è una fila, come ↑↓: una cella per volta, con
     // cinque per fila, la rotella non arriverebbe mai in fondo.
-    const row = this._builtin ? GRID_COLS : 1;
+    const row = GRID_COLS;
     // `deltaMode`: 0 = pixel, 1 = righe, 2 = pagine. Fuori dai pixel l'unità è
     // già un passo e non c'è niente da accumulare.
     if (e.deltaMode !== 0) {

@@ -139,7 +139,7 @@ def test_a_page_is_not_a_layer_to_close() -> None:
     """Indietro e il gesto fra le pagine chiedono «c'e' un foglio aperto?», e
     la risposta e' no anche mentre la pagina App e' quella che guardi."""
     _run("""
-      const c = new LauncherController(app, { builtin: true });
+      const c = new LauncherController(app);
       c.open();
       assert.equal(c.isOpen(), false);
     """)
@@ -150,7 +150,7 @@ def test_the_keys_are_its_own_only_while_you_look_at_it() -> None:
     type-ahead del Titan. Prima di arrivarci, o dopo averla lasciata, i tasti
     non sono suoi: finirebbero in una ricerca che non si vede."""
     _run("""
-      const c = new LauncherController(app, { builtin: true });
+      const c = new LauncherController(app);
       key('t');
       assert.equal(find.focused, undefined, 'prima di arrivarci ha preso un tasto');
       c.open();
@@ -167,7 +167,7 @@ def test_a_sheet_above_takes_the_keys_back() -> None:
     """Sopra la pagina puo' aprirsi la scheda di un'app: i tasti sono suoi."""
     _run("""
       app.hasOverlayAbove = () => true;
-      const c = new LauncherController(app, { builtin: true });
+      const c = new LauncherController(app);
       c.open();
       key('t');
       assert.equal(find.focused, undefined);
@@ -179,7 +179,7 @@ def test_a_page_leaves_the_rest_of_the_home_alone() -> None:
     spostare il fuoco farebbe scorrere la vetrina della pista mentre la pagina
     sta ancora entrando."""
     _run("""
-      const c = new LauncherController(app, { builtin: true });
+      const c = new LauncherController(app);
       c.open();
       assert.notEqual(shell.inert, true, 'la casa e diventata inerte sotto una pagina');
       assert.equal(sheet.focused, undefined, 'il fuoco e saltato sulla pagina');
@@ -190,7 +190,7 @@ def test_a_page_does_not_drag_or_follow_the_keyboard() -> None:
     """Il trascinamento per chiudere e la geometria della tastiera sono di un
     foglio: una pagina ha l'altezza della pagina."""
     _run("""
-      new LauncherController(app, { builtin: true });
+      new LauncherController(app);
       assert.equal((head.listeners.pointerdown || []).length, 0, 'la testa della pagina si trascina');
       assert.equal((windowListeners.resize || []).length, 0, 'la pagina segue la tastiera');
     """)
@@ -198,28 +198,13 @@ def test_a_page_does_not_drag_or_follow_the_keyboard() -> None:
 
 def test_every_visit_starts_from_an_empty_search() -> None:
     _run("""
-      const c = new LauncherController(app, { builtin: true });
+      const c = new LauncherController(app);
       c.open();
       find.value = 'tel';
       c.close();
       c.open();
       assert.equal(find.value, '');
     """)
-
-
-def test_the_workshop_sheet_is_still_a_sheet() -> None:
-    """Senza `builtin` e' il foglio di sempre: aperto e' aperto, e sotto la
-    casa — qui l'officina — diventa inerte."""
-    _run("""
-      const c = new LauncherController(app);
-      c.open();
-      assert.equal(c.isOpen(), true);
-      assert.equal(shell.inert, true);
-      assert.ok((head.listeners.pointerdown || []).length > 0, 'il foglio non si trascina piu');
-      c.close();
-      assert.equal(c.isOpen(), false);
-      assert.equal(shell.inert, false);
-    """, with_sheet=True)
 
 
 # ── la griglia (05/10/2026) ─────────────────────────────────────────────────
@@ -241,7 +226,7 @@ def test_the_grid_is_alphabetical_whatever_you_use_most() -> None:
     """Della classifica d'uso si occupano le suggerite: la griglia, a campo
     vuoto, sta ferma in ordine alfabetico e si impara a memoria."""
     _run(_ENTRIES + """
-      const c = new LauncherController(app, { builtin: true });
+      const c = new LauncherController(app);
       c._usage.record('android:telefono');
       c.open();
       const sorted = [...names].sort((a, b) => a.localeCompare(b)).map((n) => 'android:' + n.toLowerCase());
@@ -251,7 +236,7 @@ def test_the_grid_is_alphabetical_whatever_you_use_most() -> None:
 
 def test_the_suggestions_are_the_apps_you_open_most() -> None:
     _run(_ENTRIES + """
-      const c = new LauncherController(app, { builtin: true });
+      const c = new LauncherController(app);
       c.open();
       assert.equal(top.hidden, true, 'prima del primo avvio non ci sono abitudini');
       c.close();
@@ -270,7 +255,7 @@ def test_the_suggestions_are_the_apps_you_open_most() -> None:
 
 def test_a_suggested_tile_counts_as_a_launch() -> None:
     _run(_ENTRIES + """
-      const c = new LauncherController(app, { builtin: true });
+      const c = new LauncherController(app);
       c._usage.record('android:spesa');
       c.open();
       const tile = top.children[0];
@@ -283,7 +268,7 @@ def test_the_arrows_move_across_the_grid() -> None:
     """Cinque colonne: ↓ cambia fila, → passa alla cella accanto, e l'anello
     compare solo da quando la selezione si muove."""
     _run(_ENTRIES + """
-      const c = new LauncherController(app, { builtin: true });
+      const c = new LauncherController(app);
       c.open();
       const at = () => keys(list).indexOf(c._selectedKey);
       assert.equal(at(), 0);
@@ -301,16 +286,3 @@ def test_the_arrows_move_across_the_grid() -> None:
       c.open();
       assert.equal(list.classList.contains('kbd-nav'), false, 'una visita nuova riparte senza anello');
     """)
-
-
-def test_the_workshop_list_still_moves_one_row_at_a_time() -> None:
-    _run(_ENTRIES + """
-      const c = new LauncherController(app);
-      c.open();
-      const at = () => keys(list).indexOf(c._selectedKey);
-      const first = at();
-      key('ArrowDown');
-      assert.equal(at(), first + 1);
-      key('ArrowRight');
-      assert.equal(at(), first + 1, 'nell officina le frecce di lato sono del testo');
-    """, with_sheet=True)

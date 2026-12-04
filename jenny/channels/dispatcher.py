@@ -115,7 +115,6 @@ class WebSocketDispatcher:
             session_manager=self._session_manager,
             workspace_path=workspace,
             default_restrict_to_workspace=self.config.security.restrict_to_workspace,
-            disabled_skills=set(self.config.agents.defaults.disabled_skills),
             runtime_model_name=self._webui_runtime_model_name,
             snapshot_service=self._snapshot_service,
             get_subagent_manager=self._get_subagent_manager,

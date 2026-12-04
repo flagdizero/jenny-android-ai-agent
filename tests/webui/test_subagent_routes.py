@@ -12,7 +12,6 @@ eccezioni con quei nomi, senza importare nulla dall'agente.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -112,7 +111,7 @@ def _json(response) -> dict:
 
 
 def _make_handler(get_manager) -> GatewayHTTPHandler:
-    return make_handler(Path("/nonexistent"), get_subagent_manager=get_manager)
+    return make_handler(get_subagent_manager=get_manager)
 
 
 @pytest.fixture()

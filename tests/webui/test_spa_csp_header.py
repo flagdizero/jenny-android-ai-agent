@@ -20,7 +20,7 @@ from jenny.webui.ws_http import GatewayHTTPHandler
 
 
 def _make_handler(tmp_path: Path) -> GatewayHTTPHandler:
-    handler = make_handler(tmp_path / "skills")
+    handler = make_handler()
     ui_dir = (tmp_path / "ui").resolve()
     ui_dir.mkdir(parents=True, exist_ok=True)
     handler.static_dist_path = ui_dir

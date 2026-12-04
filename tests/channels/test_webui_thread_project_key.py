@@ -85,7 +85,6 @@ def handler(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         return {"messages": list(_SESSION)} if key == "project:demo" else {}
 
     h = make_handler(
-        tmp_path,
         session_manager=SimpleNamespace(read_session_file=read_session_file),
         media=SimpleNamespace(
             augment_transcript_media=lambda paths: [],
