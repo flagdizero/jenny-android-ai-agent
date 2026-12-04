@@ -555,7 +555,10 @@ class TestSearchDefault:
 
     def test_tool_default_and_description(self):
         assert AndroidWebSearchTool(android_context=object()).max_results == 8
-        assert "count defaults to 8 (max 10)" in AndroidWebSearchTool.description
+        # Nessun numero nella descrizione: è nell'elenco degli strumenti, e un
+        # numero scelto dall'utente lì dentro lo cambierebbe a ogni ritocco.
+        assert "which is also the most a search returns" in AndroidWebSearchTool.description
+        assert not any(ch.isdigit() for ch in AndroidWebSearchTool.description)
 
     async def test_the_default_reaches_the_bridge(self):
         bridge = Mock()
@@ -563,6 +566,18 @@ class TestSearchDefault:
         with patch.object(android_web, "_get_bridge", return_value=bridge):
             await AndroidWebSearchTool(android_context=object()).execute("python")
         assert bridge.searchBing.call_args[0][1] == 8
+
+    @pytest.mark.parametrize(("asked", "got"), [(None, 4), (10, 4), (2, 2), (0, 4)])
+    async def test_the_number_the_user_set_is_a_ceiling(self, asked, got):
+        """Valeva solo quando il modello taceva: chi ne chiedeva 10 ne aveva 10."""
+        bridge = Mock()
+        many = [{"title": f"t{i}", "url": f"https://example.test/{i}", "snippet": ""} for i in range(10)]
+        bridge.searchBing.return_value = json.dumps({"results": many, "pageText": ""})
+        tool = AndroidWebSearchTool(android_context=object(), max_results=4)
+        with patch.object(android_web, "_get_bridge", return_value=bridge):
+            out = await tool.execute("python", count=asked)
+        assert bridge.searchBing.call_args[0][1] == got
+        assert f"{got}. t{got - 1}" in out and f"{got + 1}. " not in out
 
 
 _ARTICLE = "<html><body><article>" + ("<p>Paragrafo di contenuto vero.</p>" * 60) + "</article></body></html>"

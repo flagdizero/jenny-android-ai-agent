@@ -455,7 +455,8 @@ class AndroidWebSearchTool(AndroidWebGateMixin, Tool):
         "Search the web and return relevant results with titles, URLs, and snippets. "
         "This is the primary web lookup tool — use it for all web searches. "
         "Uses the native Android WebView for reliable access. "
-        "count defaults to 8 (max 10). "
+        "count defaults to the number the user set, which is also the most a search "
+        "returns: asking for more gives that many. "
         "Use web_fetch to read a specific page in full."
     )
 
@@ -492,7 +493,11 @@ class AndroidWebSearchTool(AndroidWebGateMixin, Tool):
         count: int | None = None,
         **kwargs: Any,
     ) -> str:
-        n = min(max(count or self.max_results, 1), 10)
+        # Il numero dell'utente è un tetto, non un punto di partenza: prima valeva
+        # solo quando il modello taceva, e chi chiedeva 10 ne aveva 10 comunque.
+        # Come ``max_chars`` di ``web_fetch``.
+        ceiling = min(max(self.max_results, 1), 10)
+        n = min(max(count or ceiling, 1), ceiling)
         try:
             results = await _bridge_search(
                 self.android_context,
