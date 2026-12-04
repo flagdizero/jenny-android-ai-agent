@@ -3,7 +3,9 @@
 import asyncio
 import json
 import re
+import time
 from abc import ABC, abstractmethod
+from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
@@ -27,6 +29,7 @@ from jenny.providers.retry_policy import (
     is_overloaded_response,
     is_transient_response,
 )
+from jenny.security.redact import redact
 
 
 class StreamTimeout(asyncio.TimeoutError):
@@ -172,6 +175,50 @@ def tool_arguments_object_for_replay(arguments: Any) -> dict[str, Any]:
 def tool_arguments_json_for_replay(arguments: Any) -> str:
     """Return JSON object string arguments for provider history replay only."""
     return json.dumps(tool_arguments_object_for_replay(arguments), ensure_ascii=False)
+
+
+
+# ---------------------------------------------------------------------------
+# Gli ultimi esiti, per il rapporto di salute (``debug action=report``)
+# ---------------------------------------------------------------------------
+
+#: Quante chiamate finite male si ricordano. Una chiamata è l'intero giro dei
+#: tentativi: conta quel che ha visto chi ha chiesto, non i retry riusciti.
+RECENT_ERRORS_KEEP = 20
+_RECENT_ERRORS: deque[dict[str, Any]] = deque(maxlen=RECENT_ERRORS_KEEP)
+_LAST_OK: dict[str, float] = {"at": 0.0}
+
+
+def note_outcome(response: "LLMResponse", model: Any = None) -> None:
+    """Annota come è finita una chiamata al modello (dopo i tentativi). Non solleva."""
+    try:
+        now = time.time()
+        if response.finish_reason != "error":
+            _LAST_OK["at"] = now
+            return
+        _RECENT_ERRORS.append({
+            "at": now,
+            "model": str(model or ""),
+            "kind": response.error_kind or "",
+            "text": redact((response.content or "").strip())[:300],
+        })
+    except Exception:  # noqa: BLE001 — il registro non rompe una risposta
+        pass
+
+
+def recent_errors() -> list[dict[str, Any]]:
+    """Le chiamate finite male, dalla più vecchia."""
+    return list(_RECENT_ERRORS)
+
+
+def last_ok_at() -> float:
+    """L'ora (epoch) dell'ultima chiamata riuscita in questo processo, o 0."""
+    return _LAST_OK["at"]
+
+
+def reset_recent_outcomes() -> None:
+    _RECENT_ERRORS.clear()
+    _LAST_OK["at"] = 0.0
 
 
 @dataclass
@@ -956,13 +1003,15 @@ class LLMProvider(ABC):
         # arrivato fra due tentativi non deve chiudere il client sotto al retry.
         self._inflight += 1
         try:
-            return await self._run_with_retry_loop(
+            response = await self._run_with_retry_loop(
                 call, kw, original_messages,
                 retry_mode=retry_mode,
                 on_retry_wait=on_retry_wait,
                 should_retry_guard=should_retry_guard,
                 on_stream_recover=on_stream_recover,
             )
+            note_outcome(response, kw.get("model"))
+            return response
         finally:
             self._inflight -= 1
             if self._close_requested and self._inflight == 0:

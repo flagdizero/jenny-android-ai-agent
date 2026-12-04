@@ -20,9 +20,10 @@ Lo usano Jenny (chat personale e quaderni) e l'aiutante ``debugger``, lo scope
 richiesta, una risposta, una linea) risponde col rifiuto: i log di questo telefono
 non viaggiano.
 
-Le azioni ``report``, ``exits`` e ``manual`` arrivano con i tagli seguenti del
-piano; intanto rispondono che non ci sono ancora, così lo schema non cambia più (la
-lista dei tool è l'inizio della cache del provider).
+``report`` è il rapporto di salute (``jenny/diagnostics/health.py``), ``exits`` come
+sono finiti gli avvii di prima (``runtime/exits.py``). ``manual`` arriva con l'ultimo
+taglio del piano; intanto risponde che non c'è ancora, così lo schema non cambia più
+(la lista dei tool è l'inizio della cache del provider).
 """
 
 from __future__ import annotations
@@ -214,8 +215,8 @@ def _span(stamps: list[tuple[float | None, str | None]]) -> str:
 @tool_parameters(
     tool_parameters_schema(
         action=StringSchema(
-            "sources: list logs. read: a page. grep: regex. verbose: DEBUG to disk 2 h. "
-            "exits: how past runs ended. report, manual: not yet.",
+            "report: what is wrong, first. sources: the logs. read: a page. "
+            "grep: regex. verbose: DEBUG on disk 2 h. exits: past runs. manual: later.",
             enum=ACTIONS,
         ),
         source=StringSchema(
@@ -304,8 +305,12 @@ class DebugTool(Tool):
             return refusal
         if action == "exits":
             return await self._exits()
-        if action in ("report", "manual"):
+        if action == "manual":
             return _NOT_YET
+        if action == "report":
+            from jenny.diagnostics.health import report
+
+            return await report(self._logs_dir)
         if action == "verbose":
             return self._verbose(on is not False)
         if action == "sources":

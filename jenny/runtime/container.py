@@ -845,6 +845,44 @@ class GatewayContainer:
                 ),
                 payload=CronPayload(kind="system_event"),
             ))
+        self._register_health_checks(config)
+
+    def _register_health_checks(self, config: Config) -> None:
+        """I controlli di ``debug action=report`` (``diagnostics/health.py``).
+
+        Ognuno legge l'oggetto vivo al momento del rapporto (con un getter): l'agente
+        nasce dopo l'onboarding, il collegamento con le altre Jenny con il canale.
+        """
+        from jenny import extensions
+        from jenny.diagnostics import health
+        from jenny.diagnostics.logfiles import installed_dir
+        from jenny.utils.locations import logs_dir_for
+
+        logs_dir = installed_dir() or logs_dir_for(config.workspace_path)
+        agent = lambda: self._agent  # noqa: E731
+
+        def plans() -> Any:
+            return getattr(getattr(self._agent, "plan_driver", None), "store", None)
+
+        health.clear()
+        health.register("life", health.life_check(logs_dir))
+        health.register("model", health.provider_check())
+        health.register("tools", health.tools_check(agent))
+        health.register("reminders", health.reminders_check(lambda: self.cron))
+        health.register("helpers", health.helpers_check(agent))
+        health.register("plans", health.plans_check(plans))
+        health.register("other Jennys", health.peers_check(self._peer_link))
+        health.register("dream", health.dream_check())
+        health.register("storage", health.storage_check(config.workspace_path))
+        health.register("phone", health.phone_check())
+        health.register("errors", health.errors_check(logs_dir))
+        for hook in extensions.health_hooks():
+            def run(hook: Any = hook) -> Any:
+                return hook.run(
+                    extensions.ExtensionHost(snapshot=self.snapshot, get_agent=lambda: self._agent)
+                )
+
+            health.register(hook.name, run)
 
     def _instantiate_agent(self, config: Config, provider: Any) -> Any:
         """Costruisce e cabla un ``AgentLoop`` (wiring condiviso build/onboarding).

@@ -151,7 +151,8 @@ The Play Store and GitHub builds come from the same commit as two Gradle flavors
 - Kotlin in **`android/app/src/play/`**, with `play-services-auth` as a `playImplementation`.
 
 The core reaches an extension only through generic hooks and never names it: `jenny/extensions.py`
-(periodic jobs, `/api/` routers, WebUI files served under `assets/ext/<name>/`, a free-form
+(periodic jobs, `/api/` routers, WebUI files served under `assets/ext/<name>/`, checks in the
+health report of `debug action=report`, a free-form
 `extensions` config section), `shared/extensions.js` (loaded from `/webui/bootstrap`, mounted with
 the shell's hooks) and `NativeExtension.kt` (one generic bridge command, `extensionCall`).
 `tests/test_extensions.py` fails if `jenny/` or `android/app/src/{main,foss}` names the Drive, and
