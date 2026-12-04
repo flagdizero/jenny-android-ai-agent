@@ -42,7 +42,7 @@ If the active model doesn't support vision, Jenny drops the attached images and 
 
 - **Non-image attachments** show up in the chat as a chip with the file's name. Tapping it opens the file in your phone's system viewer (the same "open with" mechanism Android uses everywhere), falling back to opening the file's URL in a new browser tab if the native bridge isn't available (this fallback only matters when debugging the WebUI from a desktop browser, not on the phone).
 - **Images** — both attached and any inline in a message — open in an in-app lightbox with pinch-to-zoom, since normal browser/page pinch-zoom is disabled across the whole app. Close with the "×", by tapping the background, or with Esc on a physical keyboard.
-- **From the file browser** (**Settings → Workshop → Files**), a text file opens to read, with **Edit**, **Copy** and **Share** (the normal Android share sheet); a file that is not text — an image, a PDF, an archive — is handed to the app Android has for it. Renaming, copying or deleting a file is something you ask Jenny for.
+- **From the file browser** (**Settings → Workshop → Files**), a text file opens to read, with **Edit**, **Copy** and **Share** (the normal Android share sheet); a file that is not text — an image, a PDF, an archive — is handed to the app Android has for it. The **⋮** on a file's row renames or deletes it; copying or moving one is something you ask Jenny for.
 
 ## Honesty: things that can surprise you
 

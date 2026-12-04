@@ -83,7 +83,7 @@ Later, once the notebook has some pages, `/init` inside it rewrites that noteboo
 
 To **delete** a notebook, press and hold its row on the **Notebooks** page (the card that opens also has **Open**, **Add as a page** and **Rename**) and choose **Delete**. Then confirm. The confirmation names how many messages of its conversation go with it, because a notebook's chat is deleted together with its folder. (Deleting the folder by hand, over [ssh](./ssh.md), also works but leaves the conversation behind under a name that is now free.)
 
-A folder whose name breaks the naming rule is not listed as a notebook and cannot be opened as a conversation. It appears instead under a **Cannot be opened** heading — on the **Notebooks** page — with a line saying why, so it does not look deleted. The file browser does not rename: ask Jenny from the personal chat to rename it (letters, numbers, dot, dash, underscore), and it becomes a notebook.
+A folder whose name breaks the naming rule is not listed as a notebook and cannot be opened as a conversation. It appears instead under a **Cannot be opened** heading — on the **Notebooks** page — with a line saying why, so it does not look deleted. Rename it — from **Settings → Workshop → Files**, or by asking Jenny in the personal chat — to a name made of letters, numbers, dot, dash and underscore, and it becomes a notebook.
 
 ## Read-only
 
