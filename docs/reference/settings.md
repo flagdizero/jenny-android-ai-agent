@@ -242,7 +242,7 @@ Her workspace, to look at and — for a text — to correct by hand. Folders fir
 
 A text file opens to read, with **Edit**, **Copy** and **Share**. **Edit** puts the same text in a plain field with **Cancel** and **Save**; if Jenny changed the file while you were editing, the save is refused and says so, and while a plan holds a notebook its files can't be written. A file that is not text — an image, a PDF, an archive — is handed to the app Android has for it.
 
-Service files (hidden files, `config.json`, `cron/`, `sessions/`, `agent/` and similar) are never listed. There is no rename, delete or new folder here: ask Jenny.
+Service files (hidden files, `config.json`, `cron/`, `sessions/`, `agent/` and similar) are never listed. The **⋮** on a row opens **Rename** and **Delete** — delete always asks first, cannot be undone, and for a folder says how many items it holds — and **New folder** closes the list of folders. A notebook's folder, or one that holds notebooks, offers neither: rename or delete a notebook from its own page, so its conversation follows. Copying or moving a file is something you ask Jenny for.
 
 ## What's only in config.json
 

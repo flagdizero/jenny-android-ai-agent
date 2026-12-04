@@ -7843,6 +7843,29 @@ div.home-memory-text { cursor: default; }
 }
 .home-workshop-crumb-sep { color: var(--text-faint); }
 .home-workshop-file .home-row-label { flex: 1; min-width: 0; word-break: break-word; }
+/* Una riga dei file sono due tasti fratelli: quello che apre, e il «⋮» dei
+   gesti. Il filo fra le righe passa dalla riga al suo involucro. */
+.home-workshop-file-line { display: flex; align-items: center; gap: 4px; }
+.home-workshop-file-line .home-row { flex: 1; min-width: 0; width: auto; }
+.home-workshop-file-line + .home-workshop-file-line,
+.home-workshop-file-line + .home-row { border-top: 1px solid var(--border); }
+.home-workshop-file-more {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  font-size: 18px;
+  cursor: pointer;
+}
+.home-workshop-file-more:active { background: var(--active); }
+.home-workshop-file-new { color: var(--accent); }
+.home-workshop-file-held { margin: 0; padding: 14px 0 6px; }
 .home-workshop-view,
 .home-workshop-edit {
   flex: none;

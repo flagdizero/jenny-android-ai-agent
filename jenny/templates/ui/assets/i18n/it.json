@@ -1615,7 +1615,23 @@
         "copy": "Copia",
         "editNote": "«Modifica» apre lo stesso testo in un campo semplice, con Annulla e Salva.",
         "saved": "Salvato",
-        "saveFailed": "Non sono riuscita a salvare."
+        "saveFailed": "Non sono riuscita a salvare.",
+        "more": "Altro su {name}",
+        "rename": "Rinomina",
+        "delete": "Elimina",
+        "newFolder": "Nuova cartella",
+        "newFolderIn": "In {path}",
+        "create": "Crea",
+        "nameEmpty": "Scrivi un nome.",
+        "nameSlash": "Il nome non può contenere una barra: qui si rinomina, non si sposta.",
+        "nameTaken": "Qui c'è già qualcosa con questo nome.",
+        "held": "È un quaderno, o una cartella che ne contiene: si rinomina e si elimina dalla pagina del quaderno, così la sua chat lo segue.",
+        "deleteFile": "Eliminare «{name}»?",
+        "deleteFolder": "Eliminare la cartella «{name}» con tutto quel che contiene?",
+        "deleteEmptyFolder": "Eliminare la cartella «{name}»? È vuota.",
+        "deleteFullFolder": "Eliminare la cartella «{name}»? Elementi dentro: {count}. Vanno via tutti.",
+        "deleteRefused": "Questo da qui non si può eliminare.",
+        "gestureFailed": "Non ci sono riuscita."
       },
       "recovery": {
         "title": "Configurazione ripristinata"

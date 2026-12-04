@@ -97,6 +97,26 @@ async def test_list_happy_path(
     assert names == {"note.txt", "sub"}
 
 
+async def test_list_marks_the_folders_that_are_notebooks(
+    routes: WorkspaceRoutes, workspace_root: Path, config_path: Path
+) -> None:
+    """``held``: la cartella di un quaderno, e quella che li contiene, da qui non
+    si rinominano né si eliminano. Il segno lo dice a chi disegna l'elenco."""
+    (workspace_root / "wikis" / "orto" / "wiki").mkdir(parents=True)
+    (workspace_root / "wikis" / "loose").mkdir()
+    (workspace_root / "output").mkdir()
+
+    async def held(path: str) -> dict[str, bool]:
+        response = await routes.dispatch(
+            _request(f"/api/workspace/list?path={path}"), "/api/workspace/list"
+        )
+        return {item["name"]: item.get("held", False) for item in _json(response)["items"]}
+
+    assert await held("") == {"wikis": True, "output": False}
+    assert await held("wikis") == {"orto": True, "loose": False}
+    assert await held("wikis/orto") == {"wiki": True}
+
+
 async def test_list_rejects_path_traversal(routes: WorkspaceRoutes, config_path: Path) -> None:
     response = await routes.dispatch(
         _request("/api/workspace/list?path=../../etc"), "/api/workspace/list"

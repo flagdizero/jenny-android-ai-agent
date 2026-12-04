@@ -95,7 +95,7 @@ On the chat page with nothing on top, back does **nothing**: there is no home sc
 | **How she thinks** | **Engine** | How much of the conversation she keeps in mind, how much she reasons, and how many steps she takes per answer. The model itself is chosen in **Who answers**. |
 | | **Helpers** | The agents that work for her: a choice **For all** (model, how much they keep in mind, how many at once) and each trade **One by one** (model, reasoning, steps). See [Helpers](helpers.md). |
 | | **Usage** | Tokens in the last 30 days, the last year and ever, and a bar per day. |
-| **Her folder** | **Files** | Her workspace: folders and files, a text opens to read, **Edit** opens the same text in a plain field with **Cancel** and **Save**, and anything that is not text goes to the app Android has for it. Service files and `config.json` are not listed. |
+| **Her folder** | **Files** | Her workspace: folders and files, a text opens to read, **Edit** opens the same text in a plain field with **Cancel** and **Save**, and anything that is not text goes to the app Android has for it. The **⋮** on a row renames or deletes it, and **New folder** makes one. Service files and `config.json` are not listed. |
 
 Three things the old workshop had are deliberately not here: the console with her thoughts and every tool call, the code editor, and the list of skills. Temperature, the token limit per answer and the three numbers of the web search are still read from [`config.json`](../reference/configuration.md), and are no longer on screen.
 

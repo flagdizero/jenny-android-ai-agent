@@ -2,9 +2,15 @@
  *  per un testo, da correggere a mano.
  *
  *  Due pagine di `home-workshop.js`: l'elenco di una cartella e un file aperto.
- *  Le rotte sono `/api/workspace/*` e l'RPC `workspace.write`. Non c'e' un
- *  editor coi colori, ne' rinomina, elimina o «crea cartella»: un testo si apre in lettura, e «Modifica» lo
- *  mette in un campo semplice con Annulla e Salva.
+ *  Le rotte sono `/api/workspace/*` e gli RPC `workspace.*`. Non c'e' un
+ *  editor coi colori: un testo si apre in lettura, e «Modifica» lo mette in un
+ *  campo semplice con Annulla e Salva.
+ *
+ *  I gesti stanno tutti nell'elenco: il «⋮» di una riga apre un foglio con
+ *  Rinomina ed Elimina, e «Nuova cartella» e' l'ultima riga delle cartelle. Non
+ *  c'e' «duplica», ne' «sposta», ne' una scelta di piu' file. Una cartella che
+ *  e' un quaderno, o che ne contiene (`held`), da qui non si tocca: la sua chat
+ *  vive altrove, e il foglio lo dice.
  *
  *  I file di servizio (`internal`, fra cui la configurazione) non si elencano.
  *  Un'immagine o un file che non e' testo va all'app
@@ -12,12 +18,13 @@
  */
 
 import { api } from './shared/api-client.js';
-import { confirmDialog } from './shared/dialog.js';
+import { confirmDialog, formDialog } from './shared/dialog.js';
 import { button, el, icon } from './shared/dom.js';
 import { i18n } from './shared/i18n.js';
 import { copyWithToast } from './shared/reply.js';
 import { rpc } from './shared/rpc-client.js';
-import { getFileExtension, showToast, sizeText } from './shared/utils.js';
+import { closeActionSheet, openActionSheet, sheetHead, sheetRow } from './shared/sheet.js';
+import { escapeHtml, getFileExtension, showToast, sizeText } from './shared/utils.js';
 import { dayAndTime } from './shared/when.js';
 
 const t = (key, params) => i18n.t(`home.workshopRoom.files.${key}`, params);
@@ -236,20 +243,159 @@ export class WorkshopFiles {
     return bar;
   }
 
+  _sub(item) {
+    const when = item.modified ? dayAndTime(item.modified * 1000) : '';
+    if (item.type === 'directory') return when;
+    return [sizeText(item.size, i18n.locale), when].filter(Boolean).join(' · ');
+  }
+
+  /** Una riga: il tasto che apre, e accanto il «⋮» dei gesti. Due tasti
+   *  fratelli, non uno dentro l'altro. */
   _row(item) {
-    const dir = item.type === 'directory';
+    const line = el('div', 'home-workshop-file-line');
     const row = button('home-row home-workshop-file', null, () => this.open(item));
     row.dataset.filesItem = item.name;
     const tile = el('span', 'home-peers-tile is-plain');
     tile.appendChild(icon(glyphFor(item)));
     const text = el('span', 'home-row-label');
     text.appendChild(document.createTextNode(item.name));
-    const when = item.modified ? dayAndTime(item.modified * 1000) : '';
-    const sub = dir ? when : [sizeText(item.size, i18n.locale), when].filter(Boolean).join(' · ');
+    const sub = this._sub(item);
     if (sub) text.appendChild(el('span', 'home-peers-sub', sub));
     row.append(tile, text);
-    if (dir) row.appendChild(icon('ti-chevron-right', 'home-row-go'));
+    const more = button('home-workshop-file-more', null, () => this._more(item));
+    more.dataset.filesMore = item.name;
+    more.setAttribute('aria-label', t('more', { name: item.name }));
+    more.appendChild(icon('ti-dots-vertical'));
+    line.append(row, more);
+    return line;
+  }
+
+  _newFolderRow() {
+    const row = button('home-row home-workshop-file home-workshop-file-new', null, () => this.newFolder());
+    row.dataset.files = 'new-folder';
+    const tile = el('span', 'home-peers-tile is-plain');
+    tile.appendChild(icon('ti-folder-plus'));
+    row.append(tile, el('span', 'home-row-label', t('newFolder')));
     return row;
+  }
+
+  _childPath(name) {
+    return this.path ? `${this.path}/${name}` : name;
+  }
+
+  /** Il nome scritto dall'utente, o perche' non va: vuoto, con una barra (qui
+   *  si rinomina, non si sposta), o gia' di un altro in questa cartella. */
+  _nameProblem(name, except = '') {
+    if (!name || name === '.' || name === '..') return t('nameEmpty');
+    if (name.includes('/') || name.includes('\\')) return t('nameSlash');
+    const lower = name.toLowerCase();
+    const taken = (this.items || []).some((i) => i.name !== except && i.name.toLowerCase() === lower);
+    return taken ? t('nameTaken') : '';
+  }
+
+  /** Il foglio con un campo solo: lo stesso per «Rinomina» e «Nuova cartella».
+   *  `run(name)` fa il lavoro; un suo errore con `name_taken` si dice sotto il
+   *  campo, come quelli trovati qui. */
+  _askName({ title, hint = '', value = '', okText, except = '', run }) {
+    return formDialog({
+      id: 'home-files-name-dialog',
+      title,
+      okText,
+      cancelText: i18n.t('common.cancel'),
+      bodyHtml: `${hint ? `<p class="oc-dialog-hint">${escapeHtml(hint)}</p>` : ''}
+        <input type="text" class="settings-input" id="home-files-name" value="${escapeHtml(value)}"
+          aria-label="${escapeHtml(title)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <p class="oc-dialog-error" id="home-files-name-error" role="alert" hidden></p>`,
+      setup: (dialog) => {
+        const input = dialog.querySelector('#home-files-name');
+        input.addEventListener('input', () => { dialog.querySelector('#home-files-name-error').hidden = true; });
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') dialog.querySelector('[data-form-ok]').click();
+        });
+      },
+      onOk: async (dialog) => {
+        const input = dialog.querySelector('#home-files-name');
+        const error = dialog.querySelector('#home-files-name-error');
+        const say = (text) => {
+          error.textContent = text;
+          error.hidden = false;
+          input.focus();
+          return undefined;
+        };
+        const name = input.value.trim();
+        if (except && name === except) return true;
+        const problem = this._nameProblem(name, except);
+        if (problem) return say(problem);
+        try {
+          await run(name);
+          return true;
+        } catch (err) {
+          if (err?.code === 'name_taken') return say(t('nameTaken'));
+          showToast(t('gestureFailed'), 'error');
+          return undefined;
+        }
+      },
+    });
+  }
+
+  /** Il foglio di una riga. Per un quaderno, o una cartella che ne contiene,
+   *  una frase al posto dei due tasti: il server li rifiuterebbe. */
+  _more(item) {
+    const sheet = document.getElementById('home-workshop-sheet');
+    if (!sheet) return;
+    const close = () => closeActionSheet(sheet);
+    const rows = item.held
+      ? [el('p', 'home-plan-sheet-sub home-workshop-file-held', t('held'))]
+      : [
+        sheetRow('ti-pencil', t('rename'), '', '', () => { close(); this.rename(item); }, { filesDo: 'rename' }),
+        sheetRow('ti-trash', t('delete'), '', 'is-danger', () => { close(); this.remove(item); }, { filesDo: 'delete' }),
+      ];
+    openActionSheet(sheet, {
+      children: [...sheetHead(item.name, this._sub(item)), ...rows],
+      closeLabel: i18n.t('common.close'), onClose: close,
+    });
+  }
+
+  /** Cambia il nome, nella stessa cartella. */
+  async rename(item) {
+    const done = await this._askName({
+      title: t('rename'), value: item.name, okText: t('rename'), except: item.name,
+      run: (name) => rpc.renameWorkspace(this._childPath(item.name), this._childPath(name)),
+    });
+    if (done) await this.go(this.path);
+  }
+
+  /** Elimina, sempre dopo aver chiesto. Di una cartella la domanda dice quante
+   *  cose ha dentro: e' il momento in cui serve saperlo. Da qui non si annulla. */
+  async remove(item) {
+    const path = this._childPath(item.name);
+    let message = t('deleteFile', { name: item.name });
+    if (item.type === 'directory') {
+      let count = null;
+      try {
+        count = shownItems((await api.listWorkspace(path)).items).length;
+      } catch { /* la domanda resta, senza il conto */ }
+      message = count === 0 ? t('deleteEmptyFolder', { name: item.name })
+        : count === null ? t('deleteFolder', { name: item.name })
+          : t('deleteFullFolder', { name: item.name, count });
+    }
+    if (!(await confirmDialog(message, t('delete'), undefined, { danger: true }))) return;
+    try {
+      await rpc.deleteWorkspace(path);
+    } catch (err) {
+      showToast(t(err?.code === 'forbidden' ? 'deleteRefused' : 'gestureFailed'), 'error');
+      return;
+    }
+    await this.go(this.path);
+  }
+
+  async newFolder() {
+    const done = await this._askName({
+      title: t('newFolder'), okText: t('create'),
+      hint: t('newFolderIn', { path: [t('root'), ...this.path.split('/').filter(Boolean)].join(' › ') }),
+      run: (name) => api.createWorkspaceFolder(this._childPath(name)),
+    });
+    if (done) await this.go(this.path);
   }
 
   listPage() {
@@ -262,16 +408,16 @@ export class WorkshopFiles {
       nodes.push(this.room._note(t('listFailed')));
       return nodes;
     }
-    if (!this.items.length) {
-      nodes.push(this.room._note(t('empty')));
-      return nodes;
-    }
+    if (!this.items.length) nodes.push(this.room._note(t('empty')));
     const dirs = this.items.filter((i) => i.type === 'directory');
     const files = this.items.filter((i) => i.type !== 'directory');
-    for (const group of [dirs, files]) {
+    /* «Nuova cartella» chiude il gruppo delle cartelle, e c'e' anche quando
+       non ce n'e' nessuna: una cartella vuota e' dove serve di piu'. */
+    for (const group of [[...dirs.map((item) => this._row(item)), this._newFolderRow()],
+      files.map((item) => this._row(item))]) {
       if (!group.length) continue;
       const menu = el('div', 'home-rows home-peers-menu home-workshop-menu');
-      menu.append(...group.map((item) => this._row(item)));
+      menu.append(...group);
       nodes.push(menu);
     }
     if (!this.path) nodes.push(this.room._note(t('rootNote')));

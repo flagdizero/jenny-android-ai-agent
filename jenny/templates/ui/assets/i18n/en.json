@@ -1615,7 +1615,23 @@
         "copy": "Copy",
         "editNote": "“Edit” opens the same text in a plain field, with Cancel and Save.",
         "saved": "Saved",
-        "saveFailed": "I could not save."
+        "saveFailed": "I could not save.",
+        "more": "More about {name}",
+        "rename": "Rename",
+        "delete": "Delete",
+        "newFolder": "New folder",
+        "newFolderIn": "In {path}",
+        "create": "Create",
+        "nameEmpty": "Write a name.",
+        "nameSlash": "A name cannot contain a slash: this renames, it does not move.",
+        "nameTaken": "There is already something with this name here.",
+        "held": "This is a notebook, or a folder that holds some: rename or delete it from the notebook's page, so its chat follows.",
+        "deleteFile": "Delete “{name}”?",
+        "deleteFolder": "Delete the folder “{name}” and everything in it?",
+        "deleteEmptyFolder": "Delete the folder “{name}”? It is empty.",
+        "deleteFullFolder": "Delete the folder “{name}”? Items inside: {count}. They all go.",
+        "deleteRefused": "This cannot be deleted from here.",
+        "gestureFailed": "I couldn't do it."
       },
       "recovery": {
         "title": "Configuration restored"

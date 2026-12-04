@@ -260,3 +260,144 @@ key('share').click();
 await until(() => shared.length === 1);
 assert.deepEqual(shared, ['SOUL.md']);
 """)
+
+
+_GESTURES = """
+const more = (name) => body().querySelector(`[data-files-more="${name}"]`);
+const sheet = () => $('home-workshop-sheet');
+const act = (what) => sheet().querySelector(`[data-files-do="${what}"]`);
+const nameDialog = () => $('home-files-name-dialog');
+const typeName = (value) => {
+  const input = nameDialog().querySelector('#home-files-name');
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+};
+const nameError = () => nameDialog()?.querySelector('#home-files-name-error');
+const okName = () => nameDialog().querySelector('[data-form-ok]').click();
+const rpcs = (m) => sent.filter((x) => x.type === 'rpc' && x.method === m);
+"""
+
+
+def test_rename_changes_the_name_in_place_and_never_overwrites() -> None:
+    run_home(_HEAD + _GESTURES + """
+rpcAnswers['workspace.rename'] = (p) => {
+  if (p.new_path === 'taken-on-disk.md') return rpcFailed('name_taken');
+  TREE[''] = TREE[''].map((i) => (i.name === 'SOUL.md' ? file('heart.md') : i));
+  return { success: true };
+};
+await openFiles();
+more('SOUL.md').click();
+await until(() => sheet().open && act('rename'));
+assert.ok(sheet().textContent.includes('SOUL.md'));
+act('rename').click();
+await until(() => nameDialog()?.open, { msg: 'nessun foglio per il nome' });
+assert.equal(nameDialog().querySelector('#home-files-name').value, 'SOUL.md');
+
+// Un nome che qui c'e' gia': lo dice sotto il campo, e non chiama nessuno.
+typeName('user.md');
+okName();
+await until(() => !nameError().hidden);
+assert.equal(nameError().textContent, W.files.nameTaken);
+assert.equal(rpcs('workspace.rename').length, 0);
+// Una barra sarebbe uno spostamento.
+typeName('skills/heart.md');
+okName();
+await until(() => nameError().textContent === W.files.nameSlash);
+assert.equal(rpcs('workspace.rename').length, 0);
+// Il server che lo trova occupato dice la stessa frase.
+typeName('taken-on-disk.md');
+okName();
+await until(() => rpcs('workspace.rename').length === 1 && !nameError().hidden);
+assert.equal(nameError().textContent, W.files.nameTaken);
+
+typeName('heart.md');
+okName();
+await until(() => item('heart.md'), { msg: 'l\\'elenco non si e\\' riletto' });
+assert.deepEqual(rpcs('workspace.rename').at(-1).params, { old_path: 'SOUL.md', new_path: 'heart.md' });
+assert.equal(item('SOUL.md'), null);
+""")
+
+
+def test_delete_always_asks_and_says_what_a_folder_holds() -> None:
+    run_home(_HEAD + _GESTURES + """
+rpcAnswers['workspace.delete'] = (p) => {
+  TREE[''] = TREE[''].filter((i) => i.name !== p.path);
+  return { success: true };
+};
+const dialog = $('oc-confirm-dialog');
+await openFiles();
+
+more('skills').click();
+await until(() => sheet().open && act('delete'));
+act('delete').click();
+await until(() => dialog.open, { msg: 'elimina senza chiedere' });
+assert.ok(dialog.textContent.includes('“skills”') && dialog.textContent.includes('Items inside: 1.'), dialog.textContent);
+$('oc-confirm-cancel').click();
+await until(() => !dialog.open);
+assert.equal(rpcs('workspace.delete').length, 0);
+assert.ok(item('skills'));
+
+more('SOUL.md').click();
+await until(() => sheet().open && act('delete'));
+act('delete').click();
+await until(() => dialog.open);
+assert.ok(dialog.textContent.includes(W.files.deleteFile.replace('{name}', 'SOUL.md')));
+$('oc-confirm-ok').click();
+await until(() => !item('SOUL.md'), { msg: 'il file e\\' ancora in elenco' });
+assert.deepEqual(rpcs('workspace.delete')[0].params, { path: 'SOUL.md' });
+""")
+
+
+def test_a_notebook_folder_offers_no_gesture_and_says_why() -> None:
+    run_home(_HEAD + _GESTURES + """
+TREE[''] = [...TREE[''], { ...dir('wikis'), held: true }];
+await openFiles();
+more('wikis').click();
+await until(() => sheet().open);
+assert.equal(act('rename'), null);
+assert.equal(act('delete'), null);
+assert.ok(sheet().textContent.includes(W.files.held));
+""")
+
+
+def test_a_new_folder_is_made_where_you_are() -> None:
+    run_home(_HEAD + _GESTURES + """
+const made = [];
+const before = hooks.fetch;
+hooks.fetch = (u) => {
+  if (u.pathname === '/api/workspace/mkdir') {
+    const path = u.searchParams.get('path');
+    made.push(path);
+    TREE['skills'] = [...TREE['skills'], dir(path.split('/').pop())];
+    return ok({ success: true, path });
+  }
+  return before(u);
+};
+await openFiles();
+item('skills').click();
+await until(() => item('monthly-invoice'));
+key('new-folder').click();
+await until(() => nameDialog()?.open);
+assert.ok(nameDialog().textContent.includes('workspace › skills'), nameDialog().textContent);
+// Vuoto, o gia' preso: resta aperto e non crea niente.
+okName();
+await until(() => !nameError().hidden);
+typeName('Monthly-Invoice');
+okName();
+await until(() => nameError().textContent === W.files.nameTaken);
+assert.equal(made.length, 0);
+typeName('yearly-report');
+okName();
+await until(() => item('yearly-report'), { msg: 'la cartella nuova non e\\' in elenco' });
+assert.deepEqual(made, ['skills/yearly-report']);
+""")
+
+
+def test_an_empty_folder_still_offers_a_new_one() -> None:
+    run_home(_HEAD + _GESTURES + """
+TREE['memory'] = [];
+await openFiles();
+item('memory').click();
+await until(() => key('new-folder') && !item('SOUL.md'));
+assert.ok(body().textContent.includes(W.files.empty));
+""")
