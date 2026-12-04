@@ -63,6 +63,38 @@ class DreamConfig(Base):
     )
 
 
+class HelperChoicesConfig(Base):
+    """Le scelte dell'utente per gli aiutanti: «per tutti», o per un mestiere.
+
+    Ogni campo vuoto vuol dire «non ho scelto»: per un mestiere vale allora la
+    scelta di tutti, e per tutti il comportamento di prima che queste scelte
+    esistessero. Chi risolve è ``agent_types.helper_choices``.
+    """
+
+    # Un modello della stessa marca di Jenny: il provider degli aiutanti è il suo.
+    model: str | None = None
+    # La finestra oltre cui la cronologia di un aiutante viene tagliata. Vuota,
+    # un aiutante non ne ha una: accumula quel che legge finché il provider
+    # rifiuta la richiesta, e solo allora il runner ne deduce una dall'errore.
+    context_window_tokens: int | None = Field(default=None, ge=1)
+    # I passi di un lavoro quando chi lancia non ne chiede; il tetto scritto nel
+    # tipo (``AgentType.max_iterations``) resta la cintura.
+    max_iterations: int | None = Field(default=None, ge=1)
+    # Solo per un mestiere: il ragionamento di tutti è ``reasoning_effort``.
+    reasoning_effort: str | None = None
+
+
+class HelpersConfig(HelperChoicesConfig):
+    """«Per tutti», più una scelta per mestiere (``researcher``, ``coder``, …).
+
+    Un nome di mestiere che questa build non conosce resta nel file e non fa
+    niente: lo può aver scritto una build più nuova, e rifiutarlo qui vorrebbe
+    dire non caricare la configurazione. Lo rifiuta la rotta che scrive.
+    """
+
+    types: dict[str, HelperChoicesConfig] = Field(default_factory=dict)
+
+
 class AgentDefaults(Base):
     """Default agent configuration."""
 
@@ -123,6 +155,9 @@ class AgentDefaults(Base):
     # il vecchio valore scritto nel file. Se lo cambi, aggiungi una migrazione in
     # ``Config._migrate_by_version`` e alza ``CURRENT_CONFIG_VERSION``.
     max_concurrent_subagents: int = Field(default=3, ge=1)
+    # Modello, finestra e passi degli aiutanti, per tutti e per mestiere. Vuoto
+    # di default: chi aggiorna non vede cambiare niente finché non sceglie.
+    helpers: HelpersConfig = Field(default_factory=HelpersConfig)
     # Modalita orchestratore: l'agente principale carica il registry con lo scope
     # "orchestrator" invece di "core" — delega il lavoro pesante ai subagent e
     # perde i tool che gonfiano la sessione dell'utente (python_exec, scrittura,

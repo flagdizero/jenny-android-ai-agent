@@ -35,6 +35,7 @@ from jenny.session.keys import UNIFIED_SESSION_KEY
 from jenny.utils.errors import StatusError
 from jenny.utils.helpers import validate_timezone_name
 from jenny.utils.path import safe_expanduser
+from jenny.webui.helper_settings import helpers_payload
 
 # Fasi che il layer di installazione può dichiarare. Serve a non far arrivare
 # alla UI una stringa che nessuna traduzione conosce (`i18n.t` stamperebbe la
@@ -1019,6 +1020,8 @@ def settings_payload(
             "temperature": effective_preset.temperature,
             "reasoning_effort": effective_preset.reasoning_effort,
             "main_reasoning_effort": defaults.main_reasoning_effort,
+            # Le scelte per gli aiutanti, per tutti e per mestiere.
+            "helpers": helpers_payload(defaults.helpers),
             "timezone": defaults.timezone,
             "bot_name": defaults.bot_name,
             "bot_icon": defaults.bot_icon,

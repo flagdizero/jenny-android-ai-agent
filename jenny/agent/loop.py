@@ -163,6 +163,13 @@ def _load_current_tools_config() -> "ToolsConfig":
     return load_config().tools
 
 
+def _load_current_helper_settings() -> Any:
+    """Rilegge ``agents.defaults.helpers`` dal disco, come le config dei tool."""
+    from jenny.config.loader import load_config
+
+    return load_config().agents.defaults.helpers
+
+
 class ProjectFollowOutcome(NamedTuple):
     """L'esito dell'inseguimento di una cartella di progetto rinominata.
 
@@ -424,6 +431,7 @@ class AgentLoop(
             # ``store.mutate`` scrive il file, non questo oggetto — quindi il
             # prossimo subagent deve rileggerlo.
             tools_config_provider=_load_current_tools_config,
+            helper_settings_provider=_load_current_helper_settings,
             max_tool_result_chars=self.max_tool_result_chars,
             disabled_skills=disabled_skills,
             max_iterations=self.max_iterations,

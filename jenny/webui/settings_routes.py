@@ -22,6 +22,7 @@ from websockets.http11 import Response
 
 from jenny.bus.queue import MessageBus
 from jenny.channels.http_utils import QueryParams, parse_flag, query_first
+from jenny.webui.helper_settings import update_helper_settings
 from jenny.webui.phone_only import refuse_if_remote
 from jenny.webui.settings_api import (
     WebUISettingsError,
@@ -109,6 +110,8 @@ class WebUISettingsRouter:
             return await self._handle_settings_web_search_update(request)
         if path == "/api/settings/location/update":
             return await self._handle_settings_location_update(request)
+        if path == "/api/settings/helpers/update":
+            return await self._handle_settings_helpers_update(request)
         if path == "/api/settings/floating/update":
             return await self._handle_settings_floating_update(request)
         if path == "/api/settings/floating/screen-settings":
@@ -236,6 +239,15 @@ class WebUISettingsRouter:
         return await self._handle_mutation(
             request, update_location_settings, "location settings update",
             failure="failed to update location settings",
+        )
+
+    async def _handle_settings_helpers_update(self, request: WsRequest) -> Response:
+        # Nessun ``_fire_settings_changed``: le scelte degli aiutanti le rilegge
+        # dal disco chi lancia il prossimo (``SubagentManager``), non stanno nel
+        # provider né nell'agente vivo.
+        return await self._handle_mutation(
+            request, update_helper_settings, "helper settings update",
+            failure="failed to update helper settings",
         )
 
     async def _handle_settings_floating_update(self, request: WsRequest) -> Response:

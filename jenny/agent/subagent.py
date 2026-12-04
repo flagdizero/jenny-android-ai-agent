@@ -727,6 +727,7 @@ class SubagentManager(
         usage_hooks: Iterable[AgentHook] = (),
         cron_service: Any | None = None,
         timezone: str = "UTC",
+        helper_settings_provider: Callable[[], Any] | None = None,
     ):
         defaults = AgentDefaults()
         self.provider = provider
@@ -754,6 +755,9 @@ class SubagentManager(
         # registry. Senza, resta la copia presa all'avvio: vedi
         # :meth:`_live_tools_config`.
         self._tools_config_provider = tools_config_provider
+        # Le scelte dell'utente per gli aiutanti (``agents.defaults.helpers``),
+        # rilette a ogni lavoro: v. ``PromptMixin._helper_choices``.
+        self._helper_settings_provider = helper_settings_provider
         self.max_tool_result_chars = max_tool_result_chars
         self.disabled_skills = set(disabled_skills or [])
         self.max_iterations = (
@@ -1347,7 +1351,8 @@ class SubagentManager(
             tools = self._build_tools(workspace=root, tools_config=cfg, agent_type=atype,
                                       origin_session_key=spec.session_key,
                                       lineage_id=status.lineage_id or None)
-            max_iterations = self._run_max_iterations(atype, spec.steps)
+            choices = self._helper_choices(atype)
+            max_iterations = self._run_max_iterations(atype, spec.steps, choices)
             system_prompt = self._build_subagent_prompt(
                 workspace=root,
                 agent_type=atype,
@@ -1424,7 +1429,13 @@ class SubagentManager(
                 result = await self.runner.run(AgentRunSpec(
                     initial_messages=messages,
                     tools=tools,
-                    model=atype.model or self.model,
+                    model=choices.model or self.model,
+                    # Vuoto = quello di tutti, che il provider applica da sé.
+                    reasoning_effort=choices.reasoning_effort,
+                    # Vuota = nessun taglio, come prima: la finestra di Jenny
+                    # non è mai arrivata agli aiutanti, e dargliela d'ufficio
+                    # cambierebbe come lavora chi non ha scelto niente.
+                    context_window_tokens=choices.context_window_tokens,
                     # ``None`` per ogni aiutante nuovo (lo spawn non la chiede
                     # piu): vale quella dei default. Un record di prima la porta
                     # ancora, e la riavvia com'era.
