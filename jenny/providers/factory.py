@@ -160,5 +160,10 @@ def provider_fingerprint(config: Config) -> str:
         # gancio: e' il modo in cui arriva a caldo all'agente vivo
         # (``GatewayContainer._on_settings_changed``).
         "main_reasoning_effort": defaults.main_reasoning_effort,
+        # Come sopra: i passi di Jenny per risposta e quanti aiutanti insieme
+        # sono numeri che l'agente vivo tiene in memoria, e lo stesso gancio
+        # glieli porta.
+        "max_tool_iterations": defaults.max_tool_iterations,
+        "max_concurrent_subagents": defaults.max_concurrent_subagents,
     }
     return json.dumps(payload, sort_keys=True, default=str)

@@ -157,3 +157,31 @@ def test_every_reread_alias_is_really_reread_from_disk(alias: str, tmp_path, mon
 
     assert json.loads(path.read_text())["agents"]["defaults"]["botName"] == "Ada"
     assert current_bot_name() == "Ada"
+
+
+def test_the_two_numbers_of_the_engine_rooms_are_bounded_and_live() -> None:
+    """I passi di Jenny e gli aiutanti insieme: dentro i limiti, e a caldo.
+
+    Il secondo la scoperta qui sopra non lo trova — nessuno dei valori di prova
+    sta fra 1 e 6 — quindi si prova a mano che sposti l'impronta anche lui.
+    """
+    for alias, value, field in (
+        ("maxToolIterations", "50", "max_tool_iterations"),
+        ("max_concurrent_subagents", "2", "max_concurrent_subagents"),
+    ):
+        config = _baseline()
+        before = provider_fingerprint(config)
+        changed, restart_required = _apply_agent_settings(config, {alias: [value]})
+        assert changed and not restart_required
+        assert getattr(config.agents.defaults, field) == int(value)
+        assert provider_fingerprint(config) != before
+
+    for alias, value in (
+        ("max_tool_iterations", "5"),
+        ("max_tool_iterations", "501"),
+        ("max_tool_iterations", "many"),
+        ("max_concurrent_subagents", "0"),
+        ("max_concurrent_subagents", "7"),
+    ):
+        with pytest.raises(WebUISettingsError):
+            _apply_agent_settings(_baseline(), {alias: [value]})

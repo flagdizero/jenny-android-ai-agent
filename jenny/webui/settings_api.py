@@ -639,6 +639,26 @@ def _parse_context_window_tokens(value: str | None) -> int | None:
     return parsed
 
 
+# I limiti dei due numeri di ``_apply_agent_settings`` che lo schema lascia
+# aperti. Sotto i dieci passi Jenny non chiude nemmeno una ricerca; oltre i
+# sei aiutanti insieme non cede il telefono ma il rate limit del provider.
+_MAX_TOOL_ITERATIONS_RANGE = (10, 500)
+_MAX_CONCURRENT_SUBAGENTS_RANGE = (1, 6)
+
+
+def _parse_bounded_int(value: str | None, field: str, bounds: tuple[int, int]) -> int | None:
+    if value is None:
+        return None
+    try:
+        parsed = int(value.strip())
+    except ValueError:
+        raise WebUISettingsError(f"{field} must be an integer") from None
+    low, high = bounds
+    if not low <= parsed <= high:
+        raise WebUISettingsError(f"{field} must be between {low} and {high}")
+    return parsed
+
+
 def _parse_max_tokens(value: str | None) -> int | None:
     if value is None:
         return None
@@ -1020,6 +1040,12 @@ def settings_payload(
             "temperature": effective_preset.temperature,
             "reasoning_effort": effective_preset.reasoning_effort,
             "main_reasoning_effort": defaults.main_reasoning_effort,
+            # Quanti passi fa Jenny in una risposta prima di fermarsi, e quanti
+            # aiutanti lavorano insieme; coi limiti che la rotta accetta.
+            "max_tool_iterations": defaults.max_tool_iterations,
+            "max_tool_iterations_range": list(_MAX_TOOL_ITERATIONS_RANGE),
+            "max_concurrent_subagents": defaults.max_concurrent_subagents,
+            "max_concurrent_subagents_range": list(_MAX_CONCURRENT_SUBAGENTS_RANGE),
             # Le scelte per gli aiutanti, per tutti e per mestiere.
             "helpers": helpers_payload(defaults.helpers),
             "timezone": defaults.timezone,
@@ -1179,6 +1205,19 @@ def _apply_agent_settings(config: Config, query: QueryParams) -> tuple[bool, boo
         effort = _parse_reasoning_effort(query_first(query, *aliases))
         if not isinstance(effort, _Unset) and getattr(defaults, field) != effort:
             setattr(defaults, field, effort)
+            changed = True
+
+    # I passi di Jenny e gli aiutanti insieme: arrivano all'agente vivo con
+    # l'impronta del provider, come il ragionamento della sola Jenny.
+    for field, aliases, bounds in (
+        ("max_tool_iterations", ("max_tool_iterations", "maxToolIterations"),
+         _MAX_TOOL_ITERATIONS_RANGE),
+        ("max_concurrent_subagents", ("max_concurrent_subagents", "maxConcurrentSubagents"),
+         _MAX_CONCURRENT_SUBAGENTS_RANGE),
+    ):
+        number = _parse_bounded_int(query_first(query, *aliases), field, bounds)
+        if number is not None and getattr(defaults, field) != number:
+            setattr(defaults, field, number)
             changed = True
 
     # ``validate_timezone_name`` rifiuta i nomi IANA sconosciuti, e degrada ad

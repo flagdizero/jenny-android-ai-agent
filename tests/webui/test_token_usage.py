@@ -34,6 +34,14 @@ def test_record_token_usage_aggregates_by_local_day(tmp_path, monkeypatch) -> No
     assert payload["total_tokens_30d"] == 155
     assert payload["active_days_30d"] == 1
     assert payload["requests_30d"] == 2
+    # Il mese giorno per giorno: trenta colonne, dal più vecchio a oggi, e i
+    # giorni senza richieste ci sono, a zero.
+    days = payload["days_30"]
+    assert len(days) == 30
+    assert days[-1] == {"date": "2026-06-03", "total_tokens": 155}
+    assert days[-2] == {"date": "2026-06-02", "total_tokens": 0}
+    assert days[0]["date"] == "2026-05-05"
+    assert sum(day["total_tokens"] for day in days) == 155
 
 
 def test_record_token_usage_skips_empty_usage(tmp_path, monkeypatch) -> None:

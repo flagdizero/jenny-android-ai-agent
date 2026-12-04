@@ -1595,6 +1595,24 @@
       "discardConfirm": "Esci senza salvare? Le modifiche a questa pagina si perdono."
     },
     "model": {
+      "edit": {
+        "title": "{name}: indirizzo e certificato",
+        "base": "Indirizzo",
+        "baseDefault": "quello di fabbrica",
+        "baseHint": "Vuoto lascia quello che c'è. Serve solo se la marca non risponde dal suo indirizzo solito.",
+        "ca": "Certificato",
+        "caSet": "con certificato",
+        "caPlaceholder": "es. ca.pem",
+        "caHint": "Solo per un server con un certificato tuo: il percorso di un file PEM, dentro la cartella di Jenny se è relativo. Vuoto: nessuno.",
+        "change": "Modifica",
+        "saved": "Salvato",
+        "failed": "Non sono riuscita a salvare.",
+        "remove": "Togli {name}",
+        "removeConfirm": "Togliere {name}? La chiave salvata va persa: per riaverla dovrai incollarla di nuovo.",
+        "removeOk": "Togli",
+        "removed": "{name} tolta",
+        "last": "È l'unica marca: prima aggiungine un'altra."
+      },
       "title": "Chi risponde",
       "who": "Chi risponde",
       "none": "da configurare",
@@ -1664,7 +1682,8 @@
       },
       "history": {
         "sub": "Automatica: rimette a posto un file cancellato per sbaglio. Vive però su questo telefono — di un telefono perso non salva niente.",
-        "off": "Spenta: l'unica rete è il backup che esporti tu. Si riaccende in officina, Memoria → Storia locale.",
+        "off": "Spenta: l'unica rete è il backup che esporti tu. Gli snapshot già fatti restano qui sotto.",
+        "createFailed": "Non sono riuscita a fare lo snapshot.",
         "loading": "Un attimo…",
         "showAll": "Mostra gli altri ({n})"
       }
@@ -1789,11 +1808,16 @@
       "group": {
         "links": "Collegamenti",
         "phone": "Telefono",
+        "think": "Come pensa",
+        "folder": "La sua cartella",
         "old": "Il resto"
       },
       "back": {
         "index": "Torna all'officina",
-        "ssh": "Torna ai server"
+        "ssh": "Torna ai server",
+        "helpers": "Torna agli aiutanti",
+        "files": "Torna ai file",
+        "folder": "Torna alla cartella sopra"
       },
       "telegram": {
         "sub": "Scrivile e ricevi gli avvisi da Telegram"
@@ -1828,7 +1852,123 @@
       },
       "old": {
         "title": "Officina di prima",
-        "sub": "Motore, consumo, file: finché non arrivano qui"
+        "sub": "La console e le pagine di prima, finché ci sono"
+      },
+      "engine": {
+        "title": "Motore",
+        "sub": "Quanto ricorda e quanto ragiona {name}",
+        "window": "Quanto tiene a mente",
+        "windowNote": "Più è grande, più conversazione ricorda prima di riassumere, e più costa ogni messaggio.",
+        "effort": "Quanto ragiona",
+        "effortNote": "Poco va bene: lei sceglie a chi dare il lavoro e riassume.",
+        "effortOff": "Il ragionamento è spento per tutti nel file di configurazione: questa scelta non ha effetto finché resta così.",
+        "steps": "Quanti passi per risposta",
+        "stepsNote": "Dopo tanti passi si ferma e ti dice dov'è arrivata.",
+        "modelNote": "Il modello si sceglie in Impostazioni › Chi risponde. Gli aiutanti hanno la loro stanza.",
+        "effortShort": {
+          "low": "ragiona poco",
+          "medium": "ragiona medio",
+          "high": "ragiona tanto"
+        }
+      },
+      "helpers": {
+        "title": "Aiutanti",
+        "sub": "Chi lavora per lei, e con cosa",
+        "all": "Per tutti",
+        "each": "Uno per uno",
+        "model": "Modello",
+        "modelSub": "Della stessa marca che risponde adesso.",
+        "modelsLoading": "Sto chiedendo l'elenco…",
+        "modelsNone": "L'elenco dei modelli non è arrivato.",
+        "allModelTitle": "Il modello degli aiutanti",
+        "likeJenny": "come {name}",
+        "likeAll": "Come tutti",
+        "likeAllLine": "come tutti",
+        "allSame": "tutti come {name}",
+        "ownOne": "1 con una scelta sua",
+        "ownMany": "{count} con una scelta loro",
+        "own": "suo",
+        "window": "Quanto tengono a mente",
+        "noWindow": "Tutto",
+        "windowNote": "Con un limite, in un lavoro lungo le letture più vecchie escono di vista e ogni passo costa meno. Vale per chi non ha una scelta sua.",
+        "together": "Quanti insieme",
+        "togetherNote": "Ognuno è una richiesta in corso dal telefono: di più non vuol dire più in fretta.",
+        "effort": {
+          "low": "Poco",
+          "medium": "Medio",
+          "high": "Tanto"
+        },
+        "steps": "{count} passi",
+        "stepsTitle": "Quanti passi per lavoro",
+        "stepsCap": "Si ferma al massimo a {cap} passi: oltre, di solito sta girando a vuoto.",
+        "reset": "Torna a «come tutti»",
+        "type": {
+          "researcher": {
+            "name": "Ricercatore",
+            "about": "Cerca sul web, legge le pagine e ti riporta cosa ha trovato. È quello che legge di più: un modello piccolo e veloce qui fa risparmiare."
+          },
+          "writer": {
+            "name": "Scrittore",
+            "about": "Scrive e riscrive testi nei file. Conta più la qualità della frase che la velocità."
+          },
+          "coder": {
+            "name": "Programmatore",
+            "about": "Scrive codice, lo esegue e lo corregge finché funziona. È il lavoro che chiede più ragionamento e più passi."
+          },
+          "analyst": {
+            "name": "Analista",
+            "about": "Legge dati e file, fa i conti e ti dice cosa ne esce."
+          },
+          "sysadmin": {
+            "name": "Sistemista",
+            "about": "Lavora sui tuoi server via SSH: controlla, installa, sistema."
+          },
+          "app-builder": {
+            "name": "Costruttore di app",
+            "about": "Costruisce e ritocca le Jenny App."
+          },
+          "notebook-editor": {
+            "name": "Curatore dei quaderni",
+            "about": "Riordina le pagine e la bacheca di un quaderno."
+          },
+          "operator": {
+            "name": "Tuttofare",
+            "about": "Ha tutti gli strumenti: prende i lavori che non sono di nessun altro."
+          }
+        }
+      },
+      "usage": {
+        "title": "Consumo",
+        "sub": "Quanti token, e quando",
+        "none": "nessun dato",
+        "in30": "{n} in 30 giorni",
+        "millions": "{n} M",
+        "thousands": "{n} mila",
+        "empty": "Ancora nessun consumo registrato.",
+        "last30": "ultimi 30 giorni",
+        "lastYear": "ultimo anno",
+        "ever": "da sempre",
+        "daily": "Giorno per giorno",
+        "peak": "Il giorno più pieno: {day}, {n} token.",
+        "today": "oggi",
+        "requests": "Richieste in 30 giorni",
+        "activeDays": "Giorni in cui l'hai usata",
+        "outOf30": "{count} su 30"
+      },
+      "files": {
+        "title": "File",
+        "sub": "La cartella di {name}",
+        "root": "workspace",
+        "rootNote": "I file di servizio e la configurazione non si elencano: quella si regola dalle Impostazioni.",
+        "empty": "Qui non c'è niente.",
+        "listFailed": "Non sono riuscita a leggere questa cartella.",
+        "readFailed": "Non sono riuscita ad aprire il file.",
+        "cantOpen": "Questo file non è un testo, e qui non c'è un'app per aprirlo.",
+        "edit": "Modifica",
+        "copy": "Copia",
+        "editNote": "«Modifica» apre lo stesso testo in un campo semplice, con Annulla e Salva.",
+        "saved": "Salvato",
+        "saveFailed": "Non sono riuscita a salvare."
       },
       "recovery": {
         "title": "Configurazione ripristinata"

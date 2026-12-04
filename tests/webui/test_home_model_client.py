@@ -83,7 +83,29 @@ const api = {
     if (brokenSave) return Promise.reject(new Error('rifiutato'));
     return Promise.resolve(lastPayload);
   },
+  deleteProvider(params) {
+    saves.push({ type: 'delete', ...params });
+    if (brokenSave) return Promise.reject(new Error('rifiutato'));
+    return Promise.resolve(lastPayload);
+  },
 };
+
+/* Le due finestre: la conferma risponde quel che il banco decide, il modulo
+   ricorda cosa gli si e' chiesto e si compila a mano (`FORM.fill`). */
+const CONFIRM = { answer: true, asked: [] };
+async function confirmDialog(text, ok, cancel, opts) { CONFIRM.asked.push([text, opts]); return CONFIRM.answer; }
+const FORM = { last: null, fields: {} };
+function formDialog(opts) {
+  FORM.last = opts;
+  FORM.fields = {};
+  for (const [, id, value] of opts.bodyHtml.matchAll(/id="([a-z-]+)"[^>]*?value="([^"]*)"/gs)) {
+    FORM.fields[`#${id}`] = { value, focus() { this.focused = true; } };
+  }
+  FORM.submit = () => opts.onOk({ querySelector: (sel) => FORM.fields[sel] });
+  return Promise.resolve(null);
+}
+const escapeHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+__API_BASE__
 
 function showToast(msg, type) { toasts.push([msg, type]); }
 /* I due comandi della stanza sul filo, che qui passano per i finti di sopra. */
@@ -126,6 +148,9 @@ class HomeModel {
   __SAY_MODELS__
   __SAY_RESTART__
   __SYNC_KEY_SAVE__
+  __PAINT_BASE__
+  __EDIT_PROVIDER__
+  __REMOVE_PROVIDER__
 }
 
 /* Un payload della forma di `/api/settings`, con dentro solo cio' che questa
@@ -222,6 +247,10 @@ def _harness() -> str:
         .replace("__SAY_MODELS__", member(src, "_sayModels"))
         .replace("__SAY_RESTART__", member(src, "_sayRestart"))
         .replace("__SYNC_KEY_SAVE__", member(src, "_syncKeySave"))
+        .replace("__PAINT_BASE__", member(src, "_paintBase"))
+        .replace("__EDIT_PROVIDER__", member(src, "editProvider"))
+        .replace("__REMOVE_PROVIDER__", member(src, "removeProvider"))
+        .replace("__API_BASE__", _inline(ASSETS / "shared" / "api-base.js"))
     )
 
 
@@ -761,4 +790,86 @@ def test_an_added_provider_that_should_not_answer_changes_nobody() -> None:
       assert.equal(s.data.default_provider, 'groq');
       assert.equal(toasts.length, 1);
       assert.equal(toasts[0][1], 'success');
+    """)
+
+
+# ── L'indirizzo, il certificato, togliere una marca ─────────────────────────
+
+
+def test_the_address_row_says_what_the_provider_uses() -> None:
+    """Sotto la chiave: l'indirizzo della marca guardata, o che e' quello di
+    fabbrica; col certificato, lo dice."""
+    _run_js("""
+      const data = settings([
+        { name: 'anthropic', format: 'anthropic', api_key_hint: 'sk-a…', api_base: null, ca_bundle: null },
+        { name: 'casa', format: 'openai_compat', api_key_hint: 'k…', api_base: 'https://llm.example.test/v1', ca_bundle: 'ca.pem' },
+      ], 'anthropic', 'm1');
+      const r = await room(data, { anthropic: { status: 'ok', models: ['m1'] }, casa: { status: 'ok', models: [] } });
+      assert.equal(nodi['home-provider-base-row'].hidden, false);
+      assert.equal(nodi['home-provider-base-hint'].textContent, i18n.t('home.model.edit.baseDefault'));
+      assert.ok(nodi['home-provider-remove'].textContent.includes('Anthropic'));
+      r.pickProvider('casa');
+      assert.equal(nodi['home-provider-base-hint'].textContent,
+        'https://llm.example.test/v1 · ' + i18n.t('home.model.edit.caSet'));
+    """)
+
+
+def test_editing_sends_address_and_certificate_and_never_the_key() -> None:
+    _run_js("""
+      const casa = { name: 'casa', format: 'anthropic', api_key_hint: 'k…', api_base: 'https://old.example.test', ca_bundle: 'ca.pem' };
+      const data = settings([casa, { name: 'openai', format: 'openai_compat' }], 'casa', 'm1');
+      const r = await room(data, { casa: { status: 'ok', models: ['m1'] } });
+      r.editProvider();
+      assert.equal(FORM.fields['#home-provider-base'].value, 'https://old.example.test');
+      assert.equal(FORM.fields['#home-provider-ca'].value, 'ca.pem');
+
+      /* Un indirizzo che non e' un indirizzo: resta aperta, e non parte niente. */
+      FORM.fields['#home-provider-base'].value = 'llm.example.test';
+      assert.equal(await FORM.submit(), undefined);
+      assert.equal(saves.length, 0);
+      assert.deepEqual(toasts.at(-1), [i18n.t('settings.baseUrlInvalid'), 'error']);
+      assert.ok(FORM.fields['#home-provider-base'].focused);
+
+      /* Indirizzo nuovo, certificato tolto: il vuoto si dichiara a parte. */
+      lastPayload = settings([{ ...casa, api_base: 'https://new.example.test', ca_bundle: null }, { name: 'openai', format: 'openai_compat' }], 'casa', 'm1');
+      FORM.fields['#home-provider-base'].value = 'HTTPS://new.example.test';
+      FORM.fields['#home-provider-ca'].value = '';
+      assert.equal(await FORM.submit(), true);
+      assert.deepEqual(saves, [{ type: 'provider', name: 'casa', format: 'anthropic',
+        api_base: 'https://new.example.test', ca_bundle: '', ca_bundle_clear: '1' }]);
+      assert.ok(!('api_key' in saves[0]), 'la chiave non viaggia');
+      assert.equal(nodi['home-provider-base-hint'].textContent, 'https://new.example.test');
+      assert.equal(passed.length, 1, 'il guscio non ha avuto il payload nuovo');
+
+      /* Il rifiuto del server si legge intero, e la finestra resta. */
+      brokenSave = true;
+      r.editProvider();
+      FORM.fields['#home-provider-ca'].value = 'missing.pem';
+      assert.equal(await FORM.submit(), undefined);
+      assert.deepEqual(toasts.at(-1), ['rifiutato', 'error']);
+    """)
+
+
+def test_removing_asks_first_and_never_the_last_one() -> None:
+    _run_js("""
+      const two = [{ name: 'anthropic', format: 'anthropic' }, { name: 'openai', format: 'openai_compat' }];
+      const r = await room(settings(two, 'anthropic', 'm1'), { anthropic: { status: 'ok', models: ['m1'] }, openai: { status: 'ok', models: ['g1'] } });
+      CONFIRM.answer = false;
+      await r.removeProvider();
+      assert.equal(CONFIRM.asked.length, 1);
+      assert.deepEqual(CONFIRM.asked[0][1], { danger: true });
+      assert.equal(saves.length, 0, 'tolta senza il si');
+
+      CONFIRM.answer = true;
+      lastPayload = settings([two[1]], 'openai', 'm1');
+      await r.removeProvider();
+      assert.deepEqual(saves, [{ type: 'delete', name: 'anthropic' }]);
+      assert.deepEqual(tileEls().map((x) => x.provider), ['openai']);
+      assert.equal(r.viewing, 'openai', 'la stanza guarda chi risponde adesso');
+
+      /* L'ultima non si toglie: non risponderebbe nessuno. */
+      await r.removeProvider();
+      assert.equal(saves.length, 1);
+      assert.deepEqual(toasts.at(-1), [i18n.t('home.model.edit.last'), 'error']);
+      assert.equal(CONFIRM.asked.length, 2, 'ha chiesto per una cosa che non fa');
     """)

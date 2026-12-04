@@ -7790,3 +7790,98 @@ div.home-memory-text { cursor: default; }
 .home-workshop-panel { flex: none; padding: 14px; }
 .home-workshop-panel:empty { display: none; }
 .home-workshop-panel .onboarding-nav { margin-top: 10px; }
+
+/* «Come pensa» (`home-workshop-think.js`): una scelta a pastiglie e' una scheda
+   con la domanda sopra e la conseguenza sotto. */
+.home-workshop-stack,
+.home-workshop-month { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.home-workshop-stack .home-card-note,
+.home-workshop-month .home-card-note { margin: 0; padding: 0; }
+.home-workshop-stack-label { font-size: 14px; font-weight: 600; color: var(--text); }
+/* Quattro pastiglie su uno schermo stretto: il testo si stringe, non va a capo. */
+.home-workshop-seg .home-seg-btn { min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-workshop-pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.home-workshop-ghost { background: var(--overlay); color: var(--text); }
+.home-workshop-reset { flex: none; background: var(--overlay); color: var(--error); }
+.home-workshop-nums { flex: none; display: flex; gap: 8px; padding: 14px; }
+.home-workshop-num { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-workshop-num b { font-size: 19px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.home-workshop-num span { font-size: 11.5px; color: var(--text-faint); }
+.home-workshop-bars { display: flex; align-items: flex-end; gap: 2px; height: 84px; }
+.home-workshop-bars i {
+  flex: 1;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--text-faint);
+  opacity: 0.55;
+}
+.home-workshop-bars i.is-peak { background: var(--accent); opacity: 1; }
+.home-workshop-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-faint); }
+
+/* «File» (`home-workshop-files.js`): le briciole, l'elenco, un testo aperto. */
+.home-workshop-crumbs {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 0 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.home-workshop-crumbs b { color: var(--text); font-weight: 600; word-break: break-all; }
+.home-workshop-crumb {
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+}
+.home-workshop-crumb-sep { color: var(--text-faint); }
+.home-workshop-file .home-row-label { flex: 1; min-width: 0; word-break: break-word; }
+.home-workshop-view,
+.home-workshop-edit {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.home-workshop-view { max-height: 56vh; overflow: auto; }
+.home-workshop-edit { height: 56vh; resize: none; outline: 1.5px solid var(--accent); }
+.home-workshop-btns { flex: none; display: flex; gap: 8px; }
+.home-workshop-btns > * { flex: 1; min-width: 0; }
+
+/* La storia locale, aperta: per quanto tenerla, sopra l'elenco. */
+.home-history-keep { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; font-size: 13px; color: var(--text-muted); }
+.home-history-keep .home-seg-btn { min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* «Chi risponde»: togliere la marca guardata, sotto l'indirizzo. Piccolo e in
+   rosso: e' l'unico gesto della scheda che non si rifa' con un tocco. */
+.home-provider-remove {
+  align-self: flex-start;
+  border: 0;
+  padding: 6px 0;
+  background: none;
+  color: var(--error);
+  font: inherit;
+  font-size: 13px;
+}
+.home-provider-remove[hidden] { display: none; }
