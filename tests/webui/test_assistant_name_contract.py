@@ -11,7 +11,6 @@ legge e si iscrive ai cambi.
 from __future__ import annotations
 
 import json
-import re
 
 from support.js_harness import ASSETS, member, requires_node, run_js
 
@@ -61,14 +60,7 @@ def test_the_home_field_invites_to_write_to_her_by_name() -> None:
     assert "botName.set(newName)" in apply
 
 
-def test_the_workshop_reads_her_name_where_it_names_her() -> None:
-    chat = _read("mobile-chat.js")
-    assert "chat.jenny" not in chat
-    identity = member(chat, "_ensureIdentity")
-    assert "botName.get()" in identity and "botName.onChange(" in identity
-    chip = _read("shared/scope-chip.js")
-    assert re.search(r"get personalLabel\(\) \{\s*return botName\.get\(\);", chip)
-    assert "botName.onChange(() => this.render())" in chip
+def test_the_mascot_reads_her_name_where_it_names_her() -> None:
     mascot = _read("shared/jenny-mascot.js")
     assert "setAttribute('aria-label', 'Jenny')" not in mascot
     # Il nome lo scrive `_paintLabel` (dal 05/10/2026 ci aggiunge il pallino
@@ -76,17 +68,6 @@ def test_the_workshop_reads_her_name_where_it_names_her() -> None:
     label = member(mascot, "_paintLabel")
     assert "botName.get()" in label and "setAttribute('aria-label'" in label
     assert "botName.onChange(() => this._paintLabel())" in mascot
-    # Chi scrive il nome: la lettura d'avvio dell'officina e ogni lettura
-    # delle impostazioni.
-    assert "botName.set(bootSettings?.agent?.bot_name)" in _read("mobile-app.js")
-    assert "botName.set(settings?.agent?.bot_name)" in _read("mobile-settings.js")
-
-
-def test_the_app_keeps_its_own_name() -> None:
-    """La pillola «⌂ Jenny» porta alla casa, cioè all'app: quella resta Jenny."""
-    for locale in ("en", "it"):
-        data = json.loads((ASSETS / "i18n" / f"{locale}.json").read_text(encoding="utf-8"))
-        assert "Jenny" in data["workshop"]["homePill"]
 
 
 def test_what_speaks_of_her_carries_her_name_too() -> None:
@@ -102,6 +83,5 @@ def test_what_speaks_of_her_carries_her_name_too() -> None:
     assert "i18n.t('home.jenny.title', { name: botName.get() })" in _read("home-you.js")
     assert "i18n.t('home.jenny.title', { name: this._personalName || DEFAULT_BOT_NAME })" in _read("home-app.js")
     assert "{ name: botName.get() }" in member(_read("home-jenny.js"), "_sayFloating")
-    assert "i18n.t('settings.location.hint', { name: botName.get() })" in _read("mobile-settings.js")
     apply = member(_read("home-app.js"), "_applyBotName")
     assert "this.you?.applyTranslations()" in apply and "this.jennyRoom?.applyTranslations()" in apply

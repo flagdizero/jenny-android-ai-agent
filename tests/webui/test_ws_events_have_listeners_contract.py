@@ -52,39 +52,24 @@ WITHOUT_LISTENER = {
     "detached": "conferma di protocollo",
 }
 
-# I due gusci e il modulo da cui parte ognuno (lo ``<script type="module">``
-# del suo HTML: lo verifica ``test_the_shell_entry_points_are_the_real_ones``).
+# Il guscio e il modulo da cui parte (lo ``<script type="module">`` del suo
+# HTML: lo verifica ``test_the_shell_entry_points_are_the_real_ones``). Erano
+# due fino al 04/12/2026, quando l'officina e' stata tolta; la forma a tabella
+# resta, perche' un secondo documento che apra il filo ci rientra con una riga.
 SHELLS = {
     "index.html": "home-app.js",
-    "workshop.html": "mobile-app.js",
 }
 
 # Eventi che un guscio non ascolta di proposito. Vale la stessa regola di
 # ``WITHOUT_LISTENER``: chi ne aggiunge uno lo fa sapendolo.
 SHELL_WITHOUT_LISTENER = {
     "index.html": {
-        # Il dettaglio dei subagent e' un arnese d'operatore: la casa ne mostra
-        # solo la bolla di lavoro (``subagent_status``, ``home-work.js``), e
-        # «apri nell'officina» porta dove c'e' il resto.
-        "subagent_activity": "dettaglio dei subagent: solo officina",
-        "subagent_unwatched": "dettaglio dei subagent: solo officina",
-    },
-    "workshop.html": {
-        # La bacheca dei quaderni e' solo della casa: l'officina non ne ha una
-        # da ridisegnare.
-        "board_changed": "la bacheca e' solo della casa",
-        # Le bozze da approvare hanno la loro scheda nella chat della casa
-        # (``home-staged.js``); l'officina, per ora, non la mostra.
-        "staged_changed": "la scheda delle bozze e' solo della casa",
-        # Il piano a lista ha la sua scheda nella chat del quaderno della casa
-        # (``home-plan.js``); l'officina non lo mostra.
-        "plan_changed": "la scheda del piano e' solo della casa",
-        # La linea passata a un'altra Jenny si apre e si legge dalla chat della
-        # casa (``home-line.js``); in officina resta il pannello dei permessi.
-        "line": "la linea passata e' solo della casa",
-        # «piante ha scritto»: la pastiglia, il pallino e il bollino sono della
-        # casa (``home-inbox.js``); l'officina non ha la pagina Quaderni.
-        "notebook_inbox_changed": "i segni dei quaderni che hanno scritto sono solo della casa",
+        # Il dettaglio passo per passo di un aiutante lo mostrava solo
+        # l'officina. La casa ne mostra la bolla di lavoro
+        # (``subagent_status``, ``home-work.js``) e non chiede mai il resto:
+        # il gateway li manda solo a chi si e' messo a guardare un aiutante.
+        "subagent_activity": "dettaglio di un aiutante: la casa non lo chiede",
+        "subagent_unwatched": "dettaglio di un aiutante: la casa non lo chiede",
     },
 }
 
@@ -204,14 +189,13 @@ def test_a_bare_mention_is_not_a_listener() -> None:
 
 # ── La chat, non la mascotte ────────────────────────────────────────────────
 
-# Il modulo della chat di ogni guscio, e gli eventi che deve smistare **lui**.
-# La mascotte (`shared/jenny-mascot.js`) li ascolta quasi tutti per animarsi, e
-# vive in tutti e due i gusci: contato insieme a lei, il gestore `'error'` della
-# chat si poteva togliere lasciando il banco verde — e un rifiuto del gateway
-# diventava una faccina triste e nessuna parola.
+# Il modulo della chat del guscio, e gli eventi che deve smistare **lui**.
+# La mascotte (`shared/jenny-mascot.js`) li ascolta quasi tutti per animarsi:
+# contato insieme a lei, il gestore `'error'` della chat si poteva togliere
+# lasciando il banco verde — e un rifiuto del gateway diventava una faccina
+# triste e nessuna parola.
 CHAT_MODULE = {
     "index.html": "home-chat.js",
-    "workshop.html": "mobile-chat.js",
 }
 CHAT_EVENTS = ("delta", "stream_end", "message", "turn_end", "error")
 

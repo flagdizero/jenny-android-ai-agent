@@ -17,17 +17,17 @@ There are two ways to reach the other one. You can have your Jenny **ask** her s
 
 ## Linking the two
 
-Linking is done once, and needs both phones in your hands. The steps below use the workshop panel. The same thing is in the house, under **Settings → Other Jennys → Link another Jenny**: show the QR or type the other one's code, then name her and choose the two permissions that matter most.
+Linking is done once, and needs both phones in your hands. It all happens under **Settings → Other Jennys → Link another Jenny**: show the QR or type the other one's code, then name her and choose the two permissions that matter most.
 
-1. On the first phone, open the workshop: **Hands → Other Jennys**. Turn on **Link with other Jennys**, then tap **Show the QR**.
-2. On the second phone, scan the QR: with **Scan the QR** in **Settings → Other Jennys** of the house (or in the workshop panel), or with the phone's own camera app. Jenny asks for the camera the first time. Either way Jenny opens with the form already filled in: in **Settings → Other Jennys** of the house, or in the workshop panel if that is what is open. Tap **Link**, then give the other Jenny a name ("Work", "Personal"). If linking is off on this phone, **Link** turns it on.
+1. On the first phone, open **Settings → Other Jennys**. Turn on **Link with other Jennys**, then tap **Show the QR**.
+2. On the second phone, scan the QR: with **Scan the QR** in **Settings → Other Jennys**, or with the phone's own camera app. Jenny asks for the camera the first time. Either way Jenny opens **Settings → Other Jennys** with the form already filled in. Tap **Link**, then give the other Jenny a name ("Work", "Personal"). If linking is off on this phone, **Link** turns it on.
 3. Back on the first phone, Jenny asks what to call the one that just linked. Until you answer, she goes by her Tailscale name.
 
 Without a camera, use **Or type on the other Jenny** instead: on the second phone, tap **I have the other's code** and type the address (the Tailscale name, or the `100.x.y.z` address) and the code shown under the QR.
 
 The code is 8 characters, works once, and expires after 10 minutes or five wrong tries. It never travels over the network: the two phones prove to each other that they know it, and then agree on a secret of their own. The QR link fills in the form and nothing else. Linking still takes your tap.
 
-Each linked Jenny is a row in the panel, with its state (*Last contact*, *Not reachable*, *N waiting*), a **Test** button that sends it a ping, **Rename** and **Unlink**. Unlinking tells the other Jenny too if she is reachable. Linking again needs a new code.
+Each linked Jenny is a row in the list, with its state (*Last contact*, *Not reachable*, *N waiting*), a **Test** button that sends it a ping, **Rename** and **Unlink**. Unlinking tells the other Jenny too if she is reachable. Linking again needs a new code.
 
 ## Asking a question
 
@@ -68,7 +68,7 @@ The card in the personal chat shows what she did on the other phone, listed by t
 Everything that changed on the work phone can be undone. **Undo** puts the files back as they were and removes the reminders the request created. It is in three places:
 
 - the **done** notification on the work phone;
-- the request's row in **Hands → Other Jennys** on the work phone;
+- the request's row in **Settings → Other Jennys** on the work phone;
 - **Ask to undo** on the card in the personal chat, which works only while that phone still accepts requests to act.
 
 A file that changed again after the request is left as it is, and the result says how many. Opened pages and anything already sent can't be called back.
@@ -112,7 +112,7 @@ The other side doesn't have to be a phone. If you use [opencode](https://opencod
 
 The Mac is listed with the Jennys in **Who you're talking to**, with a laptop for its icon and a single chat under it: it has no notebooks. Pick that chat and what you type goes to opencode, as with another Jenny, until you go back: the whole conversation is one opencode session ("Jenny line: …"), so it remembers what you said a message earlier, and it reads or acts by the same level as the questions (read only, or everything with `act free`).
 
-In the panel the Mac is marked *Mac · opencode*. It doesn't ask your phone anything, so it has no permission rows; and if something on the Mac did ask, your phone would refuse without looking at anything. The details of the link are in the [Peer protocol](../internals/peer-protocol.md).
+In the list the Mac is marked *Mac · opencode*. It doesn't ask your phone anything, so it has no permission rows; and if something on the Mac did ask, your phone would refuse without looking at anything. The details of the link are in the [Peer protocol](../internals/peer-protocol.md).
 
 ## Permissions are decided by whoever receives
 
@@ -149,6 +149,6 @@ A request to act can include using the apps on that phone — "ask Work to read 
 
 ## See also
 
-- [Settings](../reference/settings.md#other-jennys): the panel, field by field.
+- [Settings](../reference/settings.md#other-jennys): the room, field by field.
 - [Scheduling and proactivity](scheduling.md): reminders and monitors.
 - [Helpers: stop, undo, continue](helpers.md): the undo that requests to act use too.

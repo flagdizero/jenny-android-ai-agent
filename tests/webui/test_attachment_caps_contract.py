@@ -134,22 +134,9 @@ def test_nothing_is_dropped_without_saying_so() -> None:
         )
 
 
-def test_both_shells_listen_to_the_refusal() -> None:
-    assets = ASSETS
-    home = (assets / "home-app.js").read_text(encoding="utf-8")
-    workshop = (assets / "mobile-chat.js").read_text(encoding="utf-8")
+def test_the_house_listens_to_the_refusal() -> None:
+    home = (ASSETS / "home-app.js").read_text(encoding="utf-8")
     assert "onReject = (reason) =>" in home, "la casa non ascolta i rifiuti locali"
-    assert "imageHandler.onReject = (reason) =>" in workshop, "l'officina non li ascolta"
-
-
-def test_the_workshop_hook_comes_after_the_handler_exists() -> None:
-    """Un aggancio scritto prima del `new ImageHandler()` è un TypeError al
-    caricamento: la chat non parte affatto, e `node --check` non lo vede."""
-    workshop = (ASSETS
-                / "mobile-chat.js").read_text(encoding="utf-8")
-    born = workshop.index("this.imageHandler = new ImageHandler();")
-    hooked = workshop.index("this.imageHandler.onReject")
-    assert born < hooked, "onReject viene agganciato prima che il gestore esista"
 
 
 # ── E che i tetti mordano davvero ────────────────────────────────────────────

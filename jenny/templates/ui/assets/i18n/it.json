@@ -1,42 +1,11 @@
 {
-  "nav": {
-    "workspace": "Workspace",
-    "settings": "Impostazioni",
-    "ariaLabel": "Navigazione",
-    "console": "Console",
-    "brain": "Cervello",
-    "hands": "Mani",
-    "memory": "Memoria",
-    "launcher": "Cassetto delle app"
-  },
   "chat": {
     "file": "file",
-    "placeholder": "Chiedi qualcosa…",
-    "attach": "Allega",
-    "send": "Manda",
-    "wsError": "WebSocket non connesso. In attesa di riconnessione...",
-    "agentRunning": "Jenny sta lavorando",
     "copy": "Copia",
     "copied": "Copiato!",
     "copyFailed": "Copia non riuscita",
-    "filesModified": "{count} file modificati",
-    "online": "online",
-    "offline": "offline",
-    "showThinking": "Mostra ragionamento",
-    "openInEditor": "Apri nell'editor",
-    "failedToLoad": "Caricamento fallito",
-    "historyLoadFailed": "Storia della conversazione non caricata. Nuovo tentativo alla riconnessione.",
     "couldNotOpen": "Impossibile aprire {path}",
-    "unknown": "Sconosciuto",
-    "sessionStarted": "Nuova sessione iniziata.",
-    "fullAccess": "Accesso completo",
-    "restricted": "Limitato",
-    "default": "Predefinito",
-    "message": "Messaggio",
     "scrollToBottom": "Vai in fondo",
-    "newChat": "Nuova chat",
-    "newChatConfirm": "Iniziare una chat nuova? Jenny smette di ricordare quel che è stato detto finora. La conversazione non viene cancellata: si rilegge scorrendo in su.",
-    "newChatConfirmOk": "Nuova chat",
     "loadPrevious": "Mostra la conversazione precedente"
   },
   "commands": {
@@ -76,87 +45,8 @@
       "title": "Elenca tutti i comandi"
     }
   },
-  "subagents": {
-    "title": "Mini-me",
-    "headCount": "{running} attive",
-    "headCountFinished": "{running} attive · {finished} appena concluse",
-    "untitled": "senza titolo",
-    "openDetail": "Apri il dettaglio della mini-me",
-    "idle": "ferma {duration}",
-    "attempt": "tentativo {n}",
-    "stalledHint": "Nessun progresso da un po' — rilanciare?",
-    "autoCapReached": "Tentativi automatici esauriti ({attempt}/3) — rilanciare a mano non li ricarica.",
-    "stop": "Ferma",
-    "relaunch": "Rilancia",
-    "detail": {
-      "type": "Tipo",
-      "attempt": "Tentativo",
-      "phase": "Fase",
-      "iteration": "Iterazione",
-      "stopReason": "Motivo di uscita",
-      "task": "Incarico",
-      "diagnostics": "Dettagli tecnici",
-      "outcome": "Esito"
-    },
-    "activity": {
-      "title": "Attività",
-      "live": "in diretta",
-      "paused": "in pausa",
-      "frozen": "ferma",
-      "offline": "non connesso",
-      "frozenNote": "Questa vista ha smesso di ricevere aggiornamenti.",
-      "offlineNote": "Riconnessione in corso — lo stream riparte da sé.",
-      "resume": "Riprendi",
-      "waiting": "In attesa della prima attività…",
-      "count": "{count} eventi",
-      "jump": "Nuova attività",
-      "earlier": "{count} eventi precedenti non mostrati",
-      "hole": "{count} eventi persi qui"
-    },
-    "digest": {
-      "toggle": "Cosa ha fatto davvero",
-      "count": "{count} passi",
-      "loading": "Caricamento…",
-      "failed": "Attività non caricata.",
-      "live": "Ancora al lavoro: questa è un'anteprima e cambierà.",
-      "empty": "Nessuna attività registrata per questa mini-me"
-    },
-    "stopped": "Mini-me fermata",
-    "relaunched": "Mini-me rilanciata",
-    "actionFailed": "Azione non riuscita",
-    "state": {
-      "running": "in corso",
-      "stalled": "ferma",
-      "done": "conclusa",
-      "failed": "fallita",
-      "budget": "senza fiato",
-      "cancelled": "annullata"
-    },
-    "phase": {
-      "initializing": "avvio",
-      "awaiting_tools": "attende i tool",
-      "tools_completed": "tool eseguiti",
-      "final_response": "risposta finale",
-      "done": "concluso",
-      "error": "errore"
-    }
-  },
-  "session": {
-    "info": "Info sessione",
-    "session": "Sessione",
-    "channel": "Canale",
-    "model": "Modello",
-    "preset": "Preset",
-    "project": "Quaderno",
-    "access": "Accesso",
-    "status": "Stato",
-    "running": "In esecuzione",
-    "idle": "Inattivo"
-  },
   "settings": {
     "saved": "Salvato!",
-    "webSearch": "Ricerca web",
-    "system": "Sistema",
     "configRecoveredBackup": "Le impostazioni sono state recuperate dall'ultimo backup valido: all'avvio config.json non era leggibile.",
     "configRecoveredDefaults": "config.json non era leggibile e non c'era un backup utilizzabile, quindi Jenny è partita dai valori predefiniti — la chiave API va rimessa. Il file illeggibile è stato messo da parte qui:",
     "themeLabel": "Tema",
@@ -172,27 +62,9 @@
     "screenEnabled": "Legge lo schermo",
     "screenHint": "Quando tocchi la mascotte, {name} legge una volta l'app che sta sotto — il testo, l'indirizzo e uno screenshot di quella sola app — così puoi dirle «salvati questo». Non tocca niente e salta le app che vietano gli screenshot.",
     "screenOff": "Si accende da Accessibilità: tocca l'interruttore e attiva «Jenny — lettura dello schermo». Se Android la dice un'impostazione con restrizioni, sbloccala dalle info dell'app (⋮ → Consenti impostazioni con restrizioni).",
-    "tokenUsage": "Utilizzo token",
-    "version": "Versione",
-    "maxTokens": "Token massimi",
-    "maxTokensPlaceholder": "es. 4096",
-    "temperature": "Temperatura",
-    "temperaturePlaceholder": "Vuota = default del provider (0.0 – 2.0)",
-    "reasoningEffort": "Sforzo di ragionamento",
-    "mainReasoningEffort": "Ragionamento di Jenny",
-    "mainReasoningEffortSame": "Come le mini-me",
-    "addProvider": "Aggiungi provider",
-    "noProviders": "Nessun provider configurato.",
     "edit": "Modifica",
-    "failedToLoad": "Caricamento impostazioni fallito",
-    "nameAndKeyRequired": "Nome e chiave API sono obbligatori",
-    "providerSaved": "Provider salvato",
-    "cannotDeleteLast": "Impossibile eliminare l'ultimo provider",
-    "deleteProviderConfirm": "Eliminare il provider \"{name}\"?",
-    "providerDeleted": "Provider eliminato",
     "saveError": "Errore nel salvataggio",
     "location": {
-      "section": "Posizione",
       "enable": "Condividi la mia posizione",
       "hint": "{name} usa il GPS del telefono per sapere dove sei: la posizione recente entra nel contesto a ogni messaggio, un fix preciso solo su richiesta. Serve il permesso di localizzazione Android. Le posizioni condivise via Telegram valgono solo lì e scadono dopo un'ora.",
       "on": "Posizione attivata",
@@ -267,29 +139,10 @@
       "markFingerprint": "impronta",
       "where": "Dove"
     },
-    "editProvider": "Modifica Provider",
-    "addProviderTitle": "Aggiungi Provider",
-    "name": "Nome",
-    "namePlaceholder": "Il mio Provider",
-    "format": "Formato",
     "openaiCompat": "OpenAI Compatibile",
     "apiKey": "Chiave API",
-    "apiKeyPlaceholder": "sk-...",
     "apiKeyKeepBlank": "Lascia vuoto per mantenere la chiave salvata",
     "baseUrl": "URL base",
-    "caBundle": "Certificato CA",
-    "caBundlePlaceholder": "es. ca.pem",
-    "caBundleHint": "Serve solo con un server che usa un certificato tuo: percorso di un file PEM di cui fidarsi oltre a quelli standard. Se è relativo parte dal workspace.",
-    "defaultUrl": "(predefinito)",
-    "noKey": "(nessuna chiave)",
-    "brandAddress": "Indirizzo",
-    "brandKey": "Chiave",
-    "maxResults": "Risultati massimi",
-    "maxResultsPlaceholder": "1 – 10",
-    "timeoutSec": "Timeout (sec)",
-    "timeoutPlaceholder": "1 – 120",
-    "fetchMaxChars": "Caratteri max fetch",
-    "fetchMaxCharsPlaceholder": "1000 – 12000",
     "loading": "Caricamento...",
     "update": {
       "available": "È disponibile la versione {version}.",
@@ -318,12 +171,6 @@
       "whenDays": "{days} giorni fa"
     },
     "usage": {
-      "noData": "Nessun dato di utilizzo ancora",
-      "totalTokens": "Token totali",
-      "last30d": "Ultimi 30 giorni",
-      "last365d": "Ultimi 365 giorni",
-      "peakDay": "Giorno di picco",
-      "streak": "Serie attuale",
       "activeDays": "Giorni attivi (30g)",
       "requests": "Richieste (30g)"
     },
@@ -411,7 +258,6 @@
     },
     "remote": {
       "title": "Da altri dispositivi",
-      "rowName": "Tailscale",
       "intro": "Apri questa Jenny dal computer o da un altro telefono, attraverso Tailscale. Il telefono resta il server: chat, quaderni e ricerche sono gli stessi.",
       "toggle": "Raggiungibile da Tailscale",
       "tsUp": "Tailscale attivo su questo telefono · {address}",
@@ -458,7 +304,6 @@
     },
     "webAccess": {
       "enable": "{name} va sul web",
-      "hint": "Spegne insieme la ricerca, la lettura delle pagine e il browser di {name}.",
       "saved": "Salvato. Gli aiutanti nuovi lo seguono subito, la chat dal prossimo avvio."
     },
     "homeNet": {
@@ -481,74 +326,26 @@
       }
     },
     "peers": {
-      "title": "Altre Jenny",
-      "rowName": "Jenny collegate",
       "intro": "Collega la Jenny di un altro tuo telefono, per esempio quello di lavoro. Si parlano direttamente su Tailscale: serve acceso su tutti e due.",
-      "toggle": "Collegamento con altre Jenny",
-      "offHint": "Spento: nessuna altra Jenny può raggiungere questa, e questa non ne chiama nessuna.",
-      "needsTailscale": "Tailscale non è acceso su questo telefono: le altre Jenny non ti raggiungono finché non torna su.",
-      "summaryOff": "Spento",
-      "summaryNone": "Acceso · nessuna collegata",
-      "summaryOne": "{name} collegata",
-      "summaryMany": "{count} collegate",
       "showQr": "Mostra il QR",
       "scanQr": "Inquadra il QR",
       "haveCode": "Ho il codice dell'altra",
-      "scanFrom": "Inquadralo con la fotocamera dell'altro telefono",
       "expires": "Scade fra {minutes} min · vale una volta",
-      "orByHand": "Oppure scrivi sull'altra Jenny",
       "address": "Indirizzo",
-      "orIp": "oppure",
       "code": "Codice",
-      "cancel": "Annulla",
       "linked": "Collegate",
-      "noneLinked": "Nessuna Jenny collegata.",
-      "stateRepair": "Da ricollegare: questo telefono non ha più il suo segreto",
-      "stateUnreachable": "Non raggiungibile",
-      "stateSeen": "Ultimo contatto {time}",
-      "stateNever": "Mai sentita",
-      "stateQueued": "{count} in attesa",
       "ping": "Prova",
       "pingSent": "Prova inviata",
       "rename": "Rinomina",
-      "renameTitle": "Come la chiami?",
-      "linkedTitle": "Collegata a un'altra Jenny",
-      "linkedNote": "Si è collegata dal tuo QR. Come la chiami?",
       "remove": "Scollega",
-      "removeTitle": "Scollegare {name}?",
-      "removeBody": "Le due Jenny smettono di parlarsi. Se l'altra è raggiungibile, si scollega anche lei; per ricollegarle serve un codice nuovo.",
-      "removeConfirm": "Scollega",
       "removed": "Scollegata",
-      "joinTitle": "Collega un'altra Jenny",
-      "joinOk": "Collega",
-      "joining": "Collego…",
-      "fromQr": "Dal QR dell'altra Jenny: controlla e dalle un nome.",
-      "joinTurnsOn": "Qui il collegamento con altre Jenny è spento: Collega lo accende.",
       "addressPlaceholder": "nome su Tailscale o 100.x.y.z",
       "addressHint": "Lo mostra l'altra Jenny sotto il QR.",
-      "nameLabel": "Come la chiami?",
-      "namePlaceholder": "Lavoro",
       "fieldsRequired": "Servono indirizzo, codice e nome",
-      "joined": "Collegata a {name}",
       "errors": {
-        "bad_code": "Codice sbagliato o scaduto",
-        "bad_name": "Serve un nome",
-        "no_code_open": "L'altra Jenny non sta mostrando un codice, o è scaduto",
-        "unreachable": "L'altra Jenny non risponde: controlla Tailscale su tutti e due i telefoni",
-        "disabled": "Il collegamento con altre Jenny è spento",
-        "protocol": "L'altra Jenny ha risposto in un modo che non capisco: aggiornale tutte e due",
-        "generic": "Non è riuscito: {error}",
-        "which_peer": "Scegli quale Jenny",
-        "still_working": "Ci sono ancora aiutanti al lavoro: riprova quando hanno finito.",
-        "nothing_to_undo": "Non c'è niente da annullare per questa richiesta.",
-        "bad_level": "Livello non valido."
+        "generic": "Non è riuscito: {error}"
       },
       "canAsk": "Può farmi domande",
-      "canAskHint": "Guardo le mie cose e rispondo. Non scrivo, non mando, non programmo niente.",
-      "sendFiles": "Le risposte possono avere file",
-      "sendFilesHint": "Un documento che allego esce da questo telefono.",
-      "phoneConfirm": "Può confermare l'uso del telefono dal suo",
-      "phoneConfirmHint": "Quando mi chiede di usare le app di questo telefono, la domanda «sto per usare…, ok?» arriva anche sul suo telefono, e vale la risposta data lì.",
       "history": "Cronologia",
       "historyEmpty": "Ancora niente.",
       "log": {
@@ -573,17 +370,6 @@
         "lineInClosed": "Ha chiuso la linea",
         "lineTrace": "Ha mandato il riassunto di una linea"
       },
-      "act": {
-        "label": "Può chiedermi di fare cose",
-        "off": "No",
-        "confirm": "Sì, ma chiedimi prima di mandare fuori",
-        "free": "Sì, tutto",
-        "hint": {
-          "off": "Le sue richieste di fare vengono rifiutate. Le domande restano come sopra.",
-          "confirm": "Fa promemoria, note, file e lavoro con gli aiutanti su questo telefono, e ogni cosa si annulla. Prima di aprire una pagina o scaricare qualcosa ti chiede con una notifica.",
-          "free": "Fa tutto quello che chiede, anche aprire pagine e usare la rete, senza chiederti. Resta l'Annulla per quello che cambia su questo telefono."
-        }
-      },
       "confirmYes": "Consenti",
       "confirmNo": "No",
       "actsTitle": "Richieste di fare",
@@ -599,48 +385,13 @@
       },
       "undo": "Annulla",
       "undone": "Annullata. File rimessi com'erano: {files} · promemoria tolti: {jobs}",
-      "kindOpencode": "Mac · opencode",
-      "opencodeHint": "opencode sul tuo computer. Risponde alle domande su codice, git e GitHub, in sola lettura; non chiede mai niente a questa Jenny.",
       "line": "Può passare la linea qui",
-      "lineHint": "Dal suo telefono scrivi direttamente a questa Jenny, con gli stessi poteri di quando le scrivi da qui.",
-      "lineTrace": "Lascia due righe di riassunto",
-      "lineTraceHint": "Alla chiusura di una linea questa Jenny manda all'altra due righe su cosa si è detto. È l'unica cosa della conversazione che esce da qui."
+      "lineTrace": "Lascia due righe di riassunto"
     },
-    "whoThinksHint": "Ogni marca tiene i suoi modelli: un tocco su un modello lo fa rispondere.",
-    "answersWith": "risponde con {model}",
-    "manageBrand": "Gestisci {name}",
-    "modelsCount": "{n} modelli",
-    "brandModelsOf": "Modelli di {name}",
-    "brandFilter": "Filtra {n} modelli",
-    "brandFilterLabel": "Filtra i modelli di {name}",
-    "brandFilterEmpty": "Nessun modello corrisponde.",
-    "brandShowAll": "Mostra tutti e {n}",
-    "customModel": "Un modello che la lista non ha",
-    "customModelPlaceholder": "l'id del modello",
-    "customModelLabel": "Id del modello per {name}",
-    "customModelUse": "Usa",
-    "customModelConfirm": "«{model}» non è nell'elenco di {name}. Se il nome è sbagliato non risponderà finché non ne scegli un altro. Lo uso lo stesso?",
-    "brandFormat": "Formato",
-    "brandCaBundle": "Certificato CA",
-    "brandCaBundleNone": "nessuno",
-    "brandModelsNeedBase": "Manca l'indirizzo della marca: lo aggiunge Modifica.",
-    "brandModelsFailed": "L'elenco non è arrivato.",
     "brandModelSaved": "Adesso risponde questo",
     "brandModelSavedRestart": "Salvato: risponde dal prossimo avvio.",
     "brandModelFailed": "Non sono riuscita a cambiarlo.",
-    "firstModel": "Primo modello",
-    "firstModelPlaceholder": "es. deepseek-v4.1-flash",
-    "firstModelLater": "Il modello lo sceglierai quando passerai a questa marca.",
     "baseUrlInvalid": "Questo indirizzo non è un indirizzo web: deve iniziare con http:// o https://.",
-    "firstModelHint": "Una marca senza un modello che funziona non è una marca che c'è. Dopo lo cambi dalla casa.",
-    "firstModelRequired": "Per usarla adesso serve il primo modello.",
-    "useNow": "Usala adesso",
-    "providerSavedAndActive": "Salvata, e adesso risponde lei",
-    "providerSavedNotActive": "Marca salvata, ma non attivata: {error}",
-    "updatesLiveInHome": "Il controllo e l'installazione degli aggiornamenti sono in casa, da «Aggiornamenti».",
-    "addProviderHint": "Nome, formato, indirizzo, chiave e il primo modello. Una marca senza un modello che funziona non è una marca che c'è.",
-    "answersNow": "risponde",
-    "contextWindow": "Finestra di contesto",
     "phone": {
       "title": "Usa il telefono",
       "mode": {
@@ -664,9 +415,6 @@
     "loading": "Caricamento...",
     "cancel": "Annulla",
     "close": "Chiudi",
-    "genericError": "Si è verificato un errore. Controlla la console.",
-    "networkError": "Errore di rete. Nuovo tentativo...",
-    "failedToLoadMode": "Caricamento di {mode} fallito",
     "linkNotOpenable": "Questo link non si può aprire da qui",
     "gatewayOffline": "Gateway non raggiungibile: riprova quando la connessione torna.",
     "requestTimeout": "Nessuna risposta dal gateway. Riprova.",
@@ -698,44 +446,15 @@
     "irreversible": "Non si può annullare"
   },
   "workspace": {
-    "root": "workspace",
-    "saved": "Salvato",
-    "newFile": "Nuovo file",
-    "newFolder": "Nuova cartella",
     "rename": "Rinomina",
-    "clone": "Clona",
-    "download": "Scarica",
-    "new": "Nuovo",
-    "fileName": "Nome file:",
-    "folderName": "Nome cartella:",
-    "newName": "Nuovo nome:",
-    "deleteConfirm": "Eliminare \"{name}\"?",
-    "saveConfirm": "Salvare le modifiche a {path}?",
     "discardConfirm": "Ci sono modifiche non salvate. Chiudere l'editor e perderle?",
-    "failedToLoad": "Caricamento fallito: ",
-    "error": "Errore: ",
-    "binaryFile": "File binario — scarica per visualizzare",
-    "openWithSystemApp": "Apri con app di sistema",
     "share": "Condividi",
-    "saveToDownloads": "Salva in Download",
-    "savedToDownloads": "Salvato in Download",
     "actionFailed": "Operazione non riuscita",
-    "noFiles": "Nessun file",
-    "folderEmpty": "Questa cartella è vuota",
-    "fileHelp": {
-      "open": "Apri comunque nell'editor",
-      "agents": "Le convenzioni di lavoro di questo workspace: preferenze di progetto e modi di procedere che si ripetono. Le sezioni compaiono man mano che le concordi con Jenny; un titolo senza niente sotto non ci sta bene.\n\nNon qui: i fatti su di te (USER.md), il carattere e le regole di comportamento (SOUL.md), il contesto dei progetti (memory/MEMORY.md), le procedure con passi e formati precisi (le Skill, in Impostazioni → Officina → Mani).",
-      "user": "Quello che Jenny sa di te: identità, lingua, stile di comunicazione, abitudini e interessi. Si riempie man mano che ti conosce, non c'è niente da precompilare.\n\nNon qui: il contesto dei progetti (memory/MEMORY.md), le regole di comportamento (SOUL.md), le procedure ripetibili (le Skill). E nemmeno ora, fuso orario o posizione: il runtime li misura da sé a ogni turno, mentre una copia scritta qui non la aggiorna nessuno ed è già vecchia appena salvata.",
-      "soul": "Chi è Jenny e come si comporta: il carattere, il modo di parlare, quello che fa e quello che non fa mai. E le regole fisse che le hai dato tu — come rivolgersi a te, cosa evitare, dove andarci piano.\n\nLo mantiene Dream, la consolidazione che gira dopo le conversazioni: una correzione che le fai a voce finisce qui. Puoi leggerlo e sistemarlo, ma di solito non serve scriverci a mano.\n\nNon qui: i fatti su di te (USER.md), le convenzioni di lavoro (AGENTS.md), le procedure ripetibili (le Skill). E nemmeno come si comporta l'app: cosa accetta uno strumento, cosa rifiuta la sandbox, dov'è un limite — è uguale su ogni installazione e glielo dice già il prompt di sistema.",
-      "memory": "Fino alla versione 2.0.0, gli appunti di Jenny: un file solo, letto a ogni messaggio.\n\nOra non lo legge più nessuno. I suoi appunti sono pagine — una per argomento — in memory/wiki, e li trovi in casa sotto Impostazioni → Cosa ricorda di te → I suoi appunti. Questo file è stato copiato lì sezione per sezione ed è rimasto qui com'era: puoi cancellarlo.\n\nNon qui: i fatti su di te (USER.md), le convenzioni di lavoro (AGENTS.md), le procedure ripetibili (Skill)."
-    },
     "deleteProjectConfirm": "Eliminare per sempre il quaderno «{name}»? Spariscono pagine, bacheca, promemoria e conversazione, e non si potrà annullare.",
     "deleteProjectConfirmWithChat": "Eliminare per sempre il quaderno «{name}»? Spariscono pagine, bacheca, promemoria e conversazione ({count} messaggi), e non si potrà annullare.",
     "deleteProjectForever": "Elimina per sempre",
     "deleteProjectFailed": "Non ho potuto eliminare il quaderno «{name}». Non ho toccato niente.",
     "deleteProjectBusy": "Sto ancora lavorando in «{name}»: eliminalo quando ho finito.",
-    "deletedProject": "Quaderno “{name}” eliminato, conversazione compresa",
-    "nameTaken": "C’è già qualcosa con questo nome: scegline un altro.",
     "changedOnDisk": "Il file è cambiato da quando l’hai aperto: non ho salvato niente. Chiudi l’editor e riaprilo per vedere com’è ora.",
     "planRunning": "Un piano sta lavorando su questo quaderno: aspetta che finisca, o fermalo dalla casa."
   },
@@ -809,8 +528,7 @@
     "placeNoNotebooks": "Non hai ancora quaderni: creane uno dalla pagina Quaderni."
   },
   "header": {
-    "back": "Indietro",
-    "refresh": "Aggiorna"
+    "back": "Indietro"
   },
   "jenny": {
     "replyWaiting": "risposta nuova"
@@ -839,7 +557,6 @@
     }
   },
   "provider": {
-    "openai": "OpenAI",
     "anthropic": "Anthropic Compatibile",
     "unknown": "Sconosciuto"
   },
@@ -882,16 +599,9 @@
     "retentionMonth": "1 mese",
     "retentionYear": "1 anno",
     "retentionForever": "Per sempre",
-    "retentionDays": "{days} giorni",
-    "snapshotDesc": "Jenny fotografa il workspace da sola — quando smetti di scrivere, una volta al giorno, allo spegnimento. Serve a rimettere a posto una cosa cancellata per sbaglio. Vive su questo telefono: il backup che porti via si fa in Impostazioni › Backup.",
-    "snapshotSummary": "{count} istantanee · la più vecchia {when}",
-    "snapshotSummaryEmpty": "nessuna istantanea"
+    "retentionDays": "{days} giorni"
   },
   "cron": {
-    "asOf": "Aggiornato alle {time}",
-    "empty": "Nessun promemoria e nessuna automazione.",
-    "notStarted": "La programmazione non è ancora partita: succede durante la configurazione iniziale.",
-    "failed": "Non riesco a leggere lo stato della programmazione.",
     "unit": {
       "second": "{n} secondo",
       "seconds": "{n} secondi",
@@ -922,54 +632,10 @@
       "in": "fra {d}",
       "ago": "{d} fa"
     },
-    "status": {
-      "ok": "eseguito",
-      "silenced": "ha guardato, niente da dire",
-      "skipped": "non è partito",
-      "could_not_check": "non ha potuto controllare",
-      "error": "errore",
-      "delegated": "affidato a una mini-me, aspetta il suo verdetto",
-      "unknown": "esito sconosciuto"
-    },
-    "banner": {
-      "stopped": "Lo scheduler è fermo: le scadenze qui sotto non sono state rimesse, e quelle passate restano nel passato.",
-      "inertOne": "{name} è armato ma non fa niente: la configurazione lo dice spento.",
-      "inertMany": "{names} sono armati ma non fanno niente: la configurazione li dice spenti."
-    },
     "job": {
-      "protected": "di sistema",
-      "monitor": "parla solo se ha qualcosa da dire",
-      "disabled": "spento",
-      "inert": "non fa niente",
-      "neverRun": "mai eseguito",
-      "noNext": "nessuna scadenza",
-      "runs": "Ultime esecuzioni",
-      "noRuns": "Nessuna esecuzione registrata.",
-      "text": "Cosa deve fare",
-      "paused": "in pausa",
-      "pausedSince": "In pausa dal {when}: non gira finché non lo riprendi.",
-      "inNotebook": "Sta nel quaderno {place}: lo trovi anche sulla sua bacheca.",
-      "when": "Quando: {schedule}",
-      "nextAt": "Prossima volta: {when}",
       "by": "da {name}"
     },
-    "health": {
-      "couldNotCheck": "Non ha potuto controllare {n} volte di fila",
-      "since": "da {when}",
-      "warned": "te l'ha già detto",
-      "notWarned": "non te l'ha ancora detto"
-    },
-    "byHerself": "Quando agisce da sola",
     "action": {
-      "pause": "Metti in pausa",
-      "resume": "Riprendi",
-      "remove": "Elimina",
-      "removeConfirm": "Eliminare «{name}»? Non torna più: se ti serve di nuovo, chiedilo a Jenny.",
-      "done": {
-        "pause": "Messo in pausa.",
-        "resume": "Ripreso.",
-        "remove": "Eliminato."
-      },
       "expired": "Era un promemoria per una volta sola e la sua ora è passata: si può solo eliminare.",
       "failed": "Non ci sono riuscita. Riprova fra poco."
     },
@@ -1040,13 +706,7 @@
     }
   },
   "scope": {
-    "change": "Cambia conversazione",
-    "personalSection": "Conversazione personale",
-    "projectsSection": "Quaderni",
     "loading": "Caricamento...",
-    "noProjects": "Nessun quaderno ancora",
-    "loadFailed": "Elenco quaderni non letto: quel che vedi può essere incompleto",
-    "newProject": "Nuovo quaderno...",
     "newProjectName": "Nome del quaderno:",
     "newProjectPlaceholder": "es. ricette",
     "newProjectSeed": "Di cosa si occupa “{name}”?",
@@ -1065,7 +725,6 @@
     "createWikiOff": "I quaderni sono spenti in config.json (wiki.enabled): riaccendili lì e riprova.",
     "createInternal": "Creazione non riuscita per un errore del gateway. Riprova.",
     "created": "Quaderno “{name}” creato",
-    "askAbout": "Chiedi qualcosa su {name}...",
     "ago": {
       "now": "adesso",
       "minutes": "{n} min fa",
@@ -1078,17 +737,7 @@
     "leftoverChatBody": "Sotto questo nome c’è ancora la chat di un quaderno che non c’è più: {count} messaggi. Posso riprenderla — se l’avevi cancellato per sbaglio è tutta lì — oppure partire pulito e buttarla.",
     "leftoverChatBodyNoCount": "Sotto questo nome c’è ancora la chat di un quaderno che non c’è più. Posso riprenderla — se l’avevi cancellato per sbaglio è tutta lì — oppure partire pulito e buttarla.",
     "leftoverChatKeep": "Riprendila",
-    "leftoverChatDiscard": "Parti pulito",
-    "deleteProject": "Elimina il quaderno {name}"
-  },
-  "write": {
-    "write": "Scrive",
-    "readonly": "Sola lettura",
-    "change": "Scrittura o sola lettura",
-    "writeHint": "Questa chat può modificare i file. Tocca per passare in sola lettura.",
-    "readonlyHint": "Questa chat non cambia niente sul telefono. Tocca per riattivare la scrittura.",
-    "askReadonly": "Chiedi qualcosa (sola lettura)…",
-    "askAboutReadonly": "Chiedi qualcosa su {name} (sola lettura)…"
+    "leftoverChatDiscard": "Parti pulito"
   },
   "home": {
     "moveOffer": {
@@ -1559,12 +1208,11 @@
       "nameHint": "Il nome con cui si presenta e con cui la chiami. Cambiarlo non cancella niente di quel che ricorda.",
       "nameFailed": "Non sono riuscita a salvare il nome.",
       "rules": "Le regole che le hai dato tu",
-      "rulesHint": "Questo resta tuo: lo rilegge a ogni turno e non lo riscrive. Il resto del suo carattere lo tiene lei, e si legge in officina.",
+      "rulesHint": "Questo resta tuo: lo rilegge a ogni turno e non lo riscrive. Il resto del suo carattere lo tiene lei, e si legge in Officina → File.",
       "rulesPlaceholder": "Per esempio: chiamami per nome, e niente emoji.",
       "rulesSaved": "Salvato",
       "rulesFailed": "Non sono riuscita a salvare quel che hai scritto."
     },
-    "backHome": "Torna alla casa",
     "who": {
       "none": "Non hai ancora nessun quaderno.",
       "loadFailed": "Non sono riuscita a leggere l'elenco: quello che vedi può essere incompleto.",
@@ -1617,7 +1265,7 @@
       "who": "Chi risponde",
       "none": "da configurare",
       "models": "Modelli di {provider}",
-      "needsBase": "Manca l'indirizzo del provider: si mette in officina.",
+      "needsBase": "Manca l'indirizzo del provider: si mette qui, con «Modifica».",
       "listFailed": "L'elenco non è arrivato. Quello in uso resta quello che vedi sopra.",
       "key": "Chiave",
       "keyNone": "nessuna",
@@ -1809,8 +1457,7 @@
         "links": "Collegamenti",
         "phone": "Telefono",
         "think": "Come pensa",
-        "folder": "La sua cartella",
-        "old": "Il resto"
+        "folder": "La sua cartella"
       },
       "back": {
         "index": "Torna all'officina",
@@ -1849,10 +1496,6 @@
       },
       "web": {
         "sub": "Cerca e legge pagine quando serve"
-      },
-      "old": {
-        "title": "Officina di prima",
-        "sub": "La console e le pagine di prima, finché ci sono"
       },
       "engine": {
         "title": "Motore",
@@ -1992,7 +1635,6 @@
       "placeholderReadonly": "Chiedi qualcosa (sola lettura)…"
     },
     "line": {
-      "toggle": "Con chi parli",
       "toggleOn": "Stai parlando con {name}",
       "sheetTitle": "Con chi parli",
       "here": "Jenny",
@@ -2258,7 +1900,11 @@
         "title": "Cosa può fare qui",
         "line": "Passare la linea qui",
         "files": "Ricevere file da qui",
-        "filesSub": "Solo quelli che questa Jenny allega"
+        "filesSub": "Solo quelli che questa Jenny allega",
+        "phone": "Confermare da lì l'uso del telefono",
+        "phoneSub": "La domanda «sto per usare…, ok?» arriva anche sul suo",
+        "trace": "Ricevere due righe di riassunto",
+        "traceSub": "Quando una linea si chiude, su cosa si è detto"
       },
       "history": "Cronologia",
       "queued": "{count} in attesa",
@@ -2330,49 +1976,13 @@
       "missing": "Questa pagina non c'è più."
     }
   },
-  "workshop": {
-    "eyebrow": "officina",
-    "homePill": "Jenny",
-    "sub": {
-      "brain": "quali marche ci sono, con che testa pensa, e cosa le lascia fare il telefono",
-      "hands": "cosa può fare, con che permessi, e quando parte da sola",
-      "memory": "cosa ricorda, chi gliela riempie, e dove sta su disco"
-    },
-    "groups": {
-      "whoThinks": "Chi pensa",
-      "parameters": "Parametri",
-      "file": "I file veri",
-      "skill": "Skill"
-    },
-    "file": {
-      "desc": "La sua cartella di lavoro, per intero: le cartelle si aprono qui. I file di servizio non si elencano."
-    }
-  },
   "skills": {
-    "summaryName": "Cosa sa fare",
-    "summary": "{integrate} integrate, {yours} tue",
-    "summaryNoneYours": "{integrate} integrate, nessuna tua",
-    "summaryError": "non si è potuto leggere",
-    "howToTeach": "Per insegnargliene una, chiediglielo in chat.",
-    "panel": "Skill",
-    "yours": "Le tue",
-    "builtIn": "Integrate",
-    "service": "Più {n} di servizio, che Jenny usa da sé.",
-    "emptyTitle": "Non gliene hai ancora insegnata nessuna",
-    "emptyText": "Spiegale una cosa che le chiedi spesso: la trasforma in una skill.",
-    "ask": "Chiedi a Jenny",
-    "askPrompt": "Voglio insegnarti una nuova skill. Usa la skill \"skill-creator\" e guidami passo passo.",
-    "active": "Attiva la skill {name}",
-    "builtInLocked": "Viene con l'app: non si spegne da qui.",
-    "yoursLocked": "Bloccata dal suo file: non si spegne da qui.",
-    "readError": "L'elenco delle skill non si è potuto leggere.",
-    "retry": "Riprova",
     "userSummary": {
       "app-creator": "Le Jenny Apps sono piccole app con una loro interfaccia che Jenny costruisce su richiesta (una lista della spesa, un contatore, uno strumento su misura). Basta chiederglielo in chat.",
       "cron": "Promemoria, controlli ricorrenti e avvisi condizionati: chiedi a Jenny di ricordarti qualcosa a un'ora precisa, di ripetere un'azione nel tempo, o di avvertirti solo se una certa condizione si verifica.",
       "llm-wiki": "La wiki è il tuo secondo cervello: usala per fare ingest di articoli, note e ricerche. Jenny compila e collega le pagine per te, e puoi farle domande sui contenuti raccolti.",
       "skill-creator": "Se Jenny non sa ancora fare qualcosa che ti serve spesso, puoi chiederle di imparare una nuova skill: le spieghi cosa vuoi e lei si costruisce da sola le istruzioni per farlo la prossima volta.",
-      "ssh": "Comandi sulle macchine remote che hai registrato in Impostazioni → Officina → Mani → SSH: Jenny può controllare un servizio, leggere un log, aggiornare un server o scambiare un file. Raggiunge solo gli host che hai dichiarato tu, e i comandi lunghi restano in corso anche a telefono spento."
+      "ssh": "Comandi sulle macchine remote che hai registrato in Impostazioni → Officina → SSH: Jenny può controllare un servizio, leggere un log, aggiornare un server o scambiare un file. Raggiunge solo gli host che hai dichiarato tu, e i comandi lunghi restano in corso anche a telefono spento."
     }
   },
   "board": {

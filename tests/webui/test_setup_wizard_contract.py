@@ -30,15 +30,13 @@ from __future__ import annotations
 import json
 import re
 
-from support.js_harness import ASSETS, UI, function, member, requires_node, run_js
+from support.js_harness import ASSETS, function, member, requires_node, run_js
 
 WIZARD_JS = ASSETS / "onboarding-wizard.js"
 HOST_JS = ASSETS / "onboarding-app.js"
 FIRST_RUN_JS = ASSETS / "shared" / "first-run.js"
 DIALOG_JS = ASSETS / "shared" / "dialog.js"
 HOME_JS = ASSETS / "home-app.js"
-WORKSHOP_JS = ASSETS / "mobile-app.js"
-SETTINGS_JS = ASSETS / "mobile-settings.js"
 I18N = ASSETS / "i18n"
 
 ONBOARDING_URL = "'/html-mobile/onboarding.html', { replace: true }"
@@ -57,10 +55,6 @@ def _wizard() -> str:
 
 def _host() -> str:
     return HOST_JS.read_text(encoding="utf-8")
-
-
-def _workshop() -> str:
-    return WORKSHOP_JS.read_text(encoding="utf-8")
 
 
 def _home() -> str:
@@ -163,14 +157,14 @@ assert.equal(await isFirstRun(async () => undefined), null);
     )
 
 
-def test_home_and_workshop_send_a_first_run_to_the_onboarding() -> None:
+def test_the_house_sends_a_first_run_to_the_onboarding() -> None:
     """Il difetto: la casa, documento di partenza, non guardava ``first_run``;
-    lo guardava solo l'officina. Un'installazione pulita atterrava in una casa
-    senza nessuno a rispondere, e il wizard non compariva mai (misurato
-    sull'emulatore il 26/09/2026).
+    lo guardava solo l'officina (tolta il 04/12/2026). Un'installazione pulita
+    atterrava in una casa senza nessuno a rispondere, e il wizard non compariva
+    mai (misurato sull'emulatore il 26/09/2026).
 
-    Tutte e due chiedono la stessa cosa allo stesso modulo, e **prima** di
-    aprire il filo o leggere la storia. `replace`: Indietro dal wizard non deve
+    Lo chiede al modulo condiviso, e **prima** di aprire il filo o leggere la
+    storia. `replace`: Indietro dal wizard non deve
     tornare a un guscio senza provider."""
     home = _home()
     redirect = _method(home, "_goToOnboardingIfFirstRun")
@@ -183,13 +177,6 @@ def test_home_and_workshop_send_a_first_run_to_the_onboarding() -> None:
     assert init.index("await api.bootstrap()") < check, "senza credenziale la lettura fallisce"
     for later in ("wsManager.connectChat()", "await i18n.load(", "this._readThread("):
         assert check < init.index(later), f"la casa fa {later} prima di sapere se e' il primo avvio"
-
-    workshop = _workshop()
-    winit = member(workshop, "init", prefixes=("async ",))
-    assert "isFirstRun(" in winit
-    assert f"api.navigate({ONBOARDING_URL})" in winit
-    assert winit.index("await api.bootstrap()") < winit.index("isFirstRun(")
-    assert winit.index("isFirstRun(") < winit.index("await this._initSessions(")
 
 
 def test_a_home_that_could_not_ask_asks_again_when_the_wire_opens() -> None:
@@ -228,23 +215,6 @@ def test_finishing_the_wizard_lands_in_the_home() -> None:
     assert "api.reload()" not in complete, "ricaricherebbe il wizard, non la casa"
     for gone in ("_setFirstRunLock", "onboarding-complete", "mobile-last-mode"):
         assert gone not in source, f"il wizard tocca ancora {gone}, che era dell'officina"
-
-
-def test_the_workshop_no_longer_hosts_the_wizard() -> None:
-    """Il blocco del primo avvio era cucito in sette punti dell'officina (dock,
-    swipe, launcher, ``goHome``, ``openChat``, il boot, la mascotte). Esce
-    tutto: una seconda strada verso lo stesso wizard divergerebbe dalla prima
-    alla prima correzione."""
-    workshop = _workshop()
-    for gone in ("OnboardingController", "_setFirstRunLock", "this._firstRun",
-                 "'nav-disabled'", "whenShellReady(", "_shellReadyCbs"):
-        assert gone not in workshop, f"{gone} e' tornato nell'officina"
-    html = (UI / "workshop.html").read_text(encoding="utf-8")
-    assert 'id="view-onboarding"' not in html
-    assert 'id="nav-onboarding"' not in html
-    # Un `mobile-last-mode` salvato a meta' wizard non e' piu' una vista.
-    assert "if (initialMode === 'onboarding') initialMode = 'chat';" in workshop
-    assert "removeStorage('onboarding-complete');" in workshop
 
 
 def test_the_host_answers_the_whole_native_contract() -> None:
@@ -301,15 +271,9 @@ def test_the_wizard_is_only_the_first_run() -> None:
     puo' solo toglierti marche che hai configurato — e tutto cio' che il wizard
     imposta si fa meglio altrove.
 
-    L'unico modo di arrivare al wizard e' il primo avvio: casa e officina ci
-    rimandano solo su ``first_run`` vero, e nessun altro punto nomina il
-    documento.
+    L'unico modo di arrivare al wizard e' il primo avvio: la casa ci rimanda
+    solo su ``first_run`` vero, e nessun altro punto nomina il documento.
     """
-    settings = SETTINGS_JS.read_text(encoding="utf-8")
-    assert "btn-rerun-onboarding" not in settings, (
-        "il bottone e' tornato: in officina puo' solo togliere marche"
-    )
-    assert "_rerunOnboarding" not in settings
     assert "markRerun" not in _wizard(), (
         "il wizard sa di nuovo di «essere rifatto», ma nessuno puo' rifarlo"
     )
@@ -319,7 +283,7 @@ def test_the_wizard_is_only_the_first_run() -> None:
         for path in [*ASSETS.glob("*.js"), *(ASSETS / "shared").glob("*.js")]
         if f"api.navigate({ONBOARDING_URL})" in path.read_text(encoding="utf-8")
     )
-    assert doors == ["home-app.js", "mobile-app.js"], (
+    assert doors == ["home-app.js"], (
         f"una strada in piu' verso il wizard: {doors}"
     )
 
@@ -371,12 +335,12 @@ def test_the_strings_of_the_button_went_with_the_button() -> None:
               "rerunOnboardingAction", "rerunOnboardingConfirm"]
     for locale in ("it", "en"):
         data = json.loads((I18N / f"{locale}.json").read_text(encoding="utf-8"))
-        remaining = [k for k in orphans if k in data["settings"]]
+        remaining = [k for k in orphans if k in data.get("settings", {})]
         assert not remaining, (
             f"{locale}.json tiene ancora le stringhe di un bottone che non "
             f"c'e' piu': {remaining}"
         )
-        assert "onboarding" not in data["nav"], f"{locale}.json: la voce del dock e' uscita"
+        assert "onboarding" not in data.get("nav", {}), f"{locale}.json: la voce del dock e' uscita"
 
 
 # ── Dal collaudo del 27/09/2026 ──────────────────────────────────────────────

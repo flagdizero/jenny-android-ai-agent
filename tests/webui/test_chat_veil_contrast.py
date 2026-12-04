@@ -95,27 +95,18 @@ def test_the_blur_is_on_the_still_page_never_animated_never_on_the_veil() -> Non
     # con un tetto: oltre i 24 px non si vede piu' differenza e il costo sale.
     assert 0 < float(blur.group(1)) <= 24, blur.group(0)
     # Sfocata la pagina, ferma, e non il velo: un `backdrop-filter` sul velo
-    # si ricalcola a ogni scorrere della chat, e nell'officina starebbe sullo
-    # scroller dei manici di selezione.
+    # si ricalcola a ogni scorrere della chat.
     css = re.sub(r"/\*.*?\*/", "", home + mobile, flags=re.S)
     for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
         if re.search(r"home-over|chat-over|#view-chat", selectors):
             assert "backdrop-filter" not in body, f"{selectors.strip()}: v. la docstring"
-    shop = re.search(
-        r":root\.chat-over \.view-beneath,\s*:root\.chat-over-app \.app-frame-overlay \{([^}]*)\}",
-        mobile,
-    )
-    assert shop and re.search(r"filter: blur\(var\(--chat-veil-blur\)\)", shop.group(1)), (
-        "nell'officina la vista sotto la chat non e' sfocata"
-    )
     house = re.search(r"\n\.home-beneath \{([^}]*)\}", home)
     assert house and re.search(r"filter: blur\(var\(--chat-veil-blur", house.group(1)), (
         "in casa la pagina sotto la chat non e' sfocata"
     )
     # Il filtro non si anima: a 18 px una transizione ricalcola la sfocatura a
     # ogni fotogramma dell'entrata, ed e' la parte piu' cara del velo.
-    for rule in (shop.group(1), house.group(1)):
-        assert "transition" not in rule, rule
+    assert "transition" not in house.group(1), house.group(1)
 
 
 def test_the_glass_never_blurs_what_is_behind_it() -> None:
@@ -135,16 +126,10 @@ def test_the_line_under_a_reply_reads_on_the_veil() -> None:
     non si leggono (sul caso peggiore stanno sotto 3,5 nei temi chiari), quindi
     sopra il velo prendono il colore del testo, che il primo banco misura."""
     home = HOME_CSS.read_text(encoding="utf-8")
-    mobile = MOBILE_CSS.read_text(encoding="utf-8")
     assert re.search(
         r"\.home-over \.home-copy,\s*\.home-over \.home-seconds,\s*\.home-over \.home-time,"
         r"\s*\.home-over \.home-tail-sep \{ color: var\(--text\); \}",
         home,
-    )
-    assert re.search(
-        r":root\.chat-over \.chat-msg-action,\s*:root\.chat-over \.chat-meta,"
-        r"\s*:root\.chat-over \.chat-time \{ color: var\(--text\); \}",
-        mobile,
     )
 
 

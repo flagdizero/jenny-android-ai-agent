@@ -24,11 +24,12 @@
  *  - **passo 3** (`name`): come la chiami — è il nome che dirai in chat — e i
  *    due permessi.
  *
- *  Due permessi fini restano solo in officina: la conferma dell'uso del
- *  telefono dal suo, e le due righe di riassunto dopo una linea.
+ *  I due permessi fini — la conferma dell'uso del telefono dal suo, e le due
+ *  righe di riassunto dopo una linea — sono qui dal 04/12/2026, quando
+ *  l'officina vecchia è stata tolta.
  *
- *  Lo stato arriva dagli stessi comandi dell'officina (`rpc.peer`,
- *  `jenny/peers/rpc.py`): qui non c'è una seconda verità.
+ *  Lo stato arriva da `rpc.peer` (`jenny/peers/rpc.py`): qui non c'è una
+ *  seconda verità.
  */
 
 import { rpc } from './shared/rpc-client.js';
@@ -631,6 +632,19 @@ export class HomePeers {
           glyph: 'ti-paperclip', label: t('perm.files'), sub: t('perm.filesSub'),
           on: Boolean(p.send_files),
           toggle: (on) => this._run(() => rpc.peer('permissions', { id: p.id, send_files: on })),
+        }),
+        /* Le due piu' fini, che fino al 04/12/2026 stavano solo in officina:
+           dire di si' all'uso del telefono dal suo, e le due righe che le
+           restano quando una linea si chiude. */
+        this._row({
+          glyph: 'ti-device-mobile-check', label: t('perm.phone'), sub: t('perm.phoneSub'),
+          on: Boolean(p.phone_confirm),
+          toggle: (on) => this._run(() => rpc.peer('permissions', { id: p.id, phone_confirm: on })),
+        }),
+        this._row({
+          glyph: 'ti-notes', label: t('perm.trace'), sub: t('perm.traceSub'),
+          on: p.line_trace !== false,
+          toggle: (on) => this._run(() => rpc.peer('permissions', { id: p.id, line_trace: on })),
         }),
       ]),
       this._sec(t('sec.link')),

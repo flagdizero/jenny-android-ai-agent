@@ -27,8 +27,8 @@ from jenny.agent.tools.context import ToolContext
 from jenny.agent.tools.schema import StringSchema, tool_parameters_schema
 
 _REFUSALS = {
-    "no_peers": "No other Jenny is linked to this one. The user links one in the workshop "
-                "(Hands → Other Jennys).",
+    "no_peers": "No other Jenny is linked to this one. The user links one in "
+                "Settings → Other Jennys.",
     "not_found": "There is no linked Jenny with that name.",
     "bad_question": "Write the question to ask.",
     "disabled": "Linking with other Jennys is turned off.",

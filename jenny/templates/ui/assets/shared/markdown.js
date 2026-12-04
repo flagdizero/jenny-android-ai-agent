@@ -10,8 +10,8 @@
  *  riga singola va a capo. Fino al 24/09/2026 le metteva solo l'officina, e in
  *  casa una lista scritta a righe singole si fondeva in un paragrafo — la
  *  stessa risposta letta in due modi (la finestra flottante, con Markwon, sta
- *  con l'officina). Quel che resta dell'officina — highlight.js e la riga
- *  «Copia» sui blocchi di codice — lo aggiunge il suo `initMarked`.
+ *  con l'officina). highlight.js e la riga «Copia» sui blocchi di codice
+ *  erano dell'officina, e se ne sono andati con lei il 04/12/2026.
  */
 
 import { escapeHtml } from './utils.js';
@@ -25,10 +25,9 @@ export const MARKED_OPTIONS = Object.freeze({ gfm: true, breaks: true });
  *  della shell non ha `form-action`: un `<form action="https://…">` scritto nel
  *  testo di una risposta diventava un modulo vero, che mandava fuori quel che
  *  l'utente ci digitava dentro. Nessun contenuto legittimo di una risposta o di
- *  una pagina ha bisogno di un campo o di un bottone; i due che servivano li
- *  genera il client **dopo** la sanificazione o senza HTML: la casella di una
- *  lista di cose da fare (v. `configureOnce`) e il «Copia» dei blocchi di
- *  codice dell'officina (`restoreCopyButtons` in `mobile-chat.js`).
+ *  una pagina ha bisogno di un campo o di un bottone; il solo che serve lo
+ *  genera il client **dopo** la sanificazione: la casella di una lista di cose
+ *  da fare (v. `configureOnce`).
  *
  *  Vale anche per il lettore delle pagine del quaderno, che sanifica l'HTML del
  *  server con la stessa regola.

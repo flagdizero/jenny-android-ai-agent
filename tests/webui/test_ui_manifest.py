@@ -38,10 +38,10 @@ DEAD_TOKENS = [
 ]
 
 
-# I documenti: la casa (`index.html`, il default), l'officina (`workshop.html`) e
-# il primo avvio (`onboarding.html`). Un riferimento rotto in uno di loro e' un
+# I documenti: la casa (`index.html`, il default) e il primo avvio
+# (`onboarding.html`). Un riferimento rotto in uno di loro e' un
 # 404 silenzioso su Android.
-SHELLS = ["index.html", "workshop.html", "onboarding.html"]
+SHELLS = ["index.html", "onboarding.html"]
 
 
 def _shell_asset_refs(shell: str) -> list[str]:
@@ -65,15 +65,15 @@ def test_shell_assets_are_in_manifest():
     )
 
 
-def test_the_shell_guard_bites_on_the_workshop():
-    """Il banco guardava solo `index.html`: un
-    riferimento rotto nell'officina passava verde. Qui si toglie dal manifest
-    un file che solo l'officina carica, e il banco deve accorgersene."""
-    only_workshop = set(_shell_asset_refs("workshop.html")) - set(_shell_asset_refs("index.html"))
-    assert only_workshop, "l'officina non carica piu' niente di suo: il banco non morde"
-    victim = sorted(only_workshop)[0]
+def test_the_shell_guard_bites_on_every_document():
+    """Il banco guardava solo `index.html`: un riferimento rotto in un altro
+    documento passava verde. Qui si toglie dal manifest un file che solo il
+    primo avvio carica, e il banco deve accorgersene."""
+    only_wizard = set(_shell_asset_refs("onboarding.html")) - set(_shell_asset_refs("index.html"))
+    assert only_wizard, "il primo avvio non carica piu' niente di suo: il banco non morde"
+    victim = sorted(only_wizard)[0]
     manifest = set(_UI_MANIFEST) - {victim}
-    assert _missing_refs("workshop.html", manifest) == [victim]
+    assert _missing_refs("onboarding.html", manifest) == [victim]
 
 
 def test_js_module_imports_are_in_manifest():
@@ -276,10 +276,10 @@ def test_provider_dialog_never_prefills_masked_api_key():
     Pre-compilare il campo con ``api_key_hint`` faceva salvare il segnaposto
     (`sk-a...j8f9`) come chiave vera, distruggendo quella configurata.
     """
-    source = (UI / "assets/mobile-settings.js").read_text()
     offenders = [
-        line.strip()
-        for line in source.splitlines()
+        f"{name}: {line.strip()}"
+        for name in ("home-model.js", "home-provider-add.js", "home-workshop.js")
+        for line in (UI / "assets" / name).read_text().splitlines()
         if "api_key_hint" in line and re.search(r"\bvalue\s*=", line)
     ]
     assert not offenders, f"api_key_hint bound to an input value: {offenders}"
@@ -290,7 +290,7 @@ def test_no_dead_token_references():
         r"var\((" + "|".join(re.escape(tok) for tok in DEAD_TOKENS) + r")[,)]"
     )
     offenders = []
-    for path in [UI / "assets/mobile-style.css", *sorted((UI / "assets").glob("mobile-*.js"))]:
+    for path in [*sorted((UI / "assets").glob("*.css")), *sorted((UI / "assets").glob("*.js"))]:
         for match in pattern.finditer(path.read_text()):
             offenders.append(f"{path.name}: {match.group(0)}")
     assert not offenders, f"references to removed CSS tokens: {offenders}"

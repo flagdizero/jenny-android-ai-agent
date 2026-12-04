@@ -7,8 +7,8 @@ caratteri e una tabella di sei colonne), prima della correzione:
   di lato; a 360 la tabella usciva di 84 px;
 - **chat della casa**, 360 px: 9 parole su 28 spezzate a meta' nelle celle
   (`overflow-wrap: anywhere` del messaggio arriva fino alle celle);
-- **chat dell'officina**, 360 px: le stesse 9 parole spezzate, e la tabella
-  tagliata da `overflow: hidden` senza modo di vederne il resto.
+- **chat dell'officina** (tolta il 04/12/2026), 360 px: le stesse 9 parole
+  spezzate, e la tabella tagliata da `overflow: hidden`.
 
 Dopo: la pagina resta ferma, nessuna parola spezzata, e la tabella scorre di
 lato da sola. Qui il contratto che tiene in piedi quella misura.
@@ -26,13 +26,13 @@ from support.js_harness import ASSETS
 HOME = ASSETS / "home-style.css"
 SHOP = ASSETS / "mobile-style.css"
 
-_TABLES = ((HOME, ".home-reader-body"), (HOME, ".home-block"), (SHOP, ".chat-content"))
+_TABLES = ((HOME, ".home-reader-body"), (HOME, ".home-block"))
 
 
 def _expand(selector: str) -> set[str]:
     """`:is(.a, .b) :is(th, td)` → le quattro forme semplici: dal 02/11/2026 la
-    scatola della tabella e' una regola per le tre superfici (`mobile-style.css`,
-    caricato da tutti e due i gusci)."""
+    scatola della tabella e' una regola sola per la chat e il lettore, in
+    `mobile-style.css`, che la casa carica prima del suo foglio."""
     parts = []
     for part in re.findall(r":is\([^)]*\)|\S+", " ".join(selector.split())):
         inner = re.fullmatch(r":is\((.*)\)", part)

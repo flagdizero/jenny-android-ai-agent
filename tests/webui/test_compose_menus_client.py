@@ -24,8 +24,6 @@ import re
 from support.js_harness import ASSETS, requires_node, run_js
 
 STATE_JS = ASSETS / "shared" / "state.js"
-SCOPE_JS = ASSETS / "shared" / "scope-chip.js"
-COMMANDS_JS = ASSETS / "shared" / "commands-chip.js"
 
 
 pytestmark = requires_node
@@ -102,22 +100,6 @@ def test_closing_does_not_publish() -> None:
       assert.equal(AppState.composeMenu, 'commands',
                    'la chiusura di `scope` ha sovrascritto chi è aperto');
     """)
-
-
-# ── I due chip usano davvero questo canale ──────────────────────────────────
-
-
-def test_both_chips_claim_and_listen() -> None:
-    """Grep, non comportamento: la riga per chip c'è, e con l'id giusto.
-
-    Il comportamento vero sta nei test sopra; qui si tiene fermo che i due
-    consumatori esistano, perché una tendina che non si iscrive non fallisce da
-    nessuna parte — resta semplicemente aperta insieme all'altra.
-    """
-    for path, ident in ((SCOPE_JS, "scope"), (COMMANDS_JS, "commands")):
-        src = path.read_text(encoding="utf-8")
-        assert f"claimComposeMenu('{ident}')" in src, f"{path.name} non dichiara l'apertura"
-        assert f"armComposeMenu(this, '{ident}')" in src, f"{path.name} non ascolta le altre"
 
 
 # ── L'aggancio comune ────────────────────────────────────────────────────────

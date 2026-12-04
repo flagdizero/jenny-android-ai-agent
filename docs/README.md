@@ -20,11 +20,11 @@ Start here if you just want to install and use the app.
 
 | Page | Description |
 |---|---|
-| [Tour of the WebUI](using/webui-tour.md) | The home's swipeable pages (Apps, Jenny, Notebooks, Settings), the workshop's four-tab dock (Console, Brain, Hands, Memory), Android back-button behavior, and the session info popover. |
+| [Tour of the WebUI](using/webui-tour.md) | The home's swipeable pages (Apps, Jenny, Notebooks, Settings), the rooms of Settings — the workshop among them — and Android back-button behavior. |
 | [Chat basics](using/chat.md) | Sending messages, streaming replies, tool call pills, the reasoning block, the changed-files pill, and inline file previews. |
 | [Files and attachments](using/attachments.md) | Sending images, files, and camera captures from chat; the exact size limits and what the model actually gets to see. |
 | [Memory and Dream](using/memory.md) | How Jenny remembers: notes written in the turn, Dream that writes them into pages when a conversation goes quiet, what she keeps in hand about you — and how the list of your wikis reaches every prompt. |
-| [Notebooks](using/projects.md) | Notebook conversations: a chat bound to one folder that remembers by writing pages, and passes only facts about you on to Jenny's personal memory — the scope chip, the Writes/Read-only switch, capture, and what Jenny sees on every turn. |
+| [Notebooks](using/projects.md) | Notebook conversations: a chat bound to one folder that remembers by writing pages, and passes only facts about you on to Jenny's personal memory — opening one, the read-only mode, capture, and what Jenny sees on every turn. |
 | [Notebook board](using/board.md) | The board a notebook opens on: a card per subject, drawers written from the wiki, corrections, your own sections, and reminders — scheduler jobs that ring in the notebook's chat. |
 | [Plans](using/plans.md) | A big job in a notebook, or in the personal chat, as a list of steps: planning read-only, approving, the steps the app runs one at a time, pausing, stopping, and going back to before the plan. |
 | [The gardener](using/gardener.md) | Gone since 2.0.0, with the timed Dream and the board's envelope: what replaced each of them, and what happens when you update. |

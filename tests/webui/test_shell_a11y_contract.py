@@ -1,6 +1,6 @@
-"""I nomi accessibili e la tastiera dei due gusci.
+"""I nomi accessibili e la tastiera dei documenti.
 
-Struttura, non comportamento: il markup di `index.html` e `workshop.html` letto
+Struttura, non comportamento: il markup di `index.html` e `onboarding.html` letto
 come un albero. La misura vera — i nomi che l'albero AX di Chrome calcola, e il
 Tab con la tastiera fisica — e' nel rapporto della correzione; qui ci sono le
 cose che la tengono in piedi e che si rompono in silenzio:
@@ -9,8 +9,7 @@ cose che la tengono in piedi e che si rompono in silenzio:
   (il composer della casa si chiamava «Allega» per TalkBack);
 - una `<label>` senza testo toglie al campo il nome che il segnaposto gli dava;
 - un'icona Tabler e' un glifo nell'area privata di Unicode: se non e' nascosta,
-  entra nel nome del bottone (« Jenny») o *e'* il nome (`#btn-send`);
-- le voci del dock erano `<div>`: la tastiera del Titan 2 non ci arrivava.
+  entra nel nome del bottone (« Jenny») o *e'* il nome.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from html.parser import HTMLParser
 
 from support.js_harness import ASSETS, UI, locale
 
-SHELLS = ("index.html", "workshop.html", "onboarding.html")
+SHELLS = ("index.html", "onboarding.html")
 
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
          "source", "track", "wbr"}
@@ -85,18 +84,6 @@ def _by_id(root: _Node, ident: str) -> _Node:
     found = [n for n in root.walk() if n.attrs.get("id") == ident]
     assert len(found) == 1, f"#{ident}: {len(found)} elementi"
     return found[0]
-
-
-def _i18n(lang: str) -> dict:
-    return locale(lang)
-
-
-def _has_key(d: dict, key: str) -> bool:
-    for part in key.split("."):
-        if not isinstance(d, dict) or part not in d:
-            return False
-        d = d[part]
-    return isinstance(d, str) and bool(d.strip())
 
 
 # ── La label del composer ──────────────────────────────────────────────
@@ -169,28 +156,6 @@ def test_every_tabler_icon_is_hidden_from_the_accessibility_tree() -> None:
     assert not offenders, offenders
 
 
-_WORKSHOP_NAMED = {
-    "btn-new-chat": "chat.newChat",
-    "btn-attach": "chat.attach",
-    "btn-send": "chat.send",
-}
-
-
-def test_the_workshop_icon_buttons_carry_a_translated_name() -> None:
-    """Un `title` non basta: per un bottone il nome dal contenuto vince sul
-    `title`, e il contenuto era il glifo. `aria-label` + `data-i18n-aria`, che
-    `_applyStaticTranslations()` di `mobile-app.js` riscrive nella lingua."""
-    root = _tree("workshop.html")
-    app = (ASSETS / "mobile-app.js").read_text(encoding="utf-8")
-    assert "querySelectorAll('[data-i18n-aria]')" in app
-    for ident, key in _WORKSHOP_NAMED.items():
-        node = _by_id(root, ident)
-        assert node.attrs.get("aria-label"), ident
-        assert node.attrs.get("data-i18n-aria") == key, ident
-        for lang in ("it", "en"):
-            assert _has_key(_i18n(lang), key), f"{lang}.json: manca {key}"
-
-
 _HOME_LABELLED = {
     "home-name": "home-name-label",
     "home-jenny-floating": "home-jenny-floating-label",
@@ -207,68 +172,7 @@ def test_the_home_fields_are_named_by_the_label_they_sit_next_to() -> None:
         _by_id(root, label)
 
 
-# ── Il dock dalla tastiera ─────────────────────────────────────────────
-
-
-def test_the_dock_items_are_buttons() -> None:
-    root = _tree("workshop.html")
-    dock = next(n for n in root.walk() if n.tag == "nav" and "dock" in n.classes())
-    items = [n for n in dock.walk() if "dock-item" in n.classes()]
-    # Quattro: la quinta, «Setup», era l'onboarding, che dal 27/09/2026 ha un
-    # documento suo.
-    assert len(items) == 4
-    for n in items:
-        assert n.tag == "button" and n.attrs.get("type") == "button", n.attrs
-        assert n.attrs.get("data-mode"), n.attrs
-    # Il fiore della Console e' testo: fuori dal nome, che e' «Console».
-    flower = next(n for n in dock.walk() if "dock-flower" in n.classes())
-    assert flower.attrs.get("aria-hidden") == "true"
-
-
-def test_the_dock_listeners_still_find_the_items() -> None:
-    """`mobile-app.js` aggancia il click per classe e `data-mode`, non per
-    tag: il bottone li porta tutti e due, e Invio/Spazio su un bottone
-    arrivano come lo stesso `click`."""
-    app = (ASSETS / "mobile-app.js").read_text(encoding="utf-8")
-    hook = re.search(
-        r"querySelectorAll\('\.dock-item\[data-mode\]'\)\.forEach\(item => \{\s*"
-        r"item\.addEventListener\('click', \(\) => this\.switchMode\(item\.dataset\.mode\)\);",
-        app,
-    )
-    assert hook, "il click del dock non si aggancia piu' a `.dock-item[data-mode]`"
-    assert not re.search(r"querySelectorAll\('div\.dock-item", app)
-
-
-def test_the_dock_button_wears_no_default_dress() -> None:
-    css = (ASSETS / "mobile-style.css").read_text(encoding="utf-8")
-    body = re.search(r"\n\.dock-item \{([^}]*)\}", css).group(1)
-    for decl in ("border: none", "background: none", "font: inherit", "margin: 0"):
-        assert decl in body, decl
-
-
 # ── Il FAB nascosto fuori dal Tab ─────────────────────────────────────
-
-
-def _css_rule(css: str, selector: str) -> str:
-    m = re.search(r"\n" + re.escape(selector) + r" \{([^}]*)\}", css)
-    assert m, selector
-    return m.group(1)
-
-
-def test_the_hidden_scroll_button_is_out_of_the_tab_order() -> None:
-    """A opacita' 0 il bottone «Vai in fondo» restava raggiungibile: misurato
-    con Shift+Tab dal campo in Chrome, il fuoco ci si fermava sopra senza
-    mostrare niente. `visibility: hidden` lo toglie; la transizione la fa
-    scattare dopo la dissolvenza, non prima."""
-    css = (ASSETS / "mobile-style.css").read_text(encoding="utf-8")
-    hidden = _css_rule(css, ".chat-scroll-fab")
-    shown = _css_rule(css, ".chat-scroll-fab.visible")
-    assert "opacity: 0;" in hidden and "visibility: hidden;" in hidden
-    assert re.search(r"transition:[^;]*visibility 0s linear 0\.15s", hidden), (
-        "senza il ritardo la dissolvenza in uscita non si vede piu'"
-    )
-    assert "visibility: visible;" in shown
-    assert re.search(r"transition:[^;]*visibility 0s[;,]", shown)
 
 
 def test_the_first_run_says_its_steps_and_its_choices() -> None:

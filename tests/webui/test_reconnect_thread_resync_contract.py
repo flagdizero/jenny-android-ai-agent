@@ -37,16 +37,9 @@ WebUI non ha un runner JS con DOM.
 
 from __future__ import annotations
 
-import re
-
 from support.js_harness import ASSETS
 
-CHAT_JS = ASSETS / "mobile-chat.js"
 WS_JS = ASSETS / "shared" / "ws-manager.js"
-
-
-def _chat() -> str:
-    return CHAT_JS.read_text(encoding="utf-8")
 
 
 def test_socket_open_still_emits_the_event_the_resync_hangs_off() -> None:
@@ -56,70 +49,3 @@ def test_socket_open_still_emits_the_event_the_resync_hangs_off() -> None:
         "il resync della chat dipende da questo evento: se cambia nome, "
         "la riconnessione torna a passare inosservata"
     )
-
-
-def test_chat_open_triggers_the_resync() -> None:
-    """Il gestore di ``chat:open`` non si limita più allo stato di connessione."""
-    body = _chat()
-    handler = re.search(
-        r"this\._onChatOpen\s*=\s*\(\)\s*=>\s*\{(.*?)\};", body, re.S
-    )
-    assert handler is not None, "_onChatOpen deve essere un blocco, non più una riga sola"
-    assert "_resyncThreadAfterReconnect" in handler.group(1)
-    # Registrato una volta sola: ws-manager avverte che i listener non vanno
-    # ribindati a ogni reconnect, e qui la guardia è `_wsListenersBound`.
-    assert body.count("addEventListener('chat:open', this._onChatOpen)") == 1
-
-
-def test_resync_discards_and_reloads() -> None:
-    """Scarta e ricarica: nessun tentativo di accodare per id."""
-    fn = re.search(
-        r"async _resyncThreadAfterReconnect\(\)\s*\{(.*?)\n  \}", _chat(), re.S
-    )
-    assert fn is not None, "il resync deve esistere come metodo"
-    src = fn.group(1)
-    assert "this.invalidateHistory()" in src
-    assert "this.loadInitialHistory()" in src
-    assert src.index("this.invalidateHistory()") < src.index("this.loadInitialHistory()"), (
-        "ricaricare prima di invalidare rimetterebbe il latch a true e il "
-        "caricamento diventerebbe un no-op"
-    )
-
-
-def test_resync_is_gated_on_the_four_conditions() -> None:
-    """Le quattro uscite anticipate, ognuna per una ragione diversa."""
-    fn = re.search(
-        r"async _resyncThreadAfterReconnect\(\)\s*\{(.*?)\n  \}", _chat(), re.S
-    )
-    assert fn is not None
-    src = fn.group(1)
-    # Una fetch già in volo: la seconda disegnerebbe lo stesso thread una seconda
-    # volta (nessuna delle due è scaduta, la generazione non è cambiata).
-    #
-    # Qui c'era `if (!this._initialHistoryLoaded) return;`, scritta per il primo
-    # collegamento ("ci pensa loadInitialHistory"). Ma quel latch torna giù anche
-    # su un **fallimento**, e il caricamento che fallisce è quello che parte
-    # mentre il gateway sale: la riconnessione — il solo momento in cui ritentare
-    # ha senso — era il solo in cui non si ritentava. V.
-    # `test_history_load_failure_client.py`, che lo esegue.
-    assert "if (this._loadingInitialHistory) return;" in src
-    assert "if (!this._initialHistoryLoaded) return;" not in src
-    # niente rientri sovrapposti, e non si calpesta una paginazione in corso
-    assert "this._resyncingThread" in src
-    assert "this.isLoadingHistory" in src
-    # e soprattutto: solo con la vista in fondo
-    assert "if (!this._autoScroll) return;" in src, (
-        "senza questo gate il resync cancella le pagine che l'utente sta leggendo"
-    )
-
-
-def test_autoscroll_gate_shares_the_foreground_realignment_signal() -> None:
-    """``_autoScroll`` resta ciò che ``_isNearBottom()`` mantiene.
-
-    Se qualcuno lo trasformasse in un flag scollegato dallo scroll reale, il gate
-    del resync smetterebbe di significare "l'utente è in fondo" senza che nulla
-    lo dica.
-    """
-    body = _chat()
-    assert "this._autoScroll = this._isNearBottom();" in body
-    assert "if (this._autoScroll) this.scrollToBottom(true);" in body

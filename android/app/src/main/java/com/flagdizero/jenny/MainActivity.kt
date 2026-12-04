@@ -296,13 +296,13 @@ class MainActivity : AppCompatActivity() {
          * direzione d'errore giusta.
          *
          * Lo chiede a un metodo e non a un campo: leggeva ``app.currentMode``,
-         * che esiste solo nell'officina, e nella casa — il guscio di default —
+         * che esisteva solo nell'officina (tolta il 04/12/2026), e nella casa
          * la risposta era sempre no e gli alert non si cancellavano mai
          * (24/09/2026). Ogni guscio sa a modo suo cosa vuol dire "la chat è a
          * schermo"; qui si chiede, come per ``openChat``.
          *
          * Risponde **quale** chat: `"personal"`, `"project:<nome>"` o `""`. Un
-         * guscio senza ``chatOnScreenKey`` (l'officina) risponde come prima,
+         * guscio senza ``chatOnScreenKey`` risponde come prima,
          * solo per la personale.
          */
         private const val CHAT_ON_SCREEN_JS = """
@@ -1618,15 +1618,14 @@ class MainActivity : AppCompatActivity() {
     /**
      * Il path è uno dei **documenti-guscio** della WebUI?
      *
-     * Le interfacce sono due — la casa (`index.html`, cioè quel che
-     * [GATEWAY_PATH] serve) e l'officina (`workshop.html`) — più il primo
-     * avvio (`onboarding.html`), a cui rimandano entrambe finché non c'è un
+     * Sono la casa (`index.html`, cioè quel che [GATEWAY_PATH] serve) e il
+     * primo avvio (`onboarding.html`), a cui la casa rimanda finché non c'è un
      * provider. Fra l'uno e l'altro si passa con un caricamento di pagina.
-     * Senza questo elenco
-     * quella navigazione veniva bloccata dalla rete di sicurezza qui sotto e
-     * le due porte non si aprivano: misurato sul Titan 2 il 18/09/2026, con
+     * Senza questo elenco quella navigazione veniva bloccata dalla rete di
+     * sicurezza qui sotto: misurato sul Titan 2 il 18/09/2026, con
      * "Blocked main-frame navigation to a non-SPA gateway path" in logcat come
-     * unica traccia.
+     * unica traccia. Fino al 04/12/2026 c'era anche l'officina
+     * (`workshop.html`), che ora è una stanza della casa.
      *
      * È un elenco chiuso e non un prefisso: `/html-mobile/qualunque-cosa`
      * resta bloccato, quindi `/api/…` e un href relativo risolto male non
@@ -1638,7 +1637,6 @@ class MainActivity : AppCompatActivity() {
         return path == GATEWAY_PATH ||
             path == base ||
             path == "$base/index.html" ||
-            path == "$base/workshop.html" ||
             path == "$base/onboarding.html"
     }
 
@@ -2118,9 +2116,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         /**
-         * La chat è arrivata a schermo dentro la SPA: in officina da
-         * ``ChatController.activate``, in casa quando la pagina della chat torna
-         * a schermo. Secondo dei tre modi in cui la chat arriva a schermo (v.
+         * La chat è arrivata a schermo dentro la SPA, quando la pagina della chat
+         * torna a schermo. Secondo dei tre modi in cui la chat arriva a schermo (v.
          * ``NotifierBridge.clearAlerts``), e l'unico che il guscio nativo non
          * può vedere da sé: un cambio vista dentro la WebView non produce
          * nessun callback d'activity.

@@ -117,7 +117,7 @@ async def test_toggle_off_says_location_is_off(monkeypatch) -> None:
     reply = api.sent[0][1]
     assert reply == say("telegram.location_off", language=ch._language)
     assert "can't handle" not in reply.lower()
-    assert "Hands → Location" in reply
+    assert "Jenny → Location" in reply
     # La ricerca dei posti funziona anche a posizione spenta: la frase non
     # deve dire il contrario.
     assert "search" not in reply.lower()

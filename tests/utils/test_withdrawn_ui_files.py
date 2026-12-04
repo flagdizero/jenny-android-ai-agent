@@ -83,4 +83,18 @@ def test_the_startup_sync_runs_it(tmp_path: Path) -> None:
     stale = _write(workspace / "ui" / "officina.html")
     sync_workspace_templates(workspace, silent=True)
     assert not stale.exists()
-    assert (workspace / "ui" / "workshop.html").is_file()
+    assert (workspace / "ui" / "index.html").is_file()
+
+
+def test_the_workshop_leaves_the_disk(tmp_path: Path) -> None:
+    """L'officina era un secondo documento coi suoi moduli; tolta il 04/12/2026,
+    su un telefono aggiornato non deve restare servita dal disco."""
+    ui = tmp_path / "ui"
+    stale = [
+        _write(ui / "workshop.html"),
+        _write(ui / "assets" / "mobile-chat.js"),
+        _write(ui / "assets" / "shared" / "scope-chip.js"),
+        _write(ui / "assets" / "vendor" / "codemirror@5.65.16" / "lib" / "codemirror.min.js"),
+    ]
+    assert len(retire_withdrawn_ui_files(ui)) == 4
+    assert not any(p.exists() for p in stale)

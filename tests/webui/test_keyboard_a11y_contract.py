@@ -34,99 +34,16 @@ from pathlib import Path
 
 from support.js_harness import ASSETS
 
-CSS = ASSETS / "mobile-style.css"
-
 
 def _read(*parts: str) -> str:
     return ASSETS.joinpath(*parts).read_text(encoding="utf-8")
-
-
-def _css_rule(selector: str) -> str:
-    """Corpo della regola CSS con quel selettore esatto (blocco fino a `}` a
-    inizio riga)."""
-    match = re.search(
-        rf"^{re.escape(selector)}\s*\{{(.*?)\n\}}", CSS.read_text(encoding="utf-8"), re.S | re.M
-    )
-    assert match, f"regola CSS non trovata: {selector}"
-    return match.group(1)
-
-
-def _method(source: str, name: str) -> str:
-    body = re.search(rf"\n  {re.escape(name)}\([^)]*\)\s*\{{(.*?)\n  \}}", source, re.S)
-    assert body, f"metodo {name} non trovato"
-    return body.group(1)
 
 
 def _first_party_js() -> list[Path]:
     return [p for p in sorted(ASSETS.rglob("*.js")) if "vendor" not in p.parts]
 
 
-# ── N14 · scrim della minichat ────────────────────────────────────────────────
-
-
 # ── N13 · drawer ──────────────────────────────────────────────────────────────
-
-
-def test_a_closed_drawer_is_out_of_the_tab_order() -> None:
-    """Il markup dei drawer è statico e presente in tutte le sezioni, anche dove
-    non sono apribili: fuori schermo per solo ``transform`` restavano tabbabili
-    e leggibili da TalkBack ovunque."""
-    base = _css_rule(".drawer")
-    assert "visibility: hidden" in base
-    assert "visibility 0s linear .32s" in base, (
-        "senza ritardo la chiusura del drawer non si vedrebbe scorrere via"
-    )
-    opened = _css_rule(".drawer.open")
-    assert "visibility: visible" in opened
-    assert "visibility 0s linear 0s" in opened
-
-
-def test_an_open_drawer_makes_what_is_underneath_inert() -> None:
-    """Da aperto il drawer copre la vista ma non la disattivava: nessun
-    ``inert``, nessun ``aria-hidden``, nessun focus trap — Tab proseguiva nel
-    contenuto coperto e nel dock."""
-    drawer = _read("mobile-drawer.js")
-    assert "this._setContentInert(true)" in _method(drawer, "open")
-
-    inert = _method(drawer, "_setContentInert")
-    assert "child.inert = on" in inert
-    assert "classList.contains('drawer')" in inert, "il drawer non deve rendere inerte sé stesso"
-    assert "child === this.backdrop" in inert, (
-        "il backdrop è il modo primario di richiudere: renderlo inerte lo bloccherebbe"
-    )
-    assert "'.dock'" not in inert, (
-        "il dock vive fuori da .main, resta visibile sotto il drawer e continua a funzionare: "
-        "renderlo inerte disattiverebbe un comando che si vede"
-    )
-
-
-def test_the_drawer_takes_the_focus_and_gives_it_back() -> None:
-    """Reso inerte il contenuto, il fuoco resterebbe su un nodo disattivato:
-    deve entrare nel drawer e tornare all'invocante alla chiusura."""
-    drawer = _read("mobile-drawer.js")
-    opened = _method(drawer, "open")
-    assert "this._lastFocus = document.activeElement" in opened
-    assert ".drawer-close" in opened and "focus" in opened
-
-    for name in ("close", "closeAll"):
-        assert "this._releaseContent()" in _method(drawer, name), (
-            f"{name} lascia lo sfondo inerte e il fuoco nel nulla"
-        )
-
-    release = _method(drawer, "_releaseContent")
-    assert "this._setContentInert(false)" in release
-    assert "isConnected" in release, (
-        "la vista può essere stata ridisegnata: il fuoco non si sposta su un nodo staccato"
-    )
-
-
-def test_switching_drawers_is_not_a_return_to_the_view() -> None:
-    """Passando da un drawer all'altro il fuoco non deve rimbalzare
-    sull'invocante per poi rientrare subito nel drawer nuovo."""
-    drawer = _read("mobile-drawer.js")
-    opened = _method(drawer, "open")
-    assert "this._swapping = true" in opened
-    assert "if (!this._swapping) this._releaseContent()" in _method(drawer, "close")
 
 
 def test_the_lightbox_takes_the_focus_and_gives_it_back() -> None:
@@ -189,21 +106,3 @@ def test_every_long_press_caller_consumes_the_flag() -> None:
             f"{path.name}: {calls} long-press ma {guards} guardie nei click handler"
         )
     assert callers >= 2, "i chiamanti attesi sono almeno la sezione App e il Workspace"
-
-
-def test_the_workspace_sheets_ignore_the_synthetic_tap() -> None:
-    """Il tap sintetico che segue il long-press arriva sul backdrop del
-    ``<dialog>`` appena aperto e lo richiudeva all'istante. La sezione App aveva
-    già la finestra di grazia; i due sheet del Workspace no."""
-    source = _read("mobile-workspace.js")
-    # I due menu montano il foglio da `_openSheet`; il comportamento vero è
-    # in `test_workspace_sheets_client.py`.
-    for name in ("showContextSheet", "_showNewMenu"):
-        assert "this._openSheet(" in _method(source, name), f"{name} monta il foglio da sé"
-    body = _method(source, "_openSheet")
-    assert "const openedAt = Date.now();" in body, "il foglio non misura da quando è aperto"
-    assert "Date.now() - openedAt > 400" in body, "il foglio non ha la finestra di grazia"
-    assert "sheet.addEventListener('click'" not in body, (
-        "il foglio conserva il vecchio listener del backdrop senza finestra di grazia"
-    )
-    assert "sheet.onclick = null" in body, "il gestore del backdrop va sganciato alla chiusura"

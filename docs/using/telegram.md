@@ -8,7 +8,7 @@ The Telegram channel is a **single-user bot**: your Jenny bot pairs with exactly
 
 ## Setting it up
 
-You'll find this in the workshop under **Hands → Telegram** (a row that opens the pairing panel), and optionally as a step during first-run setup ("Connect Telegram (optional)").
+You'll find this **Settings → Workshop → Telegram** (a row that opens the pairing panel), and optionally as a step during first-run setup ("Connect Telegram (optional)").
 
 1. Open **@BotFather** on Telegram and send `/newbot`.
 2. Pick a name and a username for the bot.
@@ -40,7 +40,7 @@ The pairing code is written to config, so **it survives an app restart** — you
 
 To stop a stranger from brute-forcing the 6-digit code, Jenny caps pairing attempts at **5 per chat** (and tracks at most 512 chats at once; beyond that, further chats are ignored outright). This cap applies to any text message sent from a private chat during the pairing window that isn't the exact code — including a bare `/start`, which also counts as an attempt.
 
-This protection has a sharp edge: **it applies to you too.** If you mistype the code five times, that chat becomes permanently ineligible to pair — even if you then send the *correct* code, the bot goes completely silent (no error message, nothing). The only way out is to make Jenny regenerate the channel: go to **Hands → Telegram** in the workshop and either unpair or save a new token. Both actions issue a fresh pairing code and reset the attempt counter.
+This protection has a sharp edge: **it applies to you too.** If you mistype the code five times, that chat becomes permanently ineligible to pair — even if you then send the *correct* code, the bot goes completely silent (no error message, nothing). The only way out is to make Jenny regenerate the channel: go to **Settings → Workshop → Telegram** and either unpair or save a new token. Both actions issue a fresh pairing code and reset the attempt counter.
 
 The attempt counter is kept **in memory only** — it also resets whenever the Jenny app itself restarts or the channel is reloaded (any Telegram setting saved, the toggle flipped), so those are (side-effect) ways out too, but don't count on them as a fix.
 
@@ -48,7 +48,7 @@ The attempt counter is kept **in memory only** — it also resets whenever the J
 
 Older versions accepted the pairing code from any chat, groups included. That is no longer enough: in the paired chat Jenny now only answers messages whose **sender is the paired chat itself** — in a private chat the chat id is the id of the person, so that means you. In a group the chat id belongs to the group, not to any member, so a bot paired with a group **stops answering everyone there**, silently (the device log records a warning that a group pairing must be redone from a private chat). Channel posts, which have no sender, are ignored the same way.
 
-The fix is to pair again from a private chat: **Hands → Telegram → Unpair** in the workshop (it asks first), then open a private chat with the bot and send it the new code.
+The fix is to pair again from a private chat: **Settings → Workshop → Telegram → Unpair** (it asks first), then open a private chat with the bot and send it the new code.
 
 ## Unlink vs. switching the channel off
 
@@ -71,9 +71,9 @@ Saving a token, unpairing, and flipping the toggle all take effect immediately �
 
 Telegram delivery uses long polling — the app keeps an open request to Telegram's servers waiting for new messages. Android's Doze mode can throttle or suspend that when the screen is off and the phone isn't charging, which delays replies. If Jenny detects it isn't already exempt from battery optimization, the paired view still shows a hint ("For instant replies even when the phone is not charging, exempt Jenny from battery optimization.") and an **Exempt from battery** button that opens the Android system prompt directly.
 
-The same request is now offered in two better places — during first-run setup, and in the workshop under **Brain → Background activity**, which also shows whether the exemption is currently in force and re-offers it after a system update silently reset it (Samsung and Xiaomi updates do this). The exemption was never Telegram-specific: reminders and monitors are throttled by Doze in exactly the same way. It lived here only because Telegram was the first place the delay became obvious.
+The same request is now offered in two better places — during first-run setup, and **Settings → Workshop → Background activity**, which also shows whether the exemption is currently in force and re-offers it after a system update silently reset it (Samsung and Xiaomi updates do this). The exemption was never Telegram-specific: reminders and monitors are throttled by Doze in exactly the same way. It lived here only because Telegram was the first place the delay became obvious.
 
-**An inbound Telegram message can still wait for the phone to wake up, and this one is not fixed.** Jenny holds the CPU awake while she *processes* an update, but not while the long-poll sits waiting for one — that wait is idle by construction and lasts up to `telegram.pollTimeoutS` (50 seconds by default), so a wake lock covering it would be held essentially all the time. That isn't the "only while working" mode you chose, it's `always` wearing a disguise. The honest consequence: with the screen off and the phone suspended, a message you send can sit in Telegram's queue until something else wakes the device. Nothing is lost — Telegram holds the update and it's processed when the phone comes back — but "instant" is not a promise anyone can make here. Setting `power.keepAwake` to `always` does remove this wait, at the cost of real battery; that is the trade, and it's the reason the setting exists. You can change it in the workshop under **Brain → Background activity → Keep the CPU awake** (**Never**, **While working**, **Always**), which also shows whether the CPU is held awake right now; it takes effect at the next Jenny restart. See [Configuration](../reference/configuration.md#power).
+**An inbound Telegram message can still wait for the phone to wake up, and this one is not fixed.** Jenny holds the CPU awake while she *processes* an update, but not while the long-poll sits waiting for one — that wait is idle by construction and lasts up to `telegram.pollTimeoutS` (50 seconds by default), so a wake lock covering it would be held essentially all the time. That isn't the "only while working" mode you chose, it's `always` wearing a disguise. The honest consequence: with the screen off and the phone suspended, a message you send can sit in Telegram's queue until something else wakes the device. Nothing is lost — Telegram holds the update and it's processed when the phone comes back — but "instant" is not a promise anyone can make here. Setting `power.keepAwake` to `always` does remove this wait, at the cost of real battery; that is the trade, and it's the reason the setting exists. You can change it **Settings → Workshop → Background activity → Keep the CPU awake** (**Never**, **While working**, **Always**), which also shows whether the CPU is held awake right now; it takes effect at the next Jenny restart. See [Configuration](../reference/configuration.md#power).
 
 ## What works from Telegram vs. the WebUI
 
@@ -86,8 +86,7 @@ Telegram is a much narrower surface than the WebUI. Be clear-eyed about the gap:
 | Photos (and static stickers, and images sent as files) in | Yes — Jenny sees them | Yes |
 | Voice notes, audio, video, documents in | Yes, as files — saved and referenced by path, but not transcribed or watched | Yes |
 | Live streaming of the reply | **No** — only the finished message | Yes |
-| Tool-use / progress indicators | **No** | Yes: a line saying what she is doing in the home, expandable tool pills in the workshop's Console |
-| "Show thinking" block | **No** | Only in the workshop's Console, model-dependent |
+| Tool-use / progress indicators | **No** | Yes: a line saying what she is doing |
 | Typing indicator while Jenny works | Yes — "typing…" while the turn runs (it gives up by itself after 5 minutes) | N/A |
 
 ### Attachments you send
@@ -140,7 +139,7 @@ Sending a location or venue in the Telegram chat (paperclip → Location) is han
 
 This override is **in-memory** — it's lost if the app restarts, even before the hour is up.
 
-If the location toggle (`tools.location.enable`, default on) is switched off, sharing a location from Telegram is **not recorded** and starts no turn. The bot says so: the location arrived, but location is off in Jenny, so she doesn't use it and reminders for arriving at a place don't work either — and it tells you where to turn it on (Settings → Workshop → **Hands → Location**).
+If the location toggle (`tools.location.enable`, default on) is switched off, sharing a location from Telegram is **not recorded** and starts no turn. The bot says so: the location arrived, but location is off in Jenny, so she doesn't use it and reminders for arriving at a place don't work either — and it tells you where to turn it on (Settings → Workshop → **Settings → Jenny → Location**).
 
 Sending your location also spends a real LLM turn (and therefore tokens) even if you didn't type anything.
 

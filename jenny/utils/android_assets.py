@@ -286,18 +286,9 @@ _UI_MANIFEST = [
     "assets/jenny-side.webp",
     "assets/jenny-walk1.webp",
     "assets/jenny-walk2.webp",
-    "assets/mobile-app.js",
-    "assets/mobile-chat.js",
-    "assets/mobile-drawer.js",
-    "assets/mobile-header.js",
-    "assets/mobile-jenny.js",
     "assets/mobile-launcher.js",
-    "assets/mobile-peers.js",
     "assets/mobile-remote-access.js",
-    "assets/mobile-settings.js",
     "assets/mobile-style.css",
-    "assets/mobile-ui-query.js",
-    "assets/mobile-workspace.js",
     # Il primo avvio: un documento suo, di nessuno dei due gusci.
     "assets/onboarding-app.js",
     "assets/onboarding-wizard.js",
@@ -308,7 +299,6 @@ _UI_MANIFEST = [
     "assets/shared/backup-flow.js",
     "assets/shared/battery-exemption.js",
     "assets/shared/bot-name.js",
-    "assets/shared/commands-chip.js",
     "assets/shared/content-link.js",
     "assets/shared/conversation-list.js",
     "assets/shared/cron-view.js",
@@ -324,7 +314,6 @@ _UI_MANIFEST = [
     "assets/shared/image-lightbox.js",
     "assets/shared/jenny-mascot.js",
     "assets/shared/unseen-replies.js",
-    "assets/shared/keyboard.js",
     "assets/shared/launcher-rank.js",
     "assets/shared/launcher-usage-store.js",
     "assets/shared/longpress.js",
@@ -348,12 +337,9 @@ _UI_MANIFEST = [
     "assets/shared/reply.js",
     "assets/shared/rpc-client.js",
     "assets/shared/rich-content.js",
-    "assets/shared/scope-chip.js",
     "assets/shared/selection.js",
-    "assets/shared/skills-view.js",
     "assets/shared/spines.js",
     "assets/shared/wire-error.js",
-    "assets/shared/write-switch.js",
     "assets/shared/session-manager.js",
     "assets/shared/sheet.js",
     "assets/shared/state.js",
@@ -377,22 +363,6 @@ _UI_MANIFEST = [
     # vendor: chi lo riscarica deve rifare le due cose insieme.
     "assets/vendor/@tabler/icons-webfont@3.19.0/dist/fonts/tabler-icons.woff2",
     "assets/vendor/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css",
-    "assets/vendor/codemirror@5.65.16/LICENSE",
-    "assets/vendor/codemirror@5.65.16/addon/mode/simple.min.js",
-    "assets/vendor/codemirror@5.65.16/lib/codemirror.min.css",
-    "assets/vendor/codemirror@5.65.16/lib/codemirror.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/clike/clike.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/css/css.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/go/go.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/javascript/javascript.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/markdown/markdown.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/python/python.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/rust/rust.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/shell/shell.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/xml/xml.min.js",
-    "assets/vendor/codemirror@5.65.16/mode/yaml/yaml.min.js",
-    "assets/vendor/codemirror@5.65.16/theme/darcula.min.css",
-    "assets/vendor/codemirror@5.65.16/theme/eclipse.min.css",
     "assets/vendor/d3@7/LICENSE",
     "assets/vendor/d3@7/d3.min.js",
     "assets/vendor/dompurify@3/LICENSE",
@@ -424,7 +394,6 @@ _UI_MANIFEST = [
     "assets/vendor/fonts/uU9NCBsR6Z2vfE9aq3bh3dSD.woff2",
     "assets/vendor/fonts/uU9NCBsR6Z2vfE9aq3bh3tSDulI.woff2",
     "assets/vendor/fonts/uU9NCBsR6Z2vfE9aq3bhZ_Wmh2uX.woff2",
-    "assets/vendor/highlight.js@11.11.1/LICENSE",
     "assets/vendor/katex@0.16.10/LICENSE",
     "assets/vendor/katex@0.16.10/dist/contrib/auto-render.min.js",
     "assets/vendor/katex@0.16.10/dist/fonts/KaTeX_AMS-Regular.woff2",
@@ -451,9 +420,6 @@ _UI_MANIFEST = [
     "assets/vendor/katex@0.16.10/dist/katex.min.js",
     "assets/vendor/mermaid@10/LICENSE",
     "assets/vendor/mermaid@10/dist/mermaid.min.js",
-    "assets/vendor/highlight.js@11.11.1/build/highlight.min.js",
-    "assets/vendor/highlight.js@11.11.1/styles/github-dark.min.css",
-    "assets/vendor/highlight.js@11.11.1/styles/github.min.css",
     "assets/vendor/marked@15.0.7/LICENSE",
     "assets/vendor/marked@15.0.7/marked.min.js",
     "assets/vendor/qrcode-generator@1.4.4/LICENSE",
@@ -463,10 +429,10 @@ _UI_MANIFEST = [
     # `_serve_static` ricade su index.html e serve un'altra interfaccia.
     # ``index.html`` e' **la casa**: e' il documento che il guscio nativo carica
     # (GATEWAY_PATH = "/html-mobile/") e su cui ricade ogni percorso ignoto.
-    # L'officina ha il suo nome e si raggiunge di proposito; l'onboarding e' il
-    # primo avvio, e ci rimandano entrambe quando non c'e' ancora un provider.
+    # L'onboarding e' il primo avvio, e la casa ci rimanda quando non c'e'
+    # ancora un provider. L'officina (``workshop.html``) non c'e' piu' dal
+    # 04/12/2026: quel che aveva solo lei e' una stanza della casa.
     "index.html",
-    "workshop.html",
     "onboarding.html",
 ]
 

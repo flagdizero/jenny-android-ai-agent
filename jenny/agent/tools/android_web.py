@@ -66,9 +66,9 @@ class AndroidWebGateMixin:
             return None
         web = getattr(ctx.config, "android_web", None)
         if web is not None and not web.enable:
-            # L'interruttore sta in officina dal 25/11/2026 (Mani → Ricerca
-            # web, ``network.web_access``), e vale dal prossimo avvio.
-            return "web access is off (Settings → Workshop → Hands → Web search)"
+            # L'interruttore sta nella stanza dell'officina (riga «Ricerca
+            # web», ``network.web_access``), e vale dal prossimo avvio.
+            return "web access is off (Settings → Workshop → Web search)"
         return None
 
 

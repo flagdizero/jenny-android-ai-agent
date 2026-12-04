@@ -29,7 +29,7 @@ WEB_TOOLS = [
 ]
 PY_TOOLS = [PythonExecTool, WriteStdinTool, ListExecSessionsTool]
 
-_OFF = "web access is off (Settings → Workshop → Hands → Web search)"
+_OFF = "web access is off (Settings → Workshop → Web search)"
 
 WEB_CASES = {
     # (android_context, android_web config) -> (enabled, disabled_reason)

@@ -550,44 +550,6 @@ def test_without_a_filter_nothing_changes() -> None:
     assert visto["tallies"] == {"system": 4, "user": 2}
 
 
-def _predicate_of_hands() -> str:
-    """`HANDS_JOBS` preso dal sorgente, non riscritto qui.
-
-    Ricopiarlo vorrebbe dire misurare la copia: il difetto che conta e' che
-    *quel* predicato cambi, non che ne esista uno giusto da qualche parte.
-    """
-    import re
-
-    src = (
-        ASSETS / "mobile-settings.js"
-    ).read_text(encoding="utf-8")
-    m = re.search(r"^export const HANDS_JOBS = (.+);$", src, re.M)
-    assert m, "HANDS_JOBS non si trova piu' in mobile-settings.js"
-    return m.group(1)
-
-
-def test_the_hands_drawer_keeps_what_she_does_for_you() -> None:
-    """I quattro lavori di sistema vanno in tre posti diversi.
-
-    In Mani resta cio' che Jenny fa **per te** quando non glielo stai
-    chiedendo: i tuoi promemoria e i tuoi controlli. `dream` e `gardener` riempiono la memoria e
-    stanno accanto a quel che riempiono; `update_check` e' dell'app, e il suo
-    giro e' in casa.
-    """
-    out = _run_js(f"""
-      const keep = {_predicate_of_hands()};
-      const jobs = [
-        {{ id: 'dream', kind: 'system' }},
-        {{ id: 'gardener', kind: 'system' }},
-        {{ id: 'update_check', kind: 'system' }},
-        {{ id: 'reminders', kind: 'system' }},
-        {{ id: 'pioggia-oslo', kind: 'user' }},
-      ];
-      console.log(JSON.stringify(jobs.filter(keep).map((j) => j.id)));
-    """)
-    assert sorted(json.loads(out)) == ["pioggia-oslo"], json.loads(out)
-
-
 # ── un payload senza `jobs`, con un filtro attivo ───────────────────────────
 
 

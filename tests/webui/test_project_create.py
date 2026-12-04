@@ -22,7 +22,6 @@ from pathlib import Path
 
 import pytest
 from support.gateway_http import make_handler
-from support.js_harness import ASSETS
 from websockets.datastructures import Headers
 from websockets.http11 import Request as WsRequest
 
@@ -522,48 +521,6 @@ class TestAListedNameIsAnOpenableName:
         for project in payload["unopenable"]:
             envelope = {"type": "message", "chat_id": f"project:{project['name']}"}
             assert WebSocketChannel._envelope_chat_id(envelope) is None
-
-
-# ── l'altro creatore di cartelle: lo scaffolder della skill ─────────────────
-
-
-def _scaffold_module():
-    """``scaffold.py`` della skill, importato dal checkout in ``jenny/skills/``.
-
-    Non fa parte del package importabile e si importa ``reindex_wikis`` da se',
-    quindi la dir ``scripts/`` va su ``sys.path`` — come in
-    ``tests/skills/llm_wiki/test_scripts.py``, che fa lo stesso inserimento.
-    """
-    import sys
-
-    if str(_SKILL_SCRIPTS) not in sys.path:
-        sys.path.insert(0, str(_SKILL_SCRIPTS))
-    import scaffold
-
-    return scaffold
-
-
-
-# ── il chip non deve tornare a leggere la cartella sbagliata ─────────────────
-
-
-def test_the_chip_no_longer_reads_a_projects_folder():
-    """Guardia contro il ritorno del difetto: il chip elencava
-    `workspace/projects/` con `listWorkspace`, e quella cartella non esiste."""
-    source = (
-        ASSETS / "shared" / "scope-chip.js"
-    ).read_text(encoding="utf-8")
-
-    assert "listWorkspace" not in source
-    assert "createWorkspaceFolder" not in source
-    assert "api.listProjects()" in source
-    # La creazione non la fa più il chip: la fa il giro condiviso, che è anche
-    # quello che usa il pannello della casa.
-    flow = (
-        ASSETS / "shared" / "project-create.js"
-    ).read_text(encoding="utf-8")
-    assert "rpc.createProject(" in flow
-    assert "createProjectFlow(" in source
 
 
 # ── aprire la chat di un progetto ────────────────────────────────────────────

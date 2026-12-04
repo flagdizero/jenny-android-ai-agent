@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import re
 
-from support import css_levels
 from support.js_harness import ASSETS
 
 MASCOT_JS = ASSETS / "shared" / "jenny-mascot.js"
@@ -161,96 +160,3 @@ def test_she_does_not_sway_against_the_edge() -> None:
         assert ".jenny-art-stack" in sel, f"dondolano anche le pose del volo: {sel}"
 
 
-def test_she_is_on_top_of_everything_in_the_workshop() -> None:
-    """Il gemello di `test_she_is_on_top_of_everything_in_the_house`, per
-    l'officina: il suo livello supera ogni altro del foglio.
-
-    D3 (25/09/2026, dall'utente): «Jenny sempre sopra», anche a mini-app e
-    immagini, nella casa e nell'officina. Qui le passavano davanti la lightbox
-    (1000) e, col cassetto aperto, foglio e scrim (lei scendeva a 98). Sopra di
-    lei restano solo `<dialog>` e toast, che vivono nel top layer, e le
-    eccezioni qui sotto, ciascuna col suo perche'.
-    """
-    css = WORKSHOP_CSS.read_text(encoding="utf-8")
-    levels = css_levels.levels(css)
-    its = [z for sel, z in levels if sel == ".jenny-duo"]
-    assert len(its) == 1, its
-    she = its[0]
-    allowed = {
-        # La sua minichat: il fumetto sopra la sua testa.
-        ".jenny-mc",
-        # Livelli locali: vivono dentro `.chat-bottom`, che apre un contesto
-        # di impilamento suo (controllato qui sotto), quindi nella pagina
-        # contano quanto lui.
-        ".compose-scope", ".scope-menu", ".commands-menu",
-        # L'attesa del primo avvio: vive in `onboarding.html`, dove lei non
-        # c'e', quindi non c'e' niente da coprire.
-        ".onboarding-loading-overlay",
-    }
-    above = [(sel, z) for sel, z in levels if z >= she and sel != ".jenny-duo"]
-    outside = [(sel, z) for sel, z in above if sel not in allowed]
-    assert not outside, f"le passano davanti: {outside} (il suo livello e' {she})"
-    tweaks = [
-        (sel, z) for sel, z in levels
-        if "jenny-duo" in css_levels.key_names(sel) and sel != ".jenny-duo"
-    ]
-    assert not tweaks, f"qualcuno cambia il suo livello in un caso: {tweaks}"
-
-    # L'eccezione dei livelli locali regge solo finche' il contesto c'e'.
-    bottom = [c for sel, c, _ in css_levels.rules(css) if sel == ".chat-bottom"]
-    assert any("position: sticky" in c and "z-index" in c for c in bottom), (
-        "`.chat-bottom` non apre piu' un contesto di impilamento: chip e "
-        "tendina dello scope (121/122) le passerebbero davanti"
-    )
-    # Sopra la lightbox lei si vede ma non prende tocchi: e' cio' che tiene
-    # separati lightbox e minichat nella catena di Indietro.
-    assert re.search(
-        r":root:has\(\.image-lightbox\) \.jenny-duo \{ pointer-events: none; \}", css
-    ), "sopra la lightbox lei ruberebbe il tocco che la chiude"
-
-
-
-# La soglia dello schermo basso: la stessa per il dock e per lei.
-SHORT_SCREEN = "380px"
-
-
-def test_a_short_screen_hides_her_only_where_the_dock_goes() -> None:
-    """A schermo basso l'officina toglie il dock, e lei con lui. La
-    casa il dock non ce l'ha: la regola valeva anche li', e la nascondeva
-    senza motivo (misurato il 25/09/2026). E nessun `!important` per
-    nasconderla: le regole vincono per ordine, e il commento che diceva il
-    contrario era falso."""
-    css = WORKSHOP_CSS.read_text(encoding="utf-8")
-    short = [
-        (sel, body) for sel, body, ctx in css_levels.rules(css)
-        if any(f"max-height: {SHORT_SCREEN}" in at for at in ctx) and "jenny" in sel
-    ]
-    assert short, "la regola che la nasconde a schermo basso non si trova piu'"
-    for sel, _ in short:
-        for s in sel.split(","):
-            assert s.strip().startswith(".app "), f"a schermo basso la nasconde anche in casa: {s}"
-    hidden = [
-        body for sel, body, _ in css_levels.rules(css)
-        if "jenny" in sel and "display: none" in body
-    ]
-    assert hidden and not [c for c in hidden if "!important" in c], hidden
-
-
-def test_the_square_emulator_keeps_the_workshop_dock() -> None:
-    """Con la soglia a 500 px il dock spariva sul quadrato di `jenny_square`
-    (1440 px a 480 dpi: 480 px CSS, 432 tolte barra di stato e barra dei
-    gesti), e l'officina restava senza navigazione. La soglia sta sotto quel
-    quadrato, ed e' una sola per dock e mascotte."""
-    css = WORKSHOP_CSS.read_text(encoding="utf-8")
-    dock = {
-        at for sel, body, ctx in css_levels.rules(css)
-        if sel.strip() == ".dock" and "display: none" in body
-        for at in ctx if "max-height" in at
-    }
-    assert len(dock) == 1, f"il dock sparisce sotto piu' soglie, o nessuna: {dock}"
-    (query,) = dock
-    m = re.search(r"max-height:\s*(\d+)px", query)
-    assert m and int(m.group(1)) < 432, f"il dock sparisce sul quadrato dell'emulatore: {query}"
-    assert f"max-height: {SHORT_SCREEN}" in query, (
-        "dock e mascotte non spariscono piu' alla stessa altezza"
-    )

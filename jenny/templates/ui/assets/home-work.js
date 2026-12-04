@@ -41,7 +41,6 @@
  */
 
 import { i18n } from './shared/i18n.js';
-import { setupLongPress } from './shared/longpress.js';
 import { saIsTerminal } from './shared/subagent-policy.js';
 import { familyOf } from './home-activity.js';
 import { el, icon } from './shared/dom.js';
@@ -94,7 +93,6 @@ export class WorkBubbles {
    *   cancelSubagent?: (taskId: string, sessionKey: string, opts?: { undo?: boolean }) => Promise<any>,
    *   undoSubagent?: (taskId: string, sessionKey: string) => Promise<any>,
    *   sheet?: HTMLDialogElement | null,
-   *   onOpenInWorkshop?: () => void,
    *   onHelpers?: (running: any[]) => void,  // le mini-me al lavoro sono cambiate
    *   now?: () => number,
    * }} deps
@@ -726,18 +724,6 @@ export class WorkBubbles {
     actions.hidden = true;
     actions.append(action, action2);
     node.append(head, bar, line, rows, slow, note, actions);
-    if (this.deps.onOpenInWorkshop) {
-      setupLongPress(node, () => this.deps.onOpenInWorkshop());
-      /* Il tap sintetico che segue la pressione lunga si ferma qui, in
-         cattura, prima di arrivare al bottone: una pressione lunga su
-         «Riprova» apre l'officina, non rilancia anche il lavoro. */
-      node.addEventListener('click', (e) => {
-        if (node.dataset.longpress) {
-          delete node.dataset.longpress;
-          e.stopPropagation();
-        }
-      }, true);
-    }
     return node;
   }
 

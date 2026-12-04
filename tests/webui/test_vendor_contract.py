@@ -28,7 +28,6 @@ import re
 
 from support.js_harness import ASSETS, ROOT
 
-VENDOR = ASSETS / "vendor"
 NOTICES = ROOT / "THIRD_PARTY_NOTICES.md"
 
 # Per ogni libreria: come si riconosce chi la usa, e il file che deve arrivare
@@ -129,10 +128,10 @@ def test_the_heavy_ones_are_fetched_on_demand() -> None:
     KaTeX stava in due `<script defer>` dentro `workshop.html`: 275 kB di codice
     piu' il foglio di stile a ogni singola partenza, anche solo per aprire la
     chat — per una cosa che compare in un messaggio su cento. Mermaid invece e'
-    sempre stato pigro. Adesso lo sono tutte e due, e nessuno dei due guscia le
-    nomina.
+    sempre stato pigro. Adesso lo sono tutte e due, e nessun documento le
+    nomina (l'officina e' stata tolta il 04/12/2026).
     """
-    for shell in ("workshop.html", "index.html"):
+    for shell in ("index.html", "onboarding.html"):
         html = (ASSETS.parent / shell).read_text(encoding="utf-8")
         for heavy in ("katex", "mermaid", "d3"):
             assert f"vendor/{heavy}" not in html, (

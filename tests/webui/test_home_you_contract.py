@@ -595,7 +595,7 @@ _REAL_WORDS = {
         ".home-empty-text", ".home-seconds", ".home-origin", ".home-key-hint.is-faint",
     ),
     "mobile-style.css": (
-        ".dock-item", ".launcher-title", ".launcher-row-server", ".launcher-row-kind",
+        ".launcher-title", ".launcher-row-server", ".launcher-row-kind",
         ".launcher-note", ".oc-sheet-reason", ".oc-sheet-cancel",
     ),
 }
@@ -619,8 +619,6 @@ def test_link_like_words_use_the_accent_as_ink() -> None:
     for sheet, selector in (
         ("home-style.css", ".home-block a"),
         ("home-style.css", ".home-reader-body a"),
-        ("mobile-style.css", ".chat-content a"),
-        ("mobile-style.css", ".chat-file-path-link"),
     ):
         body = _rule((ASSETS / sheet).read_text(encoding="utf-8"), selector)
         assert re.search(r"(?<![\w-])color:\s*var\(--text-accent\)", body), (sheet, selector)
@@ -746,26 +744,18 @@ def test_the_update_round_has_exactly_one_view_now() -> None:
     giro delle tavole ha poi fatto il passo dopo: **una vista sola**.
 
     Il controllo, il riquadro, l'installazione e la diagnostica del meccanismo
-    sono in casa, da «Aggiornamenti». In officina resta il numero di versione,
-    che e' un dato e non un giro. Quindi il flusso condiviso ha un solo
+    sono in casa, da «Aggiornamenti». Quindi il flusso condiviso ha un solo
     consumatore — ed e' giusto cosi': era condiviso per non essere ricopiato,
     non per essere usato due volte.
     """
     flow = (ASSETS / "shared" / "update-flow.js").read_text(encoding="utf-8")
     home = (ASSETS / "home-updates.js").read_text(encoding="utf-8")
-    workshop = (ASSETS / "mobile-settings.js").read_text(encoding="utf-8")
 
     assert "update-flow.js" in home, "la casa non usa piu' il flusso condiviso"
-    assert "update-flow.js" not in workshop, (
-        "l'officina ha ripreso il giro degli aggiornamenti: e' in casa"
-    )
-    for piece in ("btn-update-install", "btn-update-check", "_renderUpdateCard"):
-        assert piece not in workshop, f"«{piece}» e' tornato in officina"
 
     # Le rotte si chiamano da un posto solo.
-    for view, source in (("la casa", home), ("l'workshop", workshop)):
-        routes = re.findall(r"/api/updates/\w+", source)
-        assert not routes, f"{view} parla da sola con {sorted(set(routes))}"
+    routes = re.findall(r"/api/updates/\w+", home)
+    assert not routes, f"la casa parla da sola con {sorted(set(routes))}"
     # Le chiama il client (`api-client.js`), per conto del flusso: via i suoi
     # metodi, non `_fetch` da fuori.
     assert all(f"api.{m}()" in flow for m in ("checkUpdates", "installUpdate", "getUpdateStatus")), (
@@ -775,7 +765,7 @@ def test_the_update_round_has_exactly_one_view_now() -> None:
 
     # E la tabella delle fasi resta una.
     assert flow.count("phaseDownloading") == 1
-    assert "phaseDownloading" not in home and "phaseDownloading" not in workshop
+    assert "phaseDownloading" not in home
 
 
 def test_the_backup_row_carries_the_date_that_did_not_exist() -> None:

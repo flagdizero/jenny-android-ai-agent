@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from support.gateway_http import make_request
-from support.js_harness import ASSETS, locale
+from support.js_harness import locale
 from websockets.http11 import Request as WsRequest
 
 from jenny.channels.http_utils import check_api_secret, http_error, http_json_response, parse_query
@@ -147,9 +147,6 @@ async def test_the_write_goes_through_store_mutate(config_path, monkeypatch) -> 
 # -- copy della UI -----------------------------------------------------------
 
 
-_UI_ASSETS = ASSETS
-
-
 @pytest.mark.parametrize("lang", ["it", "en"])
 def test_every_mode_has_its_own_line_of_copy(lang: str) -> None:
     """Un'etichetta col solo nome ("Sempre") non dice che cosa si sta pagando.
@@ -164,23 +161,6 @@ def test_every_mode_has_its_own_line_of_copy(lang: str) -> None:
         assert battery["keepAwake"][mode].strip()
     for key in ("keepAwakeTitle", "keepAwakeHint", "keepAwakeRestart", "keepAwakeSaved"):
         assert battery[key].strip()
-
-
-def test_the_control_lives_in_the_background_activity_section() -> None:
-    """Stesso argomento, stessa sezione: l'esenzione dice ad Android di non
-    strozzare Jenny, keepAwake se Jenny tiene sveglia la CPU da sé."""
-    source = (_UI_ASSETS / "mobile-settings.js").read_text("utf-8")
-
-    assert "_renderKeepAwake" in source
-    assert "settings.battery.keepAwake" in source
-    assert "settings.battery.keepAwakeRestart" in source
-    # Niente etichette inline: la copy sta nei file i18n.
-    # Da tendina a segmenti (v. `_renderKeepAwake`): l'id cambia, il fatto che
-    # il comando esista e stia qui no.
-    assert "keep-awake-seg" in source
-    assert "settings.battery.keepAwakeShort." in source, (
-        "i segmenti usano le parole corte: quelle lunghe non stanno in un terzo di riga"
-    )
 
 
 # -- strato route ------------------------------------------------------------

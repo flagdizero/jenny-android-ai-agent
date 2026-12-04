@@ -35,15 +35,9 @@ from __future__ import annotations
 
 import re
 
-from support.js_harness import ASSETS
 from support.kotlin_source import ANDROID_SRC, read_source
 
-CHAT_JS = ASSETS / "mobile-chat.js"
 MAIN_ACTIVITY = ANDROID_SRC / "MainActivity.kt"
-
-# Tutto ciò che, eseguito prima di preventDefault(), lascerebbe partire la
-# navigazione del main frame (o la renderebbe inutile).
-_ESCAPE_HATCHES = ("return", "window.open", "location", "loadWikiPage", "loadHome")
 
 
 def _strip_comments(source: str) -> str:
@@ -51,129 +45,11 @@ def _strip_comments(source: str) -> str:
     return re.sub(r"^\s*//.*$", "", source, flags=re.M)
 
 
-def _method(source: str, name: str) -> str:
-    body = re.search(rf"\n  {name}\([^)]*\)\s*\{{(.*?)\n  \}}", source, re.S)
-    assert body, f"{name} non trovato"
-    return body.group(1)
-
-
-def _chat() -> str:
-    return CHAT_JS.read_text(encoding="utf-8")
-
-
-
-def _assert_prevented_first(code: str, what: str) -> None:
-    """Nessuna via d'uscita prima di ``preventDefault()``."""
-    code = _strip_comments(code)
-    idx = code.find("preventDefault()")
-    assert idx > 0, f"{what}: manca preventDefault()"
-    head = code[:idx]
-    for hatch in _ESCAPE_HATCHES:
-        assert hatch not in head, (
-            f"{what}: '{hatch}' prima di preventDefault() — quel ramo lascia navigare il main frame"
-        )
-
-
-def test_the_chat_intercepts_every_anchor_before_anything_else() -> None:
-    """Il ramo dei link sta in testa al listener della chatArea.
-
-    Sotto ci sono già la copia dei blocchi di codice e la lightbox: se il tap
-    finisse lì, l'``<a>`` che li contiene navigherebbe comunque.
-    """
-    listener = re.search(
-        r"this\.chatArea\.addEventListener\('click', \(e\) => \{(.*?)\n    \}\);",
-        _chat(),
-        re.S,
-    )
-    assert listener, "listener click della chatArea non trovato"
-    body = _strip_comments(listener.group(1))
-    # ``contentLinkOf`` e non ``closest('a[href]')``: anche ``<area href>`` e il
-    # ``<a xlink:href>`` di un ``<svg>`` sono link.
-    assert "contentLinkOf(e.target)" in body, "nessun ramo per i link del markdown"
-    assert body.index("contentLinkOf(e.target)") < body.index("closest('.chat-code-copy')"), (
-        "il ramo dei link deve precedere gli altri handler della chat"
-    )
-    assert "_handleContentLink(e, link)" in body
-
-
-def test_the_chat_leaves_alone_the_anchors_it_wires_itself() -> None:
-    """Il ramo in testa non deve rubare i click che qualcun altro ha già preso.
-
-    Difetto della prima stesura di questo ramo: la chat costruisce da sé due
-    ``<a>`` che vivono dentro ``.chat-msg`` (quindi dentro ``#chat-area``) e che
-    hanno un listener diretto — ``.file-preview-action`` (``href="#workspace"``,
-    apre il file nel Workspace) e ``.chat-file-path-link`` (``href="#"``). I
-    listener diretti girano in fase target e fanno ``preventDefault()``, poi il
-    click bollava fino al listener della chatArea, che lo reinterpretava come
-    link del modello: ``#workspace`` non è un id della conversazione, quindi
-    "Apri nell'editor" funzionava **e** mostrava il toast ``linkNotOpenable``.
-
-    ``e.defaultPrevented`` è il segnale esatto di "questo <a> ha un padrone": la
-    wiki risolve lo stesso problema con l'esenzione esplicita dei breadcrumb.
-    """
-    listener = re.search(
-        r"this\.chatArea\.addEventListener\('click', \(e\) => \{(.*?)\n    \}\);",
-        _chat(),
-        re.S,
-    )
-    assert listener, "listener click della chatArea non trovato"
-    body = _strip_comments(listener.group(1))
-    assert "e.defaultPrevented" in body, (
-        "senza il controllo, gli <a> già gestiti dalla chat prendono anche il trattamento "
-        "riservato ai link del modello (falso toast di link inerte)"
-    )
-    assert body.index("e.defaultPrevented") < body.index("_handleContentLink"), (
-        "il controllo deve fare da guardia alla delega, non venire dopo"
-    )
-
-
-def test_the_chat_anchors_skipped_by_that_guard_are_wired_elsewhere() -> None:
-    """Gemello di ``..._skipped_by_the_wiki_wiring_are_wired_elsewhere``: gli
-    ``<a>`` esentati sono esentati solo perché annullano già il click da sé. Se
-    uno di loro perdesse il ``preventDefault()``, tornerebbe a essere una
-    navigazione di main frame vera e il buco si riaprirebbe lì."""
-    source = _chat()
-    for cls, owner in (
-        (".file-preview-action", r"async _renderFilePreview\(filePath, container\)"),
-        (".chat-file-path-link", r"_makeFilePathsClickable\(container\)"),
-    ):
-        method = re.search(rf"\n  {owner}\s*\{{(.*?)\n  \}}", source, re.S)
-        assert method, f"il metodo che crea {cls} non è stato trovato"
-        code = _strip_comments(method.group(1))
-        assert cls.lstrip(".") in code, f"{cls} non è più creato lì"
-        handler = re.search(r"addEventListener\('click', (?:async )?\(e\) => \{(.*)", code, re.S)
-        assert handler, f"{cls} non ha più un listener diretto: senza, il click bolla e basta"
-        assert "e.preventDefault()" in handler.group(1), (
-            f"{cls} è esentato dal ramo dei link solo perché annulla già il click da sé"
-        )
-
-
-def test_no_chat_link_branch_can_reach_a_navigation() -> None:
-    """Ancora interna → scroll, origine diversa → fuori dalla WebView, resto → inerte.
-
-    La classificazione vive in ``shared/content-link.js`` dal 26/09/2026, e la
-    misura ``test_content_link_client.py`` in node; qui resta la forma del
-    ramo dell'officina che la usa."""
-    body = _method(_chat(), "_handleContentLink")
-    _assert_prevented_first(body, "_handleContentLink")
-    code = _strip_comments(body)
-    assert "contentLinkTarget(" in code, "la regola dei link e' quella condivisa fra i due gusci"
-    assert "'hash'" in code and "_scrollToChatAnchor" in code, (
-        "l'ancora interna deve diventare uno scroll, non una entry di history"
-    )
-    assert "openOutsideWebView(" in code
-    assert "common.linkNotOpenable" in code, "il ramo inerte deve dirlo, non tacere"
-    shared = _strip_comments((ASSETS / "shared" / "content-link.js").read_text(encoding="utf-8"))
-    assert "url.origin !== origin" in shared, (
-        "senza il confronto di origine un href relativo passerebbe per link esterno e ricaricherebbe la SPA"
-    )
-
-
 def test_the_shell_calls_the_spa_pages_internal_only_by_exact_path() -> None:
     """Il prefisso non basta: ``/html-mobile/www.google.com`` lo soddisferebbe.
 
-    I documenti-guscio sono due — la casa (``index.html``) e l'officina
-    (``workshop.html``) — e l'elenco vive in ``isShellDocument``. Quel che non
+    I documenti-guscio sono due — la casa (``index.html``) e il primo avvio
+    (``onboarding.html``) — e l'elenco vive in ``isShellDocument``. Quel che non
     deve cambiare e' **come** si confrontano: per uguaglianza, uno per uno. Un
     ``startsWith`` sotto il gateway riaprirebbe il buco per intero.
     """
@@ -187,8 +63,9 @@ def test_the_shell_calls_the_spa_pages_internal_only_by_exact_path() -> None:
     assert "startsWith" not in code, "un confronto per prefisso riapre il buco"
     assert "contains" not in code, "un confronto per sottostringa riapre il buco"
     assert "endsWith" not in code, "un confronto per suffisso riapre il buco"
-    # I due gusci, per nome: se uno sparisce, la sua porta smette di aprirsi.
-    assert "index.html" in code and "workshop.html" in code
+    # I due documenti, per nome: se uno sparisce, la sua porta smette di aprirsi.
+    assert "index.html" in code and "onboarding.html" in code
+    assert "workshop.html" not in code, "l'officina e' stata tolta il 04/12/2026"
     # E il predicato usato dal WebViewClient deve passare di qui, non altrove.
     caller = re.search(
         r"private fun isInternalGatewayUrl\(uri: Uri\): Boolean \{(.*?)\n    \}", kotlin, re.S

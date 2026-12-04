@@ -1,7 +1,7 @@
-"""Quattro superfici, un patto solo: chi disegna contenuto scritto lo disegna intero.
+"""Tre superfici, un patto solo: chi disegna contenuto scritto lo disegna intero.
 
-La chat dell'officina, la chat di casa, il lettore delle pagine e il fumetto
-della minichat mostrano tutti testo che Jenny ha scritto, e in tutti quel testo
+La chat di casa, il lettore delle pagine e il fumetto della minichat mostrano
+tutti testo che Jenny ha scritto, e in tutti quel testo
 puo' contenere una
 formula o un diagramma — la skill `llm-wiki` glieli **impone**: «ogni flusso,
 gerarchia o stato deve essere mermaid», «ogni formula deve essere KaTeX».
@@ -10,7 +10,7 @@ Il difetto che questo banco chiude e' che una superficie resti indietro senza
 che nessuno se ne accorga, ed e' successo due volte in due giorni:
 
 * la chat di casa non ha **mai** disegnato una formula, mentre quella
-  dell'officina si';
+  dell'officina (tolta il 04/12/2026) si';
 * e quando le librerie sono state cancellate, i quattro chiamanti rimasti in
   officina si sono spenti in silenzio, perche' ognuno cominciava con «se la
   libreria c'e'».
@@ -28,7 +28,6 @@ from support.js_harness import ASSETS
 
 # Le superfici, e come si riconosce in ognuna «ho appena scritto del contenuto».
 SURFACES = {
-    "mobile-chat.js": r"\.innerHTML = renderMarkdown\(",
     "home-chat.js": r"\.innerHTML = renderMarkdown\(",
     "home-reader.js": r"\.innerHTML = this\._safeHtml\(",
     # Il fumetto della minichat, dal 28/09/2026: contiene tutta la risposta,
@@ -49,10 +48,6 @@ RICH = re.compile(r"\b(?:renderRich\w*|renderReplyExtras)\(")
 # frame dentro un rAF; il metodo che scrive ha solo un nome diverso.
 EXEMPT = {
     ("home-chat.js", "_flushDelta"),
-    ("mobile-chat.js", "_flushRender"),
-    # Il ragionamento visibile passa di qui a ogni frame mentre arriva. Il suo
-    # momento buono e' `_handleReasoningEnd`, che chiude il segmento e disegna.
-    ("mobile-chat.js", "_renderReasoningBody"),
 }
 
 
@@ -106,7 +101,7 @@ def test_no_surface_talks_to_the_libraries_by_itself() -> None:
 
 def test_the_inline_dollar_is_on_only_where_the_skill_mandates_it() -> None:
     """`$...$` in riga: acceso nelle pagine, dove la skill impone `$f(x)$` e chi
-    scrive conosce la regola della casa; spento nelle due chat, dove «costa $5,
+    scrive conosce la regola della casa; spento in chat, dove «costa $5,
     forse $10» diventerebbe un tentativo di scrivere «5, forse » in matematica.
     """
     reader = (ASSETS / "home-reader.js").read_text(encoding="utf-8")
@@ -114,6 +109,5 @@ def test_the_inline_dollar_is_on_only_where_the_skill_mandates_it() -> None:
         "il lettore non accende il dollaro in riga: le formule che la skill "
         "impone a Jenny resterebbero `$f(x)$` in chiaro"
     )
-    for chat in ("mobile-chat.js", "home-chat.js"):
-        src = (ASSETS / chat).read_text(encoding="utf-8")
-        assert "inlineDollar" not in src, f"{chat} ha acceso il dollaro in riga"
+    src = (ASSETS / "home-chat.js").read_text(encoding="utf-8")
+    assert "inlineDollar" not in src, "home-chat.js ha acceso il dollaro in riga"

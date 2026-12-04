@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 from support.home_dom import requires_jsdom
-from support.js_harness import ASSETS, member, requires_node, run_js, run_module
+from support.js_harness import ASSETS, requires_node, run_js, run_module
 
 MARKDOWN_JS = ASSETS / "shared" / "markdown.js"
 CONTENT_LINK_JS = ASSETS / "shared" / "content-link.js"
@@ -98,32 +98,6 @@ def test_an_anchor_is_found_under_its_sanitized_id() -> None:
       assert.equal(asked[1], asked[0], 'nessun doppio prefisso');
       assert.equal(findContentAnchor(root, ''), null);
       assert.equal(findContentAnchor(null, 'x'), null);
-    """
-    )
-
-
-def test_the_workshop_chat_scrolls_to_the_sanitized_anchor() -> None:
-    src = (ASSETS / "mobile-chat.js").read_text(encoding="utf-8")
-    run_js(
-        "import assert from 'node:assert/strict';\n"
-        f"const {{ findContentAnchor }} = await import('{CONTENT_LINK_JS.as_uri()}');\n"
-        """
-      globalThis.CSS = { escape: (s) => s };
-      const toasts = [];
-      const showToast = (m) => toasts.push(m);
-      const i18n = { t: (k) => k };
-      const scrolled = [];
-      const heading = { scrollIntoView() { scrolled.push('h2'); } };
-      const chat = {
-        chatArea: { querySelector: (sel) => (sel.startsWith('#user-content-sezione') ? heading : null) },
-      """
-        + member(src, "_scrollToChatAnchor")
-        + """
-      };
-      chat._scrollToChatAnchor('sezione');
-      assert.deepEqual(scrolled, ['h2']);
-      chat._scrollToChatAnchor('oc-confirm-ok');
-      assert.deepEqual(toasts, ['common.linkNotOpenable']);
     """
     )
 

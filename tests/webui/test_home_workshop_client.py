@@ -45,12 +45,9 @@ const head = () => document.querySelector('.home-path-here')?.textContent.trim()
 
 def test_the_door_opens_a_room_of_the_house() -> None:
     run_home(_HEAD + """
-const navigated = [];
-app._openInWorkshop = (...a) => navigated.push(a);
 await openRoom();
 assert.equal(app.view, 'workshop');
 assert.equal(document.querySelector('.home-shell').dataset.view, 'workshop');
-assert.deepEqual(navigated, [], 'la porta non porta piu\\' all\\'altro documento');
 assert.equal(head(), W.title);
 // Ogni riga dice il suo stato.
 assert.match(row('telegram').textContent, /ada/);
@@ -58,9 +55,8 @@ assert.ok(row('remote').textContent.includes(S.remote.summaryOff));
 assert.ok(row('ssh').textContent.includes('1 server'));
 assert.ok(row('network').textContent.includes('1 address'));
 assert.equal(row('web').querySelector('.home-switch').getAttribute('aria-checked'), 'true');
-// L'officina di prima resta raggiungibile, dall'ultima riga.
-row('old').click();
-assert.equal(navigated.length, 1);
+// L'officina di prima non c'e' piu': nessuna riga ci porta.
+assert.equal(row('old'), null);
 """)
 
 

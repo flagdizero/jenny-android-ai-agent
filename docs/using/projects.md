@@ -2,7 +2,7 @@
 
 Everything you say to Jenny normally lands in one continuous personal conversation. A **notebook** is the other kind: a separate conversation bound to one folder, which remembers what it is told by *writing it down* in that folder. It is the same Jenny in both, with the same tools: what changes is the place she writes in.
 
-In the home the personal chat is the **Jenny** page; a notebook opens from the **Notebooks** page on its board, and its chat is behind Jenny — tap her over the board. In the workshop's Console you switch with the chip above the message box: it shows her name (*Jenny* unless you renamed her) when you are in the personal chat, and `wikis › <name>` when you are inside a notebook.
+The personal chat is the **Jenny** page; a notebook opens from the **Notebooks** page on its board, and its chat is behind Jenny — tap her over the board.
 
 ## What a notebook is
 
@@ -70,7 +70,7 @@ This is enforced by the turn's own write boundary, not by a prompt asking nicely
 
 ## Creating a notebook
 
-In the home, tap the round **+** on the **Notebooks** page; in the workshop's Console, tap the chip above the message box, then **New notebook...**. Two questions follow.
+Tap the round **+** on the **Notebooks** page. Two questions follow.
 
 1. **Notebook name.** Letters, numbers, dot, dash and underscore; it must start with a letter or a digit and fit in 64 characters. No spaces and no accents — this name is a folder name *and* a conversation address, so `Greenhouse Notes` and `caffè` are refused. The rule is written under the field, and a name that breaks it keeps the dialog open with what you typed and the reason underneath, so you can fix it in place (the same goes for **Rename**). If the name already exists you get a warning rather than a refusal ("If it was left half-built I'll finish it, otherwise the creation will be refused") with a **Try anyway** button. If the name matches a conversation whose notebook folder is gone, you are asked first — "“name” still has a conversation", with the number of messages — and choose **Pick it up** to carry on in that chat or **Start clean** to throw it away.
 2. **What is it about** — one line: what belongs here and what does not. This is required; without it the chat starts on nothing. It is stored as the notebook's summary and as the opening line of both `AGENTS.md` and the map, and it is capped at 500 characters.
@@ -79,26 +79,26 @@ On success you land straight in the new notebook's chat, and Jenny speaks first:
 
 A notebook is learned by using it. Ask "what can I do here?" and Jenny answers from that notebook as it is now — its pages, its board or why it has none, its reminders, its apps, the **Plan** button. The first time a turn in a notebook takes more than a minute, a dashed note under the reply suggests the step-by-step plan, with **Make me a plan**, which turns on the Plan button; it is offered once per notebook on this phone. A conversation you chose to pick up is not greeted. In the home the chat opens over the notebook's [board](./board.md), which you find when you close it; you can ask her for the sections you want in its drawers while the board is still empty. The scaffolding — folders, `AGENTS.md`, an empty-but-structured `wiki/index.md`, today's `log/` entry — is written for you; nothing that already exists is overwritten, which is why re-running the creation on a half-built folder repairs it instead of clobbering it.
 
-Later, once the notebook has some pages, `/init` inside it rewrites that notebook's `AGENTS.md` from what the folder actually contains — its scope, the conventions the pages already follow, and the open questions. Outside a notebook, `/init` refuses and tells you to open one (in the home from the **Notebooks** page; the server's text also mentions the workshop's chip above the composer, and still calls the notebook a *project*).
+Later, once the notebook has some pages, `/init` inside it rewrites that notebook's `AGENTS.md` from what the folder actually contains — its scope, the conventions the pages already follow, and the open questions. Outside a notebook, `/init` refuses and tells you to open one (from the **Notebooks** page; the server's text still calls the notebook a *project*).
 
-To **delete** a notebook, in the home press and hold its row on the **Notebooks** page (the card that opens also has **Open**, **Add as a page** and **Rename**) and choose **Delete**; in the workshop, open the chip and tap the bin on its row. Then confirm. The confirmation names how many messages of its conversation go with it, because a notebook's chat is deleted together with its folder. The workshop's file browser (Memory drawer → **The real files**) offers the same thing from the notebook's folder. (Deleting the folder by hand, or over [ssh](./ssh.md), also works but leaves the conversation behind under a name that is now free — which is why the file browser refuses that route and routes you to the notebook delete instead.)
+To **delete** a notebook, press and hold its row on the **Notebooks** page (the card that opens also has **Open**, **Add as a page** and **Rename**) and choose **Delete**. Then confirm. The confirmation names how many messages of its conversation go with it, because a notebook's chat is deleted together with its folder. (Deleting the folder by hand, over [ssh](./ssh.md), also works but leaves the conversation behind under a name that is now free.)
 
-A folder whose name breaks the naming rule is not listed as a notebook and cannot be opened as a conversation. It appears instead under a **Cannot be opened** heading — on the **Notebooks** page and in the chip's list — with a line saying why, so it does not look deleted. There is no file manager to fix it from the home: ask Jenny from the personal chat to rename it (letters, numbers, dot, dash, underscore), and it becomes a notebook.
+A folder whose name breaks the naming rule is not listed as a notebook and cannot be opened as a conversation. It appears instead under a **Cannot be opened** heading — on the **Notebooks** page — with a line saying why, so it does not look deleted. The file browser does not rename: ask Jenny from the personal chat to rename it (letters, numbers, dot, dash, underscore), and it becomes a notebook.
 
-## The switch beside the chip: Writes or Read-only
+## Read-only
 
-This is a workshop feature: the home has no such switch, and a message sent from the home always goes out with writes on. In the workshop's Console, next to the chip, is a two-state switch — **Writes** (pencil) and **Read-only** (eye). It applies to both kinds of conversation, and it answers one question about the message you are *about to send*: may it change anything on this device?
+**Message options**, the key in the composer, has **Read-only**. It applies to both kinds of conversation, and it answers one question about the message you are *about to send*: may it change anything on this device?
 
-- **Writes** is the default. The chat can create and edit files, download, capture to a notebook's journal, schedule reminders, install an app update.
+- **Writes on** is the default. The chat can create and edit files, download, capture to a notebook's journal, schedule reminders, install an app update.
 - **Read-only** means nothing on the device changes. Jenny still reads anything, still runs code that computes and reports, still answers and still messages you. What it does instead of writing is *describe* the change: which file, what would go in it, and why. That description is the deliverable, not a preamble to an attempt.
 
 What read-only refuses, concretely: `write_file` / `edit_file` / `apply_patch`; every write route inside `python_exec` (including `open(..., 'w')`, `os.remove`, `shutil.rmtree`); downloading a file; appending to a notebook journal; adding, listing or removing scheduled jobs; changing mini-app data; installing an app update. Delegating does not lift it — a subagent runs under the same restriction. One thing stays open on purpose: `ssh_exec`, because a remote machine is a different axis from this device.
 
-The switch is remembered **per conversation, in memory only**. Reloading the workshop starts you back in the personal chat with Writes on. The state is not held on the server: the flag rides along with each message you send, so what you saw on screen is what the turn actually got.
+Read-only is remembered **per conversation, in memory only**: it stays on until you tap **Exit** on the line above the text box, and closing the app turns it off. The state is not held on the server: the flag rides along with each message you send, so what you saw on screen is what the turn actually got.
 
 ## Capture: the conversation is a source
 
-This is the point of a notebook. With writes on (always, in the home; the **Writes** side of the switch in the workshop), anything you say that will still be true next week is kept *before* Jenny answers you, as a **note**.
+This is the point of a notebook. With writes on, anything you say that will still be true next week is kept *before* Jenny answers you, as a **note**.
 
 - **Yes**: a constraint, a decision, a preference, a name, a date.
 - **No**: mood, courtesies, the thread of the discussion.
@@ -115,7 +115,7 @@ The journal is append-only by construction — nothing rewrites a line once it i
 
 Things that follow from this design:
 
-- **Jenny does not ask permission to write, and does not announce it.** The switch already answered that question. If you do not want a turn to capture, flip the workshop's switch to Read-only — in read-only the capture instructions are not even part of the prompt.
+- **Jenny does not ask permission to write, and does not announce it.** Read-only already answered that question. If you do not want a turn to capture, turn Read-only on — in read-only the capture instructions are not even part of the prompt.
 - **A note is not yet the page.** The page is rewritten — one section, the one the note belongs to — when you ask, or by [Dream](./memory.md#dream-putting-a-place-in-order) when the conversation goes quiet. Dream does it quietly; ask Jenny how a page was before and she puts it back.
 - **Said or inferred.** A note records whether you stated the fact or Jenny concluded it. The code decides, not the model: *said* needs the note's names and numbers to be in your own message.
 - **A fact about you leaves the notebook.** Your health, your family, what you like: that goes to `USER.md`, from any chat.
@@ -165,7 +165,7 @@ The folder name is the conversation's address, so renaming it — from the file 
 
 | What happened | What you see |
 |---|---|
-| Renamed to a valid name | Jenny says it moved the history to the new name — its scheduled automations move with it — nothing was lost, and asks you to open the new name (from **Notebooks** in the home, from the chip in the workshop). |
+| Renamed to a valid name | Jenny says it moved the history to the new name — its scheduled automations move with it — nothing was lost, and asks you to open the new name (from **Notebooks**). |
 | Renamed to a name that cannot be a conversation (spaces, accents) | Jenny says it found the folder but left the history under the old name rather than moving it somewhere nothing could open, names the character rule, and points out that renaming it back also works. Nothing is moved. |
 | The folder is simply gone | Jenny says it could not find where it went, that nothing is lost, and that the chat comes back as soon as the folder does. |
 | A previous move stopped halfway | Jenny says part of the history is under each name, that nothing was deleted, and that restarting it finishes the join on the way up. This is the one case that does **not** claim "nothing is lost" in the same breath. |

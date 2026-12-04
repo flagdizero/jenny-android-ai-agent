@@ -182,7 +182,7 @@ def test_the_queries_are_the_methods_that_return_a_value() -> None:
 
 
 def test_the_shells_load_the_shim_before_any_module() -> None:
-    for shell in ("index.html", "workshop.html", "onboarding.html"):
+    for shell in ("index.html", "onboarding.html"):
         html = (UI / shell).read_text(encoding="utf-8")
         tag = '<script src="/html-mobile/assets/shared/native-bridge.js"></script>'
         assert tag in html, shell
@@ -195,19 +195,14 @@ def test_the_shells_load_the_shim_before_any_module() -> None:
 
 def test_the_async_queries_are_awaited_by_their_callers() -> None:
     assets = UI / "assets"
-    workspace = (assets / "mobile-workspace.js").read_text(encoding="utf-8")
-    for call in ("await bridge.openFile(", "await bridge.shareFile(",
-                 "await bridge.saveToDownloads("):
-        assert call in workspace, call
-    # Il tocco su un allegato, per tutte e due le chat (`shared/media.js`).
+    # I file dell'officina: apri e condividi passano da un solo punto che aspetta.
+    files = (assets / "home-workshop-files.js").read_text(encoding="utf-8")
+    assert "await bridge[method](path)" in files
+    # Il tocco su un allegato (`shared/media.js`).
     media = (assets / "shared" / "media.js").read_text(encoding="utf-8")
     assert "await bridge.openFile(" in media
     assert "openMediaFile(entry)" in media, "la pastiglia di un file non lo apre"
-    for chat in ("mobile-chat.js", "home-chat.js"):
-        assert "renderMediaList(" in (assets / chat).read_text(encoding="utf-8"), chat
-    settings = (assets / "mobile-settings.js").read_text(encoding="utf-8")
-    assert "await native.requestExactAlarmPermission()" in settings
-    assert "await native.openBatterySettings()" in settings
+    assert "renderMediaList(" in (assets / "home-chat.js").read_text(encoding="utf-8")
 
 
 # ── Lo shim, eseguito ────────────────────────────────────────────────────────
