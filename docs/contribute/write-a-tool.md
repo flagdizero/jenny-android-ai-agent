@@ -79,7 +79,7 @@ These are programming errors: deterministic, reproducible on every boot, and cat
 
 **Tolerated failures** are the other half of the contract, and the distinction is explicit in `load()`. If your `enabled()` or `create()` raises, that depends on the runtime environment (config shape, an Android service that isn't there), and the gateway is the only way the user has to fix it — so that single tool is dropped for the run instead of taking the process down. It is not silent:
 
-- the exception is logged at `ERROR` with its traceback (`Tool <ClassName> disabled: create() raised`), which also lands in the `get_recent_logs` ring buffer;
+- the exception is logged at `ERROR` with its traceback (`Tool <ClassName> disabled: create() raised`), which also lands in the logs the `debug` tool reads;
 - one summary `ERROR` line lists everything dropped;
 - the failures stay inspectable as `ToolLoadFailure(tool, stage, error)` entries on `ToolLoader.failures`.
 

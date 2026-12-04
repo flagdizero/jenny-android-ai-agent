@@ -23,7 +23,11 @@ from jenny.config.schema import ToolsConfig
 # Lo scope dell'orchestratore come lo dà il loader, senza i servizi che un test
 # non ha (lo scheduler, le altre Jenny, il telefono): è la parte che questo
 # taglio ha cambiato. Su ``main`` il 26/11/2026 erano 30.684 caratteri.
-_ORCHESTRATOR_MAX_CHARS = 38_000
+# 39.000 dal 04/12/2026: ``debug`` (≈1.600) ha preso il posto di
+# ``get_recent_logs`` (≈600) con lo schema già completo dei tagli seguenti
+# (``report``/``exits``/``manual``), deciso con l'utente perché la lista non cambi
+# più; con il ``debugger`` in ``spawn`` fanno ≈1.200 caratteri in più.
+_ORCHESTRATOR_MAX_CHARS = 39_000
 
 _PER_TOOL_MAX_CHARS = {
     "note": 2_000,

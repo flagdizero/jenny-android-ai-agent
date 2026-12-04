@@ -33,7 +33,7 @@ ORCHESTRATOR_KEEPS = {
     "spawn", "subagent_status", "subagent_cancel", "subagent_restart",
     "subagent_send",
     "cron", "message", "ui_view",
-    "get_source", "get_recent_logs", "read_file", "list_dir",
+    "get_source", "debug", "read_file", "list_dir",
 }
 # Tutto cio che produce output grosso, o che scrive. ``grep`` non e piu qui:
 # in modalita orchestratore esiste come solo indice — percorsi e conteggi, mai

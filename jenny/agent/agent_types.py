@@ -124,10 +124,12 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
         max_iterations=40,
         requires=frozenset(("read_file", "write_file")),
     ),
-    # Scrive e modifica codice: filesystem completo, patch, esecuzione, sessioni
-    # exec e log. ``find_files``/``grep`` sono inclusi deliberatamente (vedi
-    # report di fase): senza ricerca un coder reimplementa grep in python_exec,
-    # con output peggiore.
+    # Scrive e modifica codice: filesystem completo, patch, esecuzione e sessioni
+    # exec. ``find_files``/``grep`` sono inclusi deliberatamente (vedi report di
+    # fase): senza ricerca un coder reimplementa grep in python_exec, con output
+    # peggiore. I log di Jenny non più (fino al 04/12/2026 aveva
+    # ``get_recent_logs``): hanno dati di tutte le chat, e un coder ha la rete di
+    # ``python_exec``. Li legge il ``debugger``.
     AgentType(
         name="coder",
         tools=frozenset((
@@ -136,7 +138,6 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
             "python_exec",
             "list_exec_sessions",
             "write_stdin",
-            "get_recent_logs",
             "find_files",
             "grep",
         )),
@@ -219,6 +220,21 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
         max_iterations=60,
         scopes=("subagent", "notebook"),
         requires=frozenset(("board",)),
+    ),
+    # Indaga su un intoppo di Jenny: legge i suoi log per intero (``debug``) e i
+    # file, e riporta la causa. Nato il 04/12/2026, per decisione dell'utente: i log
+    # li legge un aiutante solo se **non ha nessuna uscita** — niente web, rete,
+    # ``python_exec``, SSH, scritture né aiutanti propri — perché hanno dati di tutte
+    # le chat e testo non fidato insieme. Lo scope ``debug`` tiene il tool fuori da
+    # ``operator``, come ``app`` e gli ``ssh_*``. Serve per le indagini lunghe: le
+    # pagine di log restano nella sua conversazione, non in quella dell'utente.
+    AgentType(
+        name="debugger",
+        tools=frozenset(("debug", *_FS_READ)),
+        max_iterations=40,
+        default_iterations=20,
+        scopes=("subagent", "debug"),
+        requires=frozenset(("debug",)),
     ),
     # Fallback per cio che non rientra negli altri: l'intero scope ``subagent``,
     # cioe esattamente il subagent generico che esisteva prima dei tipi. Resta

@@ -1601,6 +1601,10 @@
             "name": "Notebook editor",
             "about": "Tidies the pages and the board of a notebook."
           },
+          "debugger": {
+            "name": "Investigator",
+            "about": "Reads Jenny's logs to find out why something went wrong. No network, writes nothing."
+          },
           "operator": {
             "name": "Handyman",
             "about": "Has every tool: takes the jobs that belong to nobody else."

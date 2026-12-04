@@ -311,7 +311,7 @@ A `password` does **not** get that protection, and the difference is worth stati
 | `tools.my.enable` | bool | `true` | Registers the `my` self-inspection tool. |
 | `tools.my.allowSet` | bool | **`false`** | The only restrictive default in the whole tools section. When false, `my` is read-only and a write attempt returns `Error: set is disabled (tools.my.allow_set is false)`. |
 | `tools.introspect.enable` | bool | `true` | Registers `get_source` — read-only access to Jenny's own package source. |
-| `tools.diagnostics.enable` | bool | `true` | Registers `get_recent_logs` (in-memory buffer, ~500 lines, cleared on restart). It is the first stop for troubleshooting: ask Jenny to check her own logs. |
+| `tools.diagnostics.enable` | bool | `true` | Registers `debug`, which reads Jenny's logs whole: on disk (they survive a restart) and in memory. It is the first stop for troubleshooting: ask Jenny why something did not work. The log files are written either way. |
 
 `tools.restrictToWorkspace` also appears under `tools` — it is a **mirror**, not a setting. See below.
 

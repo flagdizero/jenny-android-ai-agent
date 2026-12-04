@@ -390,6 +390,13 @@ class TestFormatterPerTool:
     def test_logs_source_and_location(self):
         assert format_tool_start("get_recent_logs", {"count": 200}) == "reading recent logs"
         assert format_tool_end("get_recent_logs", {}, "l1\nl2") == "2 log lines"
+        assert format_tool_start("debug", {"action": "grep", "pattern": "cron"}) == (
+            "searching the jenny log for cron"
+        )
+        page = "[Log lines]\njenny: lines 11-20 of 40.\n" + "x\n" * 10
+        assert format_tool_end("debug", {"action": "read"}, page) == "10 log lines"
+        hits = "[Log lines]\n3 matches for 'cron' in jenny (40 lines).\n1: a"
+        assert format_tool_end("debug", {"action": "grep"}, hits) == "3 matches"
         assert format_tool_start("get_source", {"target": "jenny.agent.loop"}) == (
             "reading source of jenny.agent.loop"
         )
@@ -474,7 +481,7 @@ class TestFormatterPerTool:
         )
         assert "SECRET-HOSTNAME-42" not in summary
 
-    @pytest.mark.parametrize("scope", ["subagent", "remote", "apps", "notebook"])
+    @pytest.mark.parametrize("scope", ["subagent", "remote", "apps", "notebook", "debug"])
     def test_every_agent_reachable_scope_tool_has_a_formatter(self, scope):
         # Il test che tiene vera la copertura quando un tool nuovo entra in uno
         # scope raggiungibile da un subagent: senza questo, un tool aggiunto
@@ -500,7 +507,7 @@ class TestFormatterPerTool:
         from jenny.agent.agent_types import AGENT_TYPES
 
         scopes = {scope for t in AGENT_TYPES.values() for scope in t.scopes}
-        assert scopes == {"subagent", "remote", "apps", "notebook"}
+        assert scopes == {"subagent", "remote", "apps", "notebook", "debug"}
 
     def test_all_agent_type_allowlists_are_covered(self):
         from jenny.agent.agent_types import AGENT_TYPES

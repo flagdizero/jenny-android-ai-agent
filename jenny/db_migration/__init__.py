@@ -12,7 +12,7 @@ Le regole di ogni migrazione:
   transazione per archivio; i file vecchi si rinominano ``*.migrated`` solo dopo
   il commit;
 - **se fallisce** lascia i file vecchi come sono, la riga ``failed`` e un ERROR
-  nel log (lo legge anche ``get_recent_logs``); il boot dopo ritenta;
+  nel log (lo legge anche il tool ``debug``); il boot dopo ritenta;
 - una ``done`` non gira più, finché i suoi file vecchi non tornano (il
   ripristino di uno snapshot di prima: ``Migration.pending``); 30 giorni dopo
   toglie i suoi ``*.migrated``.

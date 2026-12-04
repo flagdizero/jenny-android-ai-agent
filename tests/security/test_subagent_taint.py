@@ -78,6 +78,16 @@ def test_web_tools_mark_untrusted_and_location_marks_private(ws: Path) -> None:
     assert policy.taint_sources() == ("web_fetch:example.org",)
 
 
+def test_reading_the_logs_marks_untrusted_and_private_at_once(ws: Path) -> None:
+    """I log hanno testo non fidato e dati di tutte le chat: un ``debug`` basta a
+    mettere il lavoro all'incrocio, da dove non porta più niente fuori."""
+    policy = _policy(ws)
+    with enter_subagent_policy(policy):
+        policy_after_tool("debug", {"action": "read"})
+    assert policy.untrusted and policy.private
+    assert policy.junction
+
+
 def test_a_seed_starts_the_run_untrusted(ws: Path) -> None:
     policy = _policy(ws, seed=("session",))
     assert policy.untrusted and policy.taint_sources() == ("session",)

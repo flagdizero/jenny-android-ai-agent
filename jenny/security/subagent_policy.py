@@ -120,10 +120,15 @@ UNTRUSTED_TOOLS = frozenset({
     "web_search", "web_fetch",
     "browser_open", "browser_snapshot", "browser_do", "browser_read",
     "phone_snapshot", "phone_do",
+    # I log: ci finiscono titoli di pagine, testi di Telegram, messaggi dell'altra
+    # Jenny. È anche in ``PRIVATE_TOOLS``, l'unico nei due insiemi: chi legge i log
+    # è da solo all'incrocio, e da lì non porta più niente fuori.
+    "debug",
 })
 # ``find_place`` è qui perché il suo risultato dice quanto è lontano un posto
-# dall'utente, e cerca prima attorno a dove si trova.
-PRIVATE_TOOLS = frozenset({"get_location", "find_place", "get_recent_logs"})
+# dall'utente, e cerca prima attorno a dove si trova. ``debug`` perché i log
+# hanno dati di tutte le chat.
+PRIVATE_TOOLS = frozenset({"get_location", "find_place", "debug"})
 
 _MAX_SOURCES = 8
 
@@ -392,9 +397,10 @@ def policy_after_tool(name: str, params: object) -> None:
         if name in UNTRUSTED_TOOLS:
             note_turn_taint([_untrusted_source(name, args)])
         return
+    # Due ``if`` e non un ``elif``: un tool può stare in entrambi (``debug``).
     if name in UNTRUSTED_TOOLS:
         policy.mark_untrusted(_untrusted_source(name, args))
-    elif name in PRIVATE_TOOLS:
+    if name in PRIVATE_TOOLS:
         policy.mark_private(name)
     elif name == APP_TOOL and app_action_kind(policy.install_root, args) == APP_HTTP_GET:
         # La risposta di un server o di un dispositivo viene da fuori: dopo, il lavoro

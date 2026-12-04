@@ -144,7 +144,7 @@ Tools are **explicitly registered**, not discovered by scanning the filesystem. 
 | 20 | `apply_patch.py` | `ApplyPatchTool` | Atomic multi-file patch application with rollback |
 | 21 | `exec_session.py` | `ListExecSessionsTool`, `WriteStdinTool` | Manage long-running `python_exec` sessions (poll/stdin/terminate) |
 | 22 | `introspect.py` | `GetSourceTool` | Read-only access to Jenny's own bundled Python source |
-| 23 | `diagnostics.py` | `GetRecentLogsTool` | Reads the in-memory log ring buffer |
+| 23 | `diagnostics.py` | `DebugTool` | Reads the logs, on disk and in memory, whole and by page |
 | 24 | `ui_view.py` | `UiViewTool` | Pull-based view of what's on screen right now; fails from Telegram, cron, or with the screen off |
 | 25 | `ssh.py` | `SshHostsTool`, `SshExecTool`, `SshJobTool`, `SshTransferTool` | Remote machines over SSH. Scope `remote`, which no agent loads by default — only the `sysadmin` subagent type asks for it |
 | 26 | `app_update.py` | `UpdateStatusTool`, `InstallUpdateTool` | Report a pending app update and install it. Android-only; `install_update` kills the process by design |
@@ -179,7 +179,7 @@ Defaults (all relative to the workspace root unless noted):
 | Cron store | Tables `cron_jobs` and `cron_runs` in `<runtime_root>/db/state.sqlite` (`jenny/cron/store.py`), written in one transaction per save; a row that cannot be read is skipped and logged. The 2.x `cron/jobs.json` is imported once by `jenny/db_migration/cron.py` |
 | Uploads (chat attachments) | `<workspace>/uploads/` |
 | WebUI display threads | Table `transcript_rows` of `<runtime_root>/db/state.sqlite` (`jenny/webui/transcript_store.py`): one row per frame. The 2.x `.jenny/webui/*.jsonl` are imported once by `jenny/db_migration/transcripts.py` |
-| Runtime data (media) | `<workspace>/.jenny/` (`media/`) — migrated automatically from the legacy `.minijenny/`/`.nanobot/` names if found. Runtime logs are **not** written here; they only live in the in-memory ring buffer the `get_recent_logs` tool reads (see Tools below) |
+| Runtime data (media) | `<workspace>/.jenny/` (`media/`) — migrated automatically from the legacy `.minijenny/`/`.nanobot/` names if found. Runtime logs are **not** written here: they go to `<runtime_root>/logs/` (outside the workspace, so in no snapshot or backup) and to an in-memory ring buffer, both read by the `debug` tool (see Tools below) |
 | Snapshots (workspace version history) | Sibling of the workspace directory, so a restore's atomic swap doesn't take snapshot history with it |
 
 The schema accepts both camelCase and snake_case keys on read, but every write (`jenny/config/store.py::mutate()`, which serialises through `save_config()` in `loader.py`) puts `config.json` back out with camelCase aliases — the free-form `websocket` block is the one exception, kept as written.

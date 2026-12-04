@@ -1601,6 +1601,10 @@
             "name": "Curatore dei quaderni",
             "about": "Riordina le pagine e la bacheca di un quaderno."
           },
+          "debugger": {
+            "name": "Investigatore",
+            "about": "Legge i log di Jenny per capire perché qualcosa non è andato. Non ha rete e non scrive niente."
+          },
           "operator": {
             "name": "Tuttofare",
             "about": "Ha tutti gli strumenti: prende i lavori che non sono di nessun altro."

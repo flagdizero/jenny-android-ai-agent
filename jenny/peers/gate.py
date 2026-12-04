@@ -63,7 +63,9 @@ SSH_TOOLS = frozenset({"ssh_exec", "ssh_job", "ssh_transfer"})
 #: Una sessione di codice nata fuori dalla richiesta non porta il cancello.
 CODE_SESSION_TOOLS = frozenset({"write_stdin"})
 #: Mai, da una richiesta di un altro telefono.
-NEVER_TOOLS = frozenset({"install_update"})
+#: ``debug``: i log di questo telefono hanno dati di tutte le sue chat, e la
+#: risposta torna all'altro (lo stesso rifiuto lo dà il tool, anche in una linea).
+NEVER_TOOLS = frozenset({"install_update", "debug"})
 #: L'azione di una Jenny App: solo quelle che mandano o comandano qualcosa (http non
 #: GET: un dispositivo in casa, un server), giudicate dal manifest. Fino al 02/12/2026
 #: passavano senza conferma, dalla Jenny principale come dai suoi aiutanti.

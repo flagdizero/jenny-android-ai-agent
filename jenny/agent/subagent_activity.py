@@ -1001,7 +1001,42 @@ def _end_grep(args: Mapping[str, Any], outcome: _Outcome) -> str:
     return _plural(outcome.lines, unit)
 
 
-# -- get_recent_logs / get_source / get_location ----------------------------
+# -- debug / get_recent_logs / get_source / get_location --------------------
+
+
+def _start_debug(args: Mapping[str, Any]) -> str:
+    action = _arg_text(args, "action", limit=16)
+    source = _arg_text(args, "source", limit=16) or "jenny"
+    if action == "grep":
+        pattern = _arg_text(args, "pattern", limit=32)
+        return f"searching the {source} log for {pattern}" if pattern else "searching logs"
+    if action == "read":
+        return f"reading the {source} log"
+    if action == "verbose":
+        return "turning on detailed logs"
+    return "looking at the logs"
+
+
+_RE_DEBUG_READ = re.compile(r"^\w+: lines (\d+)-(\d+) of \d+\.", re.MULTILINE)
+_RE_DEBUG_GREP = re.compile(r"^(\d+) matches for ", re.MULTILINE)
+
+
+def _end_debug(args: Mapping[str, Any], outcome: _Outcome) -> str:
+    action = _arg_text(args, "action", limit=16)
+    if action == "read":
+        first = _probe_int(outcome.head, _RE_DEBUG_READ, group=1)
+        last = _probe_int(outcome.head, _RE_DEBUG_READ, group=2)
+        if first is not None and last is not None and last >= first:
+            return _plural(last - first + 1, "log line")
+        return "no log lines"
+    if action == "grep":
+        hits = _probe_int(outcome.head, _RE_DEBUG_GREP, group=1)
+        return _plural(hits, "match") if hits is not None else "no matches"
+    return "done"
+
+
+# ``get_recent_logs`` è il nome di prima di ``debug`` (fino al 04/12/2026): resta
+# per le storie già registrate.
 
 
 def _start_get_recent_logs(args: Mapping[str, Any]) -> str:
@@ -1225,6 +1260,7 @@ _FORMATTERS: dict[str, tuple[_StartFn, _EndFn]] = {
     "list_exec_sessions": (_start_list_exec_sessions, _end_list_exec_sessions),
     "find_files": (_start_find_files, _end_find_files),
     "grep": (_start_grep, _end_grep),
+    "debug": (_start_debug, _end_debug),
     "get_recent_logs": (_start_get_recent_logs, _end_get_recent_logs),
     "get_source": (_start_get_source, _end_get_source),
     "get_location": (_start_get_location, _end_get_location),

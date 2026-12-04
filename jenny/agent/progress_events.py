@@ -70,7 +70,10 @@ TOOL_FAMILIES: dict[str, str] = {
             "read_file", "list_dir", "get_source", "recall", "recall_history", "recall_chat",
             "memory",
             "ui_view", "my", "subagent_status", "list_exec_sessions", "update_status",
-            "ssh_hosts", "get_recent_logs", "notebook", "screen", "phone_snapshot",
+            "ssh_hosts", "debug", "notebook", "screen", "phone_snapshot",
+            # Il nome di prima di ``debug`` (fino al 04/12/2026), per gli eventi già
+            # registrati.
+            "get_recent_logs",
         ),
         "read",
     ),

@@ -33,7 +33,7 @@ EXPECTED_TOOLS = {
     "writer": {"read_file", "list_dir", "write_file", "apply_patch"},
     "coder": {
         "read_file", "write_file", "edit_file", "list_dir", "apply_patch",
-        "python_exec", "list_exec_sessions", "write_stdin", "get_recent_logs",
+        "python_exec", "list_exec_sessions", "write_stdin",
         "find_files", "grep",
     },
     "analyst": {"python_exec", "read_file", "list_dir", "write_file"},
@@ -50,6 +50,9 @@ EXPECTED_TOOLS = {
         "board", "notebook", "read_file", "write_file", "edit_file", "list_dir",
         "apply_patch", "grep",
     },
+    # Legge i log di Jenny (scope ``debug``) e i file. Niente uscite: né rete, né
+    # codice, né scritture.
+    "debugger": {"debug", "read_file", "list_dir"},
     "operator": None,  # tutto lo scope subagent
 }
 
@@ -112,17 +115,17 @@ def _load_type(name: str, tmp_path: Path) -> set[str]:
     return loaded
 
 
-def test_eight_types_exist() -> None:
+def test_nine_types_exist() -> None:
     assert AGENT_TYPE_NAMES == (
         "researcher", "writer", "coder", "analyst", "sysadmin", "app-builder",
-        "notebook-editor", "operator",
+        "notebook-editor", "debugger", "operator",
     )
     assert DEFAULT_AGENT_TYPE == "operator"
 
 
 @pytest.mark.parametrize(
     "name", ["researcher", "writer", "coder", "analyst", "sysadmin", "app-builder",
-             "notebook-editor", "operator"]
+             "notebook-editor", "debugger", "operator"]
 )
 def test_declared_allowlist_matches_contract(name: str) -> None:
     expected = EXPECTED_TOOLS[name]
@@ -134,7 +137,8 @@ def test_declared_allowlist_matches_contract(name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["researcher", "writer", "coder", "analyst", "sysadmin", "notebook-editor"]
+    "name",
+    ["researcher", "writer", "coder", "analyst", "sysadmin", "notebook-editor", "debugger"],
 )
 def test_type_registry_contains_exactly_its_tools(name: str, tmp_path: Path) -> None:
     assert _load_type(name, tmp_path) == EXPECTED_TOOLS[name]
@@ -164,7 +168,9 @@ def test_researcher_cannot_execute_code(tmp_path: Path) -> None:
     assert "edit_file" not in loaded
 
 
-@pytest.mark.parametrize("name", ["writer", "analyst", "coder", "sysadmin", "notebook-editor"])
+@pytest.mark.parametrize(
+    "name", ["writer", "analyst", "coder", "sysadmin", "notebook-editor", "debugger"]
+)
 def test_non_researcher_types_have_no_web_tools(name: str, tmp_path: Path) -> None:
     """Chi esegue o scrive non ha i tool del web (python_exec è a parte, sotto)."""
     assert not (_load_type(name, tmp_path) & _WEB_TOOLS)
@@ -180,7 +186,7 @@ def test_python_exec_is_network_for_whoever_has_it(tmp_path: Path) -> None:
     """
     with_exec = {
         name for name in ("researcher", "writer", "coder", "analyst", "sysadmin",
-                          "app-builder", "notebook-editor")
+                          "app-builder", "notebook-editor", "debugger")
         if "python_exec" in _load_type(name, tmp_path)
     }
     assert with_exec == {"coder", "analyst"}
@@ -225,7 +231,7 @@ def test_ssh_tools_are_in_no_pre_existing_scope(scope: str, tmp_path: Path) -> N
 
 def test_only_sysadmin_reaches_the_remote_scope() -> None:
     extra = {"sysadmin": ("subagent", "remote"), "app-builder": ("subagent", "apps"),
-             "notebook-editor": ("subagent", "notebook")}
+             "notebook-editor": ("subagent", "notebook"), "debugger": ("subagent", "debug")}
     for name, agent_type in AGENT_TYPES.items():
         assert agent_type.scopes == extra.get(name, ("subagent",)), name
 
@@ -520,3 +526,25 @@ async def test_spawn_passes_the_steps_it_was_given(given, passed) -> None:
     tool = SpawnTool(Manager())  # type: ignore[arg-type]
     assert await tool.execute(task="look up", agent_type="researcher", steps=given) == "spawned"
     assert Manager.seen["steps"] == passed
+
+
+# -- I log: il confine del tipo ``debugger`` -----------------------------------
+
+
+def test_only_the_debugger_helper_reads_the_logs(tmp_path: Path) -> None:
+    """I log hanno dati di tutte le chat: nessun altro aiutante li vede.
+
+    ``operator`` prende tutto lo scope ``subagent``, e ``debug`` non ci sta: è
+    nel suo scope (``debug``), che solo il ``debugger`` nomina. Fino al 04/12/2026
+    ``get_recent_logs`` l'avevano ``coder`` e ``operator``.
+    """
+    for name in AGENT_TYPE_NAMES:
+        loaded = _load_type(name, tmp_path)
+        assert ("debug" in loaded) == (name == "debugger"), name
+
+
+def test_the_debugger_has_no_way_out(tmp_path: Path) -> None:
+    """Chi legge i log non ha rete, codice, scritture né aiutanti propri."""
+    loaded = _load_type("debugger", tmp_path)
+    assert loaded == {"debug", "read_file", "list_dir"}
+    assert not loaded & (_WEB_TOOLS | _CODE_EXECUTION | {"write_file", "edit_file", "spawn"})

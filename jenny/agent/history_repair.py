@@ -60,6 +60,8 @@ COMPACTABLE_TOOLS = frozenset(
         "browser_snapshot",
         "phone_snapshot",
         "ssh_exec",
+        "debug",
+        # Il nome di prima di ``debug``: le storie salvate ne hanno ancora.
         "get_recent_logs",
         "get_source",
         "recall_history",

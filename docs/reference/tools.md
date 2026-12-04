@@ -441,23 +441,24 @@ Starts a subagent to work a task in the background and reports the result back i
 
 - Parameters: `task` (required), `label` (display name), `agent_type` (which kind of subagent — see below), `notebook` (the notebook the helper works in, by name, when it is not the place you are in), `app` (for an `app-builder`: the slug of the app it works on), `quick` (mark a short job), `steps` (1–60: how many model calls the subagent may make; without it the type's default applies, and it never goes past the type's cap).
 - **Concurrency defaults to 3** (`agents.defaults.maxConcurrentSubagents`), and **one slot is always kept free for short jobs**: an ordinary `spawn` may occupy at most `maxConcurrentSubagents - 1` slots. Past that the call is rejected outright with "concurrency limit reached" — there is no queue. A `quick=true` spawn may use the reserved slot.
-- A subagent only gets tools scoped `subagent`: file tools (including `apply_patch`), search, `python_exec` (plus its session tools `write_stdin`/`list_exec_sessions`), the web tools and the five `browser_*` tools, `download_file`, `get_location`, `note`, introspection, and logs. It explicitly does **not** get `spawn` (no subagents spawning subagents), `cron`, `message`, `my`, or `ui_view`.
+- A subagent only gets tools scoped `subagent`: file tools (including `apply_patch`), search, `python_exec` (plus its session tools `write_stdin`/`list_exec_sessions`), the web tools and the five `browser_*` tools, `download_file`, `get_location`, `note` and introspection. It explicitly does **not** get `spawn` (no subagents spawning subagents), `cron`, `message`, `my`, or `ui_view`.
 - The **agent type** narrows that scope further, and comes with its own role prompt and step ceiling:
 
 | `agent_type` | Tools | Max iterations | Notes |
 |---|---|---|---|
 | `researcher` | `web_search`, `web_fetch`, `browser_open`, `browser_snapshot`, `browser_do`, `browser_read`, `browser_close`, `read_file`, `list_dir`, `write_file` | 60 (25 unless `steps` says otherwise) | Gathers material online, including pages that need clicks or a cookie banner dismissed (the browser tools exist only on Android). **No code execution** — it is the type most exposed to untrusted pages. |
 | `writer` | `read_file`, `list_dir`, `write_file`, `apply_patch` | 40 | Docs and synthesis. **No network at all.** |
-| `coder` | filesystem, `find_files`, `grep`, `apply_patch`, `python_exec`, `write_stdin`, `list_exec_sessions`, `get_recent_logs` | 120 | Writes and changes code. No web tools: `python_exec` reaches public sites only through its `http_get`/`http_post`. The longest leash, because a build/test loop legitimately takes many steps. |
+| `coder` | filesystem, `find_files`, `grep`, `apply_patch`, `python_exec`, `write_stdin`, `list_exec_sessions` | 120 | Writes and changes code. No web tools: `python_exec` reaches public sites only through its `http_get`/`http_post`. The longest leash, because a build/test loop legitimately takes many steps. |
 | `analyst` | `python_exec`, `read_file`, `list_dir`, `write_file` | 60 | Computation, data, charts. No web tools; the same `python_exec` network as `coder`. |
 | `sysadmin` | `ssh_hosts`, `ssh_exec`, `ssh_job`, `ssh_transfer`, `read_file`, `list_dir`, `write_file` | 60 | The only type that can touch a remote machine — and in exchange the only one with **neither web access nor `python_exec`**. |
 | `app-builder` | `app` (its builder face: `draft`, `edit`, `set`, `show`, `run`), `read_file`, `list_dir`, `grep` | 40 | Writes and tests a new version of one of your apps; the main agent publishes it. No web, no `python_exec`: its code runs only as the app's reader, tested on the app's real data. Spawned only from a conversation with you. |
 | `notebook-editor` | `board`, `notebook`, `read_file`, `write_file`, `edit_file`, `list_dir`, `apply_patch`, `grep` | 60 | The big jobs on a notebook: rewriting, merging or reorganising several pages, the map and the board, drawers included. Its board writes count as yours. Reads and checks the notebook in bulk with `notebook`, and deletes pages with it only when asked. No web, no `python_exec`. From the main chat it is spawned *on* a notebook with `notebook=<name>`. |
+| `debugger` | `debug`, `read_file`, `list_dir` | 40 (20 unless `steps` says otherwise) | Finds out why something in Jenny did not work, from her own logs, and reports the cause. The only helper that reads the logs, and the one with **no way out**: no network, no code, no writes. Use it for a long investigation, so the log pages stay out of your chat. |
 | `operator` | the whole `subagent` scope | manager default | Default, and the fallback for what fits none of the above. |
 
 The number is the type's ceiling. What you normally get is its default, or the steps you chose for the helpers (`agents.defaults.helpers`, **Settings → Workshop → Helpers**: for all of them or for one type). The effective cap is `min(type cap, configured)`, where *configured* is that choice when there is one and `agents.defaults.maxToolIterations` (default **200**, Jenny's own ceiling) when there is none — so a choice lowers a type, and nothing lifts a type past its own number. A type has no sampling temperature of its own: helpers run at the provider's default, like Jenny.
 
-`sysadmin`, `app-builder` and `notebook-editor` load a second scope (`subagent` + `remote`, `subagent` + `apps`, `subagent` + `notebook`). The SSH tools, the app builder's `app` and the editor's `board`, `page` and `notebook` (its face with `remove_pages`) are kept out of the `subagent` scope precisely so that `operator` — which means "everything in that scope" — cannot inherit a remote shell, a way to write apps or a way to reshape a board by accident; granting them takes naming their scope explicitly.
+`sysadmin`, `app-builder`, `notebook-editor` and `debugger` load a second scope (`subagent` + `remote`, `subagent` + `apps`, `subagent` + `notebook`, `subagent` + `debug`). The SSH tools, the app builder's `app`, the editor's `board`, `page` and `notebook` (its face with `remove_pages`) and `debug` are kept out of the `subagent` scope precisely so that `operator` — which means "everything in that scope" — cannot inherit a remote shell, a way to write apps, a way to reshape a board or the logs by accident; granting them takes naming their scope explicitly.
 
 **A type can also declare tools it cannot work without.** Seven of the eight do:
 
@@ -533,7 +534,7 @@ Config: none — always registered.
 
 ## 7. Self-diagnosis and updates
 
-`my`, `get_source` and `get_recent_logs` let Jenny look at her own runtime; `update_status` and `install_update`, at the end of this section, deal with the app itself.
+`my`, `get_source` and `debug` let Jenny look at her own runtime; `update_status` and `install_update`, at the end of this section, deal with the app itself.
 
 ### my
 
@@ -566,20 +567,36 @@ Returns the source code of Jenny's own package, by dotted path (e.g. `jenny.agen
 
 Config: `tools.introspect.enable` (default `true`). This is how Jenny self-diagnoses ("why does web_search keep failing?") without guessing from bytecode; it does not let Jenny modify its own code.
 
-### get_recent_logs
+### debug
 
-Reads recent runtime log lines (DEBUG and above) from an in-memory ring buffer.
+Reads Jenny's own logs, **whole**, to find out why something did not work: a reminder that did not fire, a tool that failed, a restart. Every line is reachable: a page is limited, the total is not.
 
-- On Android, loguru's normal output goes to Logcat, which is unreachable without `adb` — this tool is the only way Jenny (and you, through it) can see why something failed at runtime.
-- `module_filter` narrows by substring (e.g. `"android_web"`); `count` defaults to 50, max 200.
+The logs it reads:
 
-| Limit | Value |
-|---|---|
-| Ring buffer size | 500 lines |
-| Default count returned | 50 |
-| Max count | 200 |
+| Source | What | Kept |
+|---|---|---|
+| `jenny` | everything from INFO up, on disk | 2 MB a file, three older files |
+| `errors` | warnings and errors, on disk | about 30 days |
+| `verbose` | everything from DEBUG, on disk, only for the two hours after `action=verbose` | 1 MB a file, one older file |
+| `memory` | the last 2,000 lines since this start, DEBUG included | lost on restart |
 
-Config: `tools.diagnostics.enable` (default `true`). Gotcha: the buffer **empties on every app restart** — asking Jenny to "check its logs" only works for things that happened since the app last started. This is the recommended first troubleshooting step for a failing tool. Note also that log lines can contain URLs visited and file names — worth knowing before pasting logs into a screenshot or bug report.
+The files live in `<runtime_root>/logs/`, outside the workspace: they are in no snapshot, no backup and no Drive copy, and a restore leaves them alone. Together `jenny` and `verbose` stay within about 10 MB. Besides Jenny's own lines they hold the uncaught exceptions (of the gateway and of its threads) and the warnings of the libraries she uses (asyncio, websockets, httpx), which until then reached only Logcat.
+
+- `action=sources` lists the logs with their size, lines and time span, and says whether `verbose` is on.
+- `action=read` returns one page (200 lines by default, at most 500 and 40,000 characters) by `from_line`, or from `since`; without either it returns the newest page. It always says how many lines come before and after.
+- `action=grep` searches one log with a regular expression, with `context` lines around each match, a minimum `level` and a `since`/`until` window. A traceback line counts as part of the line it follows. It shows the newest matches first.
+- `action=verbose` writes DEBUG lines to disk for the next two hours (`on=false` stops it); the deadline is a file, so a restart neither extends nor loses it.
+- `report`, `exits` and `manual` are listed and answer that they are not there yet: they come with later versions, and the tool's schema is final so that the tool list, where the provider's cache starts, does not change again.
+
+`since` and `until` take `-2h`, `-30m`, `-1d`, a time of day (`14:05`, today, or yesterday if it has not come yet) or a date and time (`2026-12-04 14:05`).
+
+Every line is cleaned before it is written or read: the exact values of the secrets in `config.json` (provider keys, the Telegram token, the gateway's secret, SSH passwords) and of the other Jennys' pairing secrets, and anything shaped like a key (`sk-…`, `Bearer …`, `token=`/`key=` in a URL, `#bs=`, a Telegram bot token, Google and GitHub keys) become `REDACTED`.
+
+What it returns is marked as **untrusted** (page titles, Telegram messages and the other Jenny's words end up in the logs) and **private** (the logs hold data from every chat), like `web_fetch` and `get_location` together: after reading the logs, a turn or a helper sends nothing out (see [Security model](../internals/security-model.md)).
+
+Jenny has it in the personal chat and in the notebooks; among the helpers only the `debugger`. It is refused in every turn that works for another Jenny (an answer, a request to act, a line): this phone's logs do not travel.
+
+Config: `tools.diagnostics.enable` (default `true`). Until December 2026 this was `get_recent_logs`, an in-memory buffer of 500 lines that a restart emptied.
 
 ### update_status
 
@@ -820,7 +837,7 @@ Settings governs a handful of tool settings. Everything else in this page is `co
 | Python execution | No | `tools.pythonExec.enable` (+ timeout, output cap, module lists) |
 | Self-inspection (`my`) | No | `tools.my.enable`, `tools.my.allowSet` |
 | Source introspection (`get_source`) | No | `tools.introspect.enable` |
-| Log access (`get_recent_logs`) | No | `tools.diagnostics.enable` |
+| Log access (`debug`) | No | `tools.diagnostics.enable` |
 | Jenny Apps / app tools | No | `apps.enabled` (+ `httpTimeoutS`, `maxCollectionBytes`) |
 | Subagent concurrency | No | `agents.defaults.maxConcurrentSubagents` |
 | Subagent stall threshold | No | `agents.defaults.subagentStallThresholdSeconds` |
