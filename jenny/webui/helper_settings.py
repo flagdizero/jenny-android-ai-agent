@@ -48,6 +48,27 @@ def helpers_payload(helpers: HelpersConfig) -> dict[str, Any]:
     return {"all": _row(helpers), "types": types}
 
 
+def forget_helper_models(config: Config) -> list[str]:
+    """Toglie i modelli scelti per gli aiutanti; ritorna a chi li ha tolti.
+
+    Un aiutante parla col provider di Jenny, e il nome di un modello vale per
+    quello: cambiata la marca che risponde, un modello scelto prima è un nome
+    che la marca nuova non conosce, e ogni aiutante di quel mestiere fallirebbe
+    finché l'utente non torna nella stanza degli aiutanti a toglierlo. Tolto,
+    l'aiutante usa il modello di Jenny, che è quello appena scelto. Finestra,
+    passi e ragionamento restano: non dipendono dalla marca.
+
+    Gira dentro ``store.mutate``, accanto al cambio che lo rende necessario.
+    """
+    helpers = config.agents.defaults.helpers
+    forgotten: list[str] = []
+    for label, choices in (("all", helpers), *helpers.types.items()):
+        if choices.model:
+            choices.model = None
+            forgotten.append(label)
+    return forgotten
+
+
 def _parse_int(raw: str, field: str) -> int | None:
     if not raw.strip():
         return None

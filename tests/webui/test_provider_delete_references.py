@@ -127,3 +127,70 @@ async def test_a_config_without_presets_is_not_a_special_case(unsaved_config_pat
     await delete_provider({"name": "alfa"})
 
     assert load_config(unsaved_config_path).model_presets == {}
+
+
+# ── I modelli degli aiutanti sono della marca che risponde ──────────────────
+
+
+def _config_with_helper_models() -> Config:
+    from jenny.config.schema import HelperChoicesConfig
+
+    config = _config_with_two_providers()
+    helpers = config.agents.defaults.helpers
+    helpers.model = "m-piccolo"
+    helpers.context_window_tokens = 65536
+    helpers.types["researcher"] = HelperChoicesConfig(
+        model="m-veloce", reasoning_effort="low", max_iterations=40,
+    )
+    return config
+
+
+def _helper_models(path: Path) -> tuple:
+    helpers = load_config(path).agents.defaults.helpers
+    return helpers.model, helpers.types["researcher"].model
+
+
+async def test_helper_models_go_when_another_provider_answers(unsaved_config_path: Path) -> None:
+    """Un aiutante parla col provider di Jenny: un modello scelto per la marca
+    di prima è un nome che quella nuova non conosce, e ogni aiutante fallirebbe
+    finché l'utente non torna a toglierlo. Il resto delle scelte non dipende
+    dalla marca, e resta."""
+    from jenny.webui.settings_api import update_agent_settings
+
+    save_config(_config_with_helper_models(), unsaved_config_path)
+
+    await update_agent_settings({"default_provider": ["beta"], "model": ["m-grande"]})
+
+    assert _helper_models(unsaved_config_path) == (None, None)
+    helpers = load_config(unsaved_config_path).agents.defaults.helpers
+    assert helpers.context_window_tokens == 65536
+    researcher = helpers.types["researcher"]
+    assert (researcher.reasoning_effort, researcher.max_iterations) == ("low", 40)
+
+
+async def test_helper_models_stay_when_only_the_model_changes(unsaved_config_path: Path) -> None:
+    """Il controllo di quello sopra: stessa marca, i nomi valgono ancora."""
+    from jenny.webui.settings_api import update_agent_settings
+
+    save_config(_config_with_helper_models(), unsaved_config_path)
+
+    await update_agent_settings({"default_provider": ["alfa"], "model": ["m-grande"]})
+
+    assert _helper_models(unsaved_config_path) == ("m-piccolo", "m-veloce")
+
+
+async def test_helper_models_go_with_the_provider_that_answered(unsaved_config_path: Path) -> None:
+    save_config(_config_with_helper_models(), unsaved_config_path)
+
+    await delete_provider({"name": "alfa"})
+
+    assert load_config(unsaved_config_path).providers.default == "beta"
+    assert _helper_models(unsaved_config_path) == (None, None)
+
+
+async def test_helper_models_stay_when_a_spare_provider_goes(unsaved_config_path: Path) -> None:
+    save_config(_config_with_helper_models(), unsaved_config_path)
+
+    await delete_provider({"name": "beta"})
+
+    assert _helper_models(unsaved_config_path) == ("m-piccolo", "m-veloce")

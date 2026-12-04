@@ -184,6 +184,59 @@ await until(() => item('SKILL.md'), { msg: 'il file non si e\\' chiuso' });
 """)
 
 
+def test_no_way_out_drops_an_edited_text_without_asking() -> None:
+    """Indietro e le briciole chiedevano; la radice del percorso («Officina»
+    nella testa) e un cambio di stanza no, e il testo spariva."""
+    run_home(_HEAD + """
+await openFiles();
+await openSkill();
+const dialog = $('oc-confirm-dialog');
+const type = (text) => {
+  key('edit').click();
+  const area = body().querySelector('textarea');
+  area.value = text;
+  area.dispatchEvent(new Event('input', { bubbles: true }));
+};
+const answer = async (id) => {
+  await until(() => dialog.open, { msg: 'nessuna domanda' });
+  $(id).click();
+  await until(() => !dialog.open);
+};
+type('half a thought');
+// La radice del percorso.
+app.goToPathRoot();
+await answer('oc-confirm-cancel');
+assert.equal(app.workshopRoom.view, 'file');
+assert.equal(body().querySelector('textarea').value, 'half a thought');
+// Un'altra stanza: un link nel filo, una notifica.
+assert.equal(app._setView('jenny'), false);
+await answer('oc-confirm-cancel');
+assert.equal(app.view, 'workshop');
+assert.equal(body().querySelector('textarea').value, 'half a thought');
+// «Sì» alla radice porta all'indice.
+app.goToPathRoot();
+await answer('oc-confirm-ok');
+await until(() => app.workshopRoom.view === 'index');
+// E «sì» al cambio di stanza cambia stanza.
+body().querySelector('[data-workshop="files"]').click();
+await until(() => item('SOUL.md'));
+await openSkill();
+type('again');
+app._setView('jenny');
+await answer('oc-confirm-ok');
+await until(() => app.view === 'jenny', { msg: 'la stanza non e\\' cambiata' });
+// Un file aperto ma non toccato non ferma nessuno.
+$('home-workshop').click();
+await until(() => body().querySelector('[data-workshop="files"]'));
+body().querySelector('[data-workshop="files"]').click();
+await until(() => item('SOUL.md'));
+await openSkill();
+key('edit').click();
+assert.equal(app._setView('jenny'), true);
+assert.equal(dialog.open, false);
+""")
+
+
 def test_what_is_not_text_goes_to_the_system_app() -> None:
     run_home(_HEAD + """
 const opened = [];

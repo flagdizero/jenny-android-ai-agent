@@ -25,7 +25,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from jenny.agent.skills import SkillsLoader
+from jenny.agent.skills import SkillFrontmatterError, SkillsLoader
 from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.schema import BooleanSchema, StringSchema, tool_parameters_schema
 from jenny.config import store as config_store
@@ -93,8 +93,10 @@ class SkillSwitchTool(Tool):
             return "Error: on must be true or false."
         name = name.strip()
         path = self._workspace / "skills" / name / "SKILL.md"
-        # Il nome diventa un percorso: solo una cartella di ``skills/``.
-        if Path(name).name != name or name in (".", "..") or not path.is_file():
+        # Il nome diventa un percorso: solo una cartella di ``skills/``, scritta
+        # com'è sul disco (dove il disco non distingue le maiuscole, «Orto» non
+        # è ``orto``: è un nome che l'elenco delle skill non ha).
+        if not self._is_skill_folder(name) or not path.is_file():
             known = sorted(
                 entry["name"]
                 for entry in SkillsLoader(self._workspace).list_skills(
@@ -107,12 +109,26 @@ class SkillSwitchTool(Tool):
             await self._switch_bundled(name, on)
         else:
             journal_touch(path)
-            await asyncio.to_thread(
-                SkillsLoader(self._workspace).update_skill, name, disabled=not on
-            )
+            try:
+                await asyncio.to_thread(
+                    SkillsLoader(self._workspace).update_skill, name, disabled=not on
+                )
+            except SkillFrontmatterError:
+                return (
+                    f"Error: the frontmatter of skills/{name}/SKILL.md cannot be read as "
+                    "YAML, so the switch cannot be written and the file was left as it is. "
+                    "Fix the frontmatter first (a value that contains ': ' needs quotes), "
+                    "then call this again."
+                )
         if on:
             return f"The skill '{name}' is on again."
         return f"The skill '{name}' is off. It stays on the phone; it can be turned back on."
+
+    def _is_skill_folder(self, name: str) -> bool:
+        try:
+            return any(entry.name == name for entry in (self._workspace / "skills").iterdir())
+        except OSError:
+            return False
 
     async def _switch_bundled(self, name: str, on: bool) -> None:
         def apply(config: Any) -> bool | None:

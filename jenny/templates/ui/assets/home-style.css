@@ -7753,6 +7753,9 @@ div.home-memory-text { cursor: default; }
 .home-workshop-dialog-note { margin: 8px 0 4px; font-size: 12px; color: var(--text-faint); }
 /* I due passi di un server, in chiaro sulla riga: pieno contro vuoto. */
 .home-workshop-marks { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+/* `utente@host:porta` non ha spazi: un nome lungo (un host di Tailscale) usciva
+   dalla sua colonna e finiva sotto i due segni. Va a capo dove serve. */
+.home-workshop-host .home-peers-sub { overflow-wrap: anywhere; }
 .home-workshop-mark {
   display: inline-flex;
   align-items: center;

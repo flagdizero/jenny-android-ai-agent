@@ -111,8 +111,16 @@ export class HomeWorkshop {
     this._open = false;
     this._gen = 0;
     this._widget = null;
+    /* Di ritorno da una schermata di sistema (le sveglie precise, la batteria)
+       i tre «si'/no» vanno riletti. Non con `render()`: con la scheda
+       dell'esenzione montata la pagina non si ridisegna (v. `render`), e su
+       Android — l'unico posto dove quei valori esistono — restavano quelli di
+       prima finche' non si usciva dalla pagina. */
     this._onVisible = () => {
-      if (document.visibilityState === 'visible' && this._open && this.view === 'background') this.render();
+      if (document.visibilityState !== 'visible' || !this._open || this.view !== 'background') return;
+      const diag = this.body?.querySelector('.home-workshop-diag');
+      if (diag) this._loadDiagnostics(diag);
+      else this.render();
     };
   }
 
@@ -168,8 +176,25 @@ export class HomeWorkshop {
     this.render();
   }
 
+  /** La radice del percorso: all'indice, da dovunque. Da un file modificato
+   *  e non salvato, prima chiede. */
   toIndex() {
-    this._go('index');
+    if (!this.hasUnsavedFile()) {
+      this._go('index');
+      return;
+    }
+    this.files.leave().then((left) => { if (left && this._open) this._go('index'); });
+  }
+
+  /** C'e' un testo modificato e non salvato (`home-app.js` lo chiede prima di
+   *  cambiare stanza). */
+  hasUnsavedFile() {
+    return this._open && this.view === 'file' && Boolean(this.files.dirty);
+  }
+
+  /** Lascia il file, chiedendo; falso se l'utente resta. */
+  leaveFile() {
+    return this.files.leave();
   }
 
   /** Dove porta Indietro, a parole; `null` dall'indice. */

@@ -21,7 +21,7 @@ Start here if you just want to install and use the app.
 | Page | Description |
 |---|---|
 | [Tour of the WebUI](using/webui-tour.md) | The home's swipeable pages (Apps, Jenny, Notebooks, Settings), the rooms of Settings — the workshop among them — and Android back-button behavior. |
-| [Chat basics](using/chat.md) | Sending messages, streaming replies, tool call pills, the reasoning block, the changed-files pill, and inline file previews. |
+| [Chat basics](using/chat.md) | Sending messages, streaming replies, tool call pills, the reasoning block, and the changed-files pill. |
 | [Files and attachments](using/attachments.md) | Sending images, files, and camera captures from chat; the exact size limits and what the model actually gets to see. |
 | [Memory and Dream](using/memory.md) | How Jenny remembers: notes written in the turn, Dream that writes them into pages when a conversation goes quiet, what she keeps in hand about you — and how the list of your wikis reaches every prompt. |
 | [Notebooks](using/projects.md) | Notebook conversations: a chat bound to one folder that remembers by writing pages, and passes only facts about you on to Jenny's personal memory — opening one, the read-only mode, capture, and what Jenny sees on every turn. |

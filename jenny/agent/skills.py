@@ -68,6 +68,14 @@ def _parse_skill_metadata(content: str) -> dict | None:
     return metadata
 
 
+class SkillFrontmatterError(ValueError):
+    """Il frontmatter di una skill c'è ma non si legge: non lo si riscrive."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"the frontmatter of skill '{name}' cannot be read as YAML")
+        self.skill = name
+
+
 class SkillsLoader:
     """
     Loader for agent skills.
@@ -282,6 +290,7 @@ class SkillsLoader:
         Raises:
             PermissionError: if the skill is builtin.
             FileNotFoundError: if the skill doesn't exist.
+            SkillFrontmatterError: if the frontmatter is there but cannot be read.
         """
         if not self.is_workspace_skill(name):
             raise PermissionError("cannot modify builtin skill")
@@ -298,12 +307,16 @@ class SkillsLoader:
             if _has_yaml:
                 try:
                     meta = yaml.safe_load(fm_match.group(1)) or {}
-                except yaml.YAMLError:
-                    meta = {}
+                except yaml.YAMLError as exc:
+                    raise SkillFrontmatterError(name) from exc
             else:
                 meta = _parse_frontmatter_simple(fm_match.group(1)) or {}
+        # Un frontmatter che c'è ma non si legge non si riscrive: partire da un
+        # dizionario vuoto lo sostituirebbe con la sola chiave che si sta
+        # cambiando, e nome e descrizione della skill andrebbero persi (bastano
+        # due punti non fra virgolette in una descrizione).
         if not isinstance(meta, dict):
-            meta = {}
+            raise SkillFrontmatterError(name)
 
         if description is not None:
             meta["description"] = description

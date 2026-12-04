@@ -177,6 +177,32 @@ await until(() => calls.some((c) => c.startsWith('/api/settings/power/update?kee
 """)
 
 
+def test_the_three_facts_are_read_again_after_a_system_screen() -> None:
+    """Sul telefono la scheda dell'esenzione e' montata, e con lei la pagina non
+    si ridisegna: al ritorno dalle impostazioni di sistema «Sveglie precise»
+    restava «No» finche' non si usciva dalla pagina."""
+    run_home(_HEAD + """
+window.JennyNative = { isBatteryExempt: () => false, requestBatteryExemption: () => {},
+  requestExactAlarmPermission: async () => true };
+const diag = { android: true, battery_exempt: false, exact_alarms: false, wakelock_held: true,
+  gaps: [], gap_warning_min: 20 };
+routes['/api/settings/power/diagnostics'] = diag;
+await openRoom();
+row('background').click();
+const reads = () => calls.filter((c) => c.startsWith('/api/settings/power/diagnostics')).length;
+await until(() => body().textContent.includes(S.battery.exactAlarmsHint), { msg: 'manca l\\'avviso delle sveglie' });
+assert.ok(body().querySelector('.home-workshop-panel.is-battery'), 'la scheda dell\\'esenzione e\\' montata');
+const before = reads();
+// L'utente concede le sveglie nella schermata di sistema, e torna.
+diag.exact_alarms = true;
+document.dispatchEvent(new window.Event('visibilitychange'));
+await until(() => !body().textContent.includes(S.battery.exactAlarmsHint), { msg: 'l\\'avviso e\\' rimasto' });
+assert.equal(reads(), before + 1, 'una rilettura, non di piu\\'');
+// La scelta della CPU sveglia e' ancora quella di prima: la pagina non e' stata rifatta.
+assert.equal(body().querySelector('.home-workshop-seg .is-on').dataset.keepAwake, 'turns');
+""")
+
+
 def test_location_lives_in_jennys_room() -> None:
     run_home(_HEAD + """
 const data = await app._askSettings();

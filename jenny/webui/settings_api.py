@@ -35,7 +35,7 @@ from jenny.session.keys import UNIFIED_SESSION_KEY
 from jenny.utils.errors import StatusError
 from jenny.utils.helpers import validate_timezone_name
 from jenny.utils.path import safe_expanduser
-from jenny.webui.helper_settings import helpers_payload
+from jenny.webui.helper_settings import forget_helper_models, helpers_payload
 
 # Fasi che il layer di installazione può dichiarare. Serve a non far arrivare
 # alla UI una stringa che nessuna traduzione conosce (`i18n.t` stamperebbe la
@@ -942,6 +942,9 @@ async def save_onboarding(
             )
         ]
         config.providers.default = provider_name
+        # Un primo avvio rifatto su una configurazione che c'era: la marca è
+        # un'altra, e i modelli scelti per gli aiutanti erano di quella di prima.
+        forget_helper_models(config)
 
         # Set the model and persona
         config.agents.defaults.model = model
@@ -1171,6 +1174,8 @@ def _apply_agent_settings(config: Config, query: QueryParams) -> tuple[bool, boo
         validate=_known_provider,
     ):
         changed = True
+        # I modelli scelti per gli aiutanti erano della marca di prima.
+        forget_helper_models(config)
 
     context_window_tokens = _parse_context_window_tokens(
         query_first(query, "context_window_tokens", "contextWindowTokens")
@@ -1521,6 +1526,9 @@ async def delete_provider(data: dict[str, Any]) -> dict[str, Any]:
                 if config.providers.providers
                 else None
             )
+            # Risponde un'altra marca: i modelli scelti per gli aiutanti erano
+            # di quella tolta.
+            forget_helper_models(config)
 
         # ``repointed`` si ricostruisce da zero a ogni giro: ``mutate`` puo'
         # rieseguire il callback, e una lista che si accumula racconterebbe il

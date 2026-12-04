@@ -28,7 +28,7 @@ export class SessionManager extends EventTarget {
   /** Passa a un'altra conversazione e si iscrive ai suoi messaggi.
    *
    *  Non tocca quel che è a schermo: ridisegnare il thread è di chi possiede la
-   *  chat (`mobile-chat`), che sa anche quando è il momento di farlo.
+   *  chat (`home-chat.js`), che sa anche quando è il momento di farlo.
    */
   switchTo(key) {
     const next = key || UNIFIED_KEY;

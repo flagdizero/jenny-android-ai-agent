@@ -396,6 +396,27 @@ def test_update_skill_failed_write_leaves_the_skill_intact(tmp_path: Path) -> No
     assert loader.load_skill("alpha") is not None
 
 
+def test_update_skill_refuses_a_frontmatter_it_cannot_read(tmp_path: Path) -> None:
+    """Un frontmatter che c'è ma non è YAML non si riscrive da un dizionario
+    vuoto: resterebbe la sola chiave cambiata, senza nome né descrizione."""
+    from jenny.agent.skills import SkillFrontmatterError
+
+    workspace = tmp_path / "ws"
+    skill_path = workspace / "skills" / "alpha" / "SKILL.md"
+    skill_path.parent.mkdir(parents=True)
+    skill_path.write_text(
+        "---\nname: alpha\ndescription: Use when: something made up\n---\n\n# Alpha\n",
+        encoding="utf-8",
+    )
+    before = skill_path.read_text(encoding="utf-8")
+
+    for change in ({"disabled": True}, {"description": "new"}, {"content": "# New"}):
+        with pytest.raises(SkillFrontmatterError):
+            SkillsLoader(workspace).update_skill("alpha", **change)
+
+    assert skill_path.read_text(encoding="utf-8") == before
+
+
 def _count_skill_reads(monkeypatch) -> list[str]:
     reads: list[str] = []
     original = Path.read_text

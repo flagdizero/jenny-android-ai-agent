@@ -111,13 +111,20 @@ export class WorkshopFiles {
     return true;
   }
 
-  /** Chiude il file e torna alla sua cartella. Con un testo modificato e non
-   *  salvato, prima chiede. */
-  async closeFile() {
-    if (this.dirty && !(await confirmDialog(i18n.t('workspace.discardConfirm')))) return;
+  /** Lascia il file aperto: con un testo modificato e non salvato, prima
+   *  chiede. Falso se l'utente resta. Ogni strada che porta via dal file passa
+   *  di qui — Indietro, le briciole, la radice del percorso, un'altra stanza:
+   *  una guardia per strada e' una guardia che la strada dopo non avra'. */
+  async leave() {
+    if (this.dirty && !(await confirmDialog(i18n.t('workspace.discardConfirm')))) return false;
     this.file = null;
     this.editing = false;
-    this.room.showFiles();
+    return true;
+  }
+
+  /** Chiude il file e torna alla sua cartella. */
+  async closeFile() {
+    if (await this.leave()) this.room.showFiles();
   }
 
   async open(item) {
@@ -215,10 +222,7 @@ export class WorkshopFiles {
     const crumb = (label, path, here) => {
       if (here) return el('b', null, label);
       const b = button('home-workshop-crumb', label, async () => {
-        if (this.dirty && !(await confirmDialog(i18n.t('workspace.discardConfirm')))) return;
-        this.file = null;
-        this.editing = false;
-        this.go(path);
+        if (await this.leave()) this.go(path);
       });
       b.dataset.filesCrumb = path;
       return b;
