@@ -1128,6 +1128,7 @@
       "placeholderDrafting": "Answer Jenny for the plan",
       "toggleDrafting": "Jenny is drafting a plan: tap to cancel it",
       "cancelDrafting": "Cancel the plan",
+      "exit": "Exit",
       "composerOff": "The chat is off while the plan runs",
       "hintPlan": "Jenny drafts a plan and touches nothing until you approve",
       "hintRevise": "You're revising plan v{version}: write what to change",
@@ -1782,6 +1783,23 @@
       "undoAsked": "Asked {name} to undo it",
       "undoFailed": "Couldn't ask",
       "kept": "Left as they are because they changed in the meantime: {count}."
+    },
+    "compose": {
+      "key": "Message options",
+      "keyReadonly": "Read-only is on: open the options",
+      "close": "Close",
+      "next": "The next message",
+      "planSub": "Drafts the steps, touches nothing until you approve",
+      "readonly": "Read-only",
+      "readonlySub": "Looks and answers, changes nothing on the phone",
+      "line": "Hand over to another Jenny",
+      "commands": "Commands",
+      "commandsSub": "Tidy up, new chat, status…",
+      "commandsTitle": "Commands",
+      "commandsNote": "Typing “/” in the field opens the same list.",
+      "hintReadonly": "Read-only: nothing changes",
+      "exit": "Exit",
+      "placeholderReadonly": "Ask something (read-only)…"
     },
     "line": {
       "toggle": "Who you're talking to",

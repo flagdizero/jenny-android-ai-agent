@@ -691,7 +691,7 @@ export class HomePlan {
   offerAfterLongTurn(node, latencyMs) {
     const notebook = this.currentNotebook?.();
     if (!node || !notebook || !(Number(latencyMs) >= LONG_TURN_MS)) return;
-    if (!this.toggle || this.toggle.hidden || AppState.planTurn || this._status()) return;
+    if (!this.canToggle() || AppState.planTurn || this._status()) return;
     const key = `${PLAN_HINT_KEY}${notebook}`;
     try {
       if (window.localStorage.getItem(key)) return;
@@ -711,37 +711,53 @@ export class HomePlan {
 
   /* ── Il composer ─────────────────────────────────────────────────────── */
 
+  /* Piano non ha piu' un tasto suo nel campo: e' una riga del menu del
+     composer (`home-compose-menu.js`), che chiede qui se si puo' accendere,
+     se e' acceso, e lo gira. Qui resta la riga sopra il composer. */
   _buildToggle() {
-    const field = this.composer.field;
-    if (!field) return;
-    const btn = el('button', 'home-plan-toggle');
-    btn.type = 'button';
-    btn.hidden = true;
-    btn.setAttribute('aria-pressed', 'false');
-    btn.appendChild(icon('ti-list-check'));
-    btn.appendChild(el('span', 'home-plan-toggle-label'));
-    btn.addEventListener('click', () => {
-      /* Spegnerlo mentre Jenny pianifica e' annullare il piano: lasciarla
-         pianificare a tasto spento renderebbe sola lettura un messaggio che
-         il tasto dice normale. */
-      if (AppState.planTurn && (this.drafting || this._planSent)) {
-        this.cancelDrafting();
-        return;
-      }
-      this._setToggle(!AppState.planTurn);
-      /* Senza scorrimento: il campo e' gia' a schermo, e un `focus()` che
-         scorre porta in vista anche la radice del documento (che scorre da
-         programma), lasciando una banda vuota sotto il composer. */
-      this.composer.input?.focus?.({ preventScroll: true });
-    });
-    field.insertBefore(btn, field.firstChild);
-    this.toggle = btn;
-
     /* La riga sopra il composer: cosa succede al prossimo messaggio. */
     this.hint = el('div', 'home-plan-hint');
     this.hint.hidden = true;
     const root = this.composer.root;
     root?.parentNode?.insertBefore(this.hint, root);
+  }
+
+  /** Piano si puo' accendere in questa chat, adesso. */
+  canToggle() {
+    return Boolean(this._toggleable);
+  }
+
+  /** Il prossimo messaggio chiede un piano. */
+  isOn() {
+    return this.canToggle() && Boolean(AppState.planTurn);
+  }
+
+  /** Un annullamento e' in corso: la riga del menu aspetta. */
+  isBusy() {
+    return Boolean(this._cancelling);
+  }
+
+  /** Cosa dice il tasto a chi non lo vede. */
+  toggleLabel() {
+    if (this.isOn() && this.drafting) return t('toggleDrafting');
+    return t(this.isOn() ? 'toggleOn' : 'toggleOff');
+  }
+
+  /** Gira Piano: la riga del menu, e «Esci» sulla riga sopra il composer. */
+  toggle() {
+    if (!this.canToggle() || this._cancelling) return;
+    /* Spegnerlo mentre Jenny pianifica e' annullare il piano: lasciarla
+       pianificare a tasto spento renderebbe sola lettura un messaggio che
+       il tasto dice normale. */
+    if (AppState.planTurn && (this.drafting || this._planSent)) {
+      this.cancelDrafting();
+      return;
+    }
+    this._setToggle(!AppState.planTurn);
+    /* Senza scorrimento: il campo e' gia' a schermo, e un `focus()` che
+       scorre porta in vista anche la radice del documento (che scorre da
+       programma), lasciando una banda vuota sotto il composer. */
+    this.composer.input?.focus?.({ preventScroll: true });
   }
 
   _setToggle(on) {
@@ -794,19 +810,13 @@ export class HomePlan {
     /* Il tasto: solo nella chat di un quaderno, e non mentre un piano lo tiene
        (non se ne fa un secondo sopra il primo). */
     const toggleable = inNotebook && !LIVE_STATUSES.has(status);
+    this._toggleable = toggleable;
     if (!toggleable && AppState.planTurn) {
       AppState.set('planTurn', false);
       if (AppState.planRevise) AppState.set('planRevise', null);
     }
     const on = toggleable && Boolean(AppState.planTurn);
     const drafting = on && Boolean(this.drafting);
-    if (this.toggle) {
-      this.toggle.hidden = !toggleable;
-      this.toggle.setAttribute('aria-pressed', String(on));
-      this.toggle.setAttribute('aria-label', t(drafting ? 'toggleDrafting' : (on ? 'toggleOn' : 'toggleOff')));
-      this.toggle.querySelector('.home-plan-toggle-label').textContent = on ? t('toggle') : '';
-      this.toggle.disabled = this._cancelling;
-    }
     field?.classList.toggle('is-plan', on);
     send?.classList.toggle('is-plan', on);
     field?.classList.toggle('is-plan-off', off);
@@ -840,6 +850,15 @@ export class HomePlan {
         cancel.disabled = this._cancelling;
         cancel.addEventListener('click', () => this.cancelDrafting());
         this.hint.appendChild(cancel);
+      }
+      /* Acceso e non ancora partito: l'uscita sta sulla riga, perche' il
+         tasto del menu non si spegne piu' con un tocco. */
+      if (on && !drafting) {
+        const exit = el('button', 'home-plan-hint-cancel', t('exit'));
+        exit.type = 'button';
+        exit.dataset.planAction = 'exit-plan';
+        exit.addEventListener('click', () => this.toggle());
+        this.hint.appendChild(exit);
       }
       this.hint.hidden = !text;
       this.hint.classList.toggle('is-off', off);

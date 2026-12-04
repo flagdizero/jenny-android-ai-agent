@@ -295,16 +295,16 @@ export class ChatMove {
        una conversazione lasciata; e il tasto, che ha un ascoltatore solo
        nell'originale, restava doppio nel documento — un `querySelector` per
        classe prendeva quello morto della foto. Tolti, non nascosti. */
-    for (const el of copy.querySelectorAll('.home-plan-toggle, .home-plan-hint, .home-plan-strip')) {
+    for (const el of copy.querySelectorAll('.home-compose-key, .home-compose-hint, .home-plan-hint, .home-plan-strip')) {
       el.remove();
     }
-    for (const el of copy.querySelectorAll('.is-plan, .is-plan-off')) {
-      el.classList.remove('is-plan', 'is-plan-off');
+    for (const el of copy.querySelectorAll('.is-plan, .is-plan-off, .is-readonly')) {
+      el.classList.remove('is-plan', 'is-plan-off', 'is-readonly');
     }
     /* Lo stesso per la linea passata (`home-line.js`): il tasto, il filo e la
        striscia sono della chat di sempre mentre la linea e' aperta, non di
        una foto. */
-    for (const el of copy.querySelectorAll('.home-line-toggle, .home-line-thread, .home-line-wire')) {
+    for (const el of copy.querySelectorAll('.home-line-thread, .home-line-wire')) {
       el.remove();
     }
     copy.classList?.remove('is-line');

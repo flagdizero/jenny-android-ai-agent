@@ -97,7 +97,9 @@ def test_only_the_switch_publishes_the_mode() -> None:
         for p in sorted(ASSETS.rglob("*.js"))
         if re.search(r"AppState\.set\(\s*['\"]readonlyTurn['\"]", _code(p))
     ]
-    assert writers == ["write-switch.js"], (
+    # Uno per guscio, mai due nello stesso documento: l'interruttore nell'officina,
+    # il menu del composer nella casa (che non carica `write-switch.js`).
+    assert writers == ["home-compose-menu.js", "write-switch.js"], (
         f"due scrittori sono due risposte alla stessa domanda; trovati: {writers}"
     )
 

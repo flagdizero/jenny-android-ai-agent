@@ -943,7 +943,6 @@ body.home {
 .home-plan-btn:active,
 .home-plan-strip-btn:active,
 .home-plan-close:active,
-.home-plan-toggle:active,
 .home-plan-sheet-row:active { background: var(--active); }
 .home-plan-btn.is-primary:active,
 .home-plan-btn.is-warn:active,
@@ -1031,42 +1030,90 @@ body.home {
 .home-plan-ring-arc { fill: none; stroke: var(--flower); stroke-width: 3; stroke-linecap: round; }
 .home-plan-ring-text { font-size: 9px; font-weight: 700; fill: var(--text); }
 
-/* Il tasto Piano nel composer, e il composer acceso in modo Piano. */
-.home-plan-toggle {
+/* Il tasto del composer (`home-compose-menu.js`): uno solo, a sinistra nel
+   campo. A riposo e' muto; con un modo acceso prende l'icona e il colore di
+   quel modo (`data-mode`). Sotto, il composer acceso in modo Piano. */
+.home-compose-key {
   flex: none;
+  width: 32px;
   height: 30px;
-  min-width: 30px;
   margin-left: 6px;
-  padding: 0 7px;
+  padding: 0;
   border-radius: 999px;
   border: 1px solid transparent;
   background: none;
   color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
 }
-.home-plan-toggle[hidden] { display: none; }
-.home-plan-toggle .ti { font-size: 18px; }
-.home-plan-toggle-label:empty { display: none; }
-.home-plan-toggle:disabled { opacity: .5; }
-.home-field:has(.home-plan-toggle:not([hidden])) .home-input { padding-left: 8px; }
-.home-field.is-plan {
-  border-color: var(--flower);
-  box-shadow: 0 0 0 1px var(--flower), 0 0 14px color-mix(in oklab, var(--flower) 35%, transparent);
-}
-.home-field.is-plan .home-plan-toggle {
+.home-compose-key .ti { font-size: 18px; }
+.home-compose-key:disabled { opacity: .5; }
+.home-compose-key:active { background: var(--active); }
+.home-compose-key:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.home-field:has(.home-compose-key) .home-input { padding-left: 8px; }
+.home-compose-key[data-mode='plan'] {
   background: color-mix(in oklab, var(--flower) 18%, transparent);
   border-color: color-mix(in oklab, var(--flower) 70%, transparent);
   color: var(--flower);
 }
+.home-compose-key[data-mode='readonly'] {
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  border-color: color-mix(in oklab, var(--accent) 60%, transparent);
+  color: var(--accent);
+}
+.home-compose-key[data-mode='line'] {
+  background: color-mix(in oklab, var(--peer) 18%, transparent);
+  border-color: color-mix(in oklab, var(--peer) 70%, transparent);
+  color: var(--peer);
+}
+/* Sola lettura: il campo si svuota (bordo tratteggiato) e la freccia perde il
+   pieno. Tre segnali col tasto e la riga sopra, nessuno da solo. */
+.home-field.is-readonly { border-style: dashed; border-color: var(--border-strong); }
+.home-send.is-readonly {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+.home-send.is-readonly .ti { color: var(--text); }
+
+/* Il foglio del tasto: due righe con l'interruttore, due porte. */
+.home-compose-eyebrow {
+  margin: 0;
+  padding: 6px 6px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.home-compose-sheet .home-compose-row { min-height: 54px; }
+.home-compose-sheet .home-compose-eyebrow + .home-compose-row,
+.home-compose-sheet .home-compose-sep + .home-compose-row,
+.home-compose-sheet .home-plan-sheet-title + .home-compose-row { border-top: 0; }
+.home-compose-row .home-plan-row-text { flex: 1; min-width: 0; }
+.home-compose-row > .home-switch,
+.home-compose-row > .home-compose-go,
+.home-compose-row > .home-compose-cmd { flex: none; margin-left: auto; }
+.home-compose-row > .home-switch { pointer-events: none; }
+.home-compose-row > .ti.home-compose-go { width: auto; font-size: 18px; color: var(--text-faint); }
+.home-compose-row:disabled { opacity: .5; }
+.home-compose-sep { height: 1px; margin: 6px 4px; background: var(--border); }
+.home-compose-cmd {
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.home-compose-sheet.is-commands .home-plan-sheet-note { margin-top: 10px; }
+.home-field.is-plan {
+  border-color: var(--flower);
+  box-shadow: 0 0 0 1px var(--flower), 0 0 14px color-mix(in oklab, var(--flower) 35%, transparent);
+}
 .home-send.is-plan { background: var(--flower); box-shadow: 0 0 14px var(--glow); }
 .home-field.is-plan-off { opacity: .6; }
 .home-send:disabled { opacity: .5; }
-.home-plan-hint {
+.home-plan-hint,
+.home-compose-hint {
   flex: none;
   margin: 0 14px 2px;
   display: flex;
@@ -1076,6 +1123,8 @@ body.home {
   color: var(--flower);
 }
 .home-plan-hint.is-off { color: var(--text-muted); }
+/* La riga della sola lettura: la stessa forma, col colore dell'accento. */
+.home-compose-hint { color: var(--accent); }
 .home-plan-hint-text { min-width: 0; }
 /* «Annulla il piano», mentre Jenny pianifica: un link, non un bottone pieno —
    la riga dice cosa succede, e l'uscita le sta accanto. */
@@ -1094,7 +1143,8 @@ body.home {
 }
 .home-plan-hint-cancel:disabled { opacity: .5; }
 .home-plan-hint-cancel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.home-plan-hint[hidden] { display: none; }
+.home-plan-hint[hidden],
+.home-compose-hint[hidden] { display: none; }
 /* Jenny resta dov'e' (il suo pavimento e' il composer, v. `--jenny-floor`), e
    i piedi le cadono sulla riga. La riga si ferma prima del suo **riquadro**, non
    della figura: il tocco lo prende tutto il quadrato di `--jenny-size`, anche la
@@ -1102,6 +1152,7 @@ body.home {
    oltre il bordo). Contare dalla figura con l'ancoraggio «al bordo» lasciava
    «Annulla il piano» sotto di lei: il 25/10 sul telefono il tocco sul link
    chiudeva la chat invece di annullare. 14px sono il margine della riga. */
+.home-shell .home-compose-hint,
 .home-shell .home-plan-hint {
   padding-right: max(0px, calc(var(--jenny-size, 120px) * (1 - var(--jenny-out, 0.25)) - 14px + 4px));
 }
@@ -2770,6 +2821,7 @@ button.home-wakes-act:active { background: var(--active); }
   padding-bottom: 10px;
   --jenny-dodge: 0px;
 }
+:root[data-jenny-hidden] .home-shell .home-compose-hint,
 :root[data-jenny-hidden] .home-shell .home-plan-hint { padding-right: 0; }
 
 /* La chiave della chat: c'e' solo con Jenny nascosta, e solo dove la chat non
@@ -7183,48 +7235,9 @@ div.home-memory-text { cursor: default; }
    `--peer`: la testa al posto della fila, il composer, il tasto manda. Il
    filo e' un contenitore suo, che prende il posto di quello della chat. */
 
-/* Il tasto ⇄: la forma del tasto Piano, accanto a lui. Una classe sua e non
-   quella del tasto Piano: chi cerca «il tasto Piano» per classe deve trovarne
-   uno solo. */
-.home-line-toggle {
-  flex: none;
-  height: 30px;
-  min-width: 30px;
-  margin-left: 2px;
-  padding: 0 7px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  background: none;
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-}
-.home-line-toggle[hidden] { display: none; }
-.home-line-toggle .ti { font-size: 18px; }
-.home-line-toggle-label:empty { display: none; }
-.home-field:has(.home-line-toggle:not([hidden])) .home-input { padding-left: 8px; }
-/* Senza il tasto Piano (una chat dove i piani non ci sono) e' il primo del campo. */
-.home-field > .home-line-toggle:first-child,
-.home-plan-toggle[hidden] + .home-line-toggle { margin-left: 6px; }
 .home-field.is-line {
   border-color: var(--peer);
   box-shadow: 0 0 0 1px var(--peer), 0 0 14px color-mix(in oklab, var(--peer) 30%, transparent);
-}
-.home-field.is-line .home-line-toggle {
-  margin-left: 6px;
-  background: color-mix(in oklab, var(--peer) 18%, transparent);
-  border-color: color-mix(in oklab, var(--peer) 70%, transparent);
-  color: var(--peer);
-}
-.home-field.is-line .home-line-toggle-label {
-  max-width: 9em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .home-send.is-line {
   background: var(--peer);
@@ -7232,8 +7245,7 @@ div.home-memory-text { cursor: default; }
   box-shadow: 0 0 14px color-mix(in oklab, var(--peer) 45%, transparent);
 }
 .home-send.is-line .ti { color: var(--peer-ink); }
-/* Solo testo: a linea aperta niente Piano e niente allegati. */
-.home-field.is-line .home-plan-toggle,
+/* Solo testo: a linea aperta niente allegati. */
 .home-field.is-line .home-attach { display: none; }
 
 /* La testa: l'intestazione delle stanze, col nome dell'altra. C'e' solo sulla
