@@ -138,6 +138,11 @@ reason in the comment itself. The public references are
   `docs/{start,using,reference,internals}` by `scripts/build_manual.py` and committed, and Jenny
   reads it with `debug action=manual`; `tests/manual/test_manual.py` fails until it is
   regenerated after a docs change. `jenny/manual/maps/` (the failure maps) is written by hand.
+  **So the docs are part of every change**: a change in behaviour, in a user-visible string or
+  in a log line updates its page under `docs/` (and the failure map that quotes the line) in the
+  same PR, then `python3 scripts/build_manual.py`. A stale page is not a cosmetic issue: on
+  04/12/2026 Jenny, reading an incomplete map, told the user a reminder «was lost» when it was
+  saved and notified.
 
 ## Branches and flavors
 
