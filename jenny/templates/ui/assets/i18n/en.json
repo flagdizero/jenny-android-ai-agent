@@ -1259,7 +1259,11 @@
         "removeConfirm": "Remove {name}? The saved key is lost: to get it back you will have to paste it again.",
         "removeOk": "Remove",
         "removed": "{name} removed",
-        "last": "It is the only provider: add another one first."
+        "last": "It is the only provider: add another one first.",
+        "nextTitle": "Who answers instead of {name}?",
+        "nextSub": "Pick a model: {name} is removed, and from the next message that one answers.",
+        "nextEmpty": "This one lists no models.",
+        "nextNone": "No list has arrived. Close this, pick a model of another one first — tap it, then one of its models — and then remove this one."
       },
       "title": "Who answers",
       "who": "Who answers",

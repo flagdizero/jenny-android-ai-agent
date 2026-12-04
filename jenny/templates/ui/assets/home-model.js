@@ -30,8 +30,10 @@
 import { api } from './shared/api-client.js';
 import { DEFAULT_API_BASE, NO_AUTOCORRECT, normalizeApiBase } from './shared/api-base.js';
 import { confirmDialog, formDialog } from './shared/dialog.js';
+import { el } from './shared/dom.js';
 import { rpc } from './shared/rpc-client.js';
 import { i18n } from './shared/i18n.js';
+import { closeActionSheet, openActionSheet, sheetHead, sheetRow } from './shared/sheet.js';
 import { getProviderBrand } from './shared/provider-brand.js';
 import { escapeHtml, showToast } from './shared/utils.js';
 import { CATALOG_NOTE_KEYS, ModelCatalogs, switchModel } from './shared/model-catalog.js';
@@ -330,8 +332,12 @@ export class HomeModel {
     });
   }
 
-  /** Toglie la marca guardata. Non l'ultima; e se era lei a rispondere, il
-   *  server passa la parola a un'altra, e la stanza lo mostra. */
+  /** Toglie la marca guardata. Non l'ultima; e se era lei a rispondere, prima
+   *  scegli chi risponde al suo posto (`_pickNext`): marca e modello viaggiano
+   *  con la rimozione, e il server le scrive insieme. Passare la parola alla
+   *  prima rimasta tenendo il modello di quella tolta lasciava una Jenny che
+   *  da' errore a ogni messaggio. Chiuso il foglio senza scegliere, non si
+   *  toglie niente. */
   async removeProvider() {
     const p = this._provider(this.viewing);
     if (!p) return;
@@ -342,8 +348,16 @@ export class HomeModel {
       return;
     }
     if (!(await confirmDialog(te('removeConfirm', { name }), te('removeOk'), undefined, { danger: true }))) return;
+    let next = null;
+    if (p.name === this.data?.default_provider) {
+      next = await this._pickNext(p, name);
+      if (!next) return;
+    }
     try {
-      const payload = await api.deleteProvider({ name: p.name });
+      const payload = await api.deleteProvider({
+        name: p.name,
+        ...(next ? { then_provider: next.provider, then_model: next.model } : {}),
+      });
       this.catalogs.forget(p);
       this.viewing = null;
       this._apply(payload);
@@ -352,6 +366,58 @@ export class HomeModel {
       console.warn('home.model: provider not removed', err);
       showToast(te('failed'), 'error');
     }
+  }
+
+  /** «Chi risponde al posto di …»: i modelli delle altre marche, una sotto
+   *  l'altra. Torna `{ provider, model }`, o `null` se il foglio si chiude
+   *  senza una scelta (la ✕, Indietro). Una marca il cui elenco non arriva
+   *  dice perche', con le frasi della stanza; se non ne arriva nessuno resta
+   *  la strada di sempre — scegliere prima un modello di un'altra marca — e il
+   *  foglio lo dice. */
+  _pickNext(removed, removedName) {
+    const sheet = document.getElementById('home-model-sheet');
+    if (!sheet) return Promise.resolve(null);
+    const te = (key, params) => i18n.t(`home.model.edit.${key}`, params);
+    const all = this.data?.providers || [];
+    const names = tileNames(all);
+    const others = all.map((q, i) => ({ q, label: names[i] })).filter(({ q }) => q.name !== removed.name);
+    const noteKeys = { ...CATALOG_NOTE_KEYS, missing_api_base: 'home.model.needsBase', error: 'home.model.listFailed' };
+
+    return new Promise((resolve) => {
+      let chosen = null;
+      const draw = () => {
+        const nodes = [...sheetHead(te('nextTitle', { name: removedName }), te('nextSub', { name: removedName }))];
+        let listed = 0;
+        let waiting = false;
+        for (const { q, label } of others) {
+          const catalog = this.catalogs.get(q);
+          nodes.push(el('p', 'home-compose-eyebrow', label));
+          for (const id of catalog.models) {
+            listed += 1;
+            nodes.push(sheetRow('ti-message-2', id, '', 'home-model-next', () => {
+              chosen = { provider: q.name, model: id };
+              closeActionSheet(sheet);
+            }, { nextProvider: q.name, nextModel: id }));
+          }
+          if (catalog.status === 'loading') waiting = true;
+          const key = noteKeys[catalog.status];
+          if (key || !catalog.models.length) {
+            nodes.push(el('p', 'home-plan-sheet-note', key ? i18n.t(key) : catalog.message || te('nextEmpty')));
+          }
+        }
+        if (!listed && !waiting) nodes.push(el('p', 'home-plan-sheet-sub', te('nextNone')));
+        openActionSheet(sheet, {
+          children: nodes, closeLabel: i18n.t('common.close'), onClose: () => closeActionSheet(sheet),
+        });
+      };
+      sheet.addEventListener('close', () => resolve(chosen), { once: true });
+      draw();
+      /* Gli elenchi non ancora chiesti si chiedono adesso; ognuno ridisegna
+         quando arriva, se il foglio e' ancora li'. */
+      for (const { q } of others) {
+        this.catalogs.load(q).then((asked) => { if (asked && sheet.open) draw(); });
+      }
+    });
   }
 
   /* ── Sotto ──────────────────────────────────────────────────────────── */

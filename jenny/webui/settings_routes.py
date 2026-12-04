@@ -218,7 +218,12 @@ class WebUISettingsRouter:
 
     async def _handle_settings_provider_delete(self, request: WsRequest) -> Response:
         async def handler(query: QueryParams) -> dict[str, Any]:
-            return await delete_provider({"name": _query_param(query, "name")})
+            return await delete_provider({
+                "name": _query_param(query, "name"),
+                # Chi risponde dopo, quando si toglie la marca in uso.
+                "then_provider": query_first(query, "then_provider", "thenProvider"),
+                "then_model": query_first(query, "then_model", "thenModel"),
+            })
 
         # ``on_success`` gira solo dopo una cancellazione riuscita, quindi un
         # nome c'era per forza: la condizione qui non decideva niente.

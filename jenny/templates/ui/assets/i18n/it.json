@@ -1259,7 +1259,11 @@
         "removeConfirm": "Togliere {name}? La chiave salvata va persa: per riaverla dovrai incollarla di nuovo.",
         "removeOk": "Togli",
         "removed": "{name} tolta",
-        "last": "È l'unica marca: prima aggiungine un'altra."
+        "last": "È l'unica marca: prima aggiungine un'altra.",
+        "nextTitle": "Chi risponde al posto di {name}?",
+        "nextSub": "Scegli un modello: {name} viene tolta, e dal prossimo messaggio risponde quello.",
+        "nextEmpty": "Questa non elenca modelli.",
+        "nextNone": "Non è arrivato nessun elenco. Chiudi, scegli prima un modello di un'altra — toccala, poi uno dei suoi modelli — e dopo togli questa."
       },
       "title": "Chi risponde",
       "who": "Chi risponde",

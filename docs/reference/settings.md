@@ -66,7 +66,7 @@ At the bottom of the card, **Add who answers** opens a sheet that adds a new pro
 A provider that has an address of its own shows it under the key, with two more controls:
 
 - **Edit** opens a dialog with the **address** and the **CA certificate**. The address must start with `http://` or `https://` — anything else is refused before saving, and a capitalized scheme is stored in lower case. The CA certificate is only for a server whose certificate is signed by your own CA: the path to a PEM file to trust *on top of* the default roots, relative to the workspace unless absolute. Installing that CA on the phone does not help, because the Python runtime inside the APK has its own trust store. A path that can't be read is refused on save, naming the file. Details: [Self-signed certificates](./providers.md#self-signed-certificates). The name and the format can't be changed: add the provider again instead.
-- **Remove** deletes the provider after a confirmation. The last remaining provider can't be removed; that check is in the app only, the backend has no equivalent guard.
+- **Remove** deletes the provider after a confirmation. The last remaining provider can't be removed; that check is in the app only, the backend has no equivalent guard. Removing the provider that is answering asks one more thing: **who answers instead**, a model of one of the others. Provider and model are written together with the removal, and closing that sheet without a choice removes nothing — the backend refuses to remove the answering provider without them (`then_provider`, `then_model`), because the model in use is a name no other provider knows.
 
 ### Jenny
 
