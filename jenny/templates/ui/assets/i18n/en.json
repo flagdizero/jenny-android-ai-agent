@@ -1625,7 +1625,6 @@
         "cantOpen": "This file is not text, and there is no app here to open it.",
         "edit": "Edit",
         "copy": "Copy",
-        "editNote": "“Edit” opens the same text in a plain field, with Cancel and Save.",
         "saved": "Saved",
         "saveFailed": "I could not save.",
         "more": "More about {name}",

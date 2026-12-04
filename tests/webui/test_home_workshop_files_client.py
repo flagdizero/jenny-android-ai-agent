@@ -401,3 +401,31 @@ item('memory').click();
 await until(() => key('new-folder') && !item('SOUL.md'));
 assert.ok(body().textContent.includes(W.files.empty));
 """)
+
+
+def test_the_keys_sit_above_the_text_which_takes_the_rest_of_the_screen() -> None:
+    """Sotto il testo i tasti finivano dietro Jenny, e fra loro e il fondo
+    restava un terzo di schermo vuoto: ora stanno sopra, piccoli, e il testo
+    scorre in quel che resta. Vale anche in modifica."""
+    run_home(_HEAD + """
+await openFiles();
+await openSkill();
+const before = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+assert.equal(body().dataset.page, 'file');
+const reader = body().querySelector('.home-workshop-reader');
+assert.ok(reader.contains(body().querySelector('.home-workshop-view')), 'scorre l\\'involucro');
+for (const name of ['edit', 'copy', 'share']) {
+  assert.ok(before(key(name), reader), name + ' sta sotto il testo');
+  assert.ok(key(name).classList.contains('home-key-btn'), name + ' non e\\' un tasto piccolo');
+}
+assert.equal(body().querySelector('.home-workshop-note'), null);
+key('edit').click();
+const area = body().querySelector('textarea');
+assert.ok(before(key('save'), area) && before(key('cancel'), area));
+assert.equal(key('save').disabled, true);
+// Fuori dal file la pagina torna a scorrere intera.
+key('cancel').click();
+app.handleHardwareBack();
+await until(() => item('SKILL.md'));
+assert.equal(body().dataset.page, 'files');
+""")

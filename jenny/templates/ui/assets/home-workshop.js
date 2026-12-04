@@ -283,6 +283,8 @@ export class HomeWorkshop {
       return;
     }
     this.body.replaceChildren(...view().filter(Boolean));
+    /* Quale pagina: il file aperto prende tutto lo schermo (v. il CSS). */
+    this.body.dataset.page = this.view;
     if (drawn !== this._drawn) this.body.scrollTop = 0;
     this._drawn = drawn;
     this.onHead();
