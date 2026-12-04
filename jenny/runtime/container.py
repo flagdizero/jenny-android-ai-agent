@@ -159,6 +159,7 @@ class GatewayContainer:
             # l'impronta — presa all'avvio sul config risolto — non coincideva
             # mai, quindi ogni salvataggio lo ricostruiva rotto.
             new_config = resolve_config_env_vars(_reload_config())
+            self._apply_web_limits(new_config)
             # La guardia confronta *il config*, non l'oggetto provider gia'
             # costruito. Guardare l'oggetto significa scegliere a mano quali
             # attributi contano — ed era il difetto: modello, api_base e
@@ -215,6 +216,25 @@ class GatewayContainer:
             )
         except Exception:
             logger.exception("Failed to hot-reload after settings change")
+
+    def _apply_web_limits(self, config: Any) -> None:
+        """I due numeri del web sugli strumenti vivi di Jenny.
+
+        ``web_search`` e ``web_fetch`` li leggono quando nascono, all'avvio: una
+        scelta fatta a schermo valeva dal riavvio. Qui arrivano subito, prima
+        della guardia del provider, che con questo non c'entra. La lista degli
+        strumenti non cambia: sono due attributi, non una descrizione. Gli
+        aiutanti rileggono la config viva per conto loro.
+        """
+        tools = getattr(self._agent, "tools", None)
+        if tools is None:
+            return
+        web = config.tools.android_web
+        search, fetch = tools.get("web_search"), tools.get("web_fetch")
+        if search is not None:
+            search.max_results = web.search.max_results
+        if fetch is not None:
+            fetch.max_chars = web.fetch.max_chars
 
     def _telegram_targets(self) -> list[tuple[str, str]]:
         """Target extra per il fan-out proattivo: la chat Telegram accoppiata.

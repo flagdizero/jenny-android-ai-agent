@@ -209,6 +209,53 @@ function modelRow(room, { value, onOpen }) {
   return menu;
 }
 
+/* ── Web ───────────────────────────────────────────────────────────────── */
+
+/* Le tre lunghezze di una pagina letta e i tre tetti dei risultati. Quel che
+   c'e' oggi sta in mezzo alla prima e in cima alla seconda: dei risultati si
+   puo' solo scendere, perche' otto e' gia' quasi il massimo che il motore da'. */
+const PAGE_CHARS = [['short', 6000], ['normal', 12000], ['long', 24000]];
+const RESULTS = [2, 4, 8];
+
+const saveWeb = (room, params) => save(room, () => api.updateWebSearch(params));
+
+/** «Jenny va sul web»: l'interruttore e le due scelte. Il tempo di attesa
+ *  resta nel file: viene da una misura, e uno sbagliato ferma le ricerche. A
+ *  web spento le scelte restano a schermo, ferme. */
+export function webPage(room) {
+  const web = room.data?.web_search;
+  if (!web) return [room._note(ts('loading'))];
+  const on = web.enabled !== false;
+  const cards = [
+    stack({
+      name: 'page', label: t('web.page'), note: t('web.pageNote'),
+      options: PAGE_CHARS.map(([key, value]) => ({ value, label: t(`web.length.${key}`) })),
+      /* Un numero scritto a mano nel file: corto, o sfonda la riga (50.000 → «50k»). */
+      current: web.fetch_max_chars, extra: (v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)),
+      onPick: (v) => saveWeb(room, { fetch_max_chars: v }),
+    }),
+    stack({
+      name: 'results', label: t('web.results'), note: t('web.resultsNote', { name: room.botName() }),
+      options: RESULTS.map((v) => ({ value: v, label: String(v) })),
+      current: web.max_results, extra: String,
+      onPick: (v) => saveWeb(room, { max_results: v }),
+    }),
+  ];
+  if (!on) {
+    for (const card of cards) {
+      card.classList.add('is-off');
+      card.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    }
+  }
+  return [
+    room._menu([room._row({
+      glyph: 'ti-world-search', label: ts('webAccess.enable', { name: room.botName() }),
+      sub: t('web.sub'), action: 'web-switch', on, toggle: (next) => room._setWeb(next),
+    })]),
+    ...cards,
+  ];
+}
+
 /* ── Motore ────────────────────────────────────────────────────────────── */
 
 export function enginePage(room) {

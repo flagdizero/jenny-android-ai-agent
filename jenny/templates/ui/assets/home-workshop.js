@@ -28,6 +28,7 @@ import { RemoteAccessPanel, remoteSummary } from './mobile-remote-access.js';
 import { WorkshopFiles } from './home-workshop-files.js';
 import {
   enginePage, engineSummary, helperName, helperPage, helpersPage, helpersSummary, usagePage, usageSummary,
+  webPage,
 } from './home-workshop-think.js';
 
 const t = (key, params) => i18n.t(`home.workshopRoom.${key}`, params);
@@ -39,7 +40,7 @@ const NET_ERRORS = ['not_an_address', 'not_home', 'too_many'];
 
 /* Dove porta Indietro da ogni pagina; dall'indice si esce dalla stanza. */
 const BACK = {
-  telegram: 'index', remote: 'index', ssh: 'index', network: 'index', background: 'index',
+  telegram: 'index', remote: 'index', ssh: 'index', network: 'index', background: 'index', web: 'index',
   sshHost: 'ssh',
   engine: 'index', helpers: 'index', usage: 'index', helper: 'helpers',
   /* I file hanno i loro passi (una cartella sopra l'altra): v. `back()`. */
@@ -221,6 +222,7 @@ export class HomeWorkshop {
       ssh: t('ssh.title'),
       network: ts('homeNet.title'),
       background: ts('battery.title'),
+      web: t('web.title'),
     }[this.view] || null;
   }
 
@@ -264,6 +266,7 @@ export class HomeWorkshop {
       sshHost: () => this._sshHost(),
       network: () => this._network(),
       background: () => this._background(),
+      web: () => webPage(this),
       engine: () => enginePage(this),
       helpers: () => helpersPage(this),
       helper: () => helperPage(this, this._helper),
@@ -388,7 +391,8 @@ export class HomeWorkshop {
         }),
         this._row({
           glyph: 'ti-world-search', label: ts('webAccess.enable', { name: this.botName() }),
-          sub: t('web.sub'), action: 'web', on: web, toggle: (next) => this._setWeb(next),
+          sub: t('web.sub'), action: 'web', value: this.data ? t(web ? 'web.on' : 'web.off') : '',
+          run: () => this._go('web'),
         }),
       ]),
       this._sec(t('group.think')),
@@ -439,7 +443,7 @@ export class HomeWorkshop {
       if (this.data) this.data.web_search = before;
       showToast(ts('saveError'), 'error');
     }
-    if (this.view === 'index') this.render();
+    if (this.view === 'web') this.render();
   }
 
   /* ── Telegram, Da altri dispositivi ──────────────────────────────────── */

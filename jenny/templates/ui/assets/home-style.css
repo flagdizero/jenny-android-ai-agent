@@ -7794,6 +7794,8 @@ div.home-memory-text { cursor: default; }
 .home-workshop-stack .home-card-note,
 .home-workshop-month .home-card-note { margin: 0; padding: 0; }
 .home-workshop-stack-label { font-size: 14px; font-weight: 600; color: var(--text); }
+/* Le scelte del web a web spento: a schermo, ferme. */
+.home-workshop-stack.is-off { opacity: 0.5; }
 /* Quattro pastiglie su uno schermo stretto: il testo si stringe, non va a capo. */
 .home-workshop-seg .home-seg-btn { min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-workshop-pill {

@@ -205,7 +205,7 @@ Searches the web with Bing, through the hidden WebView.
 - Kotlin-side timeout is `tools.androidWeb.search.timeout` (15s by default), with a 10-second asyncio backstop on top (so a stuck WebView never blocks the gateway indefinitely).
 - Bing occasionally serves a CAPTCHA/verification page instead of results. The tool detects this and returns a clear "Bing returned a verification/CAPTCHA page" error rather than garbage output — there's no automatic bypass; retrying later is the only real remedy.
 
-Config toggle: `tools.androidWeb.enable` (default `true`; the switch is **Settings → Workshop → Web search**). The other fields are config-only: `tools.androidWeb.search.maxResults` (default 8), `tools.androidWeb.search.timeout` (default 15s).
+Config toggle: `tools.androidWeb.enable` (default `true`; the switch is **Settings → Workshop → Web search**). `tools.androidWeb.search.maxResults` (default 8) is on the same page; `tools.androidWeb.search.timeout` (default 15s) is config-only.
 
 ### web_fetch
 
@@ -217,7 +217,7 @@ Fetches one URL in full and extracts readable content — `markdown` (default) o
 
 Inside the WebView every request — each redirect hop, subresource and JS navigation — goes through the same network guard as the agent browser, so a page cannot reach loopback/RFC1918/link-local addresses; the final-URL check stays as a second line. See [Security model](../internals/security-model.md). Non-HTML targets (raw binaries) fail with "WebView returned no HTML document."
 
-Config: `tools.androidWeb.enable` (default `true`, the same switch as web search), `tools.androidWeb.fetch.maxChars` (default 12000, config-only), `security.ssrfWhitelist` (CIDRs exempted from the block, e.g. for a private Tailscale network; default empty).
+Config: `tools.androidWeb.enable` (default `true`, the same switch as web search), `tools.androidWeb.fetch.maxChars` (default 12000, also on the **Web search** page), `security.ssrfWhitelist` (CIDRs exempted from the block, e.g. for a private Tailscale network; default empty).
 
 ### download_file
 
@@ -812,7 +812,7 @@ Settings governs a handful of tool settings. Everything else in this page is `co
 
 | Setting | In Settings UI? | Config key |
 |---|---|---|
-| Web search and the browser (on/off; max results, timeout and fetch max chars are config-only) | Yes — Settings → Workshop → Web search | `tools.androidWeb.enable` |
+| Web search and the browser (on/off, max results and fetch max chars; the timeouts are config-only) | Yes — Settings → Workshop → Web search | `tools.androidWeb.enable` |
 | Location sharing | Yes — Settings → Jenny → Location | `tools.location.enable` |
 | SSH access (on/off, hosts, keys, fingerprints) | Yes — Settings → Workshop → SSH servers | `tools.ssh.enable`, `tools.ssh.hosts` |
 | Other Jennys (`peer_ask`, `peer_line`, `line_move`, `peer_attach`, and what each other Jenny may do here) | Yes — Settings → Other Jennys | `peers.*` |

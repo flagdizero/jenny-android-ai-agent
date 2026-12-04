@@ -366,3 +366,22 @@ def test_replaced_provider_is_closed_in_background(container_with_agent, monkeyp
     assert len(scheduled) == 1
     asyncio.run(scheduled[0])
     assert closed == ["old"]
+
+
+def test_the_web_numbers_reach_the_live_tools(container_with_agent, monkeypatch) -> None:
+    """Risultati e lunghezza della pagina stanno sugli strumenti già costruiti:
+    una scelta a schermo valeva dal riavvio. Arrivano anche quando il provider
+    non cambia, cioè prima della guardia."""
+    container, agent = container_with_agent
+    search = SimpleNamespace(max_results=8)
+    fetch = SimpleNamespace(max_chars=12000)
+    agent.tools = {"web_search": search, "web_fetch": fetch}
+    config = _config()
+    config.tools.android_web.search.max_results = 4
+    config.tools.android_web.fetch.max_chars = 24000
+    _patch_reload(monkeypatch, config=config)
+
+    container._on_settings_changed()
+
+    assert (search.max_results, fetch.max_chars) == (4, 24000)
+    agent._apply_provider_switch.assert_not_called()

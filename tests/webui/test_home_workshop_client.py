@@ -53,7 +53,8 @@ assert.match(row('telegram').textContent, /ada/);
 assert.ok(row('remote').textContent.includes(S.remote.summaryOff));
 assert.ok(row('ssh').textContent.includes('1 server'));
 assert.ok(row('network').textContent.includes('1 address'));
-assert.equal(row('web').querySelector('.home-switch').getAttribute('aria-checked'), 'true');
+assert.ok(row('web').textContent.includes(W.web.on));
+assert.equal(row('web').querySelector('.home-switch'), null, 'l\\'interruttore sta nella sua pagina');
 // Nessuna riga porta fuori dalla casa.
 assert.equal(row('old'), null);
 """)
@@ -85,19 +86,85 @@ assert.equal(app.view, 'workshop');
 """)
 
 
+_WEB = """
+const WEB = { enabled: true, max_results: 8, timeout: 15, fetch_max_chars: 12000 };
+const openWeb = async (web = WEB) => {
+  await openRoom();
+  app.workshopRoom.data.web_search = { ...web };
+  row('web').click();
+  await until(() => app.workshopRoom.view === 'web');
+};
+const sw = () => row('web-switch').querySelector('.home-switch');
+const choice = (name) => [...body().querySelectorAll(`[data-stack="${name}"] .home-seg-btn`)];
+const picked = (name) => choice(name).filter((b) => b.classList.contains('is-on')).map((b) => b.dataset.value);
+const saved = [];
+hooks.fetch = (u) => {
+  if (u.pathname !== '/api/settings/web-search/update') return undefined;
+  const params = Object.fromEntries(u.searchParams);
+  saved.push(params);
+  if (params.max_results === '2') return failed(500);
+  const web = { ...app.workshopRoom.data.web_search };
+  if (params.fetch_max_chars) web.fetch_max_chars = Number(params.fetch_max_chars);
+  if (params.max_results) web.max_results = Number(params.max_results);
+  return ok({ ...app.workshopRoom.data, web_search: web });
+};
+"""
+
+
 def test_the_web_switch_saves_and_goes_back_when_it_fails() -> None:
-    run_home(_HEAD + """
-await openRoom();
-rpcAnswers['network.web_access'] = (p) => ({ web_search: { enabled: p.enabled }, requires_restart: true });
-row('web').querySelector('.home-switch').click();
+    run_home(_HEAD + _WEB + """
+await openWeb();
+assert.equal(head(), W.web.title);
+rpcAnswers['network.web_access'] = (p) => ({ web_search: { ...WEB, enabled: p.enabled }, requires_restart: true });
+sw().click();
 await until(() => rpcs('network.web_access').length === 1);
 assert.deepEqual(rpcs('network.web_access')[0].params, { enabled: false });
-await until(() => row('web').querySelector('.home-switch').getAttribute('aria-checked') === 'false');
+await until(() => sw().getAttribute('aria-checked') === 'false');
+// A web spento le scelte restano a schermo, ferme.
+assert.ok(choice('page').length === 3 && choice('page').every((b) => b.disabled));
 // Rifiutato: torna com'era, e lo dice.
 rpcAnswers['network.web_access'] = () => rpcFailed('unavailable', 'no');
-row('web').click();
+sw().click();
 await until(() => toasts().includes(S.saveError));
-assert.equal(row('web').querySelector('.home-switch').getAttribute('aria-checked'), 'false');
+assert.equal(sw().getAttribute('aria-checked'), 'false');
+// E l'indice dice lo stato.
+app.handleHardwareBack();
+assert.equal(app.workshopRoom.view, 'index');
+assert.ok(row('web').textContent.includes(W.web.off));
+""")
+
+
+def test_the_two_web_choices_save_one_number_each() -> None:
+    run_home(_HEAD + _WEB + """
+await openWeb();
+assert.deepEqual(choice('page').map((b) => b.textContent), [W.web.length.short, W.web.length.normal, W.web.length.long]);
+assert.deepEqual(picked('page'), ['12000']);
+assert.deepEqual(choice('results').map((b) => b.dataset.value), ['2', '4', '8']);
+assert.deepEqual(picked('results'), ['8']);
+
+choice('page')[2].click();
+await until(() => picked('page')[0] === '24000', { msg: 'page length did not change' });
+assert.deepEqual(saved[0], { fetch_max_chars: '24000' });
+choice('results')[1].click();
+await until(() => picked('results')[0] === '4');
+assert.deepEqual(saved[1], { max_results: '4' });
+// Rifiutato: resta com'era, e lo dice.
+choice('results')[0].click();
+await until(() => toasts().includes(S.saveError));
+assert.deepEqual(picked('results'), ['4']);
+""")
+
+
+def test_a_number_written_by_hand_in_the_file_is_shown_not_replaced() -> None:
+    """Chi ha messo 10 risultati o 50.000 caratteri nel file li vede accesi, accanto alle tre scelte."""
+    run_home(_HEAD + _WEB + """
+await openWeb({ enabled: true, max_results: 10, timeout: 15, fetch_max_chars: 50000 });
+assert.deepEqual(picked('results'), ['10']);
+assert.deepEqual(choice('results').map((b) => b.dataset.value), ['2', '4', '8', '10']);
+assert.deepEqual(picked('page'), ['50000']);
+assert.equal(choice('page').length, 4);
+assert.equal(choice('page')[3].textContent, '50k', 'una scritta lunga sfonda la riga');
+assert.equal(saved.length, 0, 'aprire la pagina non salva niente');
 """)
 
 
