@@ -79,6 +79,9 @@ export class RemoteAccessPanel {
   constructor(container, opts = {}) {
     this.el = container;
     this.onStatus = opts.onStatus || null;
+    /* Chi lo monta fuori da un cassetto (la stanza «Officina» della casa) dice
+       lui quando il pannello e' ancora a schermo. */
+    this.alive = opts.alive || null;
     this.status = null;
     this._qr = false;
     this._busy = false;
@@ -111,7 +114,8 @@ export class RemoteAccessPanel {
     clearTimeout(this._timer);
     this._timer = setTimeout(() => {
       if (this._destroyed) return;
-      if (!this.el.isConnected || !this.el.closest('.drawer')?.classList.contains('open')) {
+      const shown = this.alive ? this.alive() : this.el.closest('.drawer')?.classList.contains('open');
+      if (!this.el.isConnected || !shown) {
         this.destroy();
         return;
       }

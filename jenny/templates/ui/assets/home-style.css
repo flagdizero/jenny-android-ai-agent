@@ -3347,6 +3347,7 @@ button.home-wakes-act:active { background: var(--active); }
 .home-model-room,
 .home-updates-room,
 .home-peers-room,
+.home-workshop-room,
 .home-reminders-room,
 .home-memory-room,
 .home-backup-room {
@@ -3361,6 +3362,7 @@ button.home-wakes-act:active { background: var(--active); }
 .home-shell[data-view='model'] .home-model-room,
 .home-shell[data-view='updates'] .home-updates-room,
 .home-shell[data-view='peers'] .home-peers-room,
+.home-shell[data-view='workshop'] .home-workshop-room,
 .home-shell[data-view='reminders'] .home-reminders-room,
 .home-shell[data-view='memory'] .home-memory-room,
 .home-shell[data-view='backup'] .home-backup-room { display: flex; }
@@ -7722,3 +7724,69 @@ div.home-memory-text { cursor: default; }
   outline-offset: 2px;
   border-radius: 3px;
 }
+
+
+/* ── La stanza «Officina» (`home-workshop.js`) ───────────────────────────
+   La forma di «Altre Jenny»: un indice a gruppi, e dietro ogni riga la sua
+   pagina. Le righe sono le stesse (`.home-peers-menu`, `.home-peers-tile`); qui
+   sta solo quel che e' suo. Il colore e' l'accento della casa, non quello di
+   un'altra Jenny. */
+#home-workshop-body { gap: 10px; }
+.home-workshop-menu .home-row-value {
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+.home-workshop-menu .home-row-label { flex: 1; min-width: 0; }
+.home-workshop-note { flex: none; margin: 0; padding: 0 6px; }
+.home-workshop-add { background: var(--accent); color: var(--on-accent); }
+.home-workshop-form { flex: none; }
+.home-workshop-key { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; }
+.home-workshop-key .home-card-note { margin: 0; padding: 0; }
+.home-workshop-code {
+  display: block;
+  align-self: stretch;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--overlay);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: break-all;
+  color: var(--text);
+}
+.home-workshop-dialog-note { margin: 8px 0 4px; font-size: 12px; color: var(--text-faint); }
+/* I due passi di un server, in chiaro sulla riga: pieno contro vuoto. */
+.home-workshop-marks { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.home-workshop-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+.home-workshop-mark .ti { font-size: 13px; }
+.home-workshop-mark.is-ok { color: var(--accent); }
+.home-workshop-remove {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+}
+.home-workshop-remove:active { background: var(--active); }
+.home-workshop-seg { flex: none; }
+.home-workshop-diag { flex: none; display: flex; flex-direction: column; gap: 10px; }
+.home-workshop-link { margin-top: 6px; font-size: 13px; color: var(--accent); }
+/* I pannelli che arrivano interi (Telegram, altri dispositivi, l'esenzione):
+   stanno in una scheda della casa, coi loro passi dentro. */
+.home-workshop-panel { flex: none; padding: 14px; }
+.home-workshop-panel:empty { display: none; }
+.home-workshop-panel .onboarding-nav { margin-top: 10px; }

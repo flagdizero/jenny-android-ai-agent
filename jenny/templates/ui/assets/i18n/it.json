@@ -1784,6 +1784,56 @@
       "undoFailed": "Non sono riuscita a chiederlo",
       "kept": "Lasciati com'erano perché cambiati nel frattempo: {count}."
     },
+    "workshopRoom": {
+      "title": "Officina",
+      "group": {
+        "links": "Collegamenti",
+        "phone": "Telefono",
+        "old": "Il resto"
+      },
+      "back": {
+        "index": "Torna all'officina",
+        "ssh": "Torna ai server"
+      },
+      "telegram": {
+        "sub": "Scrivile e ricevi gli avvisi da Telegram"
+      },
+      "remote": {
+        "title": "Da altri dispositivi",
+        "sub": "Apri la casa dal computer, via Tailscale"
+      },
+      "ssh": {
+        "title": "Server SSH",
+        "sub": "I computer su cui può lavorare",
+        "servers": "Server",
+        "lostTitle": "Credenziali da rifare",
+        "off": "spento",
+        "none": "nessun server",
+        "one": "1 server",
+        "many": "{count} server"
+      },
+      "network": {
+        "sub": "Gli indirizzi di casa che può raggiungere",
+        "add": "Aggiungi un indirizzo",
+        "none": "chiusa",
+        "one": "1 indirizzo",
+        "many": "{count} indirizzi"
+      },
+      "background": {
+        "sub": "Batteria, sveglie, interruzioni",
+        "todo": "da sistemare"
+      },
+      "web": {
+        "sub": "Cerca e legge pagine quando serve"
+      },
+      "old": {
+        "title": "Officina di prima",
+        "sub": "Motore, consumo, file: finché non arrivano qui"
+      },
+      "recovery": {
+        "title": "Configurazione ripristinata"
+      }
+    },
     "compose": {
       "key": "Opzioni del messaggio",
       "keyReadonly": "Sola lettura accesa: apri le opzioni",

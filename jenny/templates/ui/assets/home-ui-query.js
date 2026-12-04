@@ -38,6 +38,7 @@ const ROOM_ELEMENTS = {
   model: 'home-model-room',
   updates: 'home-updates-room',
   peers: 'home-peers-room',
+  workshop: 'home-workshop-room',
   backup: 'home-backup-room',
   reminders: 'home-reminders-room',
   memory: 'home-memory-room',
