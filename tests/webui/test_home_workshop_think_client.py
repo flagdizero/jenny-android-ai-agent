@@ -39,7 +39,8 @@ routes['/api/settings'] = settings;
 routes['/api/settings/ssh'] = { enabled: false, hosts: [], credentials_lost: [] };
 routes['/api/telegram/status'] = { enabled: false, configured: false, paired: false };
 rpcAnswers['remote.status'] = () => ({ enabled: false, listening: false, peers: [] });
-rpcAnswers['settings.provider.models'] = () => ({ status: 'ok', models: ['small-fast', 'big-slow'] });
+// Oggetti, come li manda il gateway: presi per stringhe erano «[object Object]».
+rpcAnswers['settings.provider.models'] = () => ({ status: 'ok', models: [{ id: 'small-fast', owned_by: 'x' }, { id: 'big-slow' }] });
 // Le due rotte di scrittura rimandano le impostazioni con dentro la scelta.
 const writes = [];
 hooks.fetch = (u) => {
