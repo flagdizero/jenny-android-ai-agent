@@ -134,6 +134,10 @@ reason in the comment itself. The public references are
   `docs/<section>/` folder. So moving, renaming or re-nesting a file under `docs/`
   changes a public URL and the site's navigation — it is not a repo-local edit. The
   content itself stays canonical here: the site holds no copy.
+- **`docs/` has a third consumer inside the app.** `jenny/manual/guide/` is generated from
+  `docs/{start,using,reference,internals}` by `scripts/build_manual.py` and committed, and Jenny
+  reads it with `debug action=manual`; `tests/manual/test_manual.py` fails until it is
+  regenerated after a docs change. `jenny/manual/maps/` (the failure maps) is written by hand.
 
 ## Branches and flavors
 

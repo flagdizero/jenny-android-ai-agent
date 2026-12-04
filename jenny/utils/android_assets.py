@@ -202,6 +202,8 @@ _SKILLS_MANIFEST = [
     "app-creator/scripts/validate_app.py",
     # memory
     "memory/SKILL.md",
+    # manual
+    "manual/SKILL.md",
     # data-processing
     "data-processing/SKILL.md",
     # ssh

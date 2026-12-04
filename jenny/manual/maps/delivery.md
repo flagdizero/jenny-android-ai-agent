@@ -1,0 +1,19 @@
+# Failure map: messages that do not arrive
+
+**What it does.** Replies go from the agent to the channel the message came from: the
+app (WebSocket), Telegram, a notification reply, the floating Jenny, the watch. The
+dispatcher retries, merges streaming text and routes progress.
+
+**Where the state lives.** The chat transcript (the app's history) and the session
+in `state.sqlite`; Telegram's pairing in `config.json`.
+
+**Names in the logs.** `jenny.channels.dispatcher`, `jenny.channels.websocket`,
+`jenny.channels.telegram`, `jenny.runtime.delivery`, `jenny.runtime.notifier`.
+
+| Symptom | Look for | Likely cause | Tell the user |
+|---|---|---|---|
+| A reply shows up only after reopening the app | `websocket` disconnect lines near the time | The app was in the background and its connection closed; the reply is in the history | Nothing is lost; it is in the chat |
+| Telegram silent | `Telegram: giving up on chunk after retries`, `Telegram: error handling update` | Network, a revoked bot token, or the bot blocked | Check the bot in the workshop's Telegram settings |
+| Telegram media missing | `Telegram: media send failed for <file>` | File too large or unreadable | Send it from the app |
+| Nothing at all | `Outbound dispatcher: dropping message after unexpected error` | A bug in delivery; the traceback is next to it | Say a reply was lost and repeat it |
+| A proactive message (reminder) never notified | the phone line: notifications off | Notifications turned off | Turn them on |
