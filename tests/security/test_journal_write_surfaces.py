@@ -49,6 +49,11 @@ _JOURNALED: dict[str, tuple[str, str]] = {
         "agent/tools/app_tool.py", "journal_touch sulla cartella della bozza",
     ),
     "agent/tools/download.py": ("agent/tools/download.py", "journal_touch sul file scaricato"),
+    "agent/tools/skill_switch.py": (
+        "agent/tools/skill_switch.py",
+        "journal_touch sul SKILL.md di una skill dell'utente; una skill dell'app va in "
+        "config.json e lo dichiara con outside_undo",
+    ),
     "agent/tools/journal.py": ("agent/tools/journal.py", "journal_touch sulla pagina del diario"),
     "agent/tools/place_files.py": (
         "agent/tools/place_files.py", "fenced_path → check_write, per le pagine indicate per nome",

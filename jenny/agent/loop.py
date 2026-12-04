@@ -604,6 +604,7 @@ class AgentLoop(
             ui_query_service=self._ui_query,
             orchestrator=self.orchestrator_mode,
             memory_store=self.context.memory,
+            skills=self.context.skills,
         )
         loader = ToolLoader()
         registered = loader.load(ctx, self.tools, scope=self.tool_scope)

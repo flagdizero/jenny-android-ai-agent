@@ -547,6 +547,15 @@ Config: `tools.my.enable` (default `true`), `tools.my.allowSet` (default `false`
 
 Gotcha: the scratchpad is **not** long-term memory — it's wiped on every app restart. If you want Jenny to remember something across restarts, that's what a `note` is for, not this tool's scratchpad.
 
+### skill
+
+Turns a skill off, or back on, when you ask («turn off the film skill»). A skill that is off leaves the skills list of every conversation and of the helpers; nothing is deleted, and `on=true` brings it back.
+
+- A skill of yours (one you wrote or installed) is switched in its own `SKILL.md` (`disabled: true` in the frontmatter), so undoing the turn turns it back on.
+- A skill that ships with the app is switched in `agents.defaults.disabledSkills` of `config.json`, because its file is extracted again at every start.
+
+Refused in a read-only turn. Only the main agent has it.
+
 ### get_source
 
 Returns the source code of Jenny's own package, by dotted path (e.g. `jenny.agent.tools.android_web._looks_like_captcha`).

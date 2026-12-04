@@ -78,6 +78,7 @@ _HARDCODED_TOOL_MODULES = [
     "search",
     "message",
     "nothing_to_report",
+    "skill_switch",
     "apply_patch",
     "exec_session",
     "introspect",
