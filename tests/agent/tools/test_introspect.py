@@ -32,7 +32,7 @@ async def test_reads_source_of_a_module():
 
     assert result.startswith("# ")
     assert "diagnostics.py" in result.splitlines()[0]
-    assert "class GetRecentLogsTool" in result
+    assert "class DebugTool" in result
 
 
 async def test_reads_source_of_a_class():
@@ -148,7 +148,7 @@ async def test_falls_back_to_extracted_source_when_getsource_fails(
 
     assert result.startswith("# ")
     assert result.splitlines()[0].endswith("diagnostics.py")
-    assert "class GetRecentLogsTool" in result
+    assert "class DebugTool" in result
 
 
 async def test_fallback_reports_error_when_no_source_root_available(

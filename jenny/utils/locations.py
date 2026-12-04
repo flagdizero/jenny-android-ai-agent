@@ -12,6 +12,8 @@ directory che contiene il workspace (su Android è ``filesDir``, la stessa
       db/                      ← lo stato in SQLite (``jenny/db``): state, undo, e per
                                  7 giorni dopo un restore ``state.sqlite.pre-restore``
       map_tiles/               ← le tessere delle schede dei posti in chat (cache)
+      logs/                    ← i log che restano dopo un riavvio
+                                 (``jenny.diagnostics.logfiles``): mai nel backup
       backup_staging/          ← file .jbk in export/import + albero staged
       restore_pending.json     ← marker del protocollo di restore al boot
       workspace_pre_restore_*  ← copie di sicurezza del workspace sostituito
@@ -48,6 +50,15 @@ def backup_staging_dir_for(workspace_path: Path) -> Path:
 
 def plans_dir_for(workspace_path: Path) -> Path:
     return runtime_root_for(workspace_path) / PLANS_DIR_NAME
+
+
+# I log su disco (``jenny/diagnostics/logfiles.py``): fuori dal workspace, quindi
+# niente snapshot, backup o Drive, e un ripristino non li tocca.
+LOGS_DIR_NAME = "logs"
+
+
+def logs_dir_for(workspace_path: Path) -> Path:
+    return runtime_root_for(workspace_path) / LOGS_DIR_NAME
 
 
 # Le tessere della mappa (``jenny/runtime/map_tiles.py``): una cache, fuori dal

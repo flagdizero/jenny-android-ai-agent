@@ -49,7 +49,9 @@ export const FAMILY_BY_TOOL = {
   read_file: 'read', list_dir: 'read', get_source: 'read', recall: 'read',
   recall_history: 'read', recall_chat: 'read', memory: 'read', ui_view: 'read', my: 'read',
   subagent_status: 'read', list_exec_sessions: 'read', update_status: 'read',
-  ssh_hosts: 'read', get_recent_logs: 'read',
+  ssh_hosts: 'read', debug: 'read',
+  // Il nome di prima di `debug` (fino al 04/12/2026), per i turni gia' registrati.
+  get_recent_logs: 'read',
   // Il quaderno a colpo d'occhio (check, map, read_many): quasi sempre letture.
   notebook: 'read',
   // Cerca: non sa ancora dove sia.

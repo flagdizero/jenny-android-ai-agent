@@ -41,6 +41,7 @@ const HELPER_GLYPHS = {
   sysadmin: 'ti-server-cog',
   'app-builder': 'ti-apps',
   'notebook-editor': 'ti-notebook',
+  debugger: 'ti-bug',
   operator: 'ti-tool',
 };
 

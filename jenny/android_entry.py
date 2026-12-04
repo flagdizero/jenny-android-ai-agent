@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 import time
 from pathlib import Path
@@ -31,7 +32,11 @@ class _CurrentStderr:
     """
 
     def write(self, text: str) -> None:
-        sys.stderr.write(text)
+        # Lo stderr finisce nel logcat, che Jenny legge (``debug``): senza
+        # segreti anche lì (``jenny.security.redact``).
+        from jenny.security.redact import redact
+
+        sys.stderr.write(redact(str(text)))
 
     def flush(self) -> None:
         sys.stderr.flush()
@@ -57,6 +62,27 @@ def configure_log_sinks() -> None:
     _STDERR_SINK_ID = logger.add(
         _CurrentStderr(), level="DEBUG", backtrace=False, diagnose=False
     )
+
+
+def _install_log_files(workspace_path: Path) -> None:
+    """Log su disco, ripulitura dai segreti conosciuti e la riga di avvio. Non solleva."""
+    try:
+        from jenny import __version__
+        from jenny.diagnostics.logfiles import install
+        from jenny.security.redact import watch_sources
+        from jenny.utils.locations import logs_dir_for, runtime_root_for
+
+        watch_sources(workspace_path / "config.json", runtime_root_for(workspace_path) / "peers")
+        if not install(logs_dir_for(workspace_path)):
+            logger.warning("Log files unavailable: logging to memory and stderr only")
+        # Un dato in più, non una diagnosi: su Android il processo lo chiude quasi
+        # sempre il sistema, quindi un avvio senza uno «stop» prima è normale.
+        logger.info(
+            "BOOT jenny {} pid {} python {}",
+            __version__, os.getpid(), sys.version.split()[0],
+        )
+    except Exception:
+        logger.opt(exception=True).warning("Could not install log files")
 
 
 def set_android_context(context: Any) -> None:
@@ -202,20 +228,24 @@ def run_gateway(
     except Exception:
         logger.opt(exception=True).debug("Could not detect device timezone")
 
-    # Capture logs in-memory so the get_recent_logs tool can surface them
-    # without adb/logcat access.
+    # L'anello in memoria (sorgente ``memory`` del tool ``debug``): il DEBUG di
+    # quest'avvio, senza adb né logcat.
     try:
         from jenny.agent.tools.diagnostics import install_log_buffer
 
         install_log_buffer()
     except Exception:
         # Non-fatale: la cattura log in-memory è best-effort (il tool
-        # get_recent_logs resta degradato). Logghiamo invece di ingoiare muto.
+        # ``debug`` perde la sorgente memory). Logghiamo invece di ingoiare muto.
         logger.opt(exception=True).debug("Could not install in-memory log buffer")
 
     data_path = Path(data_dir)
     workspace_path = data_path / "workspace"
     workspace_dir = str(workspace_path)
+
+    # I log su disco, prima del ripristino e di tutto il resto: è proprio un
+    # avvio che va male che deve restare scritto (``jenny.diagnostics.logfiles``).
+    _install_log_files(workspace_path)
 
     # Applica un eventuale ripristino pendente (backup/snapshot) PRIMA che
     # qualunque componente tocchi il workspace: lo swap atomico deve avvenire

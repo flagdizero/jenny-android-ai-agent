@@ -64,7 +64,10 @@ if TYPE_CHECKING:
             "'notebook-editor': the big jobs on a notebook — rewriting, merging or "
             "reorganising several pages, rebuilding the board, deleting pages — NO network. "
             "One section or one card you change yourself, with `page` and `board`. "
-            "'operator': the whole subagent toolset except SSH (fallback for tasks that fit "
+            "'debugger': reads your logs (debug) and files, NO network, code or writes — a "
+            "long investigation of a failure, off the chat. "
+            "'operator': the whole subagent toolset except SSH and logs (fallback for tasks "
+            "that fit "
             "none of the above; never a way around a missing tool).",
             enum=AGENT_TYPE_NAMES,
         ),

@@ -56,6 +56,7 @@ _SYSTEM_PROMPT_TEMPLATES = [
     "agent/types/researcher.md", "agent/types/writer.md", "agent/types/coder.md",
     "agent/types/analyst.md", "agent/types/sysadmin.md", "agent/types/operator.md",
     "agent/types/app-builder.md", "agent/types/notebook-editor.md",
+    "agent/types/debugger.md",
 ]
 
 _TEMPLATES_MANIFEST = [*_USER_OWNED_TEMPLATES, *_SYSTEM_PROMPT_TEMPLATES]

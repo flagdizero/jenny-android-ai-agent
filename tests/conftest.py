@@ -83,6 +83,18 @@ def _isolate_process_state() -> Generator[None, None, None]:
 
     yield
 
+    # I log su disco (``jenny.diagnostics.logfiles``): una prova che passa da
+    # ``run_gateway`` li installa — sink nella sua cartella temporanea, hook di
+    # ``sys``/``threading``, ponte su ``logging`` — e le prove dopo li
+    # erediterebbero.
+    logfiles = sys.modules.get("jenny.diagnostics.logfiles")
+    if logfiles is not None:
+        logfiles.uninstall()
+    redact = sys.modules.get("jenny.security.redact")
+    if redact is not None:
+        redact.watch_sources(None, None)
+        redact.set_known_secrets(())
+
     for name, value in saved_ctx.items():
         setattr(ctx, name, value)
     for mod_name, attr in _MODULE_REGISTRIES:

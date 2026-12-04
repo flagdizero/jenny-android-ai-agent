@@ -151,6 +151,12 @@ def test_a_web_tool_called_by_jenny_taints_her_turn() -> None:
         assert current_turn_taint() == ("web_fetch:evil.example",)
 
 
+def test_reading_the_logs_taints_jennys_turn() -> None:
+    with enter_turn_taint(TurnTaint()):
+        policy_after_tool("debug", {"action": "grep"})
+        assert current_turn_taint() == ("debug",)
+
+
 def test_a_web_tool_outside_any_turn_marks_nothing() -> None:
     policy_after_tool("web_search", {"query": "x"})
     assert current_turn_taint() == ()
