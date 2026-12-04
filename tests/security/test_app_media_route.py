@@ -28,7 +28,7 @@ def _workspace(tmp_path: Path) -> Path:
 
 
 async def _get(tmp_path: Path, path: str, token: str | None = AUTH_SECRET):
-    handler = make_handler(tmp_path / "skills")
+    handler = make_handler()
     ws = _workspace(tmp_path)
     with patch.object(handler, "_get_workspace_root", return_value=ws):
         return await handler.apps_routes.dispatch(make_request(path, token), path)
@@ -63,7 +63,7 @@ async def test_nothing_else_of_data_is_reachable(tmp_path: Path) -> None:
 async def test_a_huge_file_is_refused(tmp_path: Path) -> None:
     from jenny.apps.slip_view import MAX_MEDIA_BYTES
 
-    handler = make_handler(tmp_path / "skills")
+    handler = make_handler()
     ws = _workspace(tmp_path)
     big = ws / "apps" / "diario" / "data" / "media" / "big.jpg"
     with big.open("wb") as fh:

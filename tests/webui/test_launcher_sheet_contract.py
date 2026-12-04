@@ -28,7 +28,6 @@ from __future__ import annotations
 import re
 
 from support.js_harness import ASSETS, ROOT
-from support.kotlin_source import ANDROID_SRC, read_source
 
 
 def _src(name: str) -> str:
@@ -465,17 +464,6 @@ def test_a_failed_launch_says_something() -> None:
     )
 
 
-def test_the_step_six_chrome_gets_out_of_the_way_of_the_keyboard() -> None:
-    """La cornice `.compact` esiste per far entrare **una riga intera** (5.5),
-    e l'avviso del passo 6 se la riprende: misurato con la tastiera su costa
-    28 px, e insieme alla riga «Gestisci» di allora (30) la lista scendeva a
-    14 px, cioè zero righe intere. È il difetto che 5.5 ha chiuso,
-    reintrodotto da un bordo."""
-    css = _src("mobile-style.css")
-    rule = re.search(r"^\.launcher-sheet\.compact \.launcher-status \{ display: none; \}", css, re.M)
-    assert rule, "in `.compact` l'avviso deve sparire"
-
-
 def test_the_new_step_six_strings_exist_in_both_locales() -> None:
     """6.4 — niente testo cablato, e la parità si legge, non si guarda."""
     import json
@@ -502,70 +490,6 @@ def test_the_search_field_does_not_autofocus() -> None:
 
 
 # ── l'invariante: la lista fuori dalla fascia della gesture ─────────────────
-
-
-def test_the_gesture_margin_chain_is_unbroken() -> None:
-    """Il margine che tiene la lista fuori dalla fascia di home attraversa
-    quattro strati — metodo nativo, ponte JS, custom property, CSS — e nessuno
-    di essi conosce gli altri: sono legati solo dai nomi. Rinominarne uno da
-    una parte sola non rompeva nessun test, e il difetto sarebbe comparso solo
-    su un dispositivo in navigazione a gesture, come otto pixel di lista dentro
-    la zona in cui il tocco va alla shell (v. il passo 5 del piano: sono
-    esattamente quegli otto pixel a separare "scorre" da "l'interfaccia
-    collassa"). Questo test è il nodo che li tiene insieme.
-    """
-    kotlin = read_source(ANDROID_SRC / "MainActivity.kt")
-    assert "fun getBottomGestureInset()" in kotlin
-    # Raggiunto solo per reflection: senza l'annotazione la WebView non lo vede,
-    # e R8 in release non avrebbe motivo di tenerlo.
-    head = kotlin[: kotlin.index("fun getBottomGestureInset()")]
-    assert head.rstrip().endswith("@JavascriptInterface"), (
-        "il metodo del ponte deve portare @JavascriptInterface"
-    )
-
-    js = _src("mobile-launcher.js")
-    assert "native.getBottomGestureInset()" in js, "il consumatore JS chiama il metodo nativo"
-    assert "'--gesture-inset-bottom'" in js, "e ne scrive il valore nella custom property"
-
-    css = _src("mobile-style.css")
-    assert "padding-bottom: var(--gesture-inset-bottom, 0px)" in css, (
-        "e il foglio la consuma come proprio padding inferiore"
-    )
-
-
-def test_the_margin_rounds_away_from_the_gesture_zone() -> None:
-    """`round` sbaglia per difetto metà delle volte, e per difetto vuol dire
-    dentro la fascia: a dpr 3, 25 px nativi sono 8,33 px CSS."""
-    body = _method(_src("mobile-launcher.js"), "_syncGestureInset")
-    assert "Math.ceil(px / dpr)" in body
-    assert "Math.round(px / dpr)" not in body
-
-
-def test_the_mascot_stays_on_top_of_the_sheet_and_lets_taps_through() -> None:
-    """Col cassetto aperto lei resta **sopra** foglio e scrim (D3, 25/09/2026:
-    «Jenny sempre sopra»), e il dito le passa attraverso.
-
-    Fino a D3 qui si asseriva il contrario: `launcher-open` su `<html>` la
-    faceva scendere a 98, sotto lo scrim, perche' a 120 restava dipinta sulle
-    righe — visto sul Titan 2 e chiamato difetto. La decisione dell'utente e'
-    che lo stesso sprite non sta sopra in una stanza e sotto in un'altra.
-    Quel che resta vero e serve: lei vive dentro la radice che il foglio rende
-    `inert`, e un nodo inerte non e' bersaglio del tocco — la riga sotto di lei
-    si tocca lo stesso (misurato con `elementFromPoint` in Chrome headless).
-    """
-    js = _method(_src("mobile-launcher.js"), "_setBackgroundInert")
-    assert "shell.inert = on" in js, "senza inerzia lei ruberebbe i tocchi alle righe"
-    assert "launcher-open" not in re.sub(r"/\*.*?\*/", "", js, flags=re.S), (
-        "il segno che la faceva scendere sotto lo scrim e' tornato"
-    )
-    css = _src("mobile-style.css")
-    assert ".launcher-open .jenny-duo" not in css, "col cassetto aperto lei torna sotto lo scrim"
-    # Il suo livello supera quello di foglio e scrim.
-    she = re.search(r"\n\.jenny-duo \{[^}]*?z-index: (\d+);", css)
-    sheet = re.search(r"\.launcher-sheet\s*\{[^}]*?z-index: (\d+);", css)
-    scrim = re.search(r"\.launcher-scrim\s*\{[^}]*?z-index: (\d+);", css)
-    assert she and sheet and scrim
-    assert int(she.group(1)) > max(int(sheet.group(1)), int(scrim.group(1)))
 
 
 def test_no_skills_in_the_drawer() -> None:
@@ -628,7 +552,7 @@ def test_the_drawer_is_reachable_from_every_view() -> None:
     assert re.search(r"export const FIXED_PAGES = \['app',", _src("home-pages.js")), (
         "la pagina App non e' piu' una delle fisse: si potrebbe togliere, e con lei il cassetto"
     )
-    assert "new LauncherController(this, { builtin: true })" in _src("home-app.js")
+    assert "new LauncherController(this)" in _src("home-app.js")
     assert 'id="home-drawer"' not in home, "il bottone del cassetto e' tornato accanto a una pagina"
     assert "openLauncher" not in _src("home-pages.js"), (
         "la pista riprova ad aprire il cassetto con un gesto che il sistema "
@@ -639,13 +563,8 @@ def test_the_drawer_is_reachable_from_every_view() -> None:
     # possiede.
     assert "btn-launcher" not in _src("mobile-launcher.js")
     assert "home-drawer" not in _src("mobile-launcher.js")
-    # Tolto il solo corpo di `_setBackgroundInert`, non tutto quel che viene
-    # dopo: un `split` su quel metodo lasciava fuori dal controllo metà file.
-    launcher = _src("mobile-launcher.js")
-    inert_body = _method(launcher, "_setBackgroundInert")
-    assert "home-shell" in inert_body, "il punto che nomina la casa non e' piu' qui"
-    assert "home-shell" not in launcher.replace(inert_body, "", 1), (
-        "il cassetto ha imparato un id della casa fuori dall'unico punto che la nomina"
+    assert "home-shell" not in _src("mobile-launcher.js"), (
+        "il cassetto ha imparato un id della casa"
     )
 
 
@@ -828,20 +747,6 @@ def test_the_grid_columns_are_the_same_number_in_js_and_css() -> None:
     assert _home_css_grid_columns() == {m.group(1)}, (
         "lista e suggerite devono avere le colonne di GRID_COLS"
     )
-
-
-def test_only_the_home_page_is_a_grid() -> None:
-    """L'officina resta un elenco: ogni passo a due dimensioni dipende da
-    `builtin`, e nessuna regola della griglia sta in mobile-style.css, che
-    l'officina carica."""
-    js = _src("mobile-launcher.js")
-    assert "this._builtin ? GRID_COLS : 1" in _method(js, "_onKeyDown")
-    assert "this._builtin ? GRID_COLS : 1" in _method(js, "_onWheel")
-    assert "this._builtin && inside && (e.key === 'ArrowLeft'" in _method(js, "_onKeyDown")
-    assert "if (this._builtin) this._renderTop(query)" in _method(js, "_renderList")
-    css = _src("mobile-style.css")
-    for cls in ("launcher-top", "launcher-tile", "kbd-nav", "is-glyph"):
-        assert cls not in css, f".{cls} non deve toccare il foglio dell'officina"
 
 
 def test_the_suggested_row_is_outside_the_listbox() -> None:

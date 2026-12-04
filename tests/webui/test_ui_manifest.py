@@ -186,34 +186,18 @@ def test_the_css_guard_reads_every_sheet():
     assert any(p.startswith("assets/apps/jenny-kit.css ->") for p in problems), problems
 
 
-def test_backdrop_filter_only_on_the_drawer_scrim():
-    """Il divieto resta, con **una** eccezione dichiarata.
+def test_no_backdrop_filter_in_the_shared_stylesheet():
+    """Il divieto e\' tondo: nessun `backdrop-filter` in `mobile-style.css`.
 
-    Il divieto totale e\' del 01/08/2026 (`8833b94`, "Jenny 0.3.0"), e la
-    ragione scritta allora era «Android WebView performance». Accanto, su
-    `.swipe-scrim`, un commento della stessa data ne da\' un\'altra: il WebView
-    rendeva **nere** le zone trasparenti, cioe\' le icone.
-
-    Il 20/09/2026 l\'eccezione: lo scrim del cassetto. Le due ragioni di allora
-    non lo riguardano allo stesso modo —
-
-    * `.swipe-scrim` anima l\'opacita\' a **ogni frame** durante il gesto di
-      cambio vista; questo sfuma una volta e poi sta fermo. E\' il caso facile,
-      non quello che aveva motivato il divieto.
-    * sul Titan 2 gira oggi **WebView 143.0.7499.192** (misurato): il difetto
-      delle zone trasparenti rese nere e\' di versioni molto piu\' vecchie.
-
-    Quindi il banco non sparisce e non si allarga: **elenca**. Un
-    `backdrop-filter` nuovo su un altro selettore torna rosso e obbliga chi lo
-    aggiunge a dire perche\', che e\' esattamente cio\' che il divieto proteggeva.
-
-    **Resta da confermare sul telefono**: le icone delle app nella lista e la
-    mascotte — il nodo trasparente piu\' grosso della casa — a cassetto aperto.
-    Se tornassero nere, si toglie la riga e si rimette il divieto tondo.
+    E\' del 01/08/2026, per due ragioni scritte allora: le prestazioni del
+    WebView di Android, e le zone trasparenti (le icone) che il WebView rendeva
+    nere. L\'unica eccezione dichiarata era lo scrim del cassetto a foglio,
+    tolto con quel foglio il 04/12/2026: l\'elenco dei concessi e\' vuoto. Chi
+    ne aggiunge uno lo dichiara qui, col motivo.
     """
     css = (UI / "assets/mobile-style.css").read_text()
     # I selettori a cui e\' concesso. Si dichiarano uno per uno.
-    allowed = {".launcher-scrim"}
+    allowed: set[str] = set()
 
     culprits = []
     for block in css.split("}"):
@@ -229,16 +213,6 @@ def test_backdrop_filter_only_on_the_drawer_scrim():
         f"E\' vietato per le prestazioni del WebView Android (usa superfici "
         f"opache); le eccezioni si dichiarano in `concessi` con il motivo."
     )
-
-
-def test_the_drawer_scrim_actually_blurs():
-    """E l\'eccezione deve esserci davvero: toglierla e\' una decisione, non una
-    svista. Senza questa riga, il banco qui sopra passerebbe anche a
-    sfocatura sparita."""
-    css = (UI / "assets/mobile-style.css").read_text()
-    block = next(b for b in css.split("}") if ".launcher-scrim" in b.split("{")[0])
-    assert re.search(r"[^-]backdrop-filter:\s*blur\(", block), "lo scrim non sfoca piu\'"
-    assert "-webkit-backdrop-filter" in block, "manca il prefisso: il WebView usa quello"
 
 
 def test_accent_backgrounds_use_on_accent():

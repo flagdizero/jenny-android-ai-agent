@@ -16,7 +16,6 @@ from support import css_levels
 from support.js_harness import ASSETS
 
 _TARGETS = (
-    ("mobile-style.css", ".launcher-close"),
     ("mobile-style.css", ".launcher-search-clear"),
     ("home-style.css", ".home-pending-x"),
 )

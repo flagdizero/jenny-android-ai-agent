@@ -1,4 +1,4 @@
-"""Lightweight skill summaries for the WebUI."""
+"""Changing a workspace skill from outside a turn, and the summary of what it became."""
 
 from __future__ import annotations
 
@@ -7,20 +7,6 @@ from typing import Any
 
 from jenny.agent.skills import SkillsLoader
 from jenny.utils.android_assets import bundled_skill_names
-
-
-def webui_skills_payload(
-    workspace_path: Path,
-    *,
-    disabled_skills: set[str] | None = None,
-) -> dict[str, Any]:
-    """Return agent skills without leaking local filesystem paths."""
-    loader = SkillsLoader(workspace_path, disabled_skills=disabled_skills)
-    entries = sorted(
-        loader.list_skills(filter_unavailable=False, include_disabled=True),
-        key=lambda entry: (entry.get("source") != "workspace", entry["name"]),
-    )
-    return {"skills": [_skill_payload(loader, entry) for entry in entries]}
 
 
 def update_workspace_skill(
@@ -58,22 +44,6 @@ def _skill_payload_for(loader: SkillsLoader, name: str, *, source: str = "worksp
         "name": name,
         "description": _description(metadata, name),
         "source": source,
-        "available": available,
-        "unavailable_reason": unavailable_reason,
-        "disabled": bool(metadata and metadata.get("disabled")),
-        "bundled": name in bundled_skill_names(),
-        **_visibility_fields(metadata),
-    }
-
-
-def _skill_payload(loader: SkillsLoader, entry: dict[str, str]) -> dict[str, Any]:
-    name = entry["name"]
-    metadata = loader.get_skill_metadata(name)
-    available, unavailable_reason = loader.get_skill_availability(name)
-    return {
-        "name": name,
-        "description": _description(metadata, name),
-        "source": entry.get("source", "unknown"),
         "available": available,
         "unavailable_reason": unavailable_reason,
         "disabled": bool(metadata and metadata.get("disabled")),

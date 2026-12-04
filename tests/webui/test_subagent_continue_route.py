@@ -9,7 +9,6 @@ risposta e gli stessi errori di ``/restart``.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -71,7 +70,7 @@ def _json(response) -> dict:
 @pytest.fixture()
 def env():
     manager = FakeManager()
-    handler = make_handler(Path("/nonexistent"), get_subagent_manager=lambda: manager)
+    handler = make_handler(get_subagent_manager=lambda: manager)
     return SimpleNamespace(handler=handler, manager=manager)
 
 
@@ -124,7 +123,7 @@ async def test_an_unexpected_error_is_a_generic_500(env) -> None:
 
 
 async def test_continue_without_a_manager_is_503() -> None:
-    handler = make_handler(Path("/nonexistent"), get_subagent_manager=lambda: None)
+    handler = make_handler(get_subagent_manager=lambda: None)
     response = await _dispatch(handler, "/api/subagents/dead0002/continue")
     assert response.status_code == 503
 

@@ -51,7 +51,7 @@ def _workspace(tmp_path: Path) -> Path:
 
 @pytest.fixture()
 def gateway(tmp_path: Path):
-    handler: GatewayHTTPHandler = make_handler(tmp_path / "skills")
+    handler: GatewayHTTPHandler = make_handler()
     apps_on = MagicMock()
     apps_on.apps.enabled = True
     with patch.object(handler, "_get_workspace_root", return_value=_workspace(tmp_path)), \

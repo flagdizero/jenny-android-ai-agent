@@ -23,7 +23,7 @@ def _make_request(
 
 def _make_handler(tmp_path: Path) -> GatewayHTTPHandler:
     """Create a GatewayHTTPHandler with minimal mocked dependencies."""
-    return make_handler(tmp_path / "skills")
+    return make_handler()
 
 
 # ---------------------------------------------------------------------------

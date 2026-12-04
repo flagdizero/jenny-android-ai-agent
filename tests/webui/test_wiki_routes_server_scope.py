@@ -59,7 +59,7 @@ def handler(tmp_path: Path, monkeypatch):
     workspace.mkdir(parents=True)
     monkeypatch.setattr(paths_mod, "get_workspace_path", lambda: workspace)
 
-    return make_handler(workspace)
+    return make_handler()
 
 
 def _wiki(workspace: Path, name: str, pages: dict[str, str]) -> Path:

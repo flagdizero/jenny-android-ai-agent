@@ -16,7 +16,6 @@ finisce nell'APK.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from support.gateway_http import make_handler
 from support.js_harness import UI
@@ -110,7 +109,7 @@ def _commands_route_response(session_key: str | None):
     from websockets.http11 import Request as WsRequest
 
     secret = "test-secret"
-    handler = make_handler(Path("/tmp/skills-does-not-matter"))
+    handler = make_handler()
     path = "/api/webui/commands"
     if session_key is not None:
         path = f"{path}?key={urllib.parse.quote(session_key)}"

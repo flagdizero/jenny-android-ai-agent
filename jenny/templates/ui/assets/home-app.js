@@ -600,7 +600,7 @@ class HomeApp {
        foglio che sale. I **dati** invece arrivano dopo — sono due fetch, e
        quella delle app Android ricodifica ogni icona in base64: si agganciano
        la prima volta che la pagina si accende (v. `appsSource()`). */
-    this.launcher = new LauncherController(this, { builtin: true });
+    this.launcher = new LauncherController(this);
     /* La pista delle pagine. Si costruisce subito — il gesto va agganciato
        prima che un dito possa arrivarci — e si riempie dopo, quando il filo e'
        a schermo: l'elenco e' una lettura di rete, e farla aspettare dalla

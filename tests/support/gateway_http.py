@@ -4,13 +4,12 @@ I test delle route ``/api/`` costruivano l'handler con le stesse quindici righe
 — una ``config`` minima, bus, media e workspace finti, un modello qualunque —
 e la richiesta con il token accodato alla query. Qui una volta; ogni test
 passa quel che il suo gruppo di route vuole in più (``get_cron_service``,
-``get_subagent_manager``, ``disabled_skills``…).
+``get_subagent_manager``…).
 """
 
 from __future__ import annotations
 
 import urllib.parse
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
@@ -34,7 +33,7 @@ def make_request(
 
     Di norma il token non si accoda se il path ne porta già uno (così un test
     può mandarne uno sbagliato); con *always_append* si accoda comunque, come
-    facevano i test delle route skill e subagent.
+    facevano i test delle route subagent.
     """
     if token is not None and (always_append or "token=" not in path):
         sep = "&" if "?" in path else "?"
@@ -42,7 +41,7 @@ def make_request(
     return WsRequest(path=path, headers=Headers(headers or []))
 
 
-def make_handler(skills_workspace_path: Path, **extra: Any) -> GatewayHTTPHandler:
+def make_handler(**extra: Any) -> GatewayHTTPHandler:
     """L'handler con la ``config`` minima dei test e i collaboratori finti.
 
     *extra* aggiunge collaboratori o **sostituisce** quelli finti: chi vuole il
@@ -61,7 +60,6 @@ def make_handler(skills_workspace_path: Path, **extra: Any) -> GatewayHTTPHandle
         "bus": MagicMock(),
         "media": MagicMock(),
         "workspaces": MagicMock(),
-        "skills_workspace_path": skills_workspace_path,
     }
     kwargs.update(extra)
     return GatewayHTTPHandler(**kwargs)

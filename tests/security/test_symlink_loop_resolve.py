@@ -55,7 +55,6 @@ def test_a_static_file_through_a_loop_is_403(tmp_path: Path) -> None:
         bus=MagicMock(),
         media=MagicMock(),
         workspaces=MagicMock(),
-        skills_workspace_path=tmp_path / "skills",
     )
     handler.static_dist_path = (tmp_path / "ui").resolve()
     (handler.static_dist_path / "assets").mkdir(parents=True)

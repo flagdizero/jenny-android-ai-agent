@@ -375,7 +375,7 @@ def handler(workspace: Path, monkeypatch):
         default_workspace=workspace,
         default_restrict_to_workspace=True,
     )
-    return make_handler(workspace, workspaces=workspaces)
+    return make_handler(workspaces=workspaces)
 
 
 async def _get_projects(handler) -> dict:

@@ -22,7 +22,7 @@ _AUTH_SECRET = "test-secret"
 
 
 def _make_handler(tmp_path: Path) -> GatewayHTTPHandler:
-    handler = make_handler(tmp_path / "skills")
+    handler = make_handler()
     # Punta la dir servita a un mirror di test scrivibile.
     ui_dir = (tmp_path / "ui").resolve()
     ui_dir.mkdir(parents=True, exist_ok=True)

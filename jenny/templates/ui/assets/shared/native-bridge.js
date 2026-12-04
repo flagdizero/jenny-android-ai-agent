@@ -32,7 +32,6 @@
   /* Sincroni, da `JennyNativeInfo`. Letture che una qualunque cornice può fare
      senza danno: niente che scriva, apra o legga un dato dell'utente. */
   const READS = [
-    'getBottomGestureInset',
     'hasHardwareKeyboard',
     'isBatteryExempt',
     'hasLocationPermission',

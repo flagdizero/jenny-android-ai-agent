@@ -63,7 +63,6 @@ _KNOWN_WRITES = frozenset({
     "/api/webui/cron/*/pause",
     "/api/webui/cron/*/remove",
     "/api/webui/cron/*/resume",
-    "/api/webui/skills/*/update",
 })
 
 _LITERAL = re.compile(r'"(/api/[A-Za-z0-9_/<>{}.()-]+)"')

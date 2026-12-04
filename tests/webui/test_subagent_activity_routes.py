@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import urllib.parse
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
@@ -64,7 +63,7 @@ def _make_request(path_with_query: str, *, token: str | None = AUTH_SECRET) -> W
 
 
 def _make_handler(get_manager: Any) -> GatewayHTTPHandler:
-    return make_handler(Path("/nonexistent"), get_subagent_manager=get_manager)
+    return make_handler(get_subagent_manager=get_manager)
 
 
 async def _dispatch(handler, path_with_query: str, *, token: str | None = AUTH_SECRET):

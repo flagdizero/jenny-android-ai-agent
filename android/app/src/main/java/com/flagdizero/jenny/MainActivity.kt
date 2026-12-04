@@ -1015,74 +1015,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ── Inset di gesture obbligatorio ──
-    //
-    // Quanta WebView cade dentro la fascia in cui la shell di sistema riconosce
-    // la gesture di home, in px fisici. È il numero che il cassetto usa per
-    // tenerci sopra la propria lista, e **non si può leggere dal CSS**:
-    // `env(safe-area-inset-*)` vale 0px su tutti e quattro i lati, perché il
-    // decor di AppCompat consuma gli inset delle barre prima della WebView.
-    //
-    // Nemmeno `navigationBars` andrebbe bene al suo posto: in modalità gesture
-    // la soglia di riconoscimento è più alta della barra (misurati 96 px contro
-    // 72 su un emulatore Android 17), ed è la soglia che porta via il tocco.
-    //
-    // Il valore lo decide la shell del dispositivo: non è una costante da
-    // cablare da nessuna parte, si rilegge a ogni cambio di geometria o di
-    // modalità di navigazione.
-    @Volatile
-    private var bottomGestureInsetPx: Int = 0
-
-    /**
-     * Ricalcola [bottomGestureInsetPx] e, se è cambiato, lo annuncia alla SPA.
-     * **Solo dal thread UI**: legge la geometria delle view.
-     */
-    private fun refreshGestureInsets() {
-        val wv = webView ?: return
-        val insets = ViewCompat.getRootWindowInsets(window.decorView) ?: return
-        val mandatory = insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom
-        val decor = window.decorView
-        /* L'inset è misurato dal bordo della **finestra**, la WebView sta più in
-           alto (le barre di sistema la inset-ano): quello che serve al CSS è la
-           sola sovrapposizione fra le due. Prenderlo intero sprecherebbe la
-           fascia della barra di navigazione, che nella WebView non c'è. */
-        val wvLoc = IntArray(2)
-        val decorLoc = IntArray(2)
-        wv.getLocationInWindow(wvLoc)
-        decor.getLocationInWindow(decorLoc)
-        val wvBottomInDecor = (wvLoc[1] - decorLoc[1]) + wv.height
-        val zoneTop = decor.height - mandatory
-        val overlap = (wvBottomInDecor - zoneTop).coerceIn(0, wv.height)
-        if (overlap == bottomGestureInsetPx) return
-        bottomGestureInsetPx = overlap
-        // Prima che la SPA esista non c'è nessuno da avvisare: la legge da sé
-        // al primo disegno, con getBottomGestureInset().
-        if (!loaded) return
-        wv.evaluateJavascript(
-            "window.dispatchEvent(new Event('jenny-gesture-insets'))",
-            null
-        )
-    }
-
-    /**
-     * Aggancia il ricalcolo dell'inset a ciò che lo può cambiare: un nuovo
-     * dispatch di inset (cambio di modalità di navigazione, barre che vanno e
-     * vengono) e un cambio di geometria della WebView (rotazione, tastiera che
-     * ridimensiona la finestra).
-     *
-     * Il listener sugli inset **restituisce gli inset intatti**: qui si osserva
-     * soltanto, consumarli romperebbe chi li usa più sotto.
-     */
-    private fun observeGestureInsets(wv: WebView) {
-        ViewCompat.setOnApplyWindowInsetsListener(wv) { v, insets ->
-            refreshGestureInsets()
-            // Si osserva soltanto: la gestione di default della view resta la
-            // sua. Restituire `insets` e basta la salterebbe.
-            ViewCompat.onApplyWindowInsets(v, insets)
-        }
-        wv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> refreshGestureInsets() }
-    }
-
     /**
      * Primo anello della catena dei permessi d'avvio. Se non c'è niente da
      * chiedere (sotto API 33 il permesso non esiste, oppure è già concesso)
@@ -1466,9 +1398,6 @@ class MainActivity : AppCompatActivity() {
         // cornici delle Jenny App e la vista esterna servita dal server
         // dell'utente, e un oggetto di addJavascriptInterface arriva a tutte.
         installNativeBridges(wv)
-        // L'inset di gesture in fondo, che il CSS non può leggere da sé: v.
-        // bottomGestureInsetPx e JennyNativeInfo.getBottomGestureInset().
-        observeGestureInsets(wv)
 
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -1533,9 +1462,6 @@ class MainActivity : AppCompatActivity() {
                 // Da qui in poi c'è una SPA a cui consegnare il tasto Indietro.
                 backCallback?.isEnabled = true
                 hideLoading()
-                // La SPA c'è: da qui in poi un cambio di inset la si può
-                // avvisare. Il primo valore glielo dà comunque il getter.
-                refreshGestureInsets()
                 imeBinding.onPageShown()
             }
 
@@ -1574,8 +1500,7 @@ class MainActivity : AppCompatActivity() {
      * solo in logcat, che l'utente non legge e l'agente non può leggere: sei
      * occorrenze in un'ora senza che niente arrivasse a nessuno.
      *
-     * Il canale è lo stesso già usato per `jenny-gesture-insets`
-     * (v. refreshGestureInsets): un CustomEvent sulla window della SPA. Il
+     * Il canale è un CustomEvent sulla window della SPA. Il
      * payload passa da [JSONObject] e non da concatenazione di stringhe —
      * l'URL arriva dalla rete e finirebbe dentro codice JS valutato.
      */
@@ -1690,7 +1615,7 @@ class MainActivity : AppCompatActivity() {
     //
     // - [NATIVE_INFO_JS] (`addJavascriptInterface`): SOLO letture innocue, senza
     //   effetti e senza dati personali. Resta sincrono perché la SPA ne ha
-    //   bisogno durante la costruzione (inset di gesture, tastiera fisica) e
+    //   bisogno durante la costruzione (tastiera fisica) e
     //   dentro render sincroni (card batteria). Che lo veda anche un iframe non
     //   costa niente: è quel che un iframe saprebbe comunque, o quasi.
     // - [NATIVE_PORT_JS] (`WebViewCompat.addWebMessageListener`): tutto il resto.
@@ -1814,29 +1739,6 @@ class MainActivity : AppCompatActivity() {
      * file sta in [NativeCommands].
      */
     inner class JennyNativeInfo {
-        /**
-         * Quanti px fisici del **fondo** della WebView cadono dentro la fascia
-         * in cui la shell di sistema riconosce la gesture di home. Il cassetto ci tiene sopra la propria
-         * lista: una passata verso l'alto partita lì dentro non scorrerebbe,
-         * chiamerebbe `goHome()` — e siccome Jenny **è** il launcher, non
-         * porterebbe via a un'altra app ma smonterebbe tutti gli overlay.
-         *
-         * Il gemello di questo metodo — escludere quella fascia con
-         * `setGestureExclusion` — **non esiste, e di proposito**: v. il commento
-         * sopra [NativeCommands.setGestureExclusion].
-         *
-         * Non tocca la WebView, quindi non serve saltare sul thread UI: legge un
-         * campo `@Volatile` che il thread UI tiene aggiornato
-         * (`refreshGestureInsets`). Un `runOnUiThread` qui non basterebbe
-         * comunque — è asincrono, e questo metodo deve **restituire** un valore.
-         *
-         * Sotto API 29 il tipo di inset non esiste: la piattaforma torna 0 e il
-         * cassetto si comporta come su un dispositivo senza zona di gesture,
-         * che è esattamente il caso.
-         */
-        @JavascriptInterface
-        fun getBottomGestureInset(): Int = bottomGestureInsetPx
-
         /**
          * C'è una tastiera fisica attaccata e aperta? Sul Titan 2 sì, sempre:
          * `qwerty` con `hardKeyboardHidden=NO`. La casa lo chiede per tenere il
@@ -1988,8 +1890,7 @@ class MainActivity : AppCompatActivity() {
          * riguarda. Un rettangolo in fondo passerebbe senza errori e non
          * cambierebbe niente — cioè lascerebbe credere a chi legge il codice
          * che il problema sia risolto. Quello che si può fare davvero è
-         * **starne fuori**, ed è ciò che fa il cassetto: v.
-         * [JennyNativeInfo.getBottomGestureInset].
+         * **starne fuori**.
          */
         fun setGestureExclusion(left: Int, top: Int, right: Int, bottom: Int) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return

@@ -48,7 +48,7 @@ def env(tmp_path: Path, monkeypatch):
     extensions.reset_for_tests(None)
     engine = SnapshotEngine(workspace, runtime_root / "snapshots")
     service = SnapshotService(engine, SnapshotConfig(pbkdf2_iterations=100_000))
-    handler = make_handler(workspace / "skills", snapshot_service=service)
+    handler = make_handler(snapshot_service=service)
 
     async def call(path: str, payload: dict | None = None, *, token=_AUTH_SECRET):
         return await handler._dispatch_misc_routes(None, _request(path, payload, token), path)
