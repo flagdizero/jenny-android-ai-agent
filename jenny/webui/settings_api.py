@@ -1513,19 +1513,37 @@ async def delete_provider(data: dict[str, Any]) -> dict[str, Any]:
     riferimenti ancora appesi non esiste in nessun istante.
     """
     name = (data.get("name") or "").strip()
+    then_provider = (data.get("then_provider") or "").strip()
+    then_model = (data.get("then_model") or "").strip()
     repointed: list[str] = []
 
     def _apply(config: Config) -> None:
-        config.providers.providers = [
-            p for p in config.providers.providers if p.name != name
-        ]
+        remaining = [p for p in config.providers.providers if p.name != name]
+        answering = config.providers.default == name
 
-        if config.providers.default == name:
-            config.providers.default = (
-                config.providers.providers[0].name
-                if config.providers.providers
-                else None
-            )
+        # Tolta la marca che risponde, il modello in uso è un nome che
+        # nessun'altra conosce: passare la parola alla prima rimasta tenendo
+        # quel modello lasciava una Jenny che dà errore a ogni messaggio finché
+        # qualcuno non ne sceglie uno a mano. Chi toglie dice anche chi risponde
+        # dopo, marca e modello, e le due cose si scrivono insieme; senza, non
+        # si toglie niente. (Sollevare qui dentro non scrive: v. ``store.mutate``.)
+        if answering and remaining:
+            if not then_provider or not then_model:
+                raise WebUISettingsError(
+                    "this provider is the one answering: then_provider and then_model "
+                    "must say who answers next"
+                )
+            if not any(p.name == then_provider for p in remaining):
+                raise WebUISettingsError("then_provider is not one of the remaining providers")
+
+        config.providers.providers = remaining
+
+        if answering:
+            if remaining:
+                config.providers.default = then_provider
+                config.agents.defaults.model = then_model
+            else:
+                config.providers.default = None
             # Risponde un'altra marca: i modelli scelti per gli aiutanti erano
             # di quella tolta.
             forget_helper_models(config)

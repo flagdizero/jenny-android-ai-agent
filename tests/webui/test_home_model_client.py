@@ -151,7 +151,11 @@ class HomeModel {
   __PAINT_BASE__
   __EDIT_PROVIDER__
   __REMOVE_PROVIDER__
+  /* Il foglio «Chi risponde al posto di …» ha il suo banco sulla casa vera
+     (`test_home_model_next_client.py`): qui risponde quel che il banco decide. */
+  async _pickNext(removed, name) { NEXT.asked.push([removed.name, name]); return NEXT.answer; }
 }
+const NEXT = { answer: null, asked: [] };
 
 /* Un payload della forma di `/api/settings`, con dentro solo cio' che questa
    stanza legge. */
@@ -859,10 +863,19 @@ def test_removing_asks_first_and_never_the_last_one() -> None:
       assert.deepEqual(CONFIRM.asked[0][1], { danger: true });
       assert.equal(saves.length, 0, 'tolta senza il si');
 
+      /* E' lei che risponde: dopo il si' chiede chi risponde al suo posto, e
+         senza una scelta non toglie niente. */
       CONFIRM.answer = true;
-      lastPayload = settings([two[1]], 'openai', 'm1');
+      NEXT.answer = null;
       await r.removeProvider();
-      assert.deepEqual(saves, [{ type: 'delete', name: 'anthropic' }]);
+      assert.deepEqual(NEXT.asked, [['anthropic', 'Anthropic']]);
+      assert.equal(saves.length, 0, 'tolta senza dire chi risponde dopo');
+
+      /* Marca e modello viaggiano con la rimozione, in una chiamata. */
+      NEXT.answer = { provider: 'openai', model: 'g1' };
+      lastPayload = settings([two[1]], 'openai', 'g1');
+      await r.removeProvider();
+      assert.deepEqual(saves, [{ type: 'delete', name: 'anthropic', then_provider: 'openai', then_model: 'g1' }]);
       assert.deepEqual(tileEls().map((x) => x.provider), ['openai']);
       assert.equal(r.viewing, 'openai', 'la stanza guarda chi risponde adesso');
 
@@ -870,5 +883,20 @@ def test_removing_asks_first_and_never_the_last_one() -> None:
       await r.removeProvider();
       assert.equal(saves.length, 1);
       assert.deepEqual(toasts.at(-1), [i18n.t('home.model.edit.last'), 'error']);
-      assert.equal(CONFIRM.asked.length, 2, 'ha chiesto per una cosa che non fa');
+      assert.equal(CONFIRM.asked.length, 3, 'ha chiesto per una cosa che non fa');
+    """)
+
+
+def test_removing_a_spare_one_asks_nothing_more() -> None:
+    """Una marca che non risponde va via col solo sì: chi risponde non cambia."""
+    _run_js("""
+      const two = [{ name: 'anthropic', format: 'anthropic' }, { name: 'openai', format: 'openai_compat' }];
+      const r = await room(settings(two, 'anthropic', 'm1'), { anthropic: { status: 'ok', models: ['m1'] }, openai: { status: 'ok', models: ['g1'] } });
+      r.pickProvider('openai');
+      CONFIRM.answer = true;
+      NEXT.asked.length = 0;
+      lastPayload = settings([two[0]], 'anthropic', 'm1');
+      await r.removeProvider();
+      assert.equal(NEXT.asked.length, 0);
+      assert.deepEqual(saves, [{ type: 'delete', name: 'openai' }]);
     """)

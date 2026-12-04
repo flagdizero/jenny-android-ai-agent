@@ -230,6 +230,40 @@ async def test_provider_delete_success_fires_settings_changed(config_path) -> No
     assert all(p.name != "to-delete" for p in saved.providers.providers)
 
 
+async def test_provider_delete_carries_who_answers_next(config_path) -> None:
+    """Tolta la marca che risponde, la rotta porta marca e modello successivi;
+    senza, risponde 400 e non toglie niente."""
+    # Le due marche scritte qui, e quale risponde: la configurazione del banco
+    # non promette un ``providers.default``.
+    answering = "answering"
+    config = load_config(config_path)
+    config.providers.providers = [
+        ProviderConfig(name=answering, format="openai_compat", api_key="sk-0"),
+        ProviderConfig(name="spare", format="openai_compat", api_key="sk-1"),
+    ]
+    config.providers.default = answering
+    save_config(config, config_path)
+    router = _router(on_settings_changed=MagicMock())
+
+    refused = await router.dispatch(
+        _request(f"/api/settings/provider/delete?name={answering}"),
+        "/api/settings/provider/delete",
+    )
+    assert refused.status_code == 400
+    assert load_config(config_path).providers.default == answering
+
+    response = await router.dispatch(
+        _request(
+            f"/api/settings/provider/delete?name={answering}&then_provider=spare&then_model=m-next"
+        ),
+        "/api/settings/provider/delete",
+    )
+    assert response.status_code == 200
+    saved = load_config(config_path)
+    assert saved.providers.default == "spare"
+    assert saved.agents.defaults.model == "m-next"
+
+
 # ---------------------------------------------------------------------------
 # /api/settings/web-search/update
 # ---------------------------------------------------------------------------

@@ -30,6 +30,9 @@ def unsaved_config_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path
     return path
 
 
+# ``alfa`` è la marca che risponde: toglierla vuol dire anche chi risponde dopo.
+_ALFA_THEN_BETA = {"name": "alfa", "then_provider": "beta", "then_model": "m-grande"}
+
 def _config_with_two_providers() -> Config:
     config = Config()
     config.providers.providers = [
@@ -48,7 +51,7 @@ def _config_with_two_providers() -> Config:
 async def test_a_preset_stops_naming_a_provider_that_is_gone(unsaved_config_path: Path) -> None:
     save_config(_config_with_two_providers(), unsaved_config_path)
 
-    await delete_provider({"name": "alfa"})
+    await delete_provider(_ALFA_THEN_BETA)
 
     presets = load_config(unsaved_config_path).model_presets
     assert presets["veloce"].provider is None
@@ -61,7 +64,7 @@ async def test_the_presets_that_named_someone_else_are_left_alone(
     il primo test e sarebbe distruttiva."""
     save_config(_config_with_two_providers(), unsaved_config_path)
 
-    await delete_provider({"name": "alfa"})
+    await delete_provider(_ALFA_THEN_BETA)
 
     presets = load_config(unsaved_config_path).model_presets
     assert presets["lento"].provider == "beta"
@@ -79,7 +82,7 @@ async def test_the_preset_survives_it_is_only_the_pointer_that_goes(
     """
     save_config(_config_with_two_providers(), unsaved_config_path)
 
-    await delete_provider({"name": "alfa"})
+    await delete_provider(_ALFA_THEN_BETA)
 
     presets = load_config(unsaved_config_path).model_presets
     assert set(presets) == {"veloce", "lento", "senza"}
@@ -94,7 +97,7 @@ async def test_both_repairs_happen_in_the_same_write(unsaved_config_path: Path) 
     """
     save_config(_config_with_two_providers(), unsaved_config_path)
 
-    await delete_provider({"name": "alfa"})
+    await delete_provider(_ALFA_THEN_BETA)
 
     config = load_config(unsaved_config_path)
     assert [p.name for p in config.providers.providers] == ["beta"]
@@ -124,7 +127,7 @@ async def test_a_config_without_presets_is_not_a_special_case(unsaved_config_pat
     config.model_presets = {}
     save_config(config, unsaved_config_path)
 
-    await delete_provider({"name": "alfa"})
+    await delete_provider(_ALFA_THEN_BETA)
 
     assert load_config(unsaved_config_path).model_presets == {}
 
@@ -182,7 +185,7 @@ async def test_helper_models_stay_when_only_the_model_changes(unsaved_config_pat
 async def test_helper_models_go_with_the_provider_that_answered(unsaved_config_path: Path) -> None:
     save_config(_config_with_helper_models(), unsaved_config_path)
 
-    await delete_provider({"name": "alfa"})
+    await delete_provider(_ALFA_THEN_BETA)
 
     assert load_config(unsaved_config_path).providers.default == "beta"
     assert _helper_models(unsaved_config_path) == (None, None)
@@ -194,3 +197,59 @@ async def test_helper_models_stay_when_a_spare_provider_goes(unsaved_config_path
     await delete_provider({"name": "beta"})
 
     assert _helper_models(unsaved_config_path) == ("m-piccolo", "m-veloce")
+
+
+# ── Tolta la marca che risponde, si dice chi risponde dopo ──────────────────
+
+
+async def test_removing_the_answering_provider_sets_who_answers_next(
+    unsaved_config_path: Path,
+) -> None:
+    """Marca e modello insieme: la prima rimasta col modello di quella tolta era
+    una Jenny che dà errore a ogni messaggio finché non ne scegli uno a mano."""
+    config = _config_with_two_providers()
+    config.agents.defaults.model = "m-di-alfa"
+    save_config(config, unsaved_config_path)
+
+    await delete_provider(_ALFA_THEN_BETA)
+
+    after = load_config(unsaved_config_path)
+    assert after.providers.default == "beta"
+    assert after.agents.defaults.model == "m-grande"
+
+
+@pytest.mark.parametrize("data", [
+    {"name": "alfa"},
+    {"name": "alfa", "then_provider": "beta"},
+    {"name": "alfa", "then_model": "m-grande"},
+    {"name": "alfa", "then_provider": "alfa", "then_model": "m-grande"},
+    {"name": "alfa", "then_provider": "gamma", "then_model": "m-grande"},
+])
+async def test_without_a_next_one_the_answering_provider_stays(
+    unsaved_config_path: Path, data: dict,
+) -> None:
+    from jenny.webui.settings_api import WebUISettingsError
+
+    config = _config_with_two_providers()
+    config.agents.defaults.model = "m-di-alfa"
+    save_config(config, unsaved_config_path)
+
+    with pytest.raises(WebUISettingsError):
+        await delete_provider(data)
+
+    after = load_config(unsaved_config_path)
+    assert [p.name for p in after.providers.providers] == ["alfa", "beta"]
+    assert after.providers.default == "alfa"
+    assert after.agents.defaults.model == "m-di-alfa"
+
+
+async def test_a_spare_provider_goes_without_a_next_one(unsaved_config_path: Path) -> None:
+    config = _config_with_two_providers()
+    config.agents.defaults.model = "m-di-alfa"
+    save_config(config, unsaved_config_path)
+
+    await delete_provider({"name": "beta", "then_provider": "alfa", "then_model": "ignorato"})
+
+    after = load_config(unsaved_config_path)
+    assert after.providers.default == "alfa"
+    assert after.agents.defaults.model == "m-di-alfa", "il modello non si tocca se la marca non rispondeva"
