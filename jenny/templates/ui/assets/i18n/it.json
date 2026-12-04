@@ -1499,7 +1499,20 @@
         "todo": "da sistemare"
       },
       "web": {
-        "sub": "Cerca e legge pagine quando serve"
+        "title": "Web",
+        "sub": "Cerca e legge pagine quando serve",
+        "on": "acceso",
+        "off": "spento",
+        "page": "Quanto legge di una pagina",
+        "pageNote": "Normale sono circa quattro schermate di testo. Lunga legge più a fondo, e ogni pagina costa di più.",
+        "length": {
+          "short": "Corta",
+          "normal": "Normale",
+          "long": "Lunga"
+        },
+        "chars": "{count} caratteri",
+        "results": "Quanti risultati guarda",
+        "resultsNote": "Per ogni ricerca, al massimo: anche {name} non può chiederne di più."
       },
       "engine": {
         "title": "Motore",

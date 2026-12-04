@@ -1499,7 +1499,20 @@
         "todo": "needs attention"
       },
       "web": {
-        "sub": "Searches and reads pages when needed"
+        "title": "Web",
+        "sub": "Searches and reads pages when needed",
+        "on": "on",
+        "off": "off",
+        "page": "How much of a page she reads",
+        "pageNote": "Normal is about four screens of text. Long reads further into a page, and each page costs more.",
+        "length": {
+          "short": "Short",
+          "normal": "Normal",
+          "long": "Long"
+        },
+        "chars": "{count} characters",
+        "results": "How many results she looks at",
+        "resultsNote": "For each search, at most: {name} cannot ask for more either."
       },
       "engine": {
         "title": "Engine",

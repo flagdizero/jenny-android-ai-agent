@@ -312,6 +312,19 @@ async def test_web_search_update_persists_values(config_path) -> None:
     assert saved.tools.android_web.fetch.max_chars == 20000
 
 
+async def test_web_search_update_tells_the_running_gateway(config_path) -> None:
+    """I due numeri stanno sugli strumenti già costruiti: senza l'avviso una
+    scelta a schermo varrebbe dal riavvio."""
+    on_changed = MagicMock()
+    router = _router(on_settings_changed=on_changed)
+    response = await router.dispatch(
+        _request("/api/settings/web-search/update?max_results=4"),
+        "/api/settings/web-search/update",
+    )
+    assert response.status_code == 200
+    on_changed.assert_called_once()
+
+
 async def test_web_search_update_unexpected_error_maps_to_500(config_path, monkeypatch) -> None:
     def boom(query):
         raise RuntimeError("guasto inatteso")

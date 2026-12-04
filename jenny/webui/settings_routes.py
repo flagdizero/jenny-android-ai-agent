@@ -238,6 +238,9 @@ class WebUISettingsRouter:
         return await self._handle_mutation(
             request, update_web_search_settings, "web search settings update",
             failure="failed to update web search settings",
+            # I due numeri vivono sugli strumenti già costruiti: il ricarico a
+            # caldo glieli porta, così valgono dalla prossima ricerca.
+            on_success=lambda query, payload: self._fire_settings_changed(),
         )
 
     async def _handle_settings_location_update(self, request: WsRequest) -> Response:

@@ -178,7 +178,15 @@ Only the wake-lock mode is editable here. The rest of the `power.*` family (wake
 
 ### Web search
 
-A switch on the row itself: whether she may search the web and read pages (`tools.androidWeb.enable`). The chat sees the change from the next start of Jenny, new helpers at once. There is no search-engine choice: the on-device web search tool only supports Bing. The number of results, the timeout and the size of a fetched page are `config.json`-only.
+A page with the switch and two choices.
+
+| Setting | What it does | Config key |
+|---|---|---|
+| The switch | Whether she may search the web and read pages. The chat sees the change from the next start of Jenny, new helpers at once. | `tools.androidWeb.enable` |
+| How much of a page she reads | **Short** (6,000 characters), **Normal** (12,000, the default) or **Long** (24,000). Longer reads further into a page and costs more per page. | `tools.androidWeb.fetch.maxChars` |
+| How many results she looks at | **2**, **4** or **8** (the default). It is a ceiling: a search never returns more, whatever she asks for. | `tools.androidWeb.search.maxResults` |
+
+The two choices apply from the next search, without a restart. A value written by hand in `config.json` that is none of the three is shown as a fourth choice, and stays until you pick another. With the switch off the choices stay on screen, greyed. There is no search-engine choice: the on-device web search tool only supports Bing. The timeout is `config.json`-only.
 
 ### Home network
 
@@ -255,7 +263,7 @@ Settings intentionally does not expose everything the backend supports. The foll
 - `agents.defaults.language`: written once by onboarding, from the phone's language at that moment
 - `agents.defaults.max_tokens` (default 32000) and `agents.defaults.temperature` (unset by default: the provider's own): the ceiling of a single reply and the sampling temperature. They had fields in the old workshop; the endpoint still accepts them. On a reasoning model the thinking counts against `max_tokens`, and what is sent is never more than a quarter of the context window
 - `agents.defaults.reasoning_effort` (default `medium`): the reasoning of the helpers without a choice of their own, and of Dream. Besides `low` / `medium` / `high` the endpoint accepts `none` and `minimal`; `adaptive` (Anthropic adaptive thinking) can only be written in the file
-- `tools.androidWeb.*` beyond the on/off switch: the web search's number of results, its timeout and the size of a fetched page
+- `tools.androidWeb.*` beyond the switch and the two choices of its page: the web search's and the fetch's timeouts, and the browser's limits
 - `websocket.show_reasoning`: whether the "reasoning" pill is shown/recorded at all for the WebUI channel (default true)
 - `tools.*.enable` toggles for individual tools (file tools, `python_exec`, `my`, introspection, diagnostics, etc.): only web search, Location and SSH have a switch on screen
 - skills: there is no list of skills on screen. To see, create, change, switch off or delete one, ask Jenny in chat
