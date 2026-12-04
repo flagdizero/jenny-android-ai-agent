@@ -22,15 +22,22 @@
  *  basta. Scriverle noi vorrebbe dire una tabella di modelli che invecchia da
  *  sola. C'e' l'id, sotto la marca a cui appartiene.
  *
+ *  **L'indirizzo, il certificato, e togliere una marca** stanno sotto la
+ *  chiave: erano dell'officina. Togliere chiede conferma, e l'ultima marca non
+ *  si toglie: senza, non risponderebbe nessuno.
+ *
  *  **La chiave la incolli tu.** Il campo c'e' e il suggerimento offuscato
  *  arriva dal server (`api_key_hint`): la chiave vera non torna mai al
  *  client, quindi il campo parte vuoto e quel che non riscrivi resta com'e'.
  */
 
+import { api } from './shared/api-client.js';
+import { DEFAULT_API_BASE, NO_AUTOCORRECT, normalizeApiBase } from './shared/api-base.js';
+import { confirmDialog, formDialog } from './shared/dialog.js';
 import { rpc } from './shared/rpc-client.js';
 import { i18n } from './shared/i18n.js';
 import { getProviderBrand } from './shared/provider-brand.js';
-import { showToast } from './shared/utils.js';
+import { escapeHtml, showToast } from './shared/utils.js';
 import { CATALOG_NOTE_KEYS, ModelCatalogs, switchModel } from './shared/model-catalog.js';
 import { HomeProviderAdd } from './home-provider-add.js';
 
@@ -116,6 +123,14 @@ export class HomeModel {
     this.keyBtn?.addEventListener('click', () => this.toggleKeyEdit());
     this.keySave?.addEventListener('click', () => this.saveKey());
     this.keyInput?.addEventListener('input', () => this._syncKeySave());
+
+    this.baseRow = document.getElementById('home-provider-base-row');
+    this.baseLabel = document.getElementById('home-provider-base-label');
+    this.baseHint = document.getElementById('home-provider-base-hint');
+    this.editBtn = document.getElementById('home-provider-edit');
+    this.removeBtn = document.getElementById('home-provider-remove');
+    this.editBtn?.addEventListener('click', () => this.editProvider());
+    this.removeBtn?.addEventListener('click', () => this.removeProvider());
 
     /* Un provider nuovo: il foglio in tre passi di `home-provider-add.js`. */
     this.addRow = document.getElementById('home-provider-add');
@@ -265,6 +280,85 @@ export class HomeModel {
     }
   }
 
+  /** L'indirizzo e il certificato della marca guardata, in una finestra.
+   *
+   *  L'indirizzo vuoto non cambia quello salvato (il server legge il vuoto
+   *  come «invariato»); il certificato vuoto invece vuol dire «nessuno», e
+   *  toglierlo si dichiara a parte (`ca_bundle_clear`). La chiave non viaggia:
+   *  resta quella salvata. */
+  editProvider() {
+    const p = this._provider(this.viewing);
+    if (!p) return null;
+    const te = (key, params) => i18n.t(`home.model.edit.${key}`, params);
+    const field = (id, label, input, hint = '') => `<div class="settings-field">
+        <label class="settings-label" for="${id}">${escapeHtml(label)}</label>${input}
+        ${hint ? `<span class="settings-field-hint">${escapeHtml(hint)}</span>` : ''}</div>`;
+    return formDialog({
+      id: 'home-provider-dialog',
+      title: te('title', { name: this.viewName() }),
+      okText: i18n.t('common.save'),
+      cancelText: i18n.t('common.cancel'),
+      bodyHtml: [
+        field('home-provider-base', te('base'),
+          `<input type="url" inputmode="url" class="settings-input" id="home-provider-base" ${NO_AUTOCORRECT}
+             placeholder="${escapeHtml(DEFAULT_API_BASE[p.format] || '')}" value="${escapeHtml(p.api_base || '')}" />`,
+          te('baseHint')),
+        field('home-provider-ca', te('ca'),
+          `<input type="text" class="settings-input" id="home-provider-ca" ${NO_AUTOCORRECT}
+             placeholder="${escapeHtml(te('caPlaceholder'))}" value="${escapeHtml(p.ca_bundle || '')}" />`,
+          te('caHint')),
+      ].join(''),
+      onOk: async (dialog) => {
+        const baseEl = dialog.querySelector('#home-provider-base');
+        const base = normalizeApiBase(baseEl.value);
+        if (base.error) {
+          showToast(i18n.t('settings.baseUrlInvalid'), 'error');
+          baseEl.focus();
+          return undefined;
+        }
+        const ca = dialog.querySelector('#home-provider-ca').value.trim();
+        try {
+          const payload = await rpc.updateProvider({
+            name: p.name, format: p.format, api_base: base.value,
+            ca_bundle: ca, ca_bundle_clear: !ca && p.ca_bundle ? '1' : '',
+          });
+          this._apply(payload);
+          showToast(te('saved'), 'success');
+          return true;
+        } catch (err) {
+          /* Il motivo e' del server, e qui serve intero: quale file CA non ha
+             letto, e dove l'ha cercato. */
+          showToast(err?.message || te('failed'), 'error');
+          return undefined;
+        }
+      },
+    });
+  }
+
+  /** Toglie la marca guardata. Non l'ultima; e se era lei a rispondere, il
+   *  server passa la parola a un'altra, e la stanza lo mostra. */
+  async removeProvider() {
+    const p = this._provider(this.viewing);
+    if (!p) return;
+    const te = (key, params) => i18n.t(`home.model.edit.${key}`, params);
+    const name = this.viewName();
+    if ((this.data?.providers || []).length <= 1) {
+      showToast(te('last'), 'error');
+      return;
+    }
+    if (!(await confirmDialog(te('removeConfirm', { name }), te('removeOk'), undefined, { danger: true }))) return;
+    try {
+      const payload = await api.deleteProvider({ name: p.name });
+      this.catalogs.forget(p);
+      this.viewing = null;
+      this._apply(payload);
+      showToast(te('removed', { name }), 'success');
+    } catch (err) {
+      console.warn('home.model: provider not removed', err);
+      showToast(te('failed'), 'error');
+    }
+  }
+
   /* ── Sotto ──────────────────────────────────────────────────────────── */
 
   _provider(name) {
@@ -352,6 +446,7 @@ export class HomeModel {
     }
     if (this.brandsValue) this.brandsValue.textContent = this.value();
     this._paintKey();
+    this._paintBase();
   }
 
   _paintKey() {
@@ -368,6 +463,23 @@ export class HomeModel {
         p.api_key_hint ? 'home.model.keyChange' : 'home.model.keyAdd',
       );
     }
+  }
+
+  /* L'indirizzo della marca guardata (o che e' quello di fabbrica), col
+     certificato accanto se ne ha uno; e sotto, toglierla. */
+  _paintBase() {
+    const p = this._provider(this.viewing);
+    if (this.baseRow) this.baseRow.hidden = !p;
+    if (this.removeBtn) this.removeBtn.hidden = !p;
+    if (!p) return;
+    if (this.baseLabel) this.baseLabel.textContent = i18n.t('home.model.edit.base');
+    if (this.baseHint) {
+      const base = p.api_base || i18n.t('home.model.edit.baseDefault');
+      this.baseHint.textContent = p.ca_bundle ? `${base} · ${i18n.t('home.model.edit.caSet')}` : base;
+      this.baseHint.classList.toggle('is-faint', !p.api_base);
+    }
+    if (this.editBtn) this.editBtn.textContent = i18n.t('home.model.edit.change');
+    if (this.removeBtn) this.removeBtn.textContent = i18n.t('home.model.edit.remove', { name: this.viewName() });
   }
 
   _paintModels() {

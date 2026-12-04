@@ -641,6 +641,15 @@
           <button class="home-save" id="home-key-save" type="button"></button>
         </div>
 
+        <!-- L'indirizzo e il certificato della marca guardata, e toglierla:
+             erano dell'officina. Il modulo e' una finestra (`formDialog`). -->
+        <div class="home-key" id="home-provider-base-row" hidden>
+          <span class="home-key-label" id="home-provider-base-label"></span>
+          <span class="home-key-hint" id="home-provider-base-hint"></span>
+          <button class="home-key-btn" id="home-provider-edit" type="button"></button>
+        </div>
+        <button class="home-provider-remove" id="home-provider-remove" type="button" hidden></button>
+
         <!-- Un provider nuovo, senza l'officina (`home-provider-add.js`). In
              fondo alla scheda e non in coda alle mattonelle: la striscia
              scorre di lato, e con quattro marche un «+» li' finiva fuori
@@ -861,6 +870,12 @@
 <!-- Il foglio del tasto del composer (`home-compose-menu.js`): i modi del
      prossimo messaggio, l'altra Jenny, i comandi. La forma dei fogli del piano. -->
 <dialog class="oc-sheet home-plan-sheet home-compose-sheet" id="home-compose-sheet">
+  <div class="oc-sheet-inner home-plan-sheet-inner"></div>
+</dialog>
+
+<!-- Il foglio dei modelli per gli aiutanti (`home-workshop-think.js`). La
+     forma dei fogli del piano. -->
+<dialog class="oc-sheet home-plan-sheet home-workshop-sheet" id="home-workshop-sheet">
   <div class="oc-sheet-inner home-plan-sheet-inner"></div>
 </dialog>
 

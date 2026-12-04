@@ -182,6 +182,13 @@ class GatewayContainer:
             new_ctx = new_config.agents.defaults.context_window_tokens
             old_model = getattr(self._agent, "model", None)
             self._agent.main_reasoning_effort = new_config.agents.defaults.main_reasoning_effort
+            # I due numeri che la stanza «Motore» e quella degli aiutanti
+            # cambiano: valgono dal prossimo turno e dal prossimo aiutante.
+            self._agent.max_iterations = new_config.agents.defaults.max_tool_iterations
+            self._agent._sync_subagent_runtime_limits()
+            self._agent.subagents.max_concurrent_subagents = (
+                new_config.agents.defaults.max_concurrent_subagents
+            )
             self._agent._apply_provider_switch(
                 new_provider, new_model, new_ctx,
                 # Un cambio dei soli parametri di generazione non è un cambio di

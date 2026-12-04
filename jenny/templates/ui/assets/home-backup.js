@@ -15,7 +15,8 @@
  *  - **La storia locale**, che si sfoglia e si ripristina qui. Somiglia
  *    abbastanza da essere scambiata per un backup, e non lo e': vive sullo
  *    stesso telefono, quindi di un telefono perso non salva niente. La riga lo
- *    dice. Accenderla, spegnerla e farne uno a mano restano in officina.
+ *    dice. Aperta, in cima all'elenco ci sono «fanne uno adesso» e per quanto
+ *    tenerla: erano dell'officina.
  *
  *  **Le estensioni.** Una build con un'estensione di backup (`jenny/extensions.py`)
  *  la aggancia con `attachExtension`: disegna una sua scheda sopra
@@ -28,7 +29,7 @@
 import { i18n } from './shared/i18n.js';
 import { ago, dayOffset, nearDay, whenText } from './shared/when.js';
 import { api } from './shared/api-client.js';
-import { escapeHtml } from './shared/utils.js';
+import { escapeHtml, showToast } from './shared/utils.js';
 import { confirmDialog } from './shared/dialog.js';
 import { iconHtml } from './shared/dom.js';
 import {
@@ -38,6 +39,10 @@ import {
 /* Quanti snapshot si vedono aprendo la storia: di solito si cerca «prima di
    stamattina», non tre settimane fa. Gli altri dietro «Mostra gli altri». */
 const HISTORY_FIRST = 8;
+
+/* Per quanto tenere la storia, in giorni; 0 = per sempre. */
+const KEEP_DAYS = [[7, 'backup.retentionWeek'], [30, 'backup.retentionMonth'],
+  [365, 'backup.retentionYear'], [0, 'backup.retentionForever']];
 
 /** Quando e' stato fatto uno snapshot: «oggi alle 9:40», «martedì alle 9:40»;
  *  piu' vecchio di una settimana, giorno e ora («3 ott, 9:40») — due snapshot
@@ -244,11 +249,19 @@ export class HomeBackup {
       this._paint();
       return;
     }
-    this._history = { snapshots: null, all: false, error: false };
+    this._history = { snapshots: null, all: false, error: false, keep: null };
     this._paint();
+    await this._loadHistory();
+  }
+
+  async _loadHistory() {
     try {
       const data = await api.getSnapshotHistory(100);
-      if (this._history) this._history.snapshots = data.snapshots || [];
+      if (this._history) {
+        this._history.snapshots = data.snapshots || [];
+        this._history.keep = data.retention_max_age_days ?? null;
+        this._history.error = false;
+      }
     } catch (err) {
       console.error('Snapshot history failed:', err);
       if (this._history) this._history.error = true;
@@ -256,12 +269,55 @@ export class HomeBackup {
     this._paint();
   }
 
+  /** «Fanne uno adesso»: uno snapshot a mano, prima di una prova rischiosa.
+   *  Se dall'ultimo non e' cambiato niente il server non ne fa un altro, e
+   *  lo dice. */
+  async _createSnapshot() {
+    try {
+      const res = await api.createSnapshot();
+      showToast(i18n.t(res?.snapshot ? 'backup.snapshotCreated' : 'backup.snapshotNoChanges'),
+        res?.snapshot ? 'success' : 'info');
+      await this._loadHistory();
+    } catch (err) {
+      console.warn('home.backup: snapshot not created', err);
+      showToast(i18n.t('home.backup.history.createFailed'), 'error');
+    }
+  }
+
+  /** Per quanto tenere la storia. Accorciarla butta subito i piu' vecchi:
+   *  l'elenco si rilegge. */
+  async _setKeep(days) {
+    if (!this._history || this._history.keep === days) return;
+    const before = this._history.keep;
+    this._history.keep = days;
+    this._paint();
+    try {
+      await api.updateSnapshotRetention(days);
+      showToast(i18n.t('settings.saved'), 'success');
+      await this._loadHistory();
+    } catch (err) {
+      console.warn('home.backup: retention not saved', err);
+      if (this._history) this._history.keep = before;
+      showToast(i18n.t('settings.saveError'), 'error');
+      this._paint();
+    }
+  }
+
   /** Un tocco su uno snapshot: conferma, poi lo stesso ripristino
    *  dell'officina — staging, e lo scambio al riavvio. Su «Mostra gli altri»
    *  l'elenco si allunga. */
   async _onHistoryClick(event) {
-    const target = event.target.closest('[data-snapshot], [data-history-all]');
+    const target = event.target.closest(
+      '[data-snapshot], [data-history-all], [data-history-create], [data-history-keep]');
     if (!target) return;
+    if (target.dataset.historyCreate !== undefined) {
+      await this._createSnapshot();
+      return;
+    }
+    if (target.dataset.historyKeep !== undefined) {
+      await this._setKeep(Number(target.dataset.historyKeep));
+      return;
+    }
     if (target.dataset.historyAll !== undefined) {
       this._history.all = true;
       this._paint();
@@ -279,7 +335,8 @@ export class HomeBackup {
     const empty = (key) => `<div class="home-history-empty">${escapeHtml(i18n.t(key))}</div>`;
     if (h.error) return empty('backup.snapshotHistoryUnavailable');
     if (!h.snapshots) return empty('home.backup.history.loading');
-    if (!h.snapshots.length) return empty('backup.snapshotHistoryEmpty');
+    const tools = this._historyToolsHtml(h);
+    if (!h.snapshots.length) return tools + empty('backup.snapshotHistoryEmpty');
     const shown = h.all ? h.snapshots : h.snapshots.slice(0, HISTORY_FIRST);
     const now = Date.now();
     const rows = shown.map((s) => {
@@ -292,7 +349,27 @@ export class HomeBackup {
     const more = !h.all && h.snapshots.length > HISTORY_FIRST
       ? `<button class="home-history-snap is-more" type="button" data-history-all>${escapeHtml(i18n.t('home.backup.history.showAll', { n: h.snapshots.length - HISTORY_FIRST }))}</button>`
       : '';
-    return rows + more;
+    return tools + rows + more;
+  }
+
+  /* In cima all'elenco: farne uno adesso, e per quanto tenerla. Una durata
+     scritta a mano nel file ha la sua pastiglia, o nessuna sarebbe accesa. */
+  _historyToolsHtml(h) {
+    const create = `<button class="home-history-snap is-create" type="button" data-history-create>`
+      + `<span>${escapeHtml(i18n.t('backup.snapshotCreate'))}</span>${iconHtml('plus')}</button>`;
+    if (h.keep === null) return create;
+    const options = KEEP_DAYS.map(([days, key]) => [days, i18n.t(key)]);
+    if (!options.some(([days]) => days === h.keep)) {
+      options.push([h.keep, i18n.t('backup.retentionDays', { days: h.keep })]);
+    }
+    const pills = options.map(([days, label]) => {
+      const on = days === h.keep;
+      return `<button class="home-seg-btn${on ? ' is-on' : ''}" type="button" role="radio" `
+        + `aria-checked="${on}" data-history-keep="${days}">${escapeHtml(label)}</button>`;
+    }).join('');
+    const label = escapeHtml(i18n.t('backup.retentionLabel'));
+    return `${create}<div class="home-history-keep"><span>${label}</span>`
+      + `<div class="home-seg" role="radiogroup" aria-label="${label}">${pills}</div></div>`;
   }
 
   /* ── Il file vecchio ─────────────────────────────────────────────────── */

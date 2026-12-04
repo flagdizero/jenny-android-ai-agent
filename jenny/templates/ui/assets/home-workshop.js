@@ -27,6 +27,10 @@ import { TelegramPairingWidget, telegramSummary } from './shared/telegram-pairin
 import { escapeHtml, showToast } from './shared/utils.js';
 import { dayAndTime } from './shared/when.js';
 import { RemoteAccessPanel, remoteSummary } from './mobile-remote-access.js';
+import { WorkshopFiles } from './home-workshop-files.js';
+import {
+  enginePage, engineSummary, helperName, helperPage, helpersPage, helpersSummary, usagePage, usageSummary,
+} from './home-workshop-think.js';
 
 const t = (key, params) => i18n.t(`home.workshopRoom.${key}`, params);
 const ts = (key, params) => i18n.t(`settings.${key}`, params);
@@ -39,6 +43,9 @@ const NET_ERRORS = ['not_an_address', 'not_home', 'too_many'];
 const BACK = {
   telegram: 'index', remote: 'index', ssh: 'index', network: 'index', background: 'index',
   sshHost: 'ssh',
+  engine: 'index', helpers: 'index', usage: 'index', helper: 'helpers',
+  /* I file hanno i loro passi (una cartella sopra l'altra): v. `back()`. */
+  files: 'index', file: 'files',
 };
 
 /** Il QR di «Da altri dispositivi» vuole la libreria, che la casa carica solo
@@ -102,6 +109,9 @@ export class HomeWorkshop {
     this.remote = undefined;
     this.ssh = undefined;
     this._host = null;
+    /** Il mestiere a schermo nella pagina di un aiutante. */
+    this._helper = null;
+    this.files = new WorkshopFiles(this);
     this._open = false;
     this._gen = 0;
     this._widget = null;
@@ -133,8 +143,33 @@ export class HomeWorkshop {
   back() {
     const to = BACK[this.view];
     if (!to) return false;
+    /* Un file aperto si chiude (chiedendo, se l'hai modificato); una cartella
+       risale di una, e solo dalla radice si torna all'indice. */
+    if (this.view === 'file') {
+      this.files.closeFile();
+      return true;
+    }
+    if (this.view === 'files' && this.files.up()) return true;
     this._go(to);
     return true;
+  }
+
+  /* ── Le pagine che hanno un loro stato ───────────────────────────────── */
+
+  openHelper(name) {
+    this._helper = name;
+    this._go('helper');
+  }
+
+  /** L'elenco dei file (`home-workshop-files.js`): la cartella e' cambiata. */
+  showFiles() {
+    this.view = 'files';
+    this.render();
+  }
+
+  showFile() {
+    this.view = 'file';
+    this.render();
   }
 
   toIndex() {
@@ -145,14 +180,21 @@ export class HomeWorkshop {
   backLabel() {
     const to = BACK[this.view];
     if (!to) return null;
-    return to === 'ssh' ? t('back.ssh') : t('back.index');
+    if (this.view === 'files' && this.files.path) return t('back.folder');
+    return { ssh: t('back.ssh'), helpers: t('back.helpers'), files: t('back.files') }[to] || t('back.index');
   }
 
   /** Il nome della pagina a schermo, per la testa; `null` sull'indice. */
   headName() {
     if (this.view === 'index') return null;
     if (this.view === 'sshHost') return this._host || ts('ssh.title');
+    if (this.view === 'helper') return helperName(this._helper);
+    if (this.view === 'files') return this.files.path.split('/').pop() || t('files.title');
+    if (this.view === 'file') return this.files.file?.name || t('files.title');
     return {
+      engine: t('engine.title'),
+      helpers: t('helpers.title'),
+      usage: t('usage.title'),
       telegram: ts('telegram.title'),
       remote: t('remote.title'),
       ssh: t('ssh.title'),
@@ -201,8 +243,15 @@ export class HomeWorkshop {
       sshHost: () => this._sshHost(),
       network: () => this._network(),
       background: () => this._background(),
+      engine: () => enginePage(this),
+      helpers: () => helpersPage(this),
+      helper: () => helperPage(this, this._helper),
+      usage: () => usagePage(this),
+      files: () => this.files.listPage(),
+      file: () => this.files.filePage(),
     }[this.view] || (() => this._index());
-    const drawn = `${this.view}:${this._host || ''}`;
+    const where = { helper: this._helper, files: this.files.path, file: this.files.file?.path }[this.view];
+    const drawn = `${this.view}:${where || this._host || ''}`;
     /* Le pagine coi pannelli montati si disegnano una volta: il pannello si
        aggiorna da se', e rifarlo gli toglierebbe il terreno da sotto. */
     if (this._widget && drawn === this._drawn) {
@@ -319,6 +368,28 @@ export class HomeWorkshop {
         this._row({
           glyph: 'ti-world-search', label: ts('webAccess.enable', { name: this.botName() }),
           sub: t('web.sub'), action: 'web', on: web, toggle: (next) => this._setWeb(next),
+        }),
+      ]),
+      this._sec(t('group.think')),
+      this._menu([
+        this._row({
+          glyph: 'ti-cpu', label: t('engine.title'), sub: t('engine.sub', { name: this.botName() }),
+          action: 'engine', value: engineSummary(d.agent), run: () => this._go('engine'),
+        }),
+        this._row({
+          glyph: 'ti-users', label: t('helpers.title'), sub: t('helpers.sub'), action: 'helpers',
+          value: helpersSummary(d.agent?.helpers, this.botName()), run: () => this._go('helpers'),
+        }),
+        this._row({
+          glyph: 'ti-chart-bar', label: t('usage.title'), sub: t('usage.sub'), action: 'usage',
+          value: usageSummary(d.usage), run: () => this._go('usage'),
+        }),
+      ]),
+      this._sec(t('group.folder')),
+      this._menu([
+        this._row({
+          glyph: 'ti-folder', label: t('files.title'), sub: t('files.sub', { name: this.botName() }),
+          action: 'files', run: () => this.files.enter(),
         }),
       ]),
       this.openOld ? this._sec(t('group.old')) : null,

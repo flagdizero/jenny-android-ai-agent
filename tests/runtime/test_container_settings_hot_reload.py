@@ -62,6 +62,8 @@ def container_with_agent():
         model=MODEL,
         provider=_provider(MODEL, old_generation),
         _apply_provider_switch=MagicMock(),
+        _sync_subagent_runtime_limits=MagicMock(),
+        subagents=SimpleNamespace(max_concurrent_subagents=3),
     )
     container._agent = agent
     container.provider = agent.provider
@@ -129,6 +131,24 @@ def test_jennys_reasoning_reaches_the_live_agent(container_with_agent, monkeypat
     container._on_settings_changed()
 
     assert agent.main_reasoning_effort == "medium"
+    assert agent._apply_provider_switch.call_args.kwargs["publish_update"] is False
+
+
+def test_jennys_steps_and_the_helper_limit_reach_the_live_agent(
+    container_with_agent, monkeypatch,
+) -> None:
+    """I due numeri delle stanze «Motore» e «Aiutanti»: a caldo, senza riavvio."""
+    container, agent = container_with_agent
+    config = _config()
+    config.agents.defaults.max_tool_iterations = 50
+    config.agents.defaults.max_concurrent_subagents = 2
+    _patch_reload(monkeypatch, config=config)
+
+    container._on_settings_changed()
+
+    assert agent.max_iterations == 50
+    agent._sync_subagent_runtime_limits.assert_called_once()
+    assert agent.subagents.max_concurrent_subagents == 2
     assert agent._apply_provider_switch.call_args.kwargs["publish_update"] is False
 
 

@@ -352,7 +352,17 @@ def token_usage_payload(
         longest_streak = max(longest_streak, running_streak)
 
     all_rows = list(state["days"].values())
+    # I trenta giorni uno per uno, dal più vecchio a oggi, vuoti compresi: è il
+    # disegno del mese, e un giorno senza richieste è una colonna a zero.
+    days_30 = []
+    for offset in range(29, -1, -1):
+        date = (today - timedelta(days=offset)).isoformat()
+        days_30.append({
+            "date": date,
+            "total_tokens": _clean_int((state["days"].get(date) or {}).get("total_tokens")),
+        })
     return {
+        "days_30": days_30,
         "total_tokens": sum(_clean_int(row.get("total_tokens")) for row in all_rows),
         "total_tokens_30d": sum(_clean_int(row.get("total_tokens")) for row in last_30),
         "total_tokens_365d": sum(_clean_int(row.get("total_tokens")) for row in last_365),

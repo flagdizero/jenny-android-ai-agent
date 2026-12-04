@@ -1595,6 +1595,24 @@
       "discardConfirm": "Leave without saving? Your changes to this page will be lost."
     },
     "model": {
+      "edit": {
+        "title": "{name}: address and certificate",
+        "base": "Address",
+        "baseDefault": "the default one",
+        "baseHint": "Empty keeps what is there. Needed only when the provider does not answer from its usual address.",
+        "ca": "Certificate",
+        "caSet": "with a certificate",
+        "caPlaceholder": "e.g. ca.pem",
+        "caHint": "Only for a server with a certificate of your own: the path of a PEM file, inside Jenny's folder when relative. Empty: none.",
+        "change": "Edit",
+        "saved": "Saved",
+        "failed": "I could not save.",
+        "remove": "Remove {name}",
+        "removeConfirm": "Remove {name}? The saved key is lost: to get it back you will have to paste it again.",
+        "removeOk": "Remove",
+        "removed": "{name} removed",
+        "last": "It is the only provider: add another one first."
+      },
       "title": "Who answers",
       "who": "Who answers",
       "none": "not set up yet",
@@ -1664,7 +1682,8 @@
       },
       "history": {
         "sub": "Automatic: puts back a file deleted by mistake. It lives on this phone, though — a lost phone takes it with it.",
-        "off": "Off: the only safety net is the backup you export. Turn it back on in the workshop, Memory → Local history.",
+        "off": "Off: the only safety net is the backup you export. The snapshots already taken stay below.",
+        "createFailed": "I could not take the snapshot.",
         "loading": "One moment…",
         "showAll": "Show the others ({n})"
       }
@@ -1789,11 +1808,16 @@
       "group": {
         "links": "Connections",
         "phone": "Phone",
+        "think": "How she thinks",
+        "folder": "Her folder",
         "old": "The rest"
       },
       "back": {
         "index": "Back to the workshop",
-        "ssh": "Back to the servers"
+        "ssh": "Back to the servers",
+        "helpers": "Back to the helpers",
+        "files": "Back to the files",
+        "folder": "Back to the folder above"
       },
       "telegram": {
         "sub": "Write to her and get alerts from Telegram"
@@ -1828,7 +1852,123 @@
       },
       "old": {
         "title": "The old workshop",
-        "sub": "Engine, usage, files: until they move here"
+        "sub": "The console and the old pages, while they last"
+      },
+      "engine": {
+        "title": "Engine",
+        "sub": "How much {name} remembers and reasons",
+        "window": "How much she keeps in mind",
+        "windowNote": "The larger it is, the more of the conversation she remembers before summarising, and the more each message costs.",
+        "effort": "How much she reasons",
+        "effortNote": "Low is fine: she picks who gets the work and sums it up.",
+        "effortOff": "Reasoning is off for everyone in the configuration file: this choice has no effect until that changes.",
+        "steps": "Steps per answer",
+        "stepsNote": "After that many steps she stops and tells you how far she got.",
+        "modelNote": "The model is chosen in Settings › Who answers. Helpers have a room of their own.",
+        "effortShort": {
+          "low": "reasons a little",
+          "medium": "reasons some",
+          "high": "reasons a lot"
+        }
+      },
+      "helpers": {
+        "title": "Helpers",
+        "sub": "Who works for her, and with what",
+        "all": "For all",
+        "each": "One by one",
+        "model": "Model",
+        "modelSub": "From the same provider that answers now.",
+        "modelsLoading": "Asking for the list…",
+        "modelsNone": "The list of models did not arrive.",
+        "allModelTitle": "The helpers' model",
+        "likeJenny": "same as {name}",
+        "likeAll": "Same as all",
+        "likeAllLine": "same as all",
+        "allSame": "all same as {name}",
+        "ownOne": "1 with its own choice",
+        "ownMany": "{count} with their own choice",
+        "own": "own",
+        "window": "How much they keep in mind",
+        "noWindow": "Everything",
+        "windowNote": "With a limit, in a long job the oldest readings drop out of view and each step costs less. It applies to helpers without a choice of their own.",
+        "together": "How many at once",
+        "togetherNote": "Each one is a request in flight from the phone: more does not mean faster.",
+        "effort": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "steps": "{count} steps",
+        "stepsTitle": "Steps per job",
+        "stepsCap": "It stops at {cap} steps at most: beyond that it is usually going in circles.",
+        "reset": "Back to “same as all”",
+        "type": {
+          "researcher": {
+            "name": "Researcher",
+            "about": "Searches the web, reads the pages and reports what it found. It reads the most: a small, fast model saves money here."
+          },
+          "writer": {
+            "name": "Writer",
+            "about": "Writes and rewrites text in files. The quality of the sentence matters more than speed."
+          },
+          "coder": {
+            "name": "Coder",
+            "about": "Writes code, runs it and fixes it until it works. The job that needs the most reasoning and the most steps."
+          },
+          "analyst": {
+            "name": "Analyst",
+            "about": "Reads data and files, does the maths and tells you what comes out."
+          },
+          "sysadmin": {
+            "name": "Sysadmin",
+            "about": "Works on your servers over SSH: checks, installs, fixes."
+          },
+          "app-builder": {
+            "name": "App builder",
+            "about": "Builds and adjusts Jenny Apps."
+          },
+          "notebook-editor": {
+            "name": "Notebook editor",
+            "about": "Tidies the pages and the board of a notebook."
+          },
+          "operator": {
+            "name": "Handyman",
+            "about": "Has every tool: takes the jobs that belong to nobody else."
+          }
+        }
+      },
+      "usage": {
+        "title": "Usage",
+        "sub": "How many tokens, and when",
+        "none": "no data",
+        "in30": "{n} in 30 days",
+        "millions": "{n}M",
+        "thousands": "{n}k",
+        "empty": "No usage recorded yet.",
+        "last30": "last 30 days",
+        "lastYear": "last year",
+        "ever": "all time",
+        "daily": "Day by day",
+        "peak": "The busiest day: {day}, {n} tokens.",
+        "today": "today",
+        "requests": "Requests in 30 days",
+        "activeDays": "Days you used her",
+        "outOf30": "{count} of 30"
+      },
+      "files": {
+        "title": "Files",
+        "sub": "{name}'s folder",
+        "root": "workspace",
+        "rootNote": "Service files and the configuration are not listed: that one is set from Settings.",
+        "empty": "Nothing here.",
+        "listFailed": "I could not read this folder.",
+        "readFailed": "I could not open the file.",
+        "cantOpen": "This file is not text, and there is no app here to open it.",
+        "edit": "Edit",
+        "copy": "Copy",
+        "editNote": "“Edit” opens the same text in a plain field, with Cancel and Save.",
+        "saved": "Saved",
+        "saveFailed": "I could not save."
       },
       "recovery": {
         "title": "Configuration restored"

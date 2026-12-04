@@ -510,6 +510,19 @@ class ApiClient {
     return res.json();
   }
 
+  /** Le scelte per gli aiutanti, per tutti o per un mestiere (`type`). Un
+   *  campo **vuoto** viaggia, a differenza di `updateSettings`: vuol dire
+   *  «togli la scelta», e scartarlo lascerebbe quella di prima. */
+  async updateHelperSettings(params) {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params || {})) {
+      if (v !== null && v !== undefined) qs.set(k, String(v));
+    }
+    const res = await this._fetch(`/api/settings/helpers/update?${qs}`);
+    if (!res.ok) throw new Error(`Helper settings update failed: ${res.status}`);
+    return res.json();
+  }
+
   async deleteProvider(params) {
     const res = await this._postWithQuery('/api/settings/provider/delete', params);
     if (!res.ok) throw new Error(`Provider delete failed: ${res.status}`);

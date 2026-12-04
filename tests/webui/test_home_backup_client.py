@@ -71,13 +71,28 @@ function backupNativeAvailable() { return nativePresent; }
 const escapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const iconHtml = (name) => `<i class="ti ti-${name}" aria-hidden="true"></i>`;
 const HISTORY_FIRST = 8;
+const KEEP_DAYS = [[7, 'backup.retentionWeek'], [30, 'backup.retentionMonth'],
+  [365, 'backup.retentionYear'], [0, 'backup.retentionForever']];
 const DAY_MS = 86400000;
-const SNAPS = { list: [] };
+const SNAPS = { list: [], keep: 30, created: true, refuse: false };
+const toasts = [];
+const showToast = (text, kind) => toasts.push([text, kind]);
 const api = {
   getSnapshotHistory: async () => {
     actions.push('api:history');
     if (!SNAPS.list) throw new Error('offline');
-    return { snapshots: SNAPS.list };
+    return { snapshots: SNAPS.list, retention_max_age_days: SNAPS.keep };
+  },
+  createSnapshot: async () => {
+    actions.push('api:create');
+    if (SNAPS.refuse) throw new Error('disk full');
+    return SNAPS.created ? { snapshot: { id: 'new' } } : { snapshot: null };
+  },
+  updateSnapshotRetention: async (days) => {
+    actions.push(`api:keep:${days}`);
+    if (SNAPS.refuse) throw new Error('no');
+    SNAPS.keep = days;
+    return { ok: true };
   },
 };
 const CONFIRM = { answer: true, asked: [] };
@@ -107,6 +122,10 @@ class HomeBackup {
   __RUN_EXPORT__
   __RUN_IMPORT__
   __TOGGLE_HISTORY__
+  __LOAD_HISTORY__
+  __CREATE_SNAPSHOT__
+  __SET_KEEP__
+  __HISTORY_TOOLS__
   __HISTORY_CLICK__
   __HISTORY_HTML__
   __TOGGLE_MORE__
@@ -167,6 +186,10 @@ def _harness() -> str:
         .replace("__RUN_EXPORT__", member(room, "runExport"))
         .replace("__RUN_IMPORT__", member(room, "runImport"))
         .replace("__TOGGLE_HISTORY__", member(room, "_toggleHistory"))
+        .replace("__LOAD_HISTORY__", member(room, "_loadHistory"))
+        .replace("__CREATE_SNAPSHOT__", member(room, "_createSnapshot"))
+        .replace("__SET_KEEP__", member(room, "_setKeep"))
+        .replace("__HISTORY_TOOLS__", member(room, "_historyToolsHtml"))
         .replace("__HISTORY_CLICK__", member(room, "_onHistoryClick"))
         .replace("__HISTORY_HTML__", member(room, "_historyHtml"))
         .replace("__SNAPSHOT_WHEN__", function(room, "snapshotWhen"))
@@ -407,6 +430,54 @@ def test_local_history_shows_eight_then_the_others() -> None:
       await click('home-backup-history-list', tap({ historyAll: '' }));
       assert.equal((list.innerHTML.match(/data-snapshot=/g) || []).length, 11);
       assert.ok(!actions.some((a) => a.startsWith('restore:')), 'mostra gli altri ha ripristinato');
+    """)
+
+
+def test_a_snapshot_by_hand_and_how_long_to_keep_them() -> None:
+    """Erano dell'officina: «fanne uno adesso» e la durata stanno in cima
+    all'elenco aperto. Una durata scritta a mano nel file ha la sua pastiglia."""
+    _run_js(_TAP + """
+      SNAPS.list = [snap(1)];
+      SNAPS.keep = 30;
+      room({ snapshots_enabled: true });
+      await click('home-backup-history');
+      const list = nodi['home-backup-history-list'];
+      const lit = () => (list.innerHTML.match(/is-on[^>]*data-history-keep="(\\d+)"/) || [])[1];
+      assert.ok(list.innerHTML.includes(i18n.t('backup.snapshotCreate')));
+      assert.equal((list.innerHTML.match(/data-history-keep=/g) || []).length, 4);
+      assert.equal(lit(), '30');
+
+      await click('home-backup-history-list', tap({ historyCreate: '' }));
+      assert.ok(actions.includes('api:create'));
+      assert.deepEqual(toasts.at(-1), [i18n.t('backup.snapshotCreated'), 'success']);
+      assert.equal(actions.filter((a) => a === 'api:history').length, 2, 'l\\'elenco non si e\\' riletto');
+      SNAPS.created = false;
+      await click('home-backup-history-list', tap({ historyCreate: '' }));
+      assert.equal(toasts.at(-1)[0], i18n.t('backup.snapshotNoChanges'));
+
+      await click('home-backup-history-list', tap({ historyKeep: '365' }));
+      assert.ok(actions.includes('api:keep:365'));
+      assert.equal(lit(), '365');
+      // La stessa non rimanda niente.
+      await click('home-backup-history-list', tap({ historyKeep: '365' }));
+      assert.equal(actions.filter((a) => a.startsWith('api:keep')).length, 1);
+      // Un rifiuto lascia la pastiglia dov'era, e lo dice.
+      SNAPS.refuse = true;
+      await click('home-backup-history-list', tap({ historyKeep: '7' }));
+      assert.equal(lit(), '365');
+      assert.deepEqual(toasts.at(-1), [i18n.t('settings.saveError'), 'error']);
+      await click('home-backup-history-list', tap({ historyCreate: '' }));
+      assert.deepEqual(toasts.at(-1), [i18n.t('home.backup.history.createFailed'), 'error']);
+      assert.ok(!actions.some((a) => a.startsWith('restore:')));
+
+      // Una durata fuori dalle quattro: la sua pastiglia, accesa.
+      SNAPS.refuse = false;
+      SNAPS.keep = 90;
+      room({ snapshots_enabled: true });
+      await click('home-backup-history');
+      const again = nodi['home-backup-history-list'].innerHTML;
+      assert.equal((again.match(/data-history-keep=/g) || []).length, 5);
+      assert.ok(again.includes(i18n.t('backup.retentionDays', { days: 90 })));
     """)
 
 
