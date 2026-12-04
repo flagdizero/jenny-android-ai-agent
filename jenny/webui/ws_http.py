@@ -80,7 +80,6 @@ from jenny.webui.android_apps_api import (
     uninstall_android_app,
     webui_android_apps_payload,
 )
-from jenny.webui.file_preview import WebUIFilePreviewError, file_preview_payload
 from jenny.webui.media_gateway import WebUIMediaGateway
 from jenny.webui.phone_only import refuse_if_remote
 from jenny.webui.transcript import build_webui_thread_response
@@ -566,10 +565,6 @@ class GatewayHTTPHandler:
         if m:
             return self._handle_webui_thread_get(request, m.group(1))
 
-        m = re.match(r"^/api/sessions/([^/]+)/file-preview$", got)
-        if m:
-            return self._handle_file_preview(request, m.group(1))
-
         return None
 
     def _handle_webui_thread_get(self, request: WsRequest, key: str) -> Response:
@@ -637,26 +632,6 @@ class GatewayHTTPHandler:
         if started_at is not None:
             data["run_started_at"] = started_at
         return _http_json_response(data)
-
-    def _handle_file_preview(self, request: WsRequest, key: str) -> Response:
-        if not self.check_api_secret(request):
-            return _http_error(401, "Unauthorized")
-        decoded_key = _decode_api_key(key)
-        if decoded_key is None:
-            return _http_error(400, "invalid session key")
-        if not _is_webui_readable_session_key(decoded_key):
-            return _http_error(404, "session not found")
-        core_key = self._to_core_session_key(decoded_key)
-        path = _query_first(_parse_query(request.path), "path")
-        try:
-            payload = file_preview_payload(
-                path,
-                scope=self.workspaces.scope_for_session_key(core_key),
-                workspace_root=get_workspace_path(),
-            )
-        except WebUIFilePreviewError as e:
-            return _http_error(e.status, e.message)
-        return _http_json_response(payload)
 
     # -- Media routes -------------------------------------------------------
 

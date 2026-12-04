@@ -182,7 +182,7 @@ class WorkspaceBinaryFileError(ValueError):
     """Il file richiesto è binario e non può essere letto come testo."""
 
 
-# Stessa euristica di webui.file_preview: un byte nullo nei primi 4 KB
+# Un byte nullo nei primi 4 KB
 # marca il file come binario. La decisione è sul contenuto, mai
 # sull'estensione: qualsiasi file di testo resta leggibile.
 _BINARY_SNIFF_BYTES = 4096

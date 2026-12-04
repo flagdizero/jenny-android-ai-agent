@@ -8,7 +8,7 @@ def _seed_session_scope(sessions, chat_id: str, scope) -> None:
 
     Il writer di produzione (``persist_scope``) e stato rimosso col sottosistema
     di switching; qui replichiamo la scrittura per esercitare la lettura live
-    ancora usata da thread/file-preview e sessioni legacy on-device.
+    ancora usata dal thread e dalle sessioni legacy on-device.
     """
     session = sessions.get_or_create(f"websocket:{chat_id}")
     session.metadata["webui"] = True

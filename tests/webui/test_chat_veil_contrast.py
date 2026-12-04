@@ -132,9 +132,3 @@ def test_the_line_under_a_reply_reads_on_the_veil() -> None:
     )
 
 
-def test_the_workshop_bars_over_the_veil_hide_the_text_that_scrolls_under_them() -> None:
-    """Una barra ferma sopra il velo e' una banda quasi opaca, perche' il
-    testo che le scorre sotto non traspaia."""
-    for theme in theme_tokens.themes():
-        alpha = theme_tokens.rgba(theme_tokens.tokens(theme)["chat-band"])[3]
-        assert alpha >= 0.9, f"{theme}: la banda al {alpha:.0%} lascia passare il testo"

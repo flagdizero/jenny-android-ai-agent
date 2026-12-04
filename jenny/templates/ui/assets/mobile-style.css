@@ -430,14 +430,11 @@
 :root {
   --chat-veil: rgba(8, 7, 10, 0.6);
   --chat-veil-blur: 18px;
-  /* Per una barra ferma sopra il velo: la tinta del velo, quasi opaca. */
-  --chat-band: rgba(8, 7, 10, 0.97);
 }
 [data-theme="comic"],
 [data-theme="y2k"],
 [data-theme="stone"] {
   --chat-veil: color-mix(in srgb, var(--bg) 60%, transparent);
-  --chat-band: color-mix(in srgb, var(--bg) 97%, transparent);
 }
 
 /* Il vetro della chat (06/10/2026, Vetro 2): il campo dove scrivi, e in casa
