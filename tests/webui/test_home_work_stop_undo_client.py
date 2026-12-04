@@ -54,8 +54,8 @@ const bubble = bubbles()[0];
 const stop = bubble.querySelector('.home-work-action2');
 assert.equal(stop.hidden, false);
 assert.equal(stop.textContent, W.helperStop);
-assert.equal(bubble.querySelector('.home-work-action').hidden, true,
-             'il tasto pieno resta spento: fermare non e’ l’azione principale');
+// Il tasto pieno e' «Guarda» (`home-work-watch.js`): fermare non e' l'azione principale.
+assert.equal(bubble.querySelector('.home-work-action').textContent, W.watch.key);
 stop.click();
 assert.equal(sheet().open, true);
 assert.deepEqual(rows().map((r) => r.dataset.workAction), ['continue', 'keep', 'undo']);

@@ -62,14 +62,7 @@ SHELLS = {
 # Eventi che un guscio non ascolta di proposito. Vale la stessa regola di
 # ``WITHOUT_LISTENER``: chi ne aggiunge uno lo fa sapendolo.
 SHELL_WITHOUT_LISTENER = {
-    "index.html": {
-        # Il dettaglio passo per passo di un aiutante nessuna schermata lo
-        # chiede. La casa ne mostra la bolla di lavoro
-        # (``subagent_status``, ``home-work.js``) e non chiede mai il resto:
-        # il gateway li manda solo a chi si e' messo a guardare un aiutante.
-        "subagent_activity": "dettaglio di un aiutante: la casa non lo chiede",
-        "subagent_unwatched": "dettaglio di un aiutante: la casa non lo chiede",
-    },
+    "index.html": {},
 }
 
 _IMPORT = re.compile(

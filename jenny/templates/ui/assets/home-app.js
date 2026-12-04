@@ -24,6 +24,7 @@
 
 import { ActivityLine } from './home-activity.js';
 import { WorkBubbles } from './home-work.js';
+import { WorkWatch } from './home-work-watch.js';
 import { HomeChat } from './home-chat.js';
 import { HomeBoard, HomeBoardSheet } from './home-board.js';
 import { BoardDrawer } from './home-board-drawer.js';
@@ -207,7 +208,21 @@ class HomeApp {
         this.openBoard();
       },
       /* La scheda del piano dice quante mini-me lavorano al passo in corso. */
-      onHelpers: () => this.plan?.helpersChanged(),
+      onHelpers: () => {
+        this.plan?.helpersChanged();
+        this.watch?.helpersChanged();
+      },
+      onWatch: (taskId) => this.watch.open(taskId),
+    });
+    /* «Guarda»: i passi di una mini-me, dal tasto della sua bolla. */
+    this.watch = new WorkWatch({
+      sheet: document.getElementById('home-watch-sheet'),
+      helpers: () => this.work.helpers,
+      watch: (taskId, since) => wsManager.sendSubagentWatch(taskId, since),
+      unwatch: (taskId) => wsManager.sendSubagentUnwatch(taskId),
+      fetchActivity: (taskId, since) =>
+        api.getSubagentActivity(taskId, since, { sessionKey: sessionManager.currentKey }),
+      onStop: (taskId) => this.work.openStop(taskId),
     });
     /* Le bozze di un subagent che ha letto qualcosa da fuori: una scheda nel
        posto live, con Installa / Scarta (v. `home-staged.js`). */
@@ -700,6 +715,8 @@ class HomeApp {
     sessionManager.addEventListener('chat:switch', () => this._releaseTurn());
     /* La riga «Nuovo» e' di un quaderno: cambiata conversazione, non vale piu'. */
     sessionManager.addEventListener('chat:switch', () => { this._newMark = null; });
+    /* Il cassetto dei passi e' di una mini-me di *questa* conversazione. */
+    sessionManager.addEventListener('chat:switch', () => this.watch?.close());
     /* E porta fuori dalle stanze del quaderno lasciato: la bacheca, un
        cassetto e il lettore parlano di *un* quaderno, e restarci dopo essere
        passati a un altro vorrebbe dire leggere la bacheca di un posto in cui
@@ -734,6 +751,7 @@ class HomeApp {
       this._readRunStatus(e.detail);
       this._readActivity(e.detail);
       this._readSubagents(e.detail);
+      this.watch.handleFrame(e.detail);
       this._readBoardChanged(e.detail);
       this._readRuntimeModel(e.detail);
       this.staged.handleFrame(e.detail);
@@ -3228,6 +3246,7 @@ class HomeApp {
     /* Chi lavora si rilegge a ogni apertura, la prima compresa: le
        transizioni avvenute a socket chiuso non le ridice nessuno. */
     this.work.loadSubagents();
+    this.watch?.wireOpened();
     this.staged?.refresh();
     this.inbox?.refresh();
     this.plan?.refresh();

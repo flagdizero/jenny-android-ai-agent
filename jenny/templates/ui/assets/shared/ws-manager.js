@@ -274,8 +274,7 @@ class WebSocketManager extends EventTarget {
      `chat:open`, che è anche il momento in cui il watch va rifatto perché il
      gateway ha dimenticato la connessione caduta.
 
-     Oggi nessuna schermata lo chiama. Resta apposta, per un dettaglio in diretta nella casa — v.
-     `jenny/channels/subagent_activity_wire.py`. */
+     Lo chiama il cassetto «Guarda» della casa (`home-work-watch.js`). */
   sendSubagentWatch(taskId, since = 0) {
     if (!this.chatWs || this.chatWs.readyState !== WebSocket.OPEN) return false;
     this.chatWs.send(JSON.stringify({

@@ -1042,6 +1042,17 @@
       "helperContinue": "Falla continuare",
       "helperContinueFailed": "Non sono riuscita a farla ripartire.",
       "helperStop": "Fermala",
+      "watch": {
+        "key": "Guarda",
+        "running": "Sta lavorando",
+        "ended": "Non lavora più",
+        "now": "ora",
+        "waiting": "Non ha ancora fatto un passo.",
+        "nothing": "Qui non c'è più niente da vedere.",
+        "missing": "I passi più vecchi non sono più in memoria.",
+        "stale": "Questa vista non si aggiorna più: chiudila e riaprila.",
+        "note": "Vedi cosa fa, non cosa legge."
+      },
       "helperStopNamed": "Ferma la mini-me: {label}",
       "helperStoppedByYou": "Hai fermato la mini-me: {label}",
       "helperStoppedByYouUnnamed": "Hai fermato la mini-me",

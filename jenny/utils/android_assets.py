@@ -249,6 +249,7 @@ _UI_MANIFEST = [
     "assets/home-provider-add.js",
     "assets/home-strip.js",
     "assets/home-work.js",
+    "assets/home-work-watch.js",
     "assets/home-ui-query.js",
     "assets/home-focus.js",
     "assets/home-flower.js",

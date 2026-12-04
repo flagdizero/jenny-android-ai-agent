@@ -42,7 +42,7 @@ Most real work is done by subagents rather than by the agent you're typing to (s
 
 **It shows live work, not history.** When nothing is running it is absent. The bubble belongs to the conversation the helpers work for — a notebook shows its own, the personal chat its own — and when the work is done it becomes a short report.
 
-**Tap it** for **Stop her**, with the choice of keeping what she changed or undoing it. See [Helpers](helpers.md).
+**Watch** opens her steps one by one as she takes them, and **Stop her** stops her, keeping what she changed or undoing it. See [Helpers](helpers.md).
 
 ## "Done": what a turn touched, and going back
 
