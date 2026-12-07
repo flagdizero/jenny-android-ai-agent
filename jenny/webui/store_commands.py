@@ -227,6 +227,8 @@ def _detail(workspace: Path, package: Package, lang: str) -> dict[str, Any]:
         "say": package.text("say", lang),
         "preview": _preview(package.meta, lang),
         "hosts": package.hosts, "has_code": package.has_code,
+        # Il codice del pezzo nel repo pubblico della bottega, se l'indice lo dice.
+        "source": remote.source_link(package.remote, package.id),
     })
     if package.lives == "notebook":
         # Non «installato»: sta nei quaderni che l'hanno preso (``jenny/store/homes.py``).

@@ -308,3 +308,31 @@ rpcAnswers['store.toggle'] = () => rpcFailed('bad_request');
 await app.storeRoom._toggle(skill);
 await until(() => toasts().some((t) => t.includes(S.failed)));
 """)
+
+
+def test_the_sheet_links_the_code_of_the_piece() -> None:
+    """Dall'indice 18 la scheda dice da quale commit viene il pezzo e apre il codice fuori;
+    un link che non è github.com non si disegna, e senza ``source`` non c'è la riga."""
+    run_home(_HEAD + """
+const opened = [];
+window.open = (url) => { opened.push(url); return null; };
+const URL_ = 'https://github.com/flagdizero/jenny-store/tree/0123456789abcdef0123456789abcdef01234567/catalog/jenny.corso-tedesco';
+const codeRow = () => sheet().querySelector('.home-store-fact.is-link');
+
+detail = course({ source: { url: URL_, commit: '0123456' } });
+await app.storeRoom.openItem(COURSE);
+await until(() => sheet().open && codeRow());
+assert.equal(text(codeRow()), `${S.fact.source}${S.fact.sourceSub.replace('{commit}', '0123456')}`);
+codeRow().click();
+assert.deepEqual(opened, [URL_]);
+
+detail = course({ source: { url: 'https://evil.example/x', commit: '0123456' } });
+await app.storeRoom.openItem(COURSE);
+await until(() => sheet().open && sheet().querySelector('.home-store-desc'));
+assert.equal(codeRow(), null);
+
+detail = course();
+await app.storeRoom.openItem(COURSE);
+await until(() => sheet().open && sheet().querySelector('.home-store-desc'));
+assert.equal(codeRow(), null);
+""")

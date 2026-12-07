@@ -355,6 +355,35 @@ def too_new(entry: dict[str, Any]) -> bool:
     return have is not None and have < need
 
 
+_SOURCE_REPO_RE = re.compile(r"\Ahttps://github\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}\Z")
+_SOURCE_COMMIT_RE = re.compile(r"\A[0-9a-f]{40}\Z")
+_SOURCE_PATH_RE = re.compile(r"\A[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*\Z")
+
+
+def source_link(entry: dict[str, Any] | None, pkg_id: str) -> dict[str, str] | None:
+    """Dove sta il codice del pezzo: ``{url, commit}`` (il commit in breve), o ``None``.
+
+    Dall'indice 18 ogni voce dice da quale codice viene (``source``: il repo pubblico,
+    il commit, la cartella), e la CI della bottega ricostruisce il pezzo da lì prima di
+    pubblicarlo. La voce sta in un indice firmato, ma il link si apre fuori da Jenny:
+    passa solo un repo https su github.com, un commit intero e una cartella che finisce
+    col nome del pezzo; qualunque altra cosa non dà link. Un indice di prima non ha
+    ``source``, e la scheda non dice niente.
+    """
+    source = (entry or {}).get("source")
+    if not isinstance(source, dict):
+        return None
+    repo, commit, path = source.get("repo"), source.get("commit"), source.get("path")
+    if not (isinstance(repo, str) and _SOURCE_REPO_RE.match(repo)
+            and isinstance(commit, str) and _SOURCE_COMMIT_RE.match(commit)
+            and isinstance(path, str) and _SOURCE_PATH_RE.match(path)):
+        return None
+    parts = path.split("/")
+    if ".." in parts or "." in parts or parts[-1] != pkg_id:
+        return None
+    return {"url": f"{repo}/tree/{commit}/{path}", "commit": commit[:7]}
+
+
 async def fetch_package(workspace: Path, entry: dict[str, Any], *,
                         client: httpx.AsyncClient | None = None) -> bytes:
     """I byte di un pacchetto, verificati contro la sua voce dell'indice."""

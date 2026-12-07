@@ -8301,6 +8301,11 @@ button.home-journey-row:active { background: var(--active); }
 .home-store-fact .ti { flex: none; font-size: 18px; color: var(--text-muted); margin-top: 1px; }
 .home-store-fact span { display: flex; flex-direction: column; gap: 2px; }
 .home-store-fact small { color: var(--text-muted); font-size: 12.5px; }
+/* Il codice del pezzo: la riga si tocca e apre il repo fuori da Jenny. */
+.home-store-fact.is-link { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.home-store-fact.is-link + .home-store-fact, .home-store-fact + .home-store-fact.is-link { border-top: 1px solid var(--border); }
+.home-store-fact.is-link > .ti-external-link { margin-left: auto; font-size: 16px; }
+.home-store-fact.is-link:active { background: var(--surface-2, rgba(0,0,0,.04)); }
 .home-store-foot {
   position: sticky; bottom: 0; margin: 4px -16px 0; padding: 18px 16px 14px;
   background: linear-gradient(transparent, var(--surface-2) 22px);

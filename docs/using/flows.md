@@ -8,7 +8,7 @@ A notebook without such an app stays exactly as it is.
 
 ## Taking one from the Shop
 
-Open the **Shop** and pick a ready notebook. Among them are the **Trip** and the **German course**. A course first asks which language you want to learn in. Every piece of the Shop is free. A ready notebook you already use says where it is instead of «Free» («In Trip»), and the Shop's row on the App page counts as new only the pieces you have not seen yet and do not use.
+Open the **Shop** and pick a ready notebook. Among them are the **Trip** and the **German course**. A course first asks which language you want to learn in. Every piece of the Shop is free. Every piece is also open source: its sheet has a row «Its code is open» with the commit the piece was built from, and a tap opens that exact code on GitHub, in the [jenny-store](https://github.com/flagdizero/jenny-store) repository (before publishing, the Shop rebuilds every piece from that commit and checks it is the same file). A ready notebook you already use says where it is instead of «Free» («In Trip»), and the Shop's row on the App page counts as new only the pieces you have not seen yet and do not use.
 
 A ready notebook is **always a new notebook**, named after the piece: it works the way its maker meant, so it does not mix its rules and pages with one of yours. The app is placed on the new notebook's board and starts at once: it tells Jenny what to do first, and she opens the conversation there.
 

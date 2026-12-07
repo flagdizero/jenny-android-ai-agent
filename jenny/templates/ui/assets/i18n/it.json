@@ -2113,7 +2113,9 @@
         "say": "Si usa a parole, nella chat",
         "hosts": "Parla con questi siti",
         "code": "Contiene codice",
-        "codeSub": "lo abbiamo letto noi prima di metterlo qui"
+        "codeSub": "lo abbiamo letto noi prima di metterlo qui",
+        "source": "Il codice è aperto",
+        "sourceSub": "commit {commit} · lo vedi su GitHub"
       },
       "install": "Installa",
       "update": "Aggiorna",

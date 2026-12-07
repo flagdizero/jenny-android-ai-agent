@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from jenny.store import catalog as catalog_mod
 from jenny.store import ledger, owned, remote, signing
 from jenny.store.package import Package, outline, read_zip
-from jenny.webui.store_commands import store_install, store_list
+from jenny.webui.store_commands import store_get, store_install, store_list
 from tests.store.sample_pieces import APP_ID, ICON, SKILL_ID, sample_zips
 from tests.store.shop_catalog import built
 
@@ -50,7 +50,8 @@ class FakeShop:
         self.down = False
         self.publish(1)
 
-    def publish(self, serial: int, *, drop: str | None = None, sign_with=None) -> None:
+    def publish(self, serial: int, *, drop: str | None = None, sign_with=None,
+                sources: dict[str, dict] | None = None) -> None:
         entries = []
         for data in [*built().values(), *sample_zips()]:
             package = read_zip(data)
@@ -71,7 +72,8 @@ class FakeShop:
                 "id": package.id, "kind": package.kind, "version": package.version, "url": url,
                 "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
                 "meta": package.meta, "outline": outline(package),
-                "minJenny": 0, "hasCode": package.has_code, **refs})
+                "minJenny": 0, "hasCode": package.has_code, **refs,
+                **({"source": sources[package.id]} if package.id in (sources or {}) else {})})
         index = {"format": 1, "serial": serial, "published": "2026-12-01T00:00:00Z",
                  "key": "unit", "packages": entries, "featured": [], "retired": []}
         self.index_body = json.dumps(index, sort_keys=True).encode("utf-8")
@@ -182,6 +184,49 @@ async def test_the_square_icon_travels_with_the_index(shop: FakeShop, ws: Path, 
     card = next(i for i in listed["items"] if i["id"] == APP_ID)
     assert card["icon_image"].startswith("data:image/svg+xml;base64,")
     assert base64.b64decode(card["icon_image"].split(",", 1)[1]) == ICON
+
+
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+REPO = "https://github.com/flagdizero/jenny-store"
+
+
+async def test_the_sheet_links_the_code_the_index_names(shop: FakeShop, ws: Path, ctx) -> None:
+    """Dall'indice 18 ogni voce dice da quale commit viene: la scheda ha il link al codice."""
+    shop.publish(2, sources={APP_ID: {"repo": REPO, "commit": COMMIT,
+                                      "path": f"catalog/{APP_ID}"}})
+    await remote.refresh(ws)
+    item = (await store_get(ctx, {"id": APP_ID}))["item"]
+    assert item["source"] == {"url": f"{REPO}/tree/{COMMIT}/catalog/{APP_ID}",
+                              "commit": COMMIT[:7]}
+    # Un pezzo la cui voce non lo dice (un indice di prima) non ha link.
+    assert (await store_get(ctx, {"id": SKILL_ID}))["item"]["source"] is None
+
+
+@pytest.mark.parametrize("source", [
+    {"repo": "http://github.com/flagdizero/jenny-store", "commit": COMMIT, "path": "catalog/x.y"},
+    {"repo": "https://github.com.evil.net/a/b", "commit": COMMIT, "path": "catalog/x.y"},
+    {"repo": "https://gitlab.com/a/b", "commit": COMMIT, "path": "catalog/x.y"},
+    {"repo": "https://github.com/a/b/../c", "commit": COMMIT, "path": "catalog/x.y"},
+    {"repo": REPO, "commit": COMMIT[:12], "path": "catalog/x.y"},
+    {"repo": REPO, "commit": COMMIT.upper(), "path": "catalog/x.y"},
+    {"repo": REPO, "commit": COMMIT, "path": "catalog/other.piece"},
+    {"repo": REPO, "commit": COMMIT, "path": "catalog/../x.y"},
+    {"repo": REPO, "commit": COMMIT, "path": "/catalog/x.y"},
+    {"repo": REPO, "commit": COMMIT, "path": "catalog/x.y?a=1"},
+    {"repo": REPO, "commit": COMMIT},
+    "catalog/x.y",
+])
+def test_a_source_that_is_not_plainly_github_gives_no_link(source) -> None:
+    assert remote.source_link({"source": source}, "x.y") is None
+
+
+def test_a_part_links_its_folder_inside_the_piece() -> None:
+    link = remote.source_link({"source": {
+        "repo": REPO, "commit": COMMIT, "path": "catalog/jenny.corso/parts/jenny.parte"}},
+        "jenny.parte")
+    assert link == {"url": f"{REPO}/tree/{COMMIT}/catalog/jenny.corso/parts/jenny.parte",
+                    "commit": COMMIT[:7]}
+    assert remote.source_link(None, "x.y") is None
 
 
 async def test_a_bad_signature_leaves_the_good_copy(shop: FakeShop, ws: Path) -> None:

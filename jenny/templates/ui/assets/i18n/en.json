@@ -2113,7 +2113,9 @@
         "say": "You use it with words, in the chat",
         "hosts": "It talks to these sites",
         "code": "It contains code",
-        "codeSub": "we read it before putting it here"
+        "codeSub": "we read it before putting it here",
+        "source": "Its code is open",
+        "sourceSub": "commit {commit} · see it on GitHub"
       },
       "install": "Install",
       "update": "Update",

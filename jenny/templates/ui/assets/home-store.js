@@ -33,6 +33,7 @@ import { button, el, icon } from './shared/dom.js';
 import { closeActionSheet, closeOnVeil, openActionSheet, sheetHead, sheetRow } from './shared/sheet.js';
 import { readStorage, showToast, showUndo, writeStorage } from './shared/utils.js';
 import { inNotebook, isHere, isReady, runningIn, shelfOf } from './shared/store-card.js';
+import { openOutsideWebView } from './shared/content-link.js';
 
 export { inNotebook, runningIn, shelfOf };
 
@@ -171,6 +172,14 @@ function cover(item, cls) {
 }
 
 
+
+/** Il link al codice, se la scheda ne porta uno che e' davvero github.com. */
+export function sourceLink(item) {
+  const source = item?.source;
+  if (!source || typeof source.url !== 'string' || typeof source.commit !== 'string') return null;
+  if (!source.url.startsWith('https://github.com/')) return null;
+  return source;
+}
 
 function busyNode(text) {
   const box = el('div', 'home-store-busy');
@@ -615,6 +624,13 @@ export class HomeStore {
     if (item.say) rows.push(['ti-message-2', t('fact.say'), t('quoted', { text: item.say })]);
     if (item.hosts?.length) rows.push(['ti-world', t('fact.hosts'), item.hosts.join(', ')]);
     if (item.has_code) rows.push(['ti-code', t('fact.code'), t('fact.codeSub')]);
+    /* Il codice del pezzo nel repo pubblico della bottega: il server ha gia' controllato
+       che il link sia un commit su github.com (`remote.source_link`); si apre fuori. */
+    const source = sourceLink(item);
+    if (source) {
+      rows.push(['ti-brand-github', t('fact.source'), t('fact.sourceSub', { commit: source.commit }),
+        source.url]);
+    }
     /* Di cosa e' fatta una cosa di quaderno non interessa: si dice cosa fa. */
     if (item.includes?.length && !inNotebook(item)) {
       const names = item.includes.map((p) => (p.state === 'available' ? p.title : t('includesMine', { name: p.title })));
@@ -622,11 +638,14 @@ export class HomeStore {
     }
     if (!rows.length) return null;
     const box = el('div', 'home-store-facts');
-    for (const [glyph, head, sub] of rows) {
-      const row = el('div', 'home-store-fact');
+    for (const [glyph, head, sub, url] of rows) {
+      const row = url
+        ? button('home-store-fact is-link', '', () => openOutsideWebView(url))
+        : el('div', 'home-store-fact');
       const text = el('span');
       text.append(document.createTextNode(head), el('small', '', sub));
       row.append(icon(glyph), text);
+      if (url) row.appendChild(icon('ti-external-link'));
       box.appendChild(row);
     }
     return box;
