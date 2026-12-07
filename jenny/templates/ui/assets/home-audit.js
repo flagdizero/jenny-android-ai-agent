@@ -25,6 +25,7 @@
  */
 
 import { showToast } from './shared/utils.js';
+import { focusWhenSettled } from './shared/sheet.js';
 import { i18n } from './shared/i18n.js';
 import { selectionInside, onSelectionChange } from './shared/selection.js';
 
@@ -143,7 +144,7 @@ export class HomeAudit {
     document.getSelection()?.removeAllRanges();
     this.refresh();
     this.dialog?.showModal();
-    this.commentEl?.focus();
+    focusWhenSettled(this.commentEl, this.dialog);
   }
 
   /** Chiude il foglio e passa la segnalazione alla chat. Il foglio si chiude

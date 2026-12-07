@@ -227,10 +227,40 @@ def notify_delivery(
     """
     if get_android_context() is None:
         return
+    # Una riga di un quaderno con «anche una notifica» spenta: il messaggio arriva
+    # in chat, e il telefono tace.
+    if metadata and metadata.get("_no_alert"):
+        return
+    # La risposta a quel che l'utente ha scritto da una notifica di un quaderno
+    # torna su quella notifica, non su una scheda nuova.
+    thread = (metadata or {}).get("_native_thread")
     try:
         task = asyncio.get_running_loop().create_task(
-            post_alert(content, metadata, chat_id=chat_id)
+            post_alert(content, metadata, chat_id=chat_id,
+                       thread=thread if isinstance(thread, str) and thread.strip() else None)
         )
+    except RuntimeError:
+        return
+    _TASKS.add(task)
+    task.add_done_callback(_TASKS.discard)
+
+
+def forget_conversation(conversation: str) -> None:
+    """Toglie dalla tendina (fire-and-forget) gli avvisi di *conversation*, la chiave di una
+    conversazione che non c'è più: ``project:<nome>`` di un quaderno cancellato.
+
+    No-op fuori da Android o senza event loop attivo, come :func:`notify_delivery`.
+    """
+    context = get_android_context()
+    if context is None or not conversation:
+        return
+
+    async def clear() -> None:
+        await _BRIDGE.call(_get_bridge, context, "clearConversation", conversation,
+                           timeout=_ALERT_TIMEOUT_S, default=False)
+
+    try:
+        task = asyncio.get_running_loop().create_task(clear())
     except RuntimeError:
         return
     _TASKS.add(task)

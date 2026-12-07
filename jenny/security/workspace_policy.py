@@ -169,7 +169,7 @@ class AppCodeWriteError(PermissionError):
     """Sollevata quando uno strumento generico prova a scrivere il codice di un'app.
 
     Il codice di un'app (``app.json``, ``run.py``, ``app/``) cambia solo dal
-    tool ``app``, che lo valida e prova il lettore prima di salvarlo
+    tool ``app``, che lo valida e prova le funzioni prima di salvarlo
     (``jenny/apps/drafts.py``): scritto a mano, un'app rotta o senza riassunto
     andrebbe in produzione. I dati (``data/``) e le note (``AGENT.md``) restano
     scrivibili.
@@ -177,8 +177,8 @@ class AppCodeWriteError(PermissionError):
 
     def __init__(self, detail: str = "") -> None:
         super().__init__(
-            "An app's code (app.json, run.py, app/) is written only through the `app` tool: "
-            "it validates the change and runs the reader before saving. Do not write it with file tools "
+            "An app's code (app.json, run.py, lib/, app/) is written only through the `app` tool: "
+            "it validates the change and tries its functions before saving. Do not write it with file tools "
             "or python_exec, and do not look for another path. Its data/ and AGENT.md stay "
             "writable."
             + (f" ({detail})" if detail else "")

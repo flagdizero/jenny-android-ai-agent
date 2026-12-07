@@ -56,6 +56,8 @@ export function automationRow(job, { stamp, onPause, onChange, onRemove }) {
   tools.append(
     button('home-drawer-link', i18n.t(job.paused ? 'board.micro.resume' : 'board.micro.pause'),
       () => onPause(job)),
+  );
+  tools.append(
     button('home-drawer-link', i18n.t('board.micro.change'), () => onChange(job)),
     button('home-drawer-link', i18n.t('board.section.remove'), () => onRemove(job)),
   );

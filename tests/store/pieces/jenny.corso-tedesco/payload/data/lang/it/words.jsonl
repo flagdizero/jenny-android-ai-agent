@@ -1,0 +1,58 @@
+{"ex_tr": "Ciao, sono Tom.", "id": "w-hallo", "tr": "ciao"}
+{"ex_tr": "Buongiorno, signora Müller!", "id": "w-gutentag", "tr": "buongiorno"}
+{"ex_tr": "Buongiorno, Anna!", "id": "w-gutenmorgen", "tr": "buongiorno (di mattina)"}
+{"ex_tr": "Buonasera, signor Schmidt!", "id": "w-gutenabend", "tr": "buonasera"}
+{"ex_tr": "Ciao, Tom!", "id": "w-tschuess", "tr": "ciao (andando via)"}
+{"ex_tr": "Arrivederci, signora Weber!", "id": "w-aufwiedersehen", "tr": "arrivederci"}
+{"ex_tr": "Sono Marco.", "id": "w-ich", "tr": "io"}
+{"ex_tr": "Sei Lisa?", "id": "w-du", "tr": "tu"}
+{"ex_tr": "Io sono Anna, e tu sei Tom.", "id": "w-sein", "tr": "essere"}
+{"ex_tr": "Mi chiamo Giulia.", "id": "w-heissen", "tr": "chiamarsi"}
+{"ex_tr": "Mi chiamo Paul.", "id": "w-name-der", "tr": "il nome"}
+{"ex_tr": "Il mio nome è Lisa.", "id": "w-mein", "tr": "mio"}
+{"ex_tr": "Qual è il tuo nome?", "id": "w-dein", "tr": "tuo"}
+{"ex_tr": "Come ti chiami?", "id": "w-wie", "tr": "come"}
+{"ex_tr": "Da dove vieni?", "id": "w-woher", "tr": "da dove"}
+{"ex_tr": "Vengo da Bologna.", "id": "w-kommen", "tr": "venire"}
+{"ex_tr": "Tom viene da Amburgo.", "id": "w-aus", "tr": "da (provenienza), fuori"}
+{"ex_tr": "Marco viene dall'Italia.", "id": "w-italien-c", "tr": "l'Italia"}
+{"ex_tr": "Anna viene dalla Germania.", "id": "w-deutschland-c", "tr": "la Germania"}
+{"ex_tr": "Sì, sono Anna.", "id": "w-ja", "tr": "sì"}
+{"ex_tr": "No, sono Lisa.", "id": "w-nein", "tr": "no"}
+{"ex_tr": "Io sono Tom. E tu?", "id": "w-und", "tr": "e"}
+{"ex_tr": "Questo è il signor Müller.", "id": "w-herr-der", "tr": "il signore"}
+{"ex_tr": "Questa è la signora Rossi.", "id": "w-frau-die", "tr": "la signora, la donna"}
+{"ex_tr": "Anna e Tom sono tedeschi.", "id": "w-deutsche-der", "tr": "il tedesco (persona)"}
+{"ex_tr": "Come si chiama la signora?", "id": "w-dame-die", "tr": "la signora"}
+{"ex_tr": "Benvenuto, Marco!", "id": "w-herzlichwillkommen", "tr": "benvenuto"}
+{"ex_tr": "Da dove vieni? – Dall'Europa, dall'Italia.", "id": "w-europa-c", "tr": "l'Europa"}
+{"ex_tr": "Come stai, Anna?", "id": "w-gehen", "tr": "andare"}
+{"ex_tr": "Così così, grazie.", "id": "w-es", "tr": "esso; (soggetto impersonale)"}
+{"ex_tr": "Questo è Tom. Viene da Amburgo.", "id": "w-er", "tr": "lui"}
+{"ex_tr": "Questa è Lisa. Abita a Colonia.", "id": "w-sie", "tr": "lei; loro"}
+{"ex_tr": "Sto bene.", "id": "w-gut", "tr": "buono, bene"}
+{"ex_tr": "Sto male.", "id": "w-schlecht", "tr": "cattivo, male"}
+{"ex_tr": "Sono molto stanca.", "id": "w-sehr", "tr": "molto"}
+{"ex_tr": "Bene, grazie. E tu?", "id": "w-danke", "tr": "grazie"}
+{"ex_tr": "Come, scusa? Dove abiti?", "id": "w-bitte", "tr": "per favore; prego"}
+{"ex_tr": "Anch'io vengo dall'Italia.", "id": "w-auch", "tr": "anche"}
+{"ex_tr": "Tom non abita a Berlino.", "id": "w-nicht", "tr": "non"}
+{"ex_tr": "Luca è stanco, ma non molto.", "id": "w-aber", "tr": "ma"}
+{"ex_tr": "Sei stanca, Sara?", "id": "w-muede", "tr": "stanco"}
+{"ex_tr": "Abito a Monaco.", "id": "w-wohnen", "tr": "abitare"}
+{"ex_tr": "Dove abiti?", "id": "w-wo", "tr": "dove"}
+{"ex_tr": "Paul abita ad Amburgo.", "id": "w-in", "tr": "in"}
+{"ex_tr": "Colonia è una città della Germania.", "id": "w-stadt-die", "tr": "la città"}
+{"ex_tr": "Zero più zero fa zero.", "id": "w-null", "tr": "zero"}
+{"ex_tr": "Due più uno fa tre.", "id": "w-eins", "tr": "uno (contando)"}
+{"ex_tr": "Uno più uno fa due.", "id": "w-zwei", "tr": "due"}
+{"ex_tr": "Tre più tre fa sei.", "id": "w-drei", "tr": "tre"}
+{"ex_tr": "Due più due fa quattro.", "id": "w-vier", "tr": "quattro"}
+{"ex_tr": "Quattro più uno fa cinque.", "id": "w-fuenf", "tr": "cinque"}
+{"ex_tr": "Sei più uno fa sette.", "id": "w-sechs", "tr": "sei"}
+{"ex_tr": "Sette più uno fa otto.", "id": "w-sieben", "tr": "sette"}
+{"ex_tr": "Cinque più tre fa otto.", "id": "w-acht", "tr": "otto"}
+{"ex_tr": "Nove, otto, sette… zero!", "id": "w-neun", "tr": "nove"}
+{"ex_tr": "Cinque più cinque fa dieci.", "id": "w-zehn", "tr": "dieci"}
+{"ex_tr": "Allora, dove abiti?", "id": "w-also", "tr": "dunque, allora"}
+{"ex_tr": "Tom arriva subito.", "id": "w-gleich", "tr": "subito; uguale"}

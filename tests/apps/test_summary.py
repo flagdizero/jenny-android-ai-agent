@@ -7,13 +7,11 @@ import json
 from jenny.apps.summary import build_apps_summary
 
 MANIFEST = {
+    "format": 3,
     "name": "Note",
     "description": "Note veloci",
-    "actions": [
-        {"name": "add_note", "description": "Aggiunge", "kind": "storage",
-         "op": "append", "collection": "notes",
-         "params": {"testo": {"type": "string"}}, "required": ["testo"]},
-    ],
+    "data": {"notes": {"fields": {"testo": {"type": "string"}}, "required": ["testo"],
+                       "ops": ["add"]}},
 }
 
 
@@ -32,7 +30,7 @@ class TestBuildAppsSummary:
         _write_app(tmp_path)
         summary = build_apps_summary(tmp_path)
         assert "**Note** (`note`)" in summary
-        assert "actions: `add_note(testo)`" in summary
+        assert "functions: `notes.add(testo)`" in summary
         assert "`apps/note/data/`" in summary
         assert "AGENT.md" not in summary
 
@@ -52,7 +50,7 @@ class TestBuildAppsSummary:
         un tool a disposizione.
         """
         _write_app(tmp_path, slug="vista", manifest={
-            "name": "Vista", "description": "Solo uno schermo",
+            "format": 3, "name": "Vista", "description": "Solo uno schermo",
         })
         summary = build_apps_summary(tmp_path)
         assert "**Vista** (`vista`)" in summary
@@ -80,16 +78,41 @@ def test_in_a_notebook_the_placed_apps_come_first_and_the_others_are_read_only(t
         d = tmp_path / "apps" / slug
         d.mkdir(parents=True)
         (d / "app.json").write_text(json.dumps({
-            "name": name, "description": "x",
-            "actions": [{"name": "add", "description": "x", "kind": "storage",
-                         "op": "append", "collection": "items"}]}))
+            "format": 3, "name": name, "description": "x",
+            "data": {"items": {"ops": ["add"]}}}))
     root = tmp_path / "wikis" / "soldi"
     (root / "wiki").mkdir(parents=True)
     mutate_board(root, lambda b: b["cards"].append({
         "id": "etf", "title": "ETF", "pos": {"x": 1, "y": 1}, "app": {"slug": "etf"}}))
     summary = build_apps_summary(tmp_path, notebook_root=root)
     placed, others = summary.split("Other apps")
-    assert "actions: `add()`" in placed and "spesa" not in placed
+    assert "functions: `items.add()`" in placed and "spesa" not in placed
     assert "Spesa (`spesa`)" in others and "read-only" in others
     # E le app nuove si fanno da qui: Jenny mandava l'utente nella chat personale.
     assert "is made from this chat too" in others
+
+
+def test_an_app_of_a_notebook_is_seen_only_in_its_notebook(tmp_path):
+    """Un'app che vive in un quaderno: nella sua chat sì, nella personale e negli altri no."""
+    from jenny.board.store import mutate_board
+
+    for slug, name, lives in (("lessico", "Lessico", "notebook"), ("spesa", "Spesa", "general")):
+        d = tmp_path / "apps" / slug
+        d.mkdir(parents=True)
+        (d / "app.json").write_text(json.dumps({
+            "format": 3, "name": name, "description": "x", "lives": lives,
+            "data": {"items": {"ops": ["add"]}}}))
+    roots = {}
+    for nb in ("lingua", "orto"):
+        roots[nb] = tmp_path / "wikis" / nb
+        (roots[nb] / "wiki").mkdir(parents=True)
+    mutate_board(roots["lingua"], lambda b: b["cards"].append({
+        "id": "lessico", "title": "Lessico", "pos": {"x": 1, "y": 1},
+        "app": {"slug": "lessico"}}))
+
+    personal = build_apps_summary(tmp_path)
+    assert "spesa" in personal and "lessico" not in personal
+    here = build_apps_summary(tmp_path, notebook_root=roots["lingua"])
+    assert "Lessico (`lessico`)" in here.split("Other apps")[0].replace("**", "")
+    other = build_apps_summary(tmp_path, notebook_root=roots["orto"])
+    assert "spesa" in other and "lessico" not in other

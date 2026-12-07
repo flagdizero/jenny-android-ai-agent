@@ -103,6 +103,22 @@ class TestFindPlaces:
         await location.find_places("Trattoria da Bruna", near=None)
         assert [c[2:] for c in bridge.calls] == [(0.0, 0.0, 0.0, 0.0)]
 
+    async def test_what_kind_of_place_it_is_comes_through(self, monkeypatch):
+        """Una via, un posto col nome, una zona, una città: chi arma una zona lo deve sapere."""
+        bridge = _Geocoder(anywhere=[{**BRUNA, "kind": "place"}, {**BRUNA, "kind": "planet"},
+                                     BRUNA])
+        _on_phone(monkeypatch, bridge)
+        found = await location.find_places("Trattoria da Bruna", near=None)
+        assert [m.kind for m in found] == ["place", "", ""]
+
+    async def test_the_country_comes_through(self, monkeypatch):
+        """Due lettere: chi deve sapere che ora è in quel posto sceglie tra i fusi del paese."""
+        bridge = _Geocoder(anywhere=[{**BRUNA, "country": "it"}, {**BRUNA, "country": "Italia"},
+                                     BRUNA])
+        _on_phone(monkeypatch, bridge)
+        found = await location.find_places("Trattoria da Bruna", near=None)
+        assert [m.country for m in found] == ["IT", "", ""]
+
     async def test_garbage_is_no_place(self, monkeypatch):
         bridge = _Geocoder(anywhere=[{"lat": 200, "lng": 9}, {"name": "x"}, "nope"])
         _on_phone(monkeypatch, bridge)
@@ -214,3 +230,50 @@ class TestTheBridgeNeverRaisesOrHangs:
         fix = await location.get_location(LocationConfig(), precise=False)
         assert fix is not None and fix.place is None
         assert time.monotonic() - start < 0.8
+
+
+class _StreetBridge:
+    """Il ponte finto di «che via è qui»: risponde per punto, e conta le domande."""
+
+    def __init__(self, answer: Any) -> None:
+        self.answer = answer
+        self.calls: list[tuple[float, float]] = []
+
+    def streetAt(self, lat, lng):  # noqa: N802
+        self.calls.append((lat, lng))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+class TestStreetAt:
+    async def test_a_found_street_carries_the_name_the_map_gives_it(self, monkeypatch):
+        bridge = _Geocoder(anywhere=[{"name": "", "address": 'bulevard "Vitosha", Sofia',
+                                      "lat": 42.6859, "lng": 23.3179, "kind": "street",
+                                      "street": ' bulevard  "Vitosha" '}, BRUNA])
+        _on_phone(monkeypatch, bridge)
+        boulevard, bruna = await location.find_places("Vitosha Boulevard, Sofia")
+        assert boulevard.street == 'bulevard "Vitosha"'
+        assert bruna.street == "", "un ponte di prima non la dice"
+
+    async def test_the_street_at_a_point_is_asked_once_per_spot(self, monkeypatch):
+        bridge = _StreetBridge('bulevard "Vitosha"')
+        _on_phone(monkeypatch, bridge)
+        assert await location.street_at(42.692964, 23.320136) == 'bulevard "Vitosha"'
+        assert await location.street_at(42.692961, 23.320139) == 'bulevard "Vitosha"'
+        assert len(bridge.calls) == 1, "lo stesso punto, a qualche metro: non si richiede"
+        await location.street_at(42.6900, 23.3192)
+        assert len(bridge.calls) == 2
+
+    async def test_no_street_there_is_an_answer_and_no_answer_is_not(self, monkeypatch):
+        _on_phone(monkeypatch, _StreetBridge(""))
+        assert await location.street_at(42.684, 23.3399) == "", "in mezzo a un parco"
+        location.reset_location_state()
+        silent = _StreetBridge(None)
+        _on_phone(monkeypatch, silent)
+        assert await location.street_at(42.684, 23.3399) is None
+        assert await location.street_at(42.684, 23.3399) is None
+        assert len(silent.calls) == 2, "una mancata risposta non resta in memoria"
+
+    async def test_off_the_phone_nobody_knows(self):
+        assert await location.street_at(42.684, 23.3399) is None

@@ -25,6 +25,15 @@ _TEXT: dict[str, dict[str, str]] = {
     "en": {
         # /stop
         "stop.done": "I stopped.",
+        # Le app che aspettano un momento (``jenny/apps/voice.py``).
+        "apps.event_failed": (
+            "The app «{app}» did not answer when its moment came ({what}). I tried again "
+            "and it still failed: open the app, or ask me to look at what is wrong."
+        ),
+        "apps.too_many_wakes": (
+            "The app «{app}» has woken me {count} times today. I won't let it open more "
+            "conversations until tomorrow; if that seems wrong, ask me to check the app."
+        ),
         "stop.none": "There was nothing to stop.",
         "stop.helper_running": (
             "A mini-me keeps working in the background: stop her from her own bubble, "
@@ -177,6 +186,18 @@ _TEXT: dict[str, dict[str, str]] = {
         "changed.skills": (
             "Some skills of yours still describe tools that are gone: {skills}. Until they "
             "are updated I may follow them the old way. Ask me to update them."
+        ),
+        "old_apps.intro": (
+            "Apps have a new format since this update: data, functions and a screen. "
+            "An app in the old format does not start until it is rewritten."
+        ),
+        "old_apps.own": (
+            "These apps of yours are in the old format: {apps}. Ask me to rewrite them "
+            "when you like: their data stay as they are."
+        ),
+        "old_apps.shop": (
+            "These came from the Shop and are in the old format: {apps}. Update them "
+            "from the Shop: it brings the new version and keeps their data."
         ),
         "dream.did": "I put this place in order: {what}.",
         "dream.pages_one": "1 page updated ({pages})",
@@ -337,6 +358,14 @@ _TEXT: dict[str, dict[str, str]] = {
     },
     "it": {
         "stop.done": "Mi sono fermata.",
+        "apps.event_failed": (
+            "L'app «{app}» non ha risposto quando toccava a lei ({what}). Ho riprovato e "
+            "non è andata: apri l'app, o chiedimi di guardare cosa non va."
+        ),
+        "apps.too_many_wakes": (
+            "L'app «{app}» mi ha svegliata {count} volte oggi. Fino a domani non le "
+            "lascio aprire altre conversazioni; se non ti torna, chiedimi di controllarla."
+        ),
         "stop.none": "Non stavo facendo niente da fermare.",
         "stop.helper_running": (
             "Una mini-me continua a lavorare in background: la fermi dalla sua bolla, "
@@ -487,6 +516,18 @@ _TEXT: dict[str, dict[str, str]] = {
         "changed.skills": (
             "Alcune tue skill descrivono ancora strumenti che non ci sono più: {skills}. "
             "Finché non sono aggiornate posso seguirle nel modo vecchio. Chiedimi di aggiornarle."
+        ),
+        "old_apps.intro": (
+            "Da questo aggiornamento le app hanno un formato nuovo: dati, funzioni e "
+            "schermo. Un'app nel formato di prima non parte finché non viene riscritta."
+        ),
+        "old_apps.own": (
+            "Queste tue app sono nel formato di prima: {apps}. Chiedimi di riscriverle "
+            "quando vuoi: i loro dati restano come sono."
+        ),
+        "old_apps.shop": (
+            "Queste vengono dalla Bottega e sono nel formato di prima: {apps}. Aggiornale "
+            "dalla Bottega: porta la versione nuova e tiene i loro dati."
         ),
         "dream.did": "Ho messo in ordine qui: {what}.",
         "dream.pages_one": "1 pagina aggiornata ({pages})",

@@ -35,6 +35,7 @@ The guide pages are the user documentation and the internals.
 - using/backup — Backup and restore
 - using/board — Notebook board
 - using/chat — Chat basics
+- using/flows — Notebooks run by an app
 - using/gardener — The gardener
 - using/helpers — Helpers: stop, undo, continue
 - using/location — Location

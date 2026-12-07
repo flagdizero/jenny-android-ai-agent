@@ -33,6 +33,13 @@ async def _stop(ctx: CommandContext, *, spare_subagents: bool) -> OutboundMessag
     loop = ctx.loop
     msg = ctx.msg
     total = await loop._cancel_active_tasks(ctx.key, spare_subagents=spare_subagents)
+    # Le funzioni d'app partite in background da questa chat non sono task del
+    # turno: si fermano qui (quelle chiamate dentro il turno le ferma la sua
+    # cancellazione, ``apps/functions.call``).
+    with suppress(Exception):
+        from jenny.apps.functions import stop_session
+
+        total += stop_session(ctx.key)
     if total:
         # Il turno ripudiato salta il proprio restore/turn_end: li emette /stop,
         # in modo deterministico (la UI riceve sempre turn_end) — ma **dopo** la

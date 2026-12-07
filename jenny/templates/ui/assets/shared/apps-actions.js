@@ -18,9 +18,10 @@
 import { api } from './api-client.js';
 import { escapeHtml, showToast, showUndo } from './utils.js';
 import { rpc } from './rpc-client.js';
-import { confirmDialog } from './dialog.js';
+import { confirmDialog, promptDialog } from './dialog.js';
 import { i18n } from './i18n.js';
 import { currentTheme, themeTokens } from './theme.js';
+import { keepSheetHeight } from './sheet.js';
 
 /** L'`<iframe>` di una Jenny App, senza decidere dove va a finire.
  *
@@ -51,7 +52,7 @@ import { currentTheme, themeTokens } from './theme.js';
  *  gesto di lato, per niente). Il default e' la pagina, cosi' la casa non
  *  deve dire niente.
  */
-export function frameForApp(slug, { overlay = false, token } = {}) {
+export function frameForApp(slug, { overlay = false, token, notebook = '', page = '' } = {}) {
   const t = currentTheme();
   const lang = document.documentElement.lang || 'it';
   const src = `/apps/${encodeURIComponent(slug)}/index.html`
@@ -59,7 +60,16 @@ export function frameForApp(slug, { overlay = false, token } = {}) {
     + `&theme=${encodeURIComponent(t.scheme)}&lang=${encodeURIComponent(lang)}`
     + `&accent=${encodeURIComponent(t.accent)}&onAccent=${encodeURIComponent(t.onAccent)}`
     + `&tokens=${encodeURIComponent(themeTokens())}`
-    + (overlay ? '&overlay=1' : '');
+    /* Quale tema è: il kit ne prende carattere dei titoli e forma dei bordi. */
+    + `&house=${encodeURIComponent(t.id)}`
+    + (overlay ? '&overlay=1' : '')
+    /* Il quaderno da cui l'app è aperta: l'SDK lo manda con le azioni (un'app che tiene i
+       dati per quaderno li legge di quello) — `jenny/apps/executor.py`. */
+    + (notebook ? `&notebook=${encodeURIComponent(notebook)}` : '')
+    /* La pagina da cui partire (una schedina della bacheca): `jenny.page` nell'SDK, e
+       l'ancora per l'app che legge solo `location.hash`. Una che la ignora si apre
+       sulla sua home. */
+    + (page ? `&page=${encodeURIComponent(page)}#${encodeURIComponent(page)}` : '');
   const iframe = document.createElement('iframe');
   iframe.setAttribute('sandbox', 'allow-scripts');
   iframe.src = src;
@@ -99,7 +109,7 @@ export class AppsActions {
       const t = currentTheme();
       this._openApp?.iframe.contentWindow?.postMessage(
         { type: 'jenny:theme', theme: t.scheme, accent: t.accent, onAccent: t.onAccent,
-          tokens: themeTokens() }, '*');
+          tokens: themeTokens(), house: t.id }, '*');
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     /* I dati della mini-app aperta sono cambiati da fuori — Jenny ha girato
        una sua azione in chat — e la mini-app se ne accorge solo se glielo si
@@ -191,7 +201,10 @@ export class AppsActions {
       return false;
     }
   }
-  async openApp(slug) {
+  /** Apre lo schermo di *slug*. *notebook*: il quaderno dalla cui bacheca lo si apre — «parla
+   *  con Jenny» porta nella sua chat, e un'app che tiene i dati per quaderno legge i suoi.
+   *  *page*: la pagina dell'app su cui aprirla (quella di una schedina). */
+  async openApp(slug, { notebook = '', page = '' } = {}) {
     const app = this.source.jennyApps.find(a => a.slug === slug);
     if (!app) return;
     if (app.broken) {
@@ -199,7 +212,7 @@ export class AppsActions {
         i18n.t('apps.brokenConfirm', { name: app.name || slug, error: app.error || i18n.t('apps.invalidManifest') })
       );
       if (ok) {
-        this.shell.sendChatPrompt(i18n.t('apps.brokenPrompt', { slug, error: app.error || i18n.t('apps.invalidManifest') }));
+        this.shell.sendChatPrompt(i18n.t('apps.brokenPrompt', { slug, error: app.error || i18n.t('apps.invalidManifest') }), { notebook });
       }
       return;
     }
@@ -215,6 +228,36 @@ export class AppsActions {
       try { await api.bootstrap(); } catch { return; }
     }
 
+    /* Un'app che tiene i dati per quaderno, aperta da fuori (la pagina App, la Bottega):
+       il quaderno è quello dove è posata, o lo si chiede se sono più d'uno. Posata in
+       nessuno, si apre lo stesso: lo schermo dice che serve un quaderno. */
+    if (!notebook && app.per_notebook) {
+      /* Dove è posata cambia senza che l'elenco delle app si rilegga (posare non è un
+         cambio delle app): lo si rilegge adesso, prima di scegliere. */
+      await this.source.loadJennyApps?.();
+      const fresh = this.source.jennyApps.find(a => a.slug === slug) || app;
+      const places = fresh.notebooks || [];
+      /* Posata in nessuno ma parte di un pezzo della Bottega (l'app di un corso):
+         lo schermo vuoto non serve a niente, il corso si', da avviare. Solo dove il
+         guscio lo sa fare; altrimenti si apre lo schermo. */
+      if (!places.length && fresh.part_of && this.shell?.startStorePiece) {
+        this.shell.startStorePiece(fresh.part_of);
+        return;
+      }
+      if (places.length === 1) notebook = places[0];
+      else if (places.length > 1) {
+        /* Caricato solo qui: è l'unico posto che lo usa, e chi prova le app con un
+           `dialog.js` ridotto non deve saperne niente. */
+        const { detailDialog } = await import('./dialog.js');
+        notebook = await detailDialog({
+          title: i18n.t('apps.pickNotebook', { name: app.name || slug }),
+          actions: places.map((name) => ({ id: name, label: name })),
+          stacked: true,
+        });
+        if (!notebook) return;
+      }
+    }
+
     if (app.view_kind === 'external') {
       await this._openExternalView(slug, app);
       return;
@@ -227,14 +270,15 @@ export class AppsActions {
       showToast(String(e.message || e), 'error');
       return;
     }
-    this._mountVeil(slug, app, frameForApp(slug, { overlay: true, token }));
+    this._mountVeil(slug, app, frameForApp(slug, { overlay: true, token, notebook, page }),
+      { notebook });
   }
 
   /* Il velo sopra tutto con la testata e la *iframe* dentro: è lo stesso per
      l'app del gateway e per la vista esterna, che differiscono solo nella
      cornice (sandbox e origine, v. `_openExternalView`) e nel proxy da
      chiudere, che `closeApp` riconosce da *external*. */
-  _mountVeil(slug, app, iframe, { external = false } = {}) {
+  _mountVeil(slug, app, iframe, { external = false, notebook = '' } = {}) {
     this.closeApp();
     const overlay = document.createElement('div');
     overlay.className = 'app-frame-overlay';
@@ -249,7 +293,7 @@ export class AppsActions {
 
     document.body.appendChild(overlay);
     requestAnimationFrame(() => overlay.classList.add('visible'));
-    this._openApp = { slug, overlay, iframe, depth: 1 };
+    this._openApp = { slug, overlay, iframe, depth: 1, notebook };
     if (external) this._openApp.external = true;
     /* Chi sta sotto sa che adesso c'e' un'app sopra (la casa: la chat non e'
        piu' a schermo, gli avvisi tornano a squillare). */
@@ -385,12 +429,26 @@ export class AppsActions {
     if (msg.type === 'jenny:discuss') {
       const app = this.source.jennyApps.find(a => a.slug === open.slug);
       const name = app?.name || open.slug;
-      const text = String(msg.text || '').slice(0, 4000);
+      const text = String(msg.text || '').trim().slice(0, 4000);
       /* La casa apre la chat **sopra** l'app (il velo): si parla di quel che si
          sta guardando, e richiusa la chat l'app e' ancora li'. Un guscio che
          mostrasse la chat al posto dell'app dovrebbe chiuderla. */
       if (!this.shell.keepsAppUnderChat) this.closeApp();
-      this.shell.sendChatPrompt(i18n.t('apps.chatAboutApp', { name, text }));
+      /* Nel quaderno da cui l'app è aperta: lì Jenny ha il suo filo e le sue note. Aperta
+         dalla pagina App, nella chat personale. */
+      /* Senza testo (`jenny.discuss()`) la chat si apre e basta, il campo vuoto: le parole
+         sono dell'utente. Una frase pronta in un quaderno arrivava dopo che Jenny aveva già
+         cominciato da sola, e chiedeva di fare quel che era già fatto (s22, 30/11). */
+      this.shell.sendChatPrompt(text ? i18n.t('apps.chatAboutApp', { name, text }) : '',
+        { notebook: open.notebook || '' });
+      return;
+    }
+    if (msg.type === 'jenny:store-open') {
+      /* `jenny.openStore(id)`: l'app chiede la scheda di un pezzo della Bottega (il
+         corso che la porta). Solo un id ben fatto; installare resta un tocco
+         dell'utente sulla scheda. */
+      const id = String(msg.id || '');
+      if (/^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) this.shell?.openStorePiece?.(id);
       return;
     }
     if (msg.type === 'jenny:ui-result') {
@@ -508,6 +566,10 @@ export class AppsActions {
       ...(homePages && screen ? [pageRow(homePages.state('app', slug), app)] : []),
       ...(app.section
         ? [{ icon: 'ti-layout-board', label: i18n.t('apps.place'), action: 'place' }] : []),
+      /* Le chiavi che l'app chiede per il suo server (`secrets` nel manifest): le
+         scrive l'utente, qui, e da nessun'altra parte. */
+      ...(app.secrets?.length
+        ? [{ icon: 'ti-key', label: i18n.t('apps.keys'), action: 'keys' }] : []),
       { icon: 'ti-edit', label: i18n.t('apps.edit'), action: 'edit' },
       { icon: 'ti-trash', label: i18n.t('common.delete'), action: 'delete', danger: true },
     ];
@@ -546,6 +608,8 @@ export class AppsActions {
       if (await this.shell?.homePages?.()?.detach('app', slug)) {
         showToast(i18n.t('apps.unpinned'), 'success');
       }
+    } else if (action === 'keys') {
+      await this._editKeys(app);
     } else if (action === 'edit') {
       this._startAppModification(app);
     } else if (action === 'delete') {
@@ -576,6 +640,31 @@ export class AppsActions {
     }
   }
 
+  /** «Chiavi»: una domanda per ogni chiave che l'app chiede. Il valore va al
+   *  portachiavi del gateway (`apps.secret.set`) e non torna più indietro: né
+   *  qui né a Jenny. Un campo lasciato vuoto non cambia la chiave che c'è. */
+  async _editKeys(app) {
+    let saved = 0;
+    for (const key of app.secrets || []) {
+      const value = await promptDialog(
+        i18n.t('apps.keyPrompt', { name: key.label || key.name, host: key.host }),
+        { hint: i18n.t(key.set ? 'apps.keyHintSet' : 'apps.keyHintUnset', { host: key.host }) });
+      if (value === null) break;
+      if (!value.trim()) continue;
+      try {
+        await rpc.apps('secret.set', { slug: app.slug, name: key.name, value: value.trim() });
+        saved += 1;
+      } catch {
+        showToast(i18n.t('apps.keyFailed'), 'error');
+        return;
+      }
+    }
+    if (saved) {
+      showToast(i18n.t('apps.keySaved'), 'success');
+      await this.source.loadJennyApps();
+    }
+  }
+
   /** «Metti in un quaderno…»: quale quaderno, poi da sola o accanto a una
    *  scheda che c'e' (legata da un filo), poi (se l'app li chiede) i
    *  parametri. Tre domande al piu', una alla volta, nello stesso foglio.
@@ -591,7 +680,9 @@ export class AppsActions {
     const head = (text) => {
       title.innerHTML = `<div class="app-sheet-head"><div class="app-sheet-name">${escapeHtml(text)}</div></div>`;
     };
-    const rows = (items) => {
+    // Tre domande nello stesso foglio aperto: fra l'una e l'altra l'altezza
+    // scivola (`keepSheetHeight`) invece di saltare.
+    const rows = (items) => keepSheetHeight(sheet, () => {
       body.innerHTML = '';
       for (const it of items) {
         const b = document.createElement('button');
@@ -601,7 +692,7 @@ export class AppsActions {
         b.addEventListener('click', it.go);
         body.appendChild(b);
       }
-    };
+    });
     const params = Object.keys(app.section?.params || {});
     const finish = async (notebook, card) => {
       const ask = async (values) => {

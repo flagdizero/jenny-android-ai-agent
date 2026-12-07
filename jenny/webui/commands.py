@@ -991,6 +991,39 @@ async def project_greet(ctx: CommandContext, params: Mapping[str, Any]) -> dict[
     )
 
 
+async def _trash_apps_left_behind(workspace: Path, slugs: list[str]) -> list[str]:
+    """Via per sempre le app di *slugs* che nessuna bacheca ha più: le tolte.
+
+    Non nel cestino delle app: il quaderno se ne va per sempre, i dati con lui, e
+    un'app di quaderno rimessa dal cestino non vivrebbe in nessun quaderno —
+    fuori dalla pagina App e da ogni bacheca, rifiutata dovunque. Sul s22 il
+    cestino della pagina App mostrava un'app che lì non si era mai vista.
+    """
+    from jenny.apps.trash import delete_app, purge_app
+    from jenny.store.homes import without_a_board
+
+    gone: list[str] = []
+    if not slugs:
+        return gone
+    try:
+        left = await asyncio.to_thread(without_a_board, workspace, slugs)
+    except Exception:  # noqa: BLE001 — una pulizia, non un guasto
+        logger.opt(exception=True).warning("Notebook delete: its apps not checked")
+        return gone
+    for slug in left:
+        try:
+            entry = await delete_app(workspace, slug)
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            logger.warning("Notebook delete: app {} not removed ({})", slug, exc)
+            continue
+        try:
+            await asyncio.to_thread(purge_app, workspace, entry)
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            logger.warning("Notebook delete: app {} left in the trash ({})", slug, exc)
+        gone.append(slug)
+    return gone
+
+
 async def project_delete(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
     """Cancella un progetto: l'albero della wiki **e** la sua conversazione.
 
@@ -1024,6 +1057,19 @@ async def project_delete(ctx: CommandContext, params: Mapping[str, Any]) -> dict
             "Jenny is still working in this notebook: delete it when she has finished",
         )
 
+    # Le app che Jenny ha fatto in questo quaderno: dopo, quelle che nessun'altra
+    # bacheca ha vanno via con lui (i loro dati erano già nel quaderno).
+    from jenny.store.homes import notebook_roots, own_notebook_apps_on
+
+    def _own_apps() -> list[str]:
+        try:
+            root = notebook_roots(ctx.get_workspace_root()).get(name)
+            return own_notebook_apps_on(ctx.get_workspace_root(), root) if root else []
+        except Exception:  # noqa: BLE001 — una pulizia: non ferma la cancellazione
+            logger.opt(exception=True).warning("Notebook delete: its apps not listed")
+            return []
+
+    own_apps = await asyncio.to_thread(_own_apps)
     try:
         outcome = await asyncio.to_thread(
             delete_project,
@@ -1045,12 +1091,23 @@ async def project_delete(ctx: CommandContext, params: Mapping[str, Any]) -> dict
     # I suoi piani se ne vanno con lui, foto comprese: senza il quaderno non c'è
     # niente da riprendere né a cui tornare.
     await asyncio.to_thread(_plans_follow, ctx, name, None)
+    # La macchina che viveva solo per lui (il codice del corso, l'app di quaderno
+    # che nessun'altra bacheca ha) va via con lui: i dati erano già nel quaderno.
+    from jenny.store.homes import remove_homeless
+
+    outcome["removed_pieces"] = await asyncio.to_thread(
+        remove_homeless, ctx.get_workspace_root())
+    outcome["removed_apps"] = await _trash_apps_left_behind(ctx.get_workspace_root(), own_apps)
     # La sua pagina in casa, se ne aveva una: se ne va con lui. **Dopo** la
     # cancellazione, fuori dal thread — e se non ci riesce il quaderno resta
     # cancellato: la pagina verso il nulla la toglie l'utente.
     from jenny.webui.home_pages import detach_pages_quietly
 
     await detach_pages_quietly("conversation", project_session_key(name))
+    # E i suoi avvisi in tendina: un tocco porterebbe a un quaderno che non c'è più.
+    from jenny.runtime.notifier import forget_conversation
+
+    forget_conversation(project_session_key(name))
     return outcome
 
 
@@ -1468,6 +1525,8 @@ _NOTEBOOK_WRITES_BY_NAME: dict[str, tuple[str, ...]] = {
     "page.write": ("wiki",),
     "project.rename": ("name", "new_name"),
     "project.delete": ("name",),
+    # Il flusso del quaderno: fuori dalle foto, ma cambia fase e job, o apre un
+    # turno nel quaderno, mentre un piano lo tiene. L'annulla resta aperto.
 }
 _BOARD_READS = frozenset({"board.seen", "board.preview"})
 _PATH_WRITES: dict[str, tuple[str, ...]] = {
@@ -1550,10 +1609,16 @@ def _notebooks_of_paths(ctx: CommandContext, paths: list[Any]) -> list[str]:
 _COMMAND_FAMILIES: dict[str, tuple[str, str]] = {
     # La scheda del piano a lista: solo l'interfaccia approva, ferma e torna indietro.
     "plan": ("jenny.webui.plan_commands", "PLAN_COMMANDS"),
+    # Il percorso di un quaderno: la riga, il foglio, e la tappa scelta dall'utente.
+    "path": ("jenny.webui.path_commands", "PATH_COMMANDS"),
+    # Il foglio dei luoghi: dove un'app aspetta l'utente, e il punto corretto a mano.
+    "places": ("jenny.webui.places_commands", "PLACES_COMMANDS"),
     # Le scritture della bacheca.
     "board": ("jenny.webui.board_commands", "BOARD_COMMANDS"),
     # «Elimina» e il cestino delle app.
     "apps": ("jenny.webui.apps_commands", "APPS_COMMANDS"),
+    # La bottega: solo l'interfaccia installa, toglie e rimette.
+    "store": ("jenny.webui.store_commands", "STORE_COMMANDS"),
     # Le bozze dei subagent non fidati: solo l'interfaccia le installa.
     "staged": ("jenny.webui.staged_commands", "STAGED_COMMANDS"),
     # «Piante ha scritto»: i quaderni con risposte non lette, e il «letto».

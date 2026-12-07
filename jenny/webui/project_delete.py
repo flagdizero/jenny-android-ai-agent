@@ -67,6 +67,14 @@ def _tree_files(root: Path) -> int:
     return sum(1 for path in root.rglob("*") if path.is_file())
 
 
+def _skill_count(root: Path) -> int:
+    skills = root / "skills"
+    if not skills.is_dir():
+        return 0
+    return sum(1 for folder in skills.iterdir()
+               if not folder.name.startswith(".") and (folder / "SKILL.md").is_file())
+
+
 def describe_project(*, wikis_dir: Path, workspace: Path, name: str) -> dict[str, Any]:
     """Cosa porterebbe via una cancellazione di *name*. Sole letture.
 
@@ -81,6 +89,10 @@ def describe_project(*, wikis_dir: Path, workspace: Path, name: str) -> dict[str
         "exists": root.is_dir(),
         "is_project": is_wiki_root(root),
         "files": _tree_files(root),
+        # Quello che vive nel quaderno va via con lui: le cose scritte dalle sue
+        # app (i progressi di un corso) e le sue capacità.
+        "app_data": _tree_files(root / "apps"),
+        "skills": _skill_count(root),
         "conversation": {
             "files": traces.files,
             "bytes": traces.bytes,

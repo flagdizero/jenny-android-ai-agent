@@ -149,39 +149,54 @@ def _card_photos(project_root: Path, card: Mapping[str, Any]) -> list[dict[str, 
     return sorted(photos, key=lambda s: s.get("created") or "", reverse=True)
 
 
-def _app_card(workspace: Path, card: Mapping[str, Any]) -> dict[str, Any]:
-    """L'app di una scheda-app e la sua striscia.
+def _app_card(workspace: Path, card: Mapping[str, Any], notebook: str = "") -> dict[str, Any]:
+    """L'app di una scheda-app: la sua icona e le schedine che mostra adesso.
 
-    Una scheda che **e'** un'app con dati si mostra come una **striscia**
-    (``jenny/apps/slip_view.py``): intestazione e blocchi, della sua taglia; una
-    senza dati resta una polaroid con l'icona dell'app. ``hasScreen`` dice al
-    tocco se aprire lo schermo dell'app o il cassetto; ``box`` e' l'ingombro della
-    taglia vera, cosi' zoom e posto libero misurano quel che si vede.
+    La scheda **e'** l'app: un'icona, che toccata apre la sua home. Accanto, legate da
+    un filo, le schedine dei suoi componenti (``jenny/apps/slip_view.py``): da leggere,
+    e toccate aprono l'app su quella pagina. Quali, lo dice l'app (``show``,
+    ``apps/path_state.py``); il posto lo calcola :func:`build_board_view`.
+    ``hasScreen`` dice al tocco se aprire lo schermo dell'app o il cassetto.
     """
+    from jenny.apps import path_state
+    from jenny.apps.data_home import readings_dir
     from jenny.apps.manifest import find_app
     from jenny.apps.slip_view import slip_view
     from jenny.board.sections import section_view
+    from jenny.store.covers import app_icon_url
 
     if not isinstance(card.get("app"), dict):
         return {}
     slug = card["app"]["slug"]
     params = card["app"].get("params") or {}
-    section = {"id": model.APP_CARD, "kind": "app", "app": slug, "params": params}
+    # Il quaderno della bacheca, sempre: un'app che tiene i dati per quaderno ne filtra le
+    # schedine (``where: {notebook: "$notebook"}``). Alla casa tornano i parametri della posa.
+    seen = {**params, "notebook": notebook} if notebook else dict(params)
+    section = {"id": model.APP_CARD, "kind": "app", "app": slug, "params": seen}
     view = section_view(workspace, section) or {}
     # ``live`` si apre; ``missing``, ``trashed`` e ``broken`` aprono il
     # cassetto, che dice cosa e' successo.
     state = view["state"] if view.get("state") in ("missing", "trashed", "broken") else "live"
+    app = find_app(workspace, slug) if state == "live" else None
+    manifest = app.manifest if app is not None else None
     out: dict[str, Any] = {"app": {
         "slug": slug, "params": params,
         "hasScreen": bool(view.get("hasScreen")), "state": state,
         "icon": view.get("icon") or "",
+        # L'icona venuta con l'app dalla bottega: la polaroid è quella, non il glifo.
+        "iconImage": app_icon_url(app.dir) if app is not None else None,
+        "conducts": bool(manifest is not None and manifest.conducts),
     }}
-    if state == "live":
-        app = find_app(workspace, slug)
-        slip = slip_view(workspace, app, params) if app is not None else {}
+    if manifest is None or not manifest.components:
+        return out
+    home = readings_dir(workspace, app, notebook or None) if app is not None else None
+    comps = []
+    for cid in path_state.shown(manifest, home):
+        slip = slip_view(workspace, app, seen, component=cid)
         if slip:
-            out["slip"] = slip
-            out["box"] = list(model.SLIP_BOX[slip["size"]])
+            comps.append({"id": cid, "title": slip.get("title") or "", "opens": slip.get("opens"),
+                          "slip": slip, "box": list(model.SLIP_BOX[slip["size"]])})
+    out["components"] = comps
     return out
 
 
@@ -262,8 +277,9 @@ def build_board_view(
 ) -> dict[str, Any]:
     """La risposta di ``GET /api/board``.
 
-    Con *workspace*, una scheda che e' un'app porta anche la sua **striscia**
-    (``slip``: la forma compatta dell'app, coi suoi blocchi) e l'ingombro vero.
+    Con *workspace*, una scheda che e' un'app porta anche le **schedine** dei componenti
+    che l'app mostra adesso (``components``: ognuna coi suoi blocchi, l'ingombro e il
+    posto).
     *cron_jobs* sono i job legati al quaderno (``{id: istantanea}``), presi sul
     loop da chi chiama: da loro vengono anche i promemoria dei post-it, nel fuso
     *timezone_name* (quello dell'utente, se non lo si dà).
@@ -318,7 +334,7 @@ def build_board_view(
             "pages": len(card.get("pages") or []),
             "signal": card_signal(card, summary, notes, today=today, alert=alert),
             "auto": auto,
-            **(_app_card(workspace, card) if workspace is not None else {}),
+            **(_app_card(workspace, card, project_root.name) if workspace is not None else {}),
         })
     with_notes = {n["card"] for n in notes}
     placed: list[tuple[float, float, float, float]] = []
@@ -368,6 +384,35 @@ def build_board_view(
             "photos": [{"id": p["id"], "path": p["path"], "caption": p.get("caption") or ""}
                        for p in photos[:model.GALLERY_SHOWN]],
         })
+    # Le schedine delle app: accanto alla loro icona, una sotto l'altra, a destra. Il
+    # posto scelto dall'utente resta suo; dopo i gialli, il lilla e le gallerie.
+    for out in cards_out:
+        comps = out.get("components")
+        if not comps:
+            continue
+        card = on_board[out["id"]]
+        mine = card.get("componentsPos") or {}
+        w, _h = model.card_box(card)
+        cx, cy = float(card["pos"]["x"]), float(card["pos"]["y"])
+        below = cy
+        for comp in comps:
+            if comp["id"] in mine:
+                comp["pos"] = mine[comp["id"]]
+                continue
+            box = (float(comp["box"][0]), float(comp["box"][1]))
+            # Il posto giusto è proprio lì, a destra dell'icona: la ricerca su griglia
+            # (passo 4) ci cadeva accanto e preferiva il bordo di sotto, col filo che
+            # attraversava la polaroid. Solo se lì c'è altro si cerca intorno.
+            spot = (cx + w + 2, below)
+            rect = (spot[0], spot[1], spot[0] + box[0], spot[1] + box[1])
+            if model.is_free(board, notes, rect, placed):
+                placed.append(rect)
+                comp["pos"] = {"x": spot[0], "y": spot[1], "by": model.JENNY}
+            else:
+                near = (cx + w + 2 + box[0] / 2, below + box[1] / 2)
+                comp["pos"] = _place_near(board, notes, near, box, placed,
+                                          anchor=(cx, cy, cx + w, cy + _h))
+            below = comp["pos"]["y"] + box[1] + 1
     # Le etichette menta dei cron che si ripetono: una per scheda, col suo filo.
     # Dopo tutto il resto, così i posti calcolati degli altri oggetti non cambiano.
     # Un cron «una volta sola» è una data, e sta sul post-it (non qui).

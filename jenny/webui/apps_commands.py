@@ -1,4 +1,4 @@
-"""I comandi ``apps.*`` dell'interfaccia: «Elimina» e il cestino delle app.
+"""I comandi ``apps.*`` dell'interfaccia: «Elimina», il cestino e le chiavi delle app.
 
 Sono RPC sul WebSocket della WebUI, come i ``board.*``: le chiama solo
 l'interfaccia, con il segreto della WebUI. Jenny non ha un tool che le
@@ -77,9 +77,60 @@ async def apps_purge(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str
     return {"ok": True, "slug": slug}
 
 
+def _app_with_secrets(ctx: CommandContext, params: Mapping[str, Any]) -> Any:
+    from jenny.apps.manifest import find_app
+
+    app = find_app(ctx.get_workspace_root(), required_str(params, "slug"))
+    if app is None or app.manifest is None:
+        raise CommandError("not_found", "app not found")
+    return app
+
+
+async def apps_secret_status(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
+    """Le chiavi che un'app chiede e se ci sono (``jenny/apps/keyring.py``). Mai il valore."""
+    from jenny.apps import keyring
+
+    app = _app_with_secrets(ctx, params)
+    return {"ok": True, "secrets": keyring.status(ctx.get_workspace_root(), app.slug,
+                                                  app.manifest)}
+
+
+async def apps_secret_set(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
+    """L'utente dà una chiave a un'app: da qui in poi Jenny la aggiunge alle richieste
+    verso l'host che il manifest le dichiara. La scrive una persona, dallo schermo:
+    nessun tool arriva qui, e nessuna risposta la riporta."""
+    from jenny.apps import keyring
+
+    app = _app_with_secrets(ctx, params)
+    secret = app.manifest.secrets.get(required_str(params, "name"))
+    if secret is None:
+        raise CommandError("not_found", "this app does not ask for that key")
+    try:
+        await asyncio.to_thread(keyring.set_secret, ctx.get_workspace_root(), app.slug, secret,
+                                required_str(params, "value"))
+    except ValueError as exc:
+        raise CommandError("bad_request", str(exc)) from exc
+    return {"ok": True, "secrets": keyring.status(ctx.get_workspace_root(), app.slug,
+                                                  app.manifest)}
+
+
+async def apps_secret_clear(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
+    """Toglie una chiave data a un'app."""
+    from jenny.apps import keyring
+
+    app = _app_with_secrets(ctx, params)
+    await asyncio.to_thread(keyring.clear_secret, ctx.get_workspace_root(), app.slug,
+                            required_str(params, "name"))
+    return {"ok": True, "secrets": keyring.status(ctx.get_workspace_root(), app.slug,
+                                                  app.manifest)}
+
+
 APPS_COMMANDS = {
     "apps.delete": apps_delete,
     "apps.trash": apps_trash_list,
     "apps.restore": apps_restore,
     "apps.purge": apps_purge,
+    "apps.secret.status": apps_secret_status,
+    "apps.secret.set": apps_secret_set,
+    "apps.secret.clear": apps_secret_clear,
 }

@@ -7,9 +7,9 @@ ha preso una lettura per un check-in, e il controllo ha taciuto a torto.
 
 Ora ogni aiutante ha ``use_app`` (``subagent_toolbox._add_app_tools``) e la sezione
 delle app nel prompt; ``subagent_policy.app_refusal`` decide dal manifest:
-letture sempre, scritture e azioni che mandano qualcosa non da un lavoro che ha
+letture sempre, scritture e funzioni che mandano qualcosa non da un lavoro che ha
 letto il web, nessuna rete all'incrocio. In una richiesta di un'altra Jenny
-un'azione che manda qualcosa aspetta «Consenti» (``peers/gate.py``).
+una funzione che manda qualcosa aspetta «Consenti» (``peers/gate.py``).
 """
 
 from __future__ import annotations
@@ -35,56 +35,53 @@ from jenny.security.subagent_policy import (
 )
 
 DIARY = {
-    "name": "Diario", "description": "x",
-    "actions": [
-        {"name": "checkins", "description": "Read", "kind": "storage", "op": "query",
-         "collection": "checkins"},
-        {"name": "checkin", "description": "Add", "kind": "storage", "op": "append",
-         "collection": "checkins", "params": {"mood": {"type": "integer"}}},
-    ],
+    "format": 3, "name": "Diario", "description": "x",
+    "data": {"checkins": {"fields": {"mood": {"type": "integer"}}, "ops": ["query", "add"]}},
 }
+# Due funzioni in rete: una che dichiara di leggere soltanto, una che comanda.
 GARDEN = {
-    "name": "Orto", "description": "x",
-    "server": {"baseUrl": "http://192.168.1.50:8080"},
-    "actions": [
-        {"name": "stato", "description": "Read", "kind": "http", "method": "GET",
-         "path": "/stato"},
-        {"name": "annaffia", "description": "Water", "kind": "http", "method": "POST",
-         "path": "/annaffia"},
-    ],
+    "format": 3, "name": "Orto", "description": "x",
+    "net": ["hub.example.com"],
+    "functions": {
+        "stato": {"description": "Read", "net": "read"},
+        "annaffia": {"description": "Water", "net": "send"},
+    },
 }
+GARDEN_RUN = "def stato(ctx):\n    return {}\n\n\ndef annaffia(ctx):\n    return {}\n"
 
 
-def _app(ws: Path, slug: str, manifest: dict) -> None:
+def _app(ws: Path, slug: str, manifest: dict, run: str | None = None) -> None:
     d = ws / "apps" / slug
     d.mkdir(parents=True)
     (d / "app.json").write_text(json.dumps(manifest), encoding="utf-8")
+    if run:
+        (d / "run.py").write_text(run, encoding="utf-8")
 
 
 @pytest.fixture
 def ws(tmp_path: Path) -> Path:
     _app(tmp_path, "diario", DIARY)
-    _app(tmp_path, "orto", GARDEN)
+    _app(tmp_path, "orto", GARDEN, GARDEN_RUN)
     return tmp_path
 
 
-def _call(app: str, action: str) -> dict[str, Any]:
-    return {"app": app, "action": action, "args": {}}
+def _call(app: str, fn: str) -> dict[str, Any]:
+    return {"app": app, "fn": fn, "args": {}}
 
 
-# -- che cosa fa un'azione ------------------------------------------------------------
+# -- che cosa fa una funzione ---------------------------------------------------------
 
 
 @pytest.mark.parametrize(("app", "action", "kind"), [
-    ("diario", "checkins", APP_READ),
-    ("diario", "checkin", APP_WRITE),
+    ("diario", "checkins.query", APP_READ),
+    ("diario", "checkins.add", APP_WRITE),
     ("orto", "stato", APP_HTTP_GET),
     ("orto", "annaffia", APP_HTTP_SEND),
     ("diario", "nessuna", None),
-    ("nessuna", "checkins", None),
+    ("nessuna", "checkins.query", None),
 ])
-def test_an_action_is_judged_by_its_manifest(ws: Path, app: str, action: str,
-                                             kind: str | None) -> None:
+def test_a_function_is_judged_by_its_manifest(ws: Path, app: str, action: str,
+                                              kind: str | None) -> None:
     assert app_action_kind(ws, _call(app, action)) == kind
 
 
@@ -106,17 +103,17 @@ def _policy(ws: Path, *, untrusted: bool = False, private: bool = False) -> Suba
 
 @pytest.mark.parametrize(("untrusted", "private", "action", "refused"), [
     # Un aiutante pulito fa tutto quello che fa Jenny.
-    (False, False, ("diario", "checkins"), False),
-    (False, False, ("diario", "checkin"), False),
+    (False, False, ("diario", "checkins.query"), False),
+    (False, False, ("diario", "checkins.add"), False),
     (False, False, ("orto", "stato"), False),
     (False, False, ("orto", "annaffia"), False),
     # Dopo il web: legge, non scrive e non comanda.
-    (True, False, ("diario", "checkins"), False),
-    (True, False, ("diario", "checkin"), True),
+    (True, False, ("diario", "checkins.query"), False),
+    (True, False, ("diario", "checkins.add"), True),
     (True, False, ("orto", "stato"), False),
     (True, False, ("orto", "annaffia"), True),
     # All'incrocio (web e dati privati): nessuna rete, nemmeno in lettura.
-    (True, True, ("diario", "checkins"), False),
+    (True, True, ("diario", "checkins.query"), False),
     (True, True, ("orto", "stato"), True),
     (True, True, ("orto", "annaffia"), True),
     # Dati privati senza web: niente da fermare.
@@ -132,20 +129,20 @@ def test_what_a_helper_may_do_with_an_app(ws: Path, untrusted: bool, private: bo
 
 
 def test_jenny_herself_is_not_touched(ws: Path) -> None:
-    assert policy_before_tool("use_app", _call("diario", "checkin")) is None
+    assert policy_before_tool("use_app", _call("diario", "checkins.add")) is None
     assert policy_before_tool("use_app", _call("orto", "annaffia")) is None
 
 
 def test_a_reply_from_a_device_taints_the_job(ws: Path) -> None:
     policy = _policy(ws)
     with enter_subagent_policy(policy):
-        policy_after_tool("use_app", _call("diario", "checkins"))
+        policy_after_tool("use_app", _call("diario", "checkins.query"))
         assert not policy.untrusted  # i dati di un'app sono dell'utente
         policy_after_tool("use_app", _call("orto", "stato"))
         assert policy.untrusted
         assert "app:orto" in policy.taint_sources()
         # E da lì in poi le scritture passano a Jenny.
-        assert policy_before_tool("use_app", _call("diario", "checkin")) is not None
+        assert policy_before_tool("use_app", _call("diario", "checkins.add")) is not None
 
 
 # -- la cassetta e il prompt ----------------------------------------------------------
@@ -224,11 +221,11 @@ def installed(ws: Path, monkeypatch):
     gate.install(None)
 
 
-async def test_an_app_action_that_sends_waits_for_allow(installed) -> None:
+async def test_an_app_function_that_sends_waits_for_allow(installed) -> None:
     auth = _Authority("confirm", answer=False)
     gate.install(auth)
     with gate.entered(ACT):
-        assert await gate.before_tool("use_app", _call("diario", "checkins")) is None
+        assert await gate.before_tool("use_app", _call("diario", "checkins.query")) is None
         assert await gate.before_tool("use_app", _call("orto", "stato")) is None
         refusal = await gate.before_tool("use_app", _call("orto", "annaffia"))
     assert refusal is not None

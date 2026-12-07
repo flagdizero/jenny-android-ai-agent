@@ -123,7 +123,7 @@ Useful docs:
 
 ## Tools
 
-Tools are **explicitly registered**, not discovered by scanning the filesystem. `jenny/agent/tools/loader.py` imports a fixed list of 27 modules (`_HARDCODED_TOOL_MODULES`); each module declares a module-level `TOOLS = [...]` list of `Tool` subclasses. `ToolLoader.discover()` imports every module in the list, in order, and collects each module's `TOOLS`; a module with no `TOOLS` attribute at all raises at startup rather than silently contributing nothing, and a name collision between two registered tools also raises at startup instead of one silently overwriting the other.
+Tools are **explicitly registered**, not discovered by scanning the filesystem. `jenny/agent/tools/loader.py` imports a fixed list of 32 modules (`_HARDCODED_TOOL_MODULES`); each module declares a module-level `TOOLS = [...]` list of `Tool` subclasses. `ToolLoader.discover()` imports every module in the list, in order, and collects each module's `TOOLS`; a module with no `TOOLS` attribute at all raises at startup rather than silently contributing nothing, and a name collision between two registered tools also raises at startup instead of one silently overwriting the other.
 
 | # | Module | `TOOLS` | Tool area |
 |---|---|---|---|
@@ -133,37 +133,38 @@ Tools are **explicitly registered**, not discovered by scanning the filesystem. 
 | 4 | `browser.py` | `BrowserOpenTool`, `BrowserSnapshotTool`, `BrowserDoTool`, `BrowserReadTool`, `BrowserCloseTool` | An interactive second WebView with persistent cookies, for pages `web_fetch` cannot handle. Gated on the same `tools.androidWeb.enable` as search/fetch |
 | 5 | `download.py` | `DownloadFileTool` | Downloads a URL into the turn root's `downloads/` (`<project>/downloads/` inside a notebook, `workspace/downloads/` otherwise), per-hop SSRF-checked |
 | 6 | `location.py` | `GetLocationTool`, `FindPlaceTool` | On-demand fresh GPS fix (distinct from the last-known location injected into every turn's context), and `find_place`: a place's coordinates from its name and address, with Android's `Geocoder` |
-| 7 | `screen.py` | `ScreenTool` | The screen as it was when the user tapped the floating mascot. Listed in the personal chat; it reads only in the turn of the tap |
-| 8 | `spawn.py` | `SpawnTool` | Spawns a subagent, blind to the parent conversation |
-| 9 | `subagent_control.py` | `SubagentStatusTool`, `SubagentCancelTool`, `SubagentRestartTool`, `SubagentSendTool` | Drive running subagents (status/cancel/restart/send). The only module whose tools are `orchestrator`-scope **only** — never `core`, never `subagent` |
-| 10 | `cron.py` | `CronTool` | Create/list/cancel reminders and scheduled jobs |
-| 11 | `journal.py` | `SuggestNotebookTool` | Offers to continue the conversation in a notebook. The module also holds the journal writer that notes, the board and the plans share |
-| 12 | `note.py` | `NoteTool` | Keeps one fact in the turn: in the place, about the user (`USER.md`), or as a rule (`AGENTS.md`). Scopes `core`, `orchestrator`, `subagent` |
-| 13 | `page.py` | `PageTool` | Changes one section of a page, adds a page, or splits one word for word. Scopes `core`, `orchestrator`, `notebook` |
-| 14 | `app_tool.py` | `AppTool`, `AppBuildTool`, `AppPublishTool` | The `app` tool, one class per scope so the three never meet in one registry: `core`, the `app-builder` subagent's `draft`/`edit`/`set` (scope `apps`), and the orchestrator's `publish`/`place` |
-| 15 | `self.py` | *(none — see below)* | Declares `MyTool` but registers it manually, not through `TOOLS` |
-| 16 | `memory_recall.py` | `MemoryRecallTool`, `HistoryRecallTool`, `ChatRecallTool` | Search the memory archive (`recall`), the notes taken on past conversation (`recall_history`) and the exact words of past chats (`recall_chat`, over `webui/chat_index.py`). `core` + `orchestrator` only |
-| 17 | `search.py` | `FindFilesTool`, `GrepTool` | Filename and content search inside the workspace |
-| 18 | `message.py` | `MessageTool` | Sends a proactive message (with attachments/buttons) outside the current turn |
-| 19 | `nothing_to_report.py` | `NothingToReportTool` | Lets a silent scheduled run declare that there is nothing for the user to see, instead of sending an empty message. `core` + `orchestrator` |
-| 20 | `apply_patch.py` | `ApplyPatchTool` | Atomic multi-file patch application with rollback |
-| 21 | `exec_session.py` | `ListExecSessionsTool`, `WriteStdinTool` | Manage long-running `python_exec` sessions (poll/stdin/terminate) |
-| 22 | `introspect.py` | `GetSourceTool` | Read-only access to Jenny's own bundled Python source |
-| 23 | `diagnostics.py` | `DebugTool` | Reads the logs, on disk and in memory, whole and by page |
-| 24 | `ui_view.py` | `UiViewTool` | Pull-based view of what's on screen right now; fails from Telegram, cron, or with the screen off |
-| 25 | `ssh.py` | `SshHostsTool`, `SshExecTool`, `SshJobTool`, `SshTransferTool` | Remote machines over SSH. Scope `remote`, which no agent loads by default — only the `sysadmin` subagent type asks for it |
-| 26 | `app_update.py` | `UpdateStatusTool`, `InstallUpdateTool` | Report a pending app update and install it. Android-only; `install_update` kills the process by design |
-| 27 | `board.py` | `BoardTool` | Edits a notebook's board. Scopes `core`, `orchestrator` and `notebook`: the agent the user talks to and the `notebook-editor` |
-| 28 | `plan.py` | `PlanProposeTool`, `PlanStepDoneTool`, `PlanStepSkipTool`, `PlanBlockedTool` | The step-by-step plan: listed in every turn of a chat that can plan; `plan_propose` runs only in a planning turn, the other three only while a plan step is open, and outside those turns the call answers with the reason |
-| 29 | `notebook.py` | `NotebookReadTool`, `NotebookEditTool` | Bulk notebook reads and checks (`check`/`map`/`read_many`, `core` + `orchestrator`), and `remove_pages` for the `notebook-editor` (scope `notebook`) |
-| 30 | `peer.py` | `PeerAskTool`, `PeerAttachTool`, `PeerLineTool`, `LineMoveTool` | Another Jenny of the same user: a question, a file to send back, the line, and moving the line to a notebook |
-| 31 | `phone.py` | `PhoneSnapshotTool`, `PhoneDoTool` | The other apps on the phone: read the screen as numbered elements, and act on it after the consent gate |
+| 7 | `store.py` | `StoreTool` | Searches the Shop's ready pieces and suggests one as a card with Install; installing is the user's tap. `core` + `orchestrator` |
+| 8 | `screen.py` | `ScreenTool` | The screen as it was when the user tapped the floating mascot. Listed in the personal chat; it reads only in the turn of the tap |
+| 9 | `spawn.py` | `SpawnTool` | Spawns a subagent, blind to the parent conversation |
+| 10 | `subagent_control.py` | `SubagentStatusTool`, `SubagentCancelTool`, `SubagentRestartTool`, `SubagentSendTool` | Drive running subagents (status/cancel/restart/send). The only module whose tools are `orchestrator`-scope **only** — never `core`, never `subagent` |
+| 11 | `cron.py` | `CronTool` | Create/list/cancel reminders and scheduled jobs |
+| 12 | `journal.py` | `SuggestNotebookTool` | Offers to continue the conversation in a notebook. The module also holds the journal writer that notes, the board and the plans share |
+| 13 | `note.py` | `NoteTool` | Keeps one fact in the turn: in the place, about the user (`USER.md`), or as a rule (`AGENTS.md`). Scopes `core`, `orchestrator`, `subagent` |
+| 14 | `page.py` | `PageTool` | Changes one section of a page, adds a page, or splits one word for word. Scopes `core`, `orchestrator`, `notebook` |
+| 15 | `app_tool.py` | `AppTool`, `AppBuildTool`, `AppPublishTool` | The `app` tool, one class per scope so the three never meet in one registry: `core`, the `app-builder` subagent's `draft`/`edit`/`set` (scope `apps`), and the orchestrator's `publish`/`place` |
+| 16 | `self.py` | *(none — see below)* | Declares `MyTool` but registers it manually, not through `TOOLS` |
+| 17 | `memory_recall.py` | `MemoryRecallTool`, `HistoryRecallTool`, `ChatRecallTool` | Search the memory archive (`recall`), the notes taken on past conversation (`recall_history`) and the exact words of past chats (`recall_chat`, over `webui/chat_index.py`). `core` + `orchestrator` only |
+| 18 | `search.py` | `FindFilesTool`, `GrepTool` | Filename and content search inside the workspace |
+| 19 | `message.py` | `MessageTool` | Sends a proactive message (with attachments/buttons) outside the current turn |
+| 20 | `nothing_to_report.py` | `NothingToReportTool` | Lets a silent scheduled run declare that there is nothing for the user to see, instead of sending an empty message. `core` + `orchestrator` |
+| 21 | `apply_patch.py` | `ApplyPatchTool` | Atomic multi-file patch application with rollback |
+| 22 | `exec_session.py` | `ListExecSessionsTool`, `WriteStdinTool` | Manage long-running `python_exec` sessions (poll/stdin/terminate) |
+| 23 | `introspect.py` | `GetSourceTool` | Read-only access to Jenny's own bundled Python source |
+| 24 | `diagnostics.py` | `DebugTool` | Reads the logs, on disk and in memory, whole and by page |
+| 25 | `ui_view.py` | `UiViewTool` | Pull-based view of what's on screen right now; fails from Telegram, cron, or with the screen off |
+| 26 | `ssh.py` | `SshHostsTool`, `SshExecTool`, `SshJobTool`, `SshTransferTool` | Remote machines over SSH. Scope `remote`, which no agent loads by default — only the `sysadmin` subagent type asks for it |
+| 27 | `app_update.py` | `UpdateStatusTool`, `InstallUpdateTool` | Report a pending app update and install it. Android-only; `install_update` kills the process by design |
+| 28 | `board.py` | `BoardTool` | Edits a notebook's board. Scopes `core`, `orchestrator` and `notebook`: the agent the user talks to and the `notebook-editor` |
+| 29 | `plan.py` | `PlanProposeTool`, `PlanStepDoneTool`, `PlanStepSkipTool`, `PlanBlockedTool` | The step-by-step plan: listed in every turn of a chat that can plan; `plan_propose` runs only in a planning turn, the other three only while a plan step is open, and outside those turns the call answers with the reason |
+| 30 | `notebook.py` | `NotebookReadTool`, `NotebookEditTool` | Bulk notebook reads and checks (`check`/`map`/`read_many`, `core` + `orchestrator`), and `remove_pages` for the `notebook-editor` (scope `notebook`) |
+| 31 | `peer.py` | `PeerAskTool`, `PeerAttachTool`, `PeerLineTool`, `LineMoveTool` | Another Jenny of the same user: a question, a file to send back, the line, and moving the line to a notebook |
+| 32 | `phone.py` | `PhoneSnapshotTool`, `PhoneDoTool` | The other apps on the phone: read the screen as numbered elements, and act on it after the consent gate |
 
 The numbering is the load order in `_HARDCODED_TOOL_MODULES`, which is the order `discover()` walks.
 
 `self.py`'s module-level `TOOLS` list is deliberately empty. `MyTool` (the `my` introspection/self-check tool) needs a live reference to the running `AgentLoop`, which the generic loader can't provide, so it is instantiated and registered by hand in `AgentLoop._register_default_tools()`, gated on `tools.my.enable`. One other tool class is built outside the loader for the same reason: `use_app` (`UseAppTool`, `app_actions.py`), the one tool every Jenny App action runs through, is registered and synced per turn by `AppToolsSyncer` — so this list is not a complete inventory of the tool surface.
 
-`ToolLoader.discover()` therefore returns 60 tool classes across those 31 modules — 57 names, since `app` has three classes and `notebook` two, one per scope — plus the manually-registered `MyTool`: 58 built-in tools a conversation agent can draw on. Not all of them are necessarily *registered* at runtime, and no single agent ever sees all 58: `ToolLoader.load()` filters by the caller's `scope` against each tool's `_scopes` (`core`, `orchestrator`, `subagent`, `remote`, `apps`, `notebook`), then optionally by an `allow` list of names (that is how agent types narrow their toolset), then checks each tool's `enabled(ctx)` against the current config. The live tool count for a given install therefore depends on the config toggles *and* on which agent is asking. On top of the built-ins, Jenny Apps add `use_app` while at least one app has an action (`AppToolsSyncer`) — see Mini-apps (page using/mini-apps) and Tool reference (page reference/tools) for the full, toggle-aware picture.
+`ToolLoader.discover()` therefore returns 61 tool classes across those 32 modules — 58 names, since `app` has three classes and `notebook` two, one per scope — plus the manually-registered `MyTool`: 59 built-in tools a conversation agent can draw on. Not all of them are necessarily *registered* at runtime, and no single agent ever sees all 59: `ToolLoader.load()` filters by the caller's `scope` against each tool's `_scopes` (`core`, `orchestrator`, `subagent`, `remote`, `apps`, `notebook`), then optionally by an `allow` list of names (that is how agent types narrow their toolset), then checks each tool's `enabled(ctx)` against the current config. The live tool count for a given install therefore depends on the config toggles *and* on which agent is asking. On top of the built-ins, Jenny Apps add `use_app` while at least one app has an action (`AppToolsSyncer`) — see Mini-apps (page using/mini-apps) and Tool reference (page reference/tools) for the full, toggle-aware picture.
 
 Tool behavior is part of the model contract: user-visible tool names, schemas, and error messages should be treated as an interface — changing them affects how the model uses the tool, so keep changes intentional and covered by tests.
 

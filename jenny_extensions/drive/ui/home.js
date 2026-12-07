@@ -9,9 +9,9 @@
  *  la barra avanza da sola.
  *
  *  La pagina e' del core (`home-backup.js`): questa estensione ci si aggancia
- *  con `attachExtension`, disegna la scheda sopra e le sue due righe (la
- *  password, lo spegnimento) in fondo alle «Altre opzioni», e dice la riga di
- *  «Tu e Jenny».
+ *  con `attachExtension`, disegna la scheda sopra e le sue righe («anche con i
+ *  dati mobili», la password, lo spegnimento) in fondo alle «Altre opzioni», e
+ *  dice la riga di «Tu e Jenny».
  */
 
 import { i18n } from '../../shared/i18n.js';
@@ -120,7 +120,8 @@ export class DriveBackupCard {
     const on = cloudNativeAvailable()
       && ['safe', 'late', 'blocked', 'first', 'damaged', 'nopass'].includes(view.kind);
     const row = (id, action, iconName, label, sub) => `<button class="home-backup-row is-flat" id="${id}" type="button" data-action="${action}">${rowHtml(iconName, label, sub)}</button>`;
-    el.innerHTML = (on && this.cloud?.has_key
+    el.innerHTML = (on ? this._mobileRowHtml() : '')
+      + (on && this.cloud?.has_key
       ? row('home-cloud-password-row', 'setPassword', 'password',
         i18n.t('cloudBackup.more.password'), i18n.t('cloudBackup.more.passwordSub'))
       : '')
@@ -128,6 +129,27 @@ export class DriveBackupCard {
         ? row('home-cloud-off', 'turnOff', 'cloud-off',
           i18n.t('cloudBackup.turnOff'), i18n.t('cloudBackup.more.offSub'))
         : '');
+  }
+
+  /** «Anche con i dati mobili»: tutta la riga e' l'interruttore. Sotto, il
+   *  peso dell'ultima copia, quando lo si sa: e' quel che costerebbe in giga. */
+  _mobileRowHtml() {
+    const on = !!this.cloud?.mobile_data;
+    const bytes = Number(this.cloud?.last_bytes_uploaded) || 0;
+    const sub = bytes
+      ? i18n.t('cloudBackup.more.mobileSubSize', { size: sizeText(bytes, i18n.locale) })
+      : i18n.t('cloudBackup.more.mobileSub');
+    const label = i18n.t('cloudBackup.more.mobile');
+    return `<button class="home-backup-row is-flat is-switch" id="home-cloud-mobile" type="button" role="switch" aria-checked="${on}" data-action="mobileData">`
+      + `${iconHtml('antenna-bars-5')}<span>${escapeHtml(label)}<small>${escapeHtml(sub)}</small></span>`
+      + `<span class="home-switch${on ? ' is-on' : ''}" aria-hidden="true"><span class="home-switch-knob"></span></span>`
+      + '</button>';
+  }
+
+  async _toggleMobileData() {
+    const on = !this.cloud?.mobile_data;
+    const result = await cloudAction(`mobile-data/${on ? 'on' : 'off'}`);
+    if (!result.ok) showToast(cloudErrorText(result.error), 'error');
   }
 
   /* ── Lo stato ───────────────────────────────────────────────────────── */
@@ -172,6 +194,7 @@ export class DriveBackupCard {
       else if (action === 'unlock') this._report(await unlockHere({ askPassword: askCloudPassword('type') }));
       else if (action === 'findCopy') await this._findCopy();
       else if (action === 'setPassword') await this._setPassword();
+      else if (action === 'mobileData') await this._toggleMobileData();
     } catch (err) {
       console.error('Cloud backup action failed:', err);
       showToast(cloudErrorText('generic'), 'error');
@@ -267,7 +290,14 @@ export class DriveBackupCard {
       </div>`;
     const action = (name) => `<button class="home-save home-cloud-action" type="button" data-action="${name}">${t(`cloudBackup.actions.${name}`)}</button>`;
     const note = (iconName, text) => `<div class="home-cloud-note">${iconHtml(iconName)}<span>${text}</span></div>`;
-    const box = (reason) => `<div class="home-cloud-box"><b>${t('cloudBackup.why')}</b> ${t(`cloudBackup.reasons.${reason}.why`)}<br><b>${t('cloudBackup.todo')}</b> ${t(`cloudBackup.reasons.${reason}.todo`)}</div>`;
+    const box = (reason) => {
+      /* In attesa con i dati mobili permessi: se una copia c'e' gia', non e'
+         il Wi-Fi che e' mancato ma una rete buona (roaming, Risparmio dati);
+         se non c'e', la prima — intera — aspetta il Wi-Fi apposta. */
+      const mobile = reason === 'waiting' && this.cloud?.mobile_data;
+      const key = mobile ? (view.last ? 'waitingMobile' : 'waitingFirst') : reason;
+      return `<div class="home-cloud-box"><b>${t('cloudBackup.why')}</b> ${t(`cloudBackup.reasons.${key}.why`)}<br><b>${t('cloudBackup.todo')}</b> ${t(`cloudBackup.reasons.${key}.todo`)}</div>`;
+    };
 
     switch (view.kind) {
       case 'unavailable':

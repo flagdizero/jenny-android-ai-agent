@@ -69,9 +69,15 @@ def test_the_gateway_hands_the_new_timezone_to_whoever_keeps_one(monkeypatch) ->
         lambda: SimpleNamespace(agents=SimpleNamespace(
             defaults=SimpleNamespace(timezone=ctx.device_timezone))),
     )
+    from jenny.agent.tools.note import NoteTool
+    from jenny.agent.tools.registry import ToolRegistry
+
     followed: list[str] = []
+    tools = ToolRegistry()
+    journal = NoteTool(timezone="Europe/Rome")
+    tools.register(journal)
     agent = SimpleNamespace(context=SimpleNamespace(timezone="Europe/Rome"),
-                            subagents=SimpleNamespace(timezone="Europe/Rome"))
+                            subagents=SimpleNamespace(timezone="Europe/Rome"), tools=tools)
     gateway = SimpleNamespace(
         _agent=agent,
         cron=SimpleNamespace(follow_timezone=lambda name: followed.append(name) or 2),
@@ -83,6 +89,9 @@ def test_the_gateway_hands_the_new_timezone_to_whoever_keeps_one(monkeypatch) ->
     assert agent.context.timezone == "Asia/Tokyo"
     assert agent.subagents.timezone == "Asia/Tokyo"
     assert followed == ["Asia/Tokyo"]
+    # Uno strumento vive quanto il gateway e teneva il fuso dell'avvio: atterrati a
+    # Lisbona, il giornale del quaderno segnava ancora l'ora di Roma (13/11/2026).
+    assert journal._timezone == "Asia/Tokyo"
 
 
 def test_a_name_that_is_not_a_timezone_is_read_from_the_phone(monkeypatch) -> None:

@@ -12,20 +12,20 @@ from pathlib import Path
 
 import pytest
 
-from jenny.apps.executor import execute_action
-from jenny.apps.reader import run_reader
+from jenny.apps.executor import call_function
+from jenny.apps.functions import refresh
 from jenny.runtime import ui_events
 
 LIST = {
-    "name": "Spesa", "description": "x",
-    "actions": [{"name": "add", "description": "Add", "kind": "storage", "op": "append",
-                 "collection": "items", "params": {"what": {"type": "string"}}}],
-    "summary": {"collection": "items", "view": "list", "columns": {"what": {"label": "What"}}},
+    "format": 3, "name": "Spesa", "description": "x",
+    "data": {"items": {"fields": {"what": {"type": "string"}}, "ops": ["add"]}},
+    "components": [{"id": "main", "name": "Main", "collection": "items", "view": "list", "columns": {"what": {"label": "What"}}}],
 }
 TOTAL = {
-    "name": "Portafoglio", "description": "x",
-    "reader": {"every": 60, "fields": {"totale": {"label": "Totale", "type": "number"}}},
-    "summary": {"primary": "totale"},
+    "format": 3, "name": "Portafoglio", "description": "x",
+    "functions": {"conta": {"description": "Total", "every": 60}},
+    "state": {"fields": {"totale": {"label": "Totale", "type": "number"}}},
+    "components": [{"id": "main", "name": "Main", "primary": "totale"}],
 }
 
 
@@ -52,12 +52,35 @@ def _app(ws: Path, slug: str, manifest: dict, run: str | None = None) -> None:
 
 async def test_a_write_from_the_screen_is_announced(tmp_path: Path, heard) -> None:
     _app(tmp_path, "spesa", LIST)
-    await execute_action(tmp_path, "spesa", "add", {"what": "latte"})
+    await call_function(tmp_path, "spesa", "items.add", {"what": "latte"})
     assert heard == ["spesa"]
 
 
 async def test_a_reader_that_recomputes_is_announced(tmp_path: Path, heard) -> None:
-    _app(tmp_path, "portafoglio", TOTAL, run="def run(ctx):\n    return {'totale': 12430}\n")
-    state = await run_reader(tmp_path, "portafoglio", force=True)
+    _app(tmp_path, "portafoglio", TOTAL,
+         run="def conta(ctx):\n    return {'state': {'totale': 12430}}\n")
+    state = await refresh(tmp_path, "portafoglio", force=True)
     assert state and state["status"] == "ok"
     assert heard == ["portafoglio"]
+
+
+SUM = {
+    "format": 3, "name": "Conto", "description": "x",
+    "data": {"ops": {"fields": {"amount": {"type": "integer"}}, "ops": ["add"]}},
+    "functions": {"somma": {"description": "Total", "on": ["write"]}},
+    "state": {"fields": {"total": {"label": "Total", "type": "number"}}},
+    "components": [{"id": "main", "name": "Main", "primary": "total"}],
+}
+
+
+async def test_reading_right_after_a_write_waits_for_the_recompute(tmp_path: Path,
+                                                                  heard) -> None:
+    """Il diario di «Come sto» salvava un questionario e chiedeva il punteggio nello stesso
+    turno: il ricalcolo non era ancora partito, e il modello se lo calcolava da sé."""
+    _app(tmp_path, "conto", SUM,
+         run="def somma(ctx):\n"
+             "    return {'state': {'total': sum(r['amount'] for r in ctx.data('ops'))}}\n")
+    await call_function(tmp_path, "conto", "ops.add", {"amount": 7})
+    out = await call_function(tmp_path, "conto", "state.query", {})
+    rows = out.get("records") or out.get("items") or []
+    assert rows and rows[-1]["total"] == 7, out

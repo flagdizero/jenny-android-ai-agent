@@ -9,6 +9,12 @@
 
   const qs = new URLSearchParams(location.search);
   const token = qs.get('token') || '';
+  /* Il quaderno dalla cui bacheca l'app è aperta (vuoto dalla pagina App). Va con ogni
+     azione: un'app che tiene i dati per quaderno legge e scrive quelli di questo. */
+  const notebook = qs.get('notebook') || '';
+  /* La pagina da cui partire: una schedina toccata sulla bacheca apre l'app lì (anche in
+     location.hash, per un'app che legge solo quello). Vuota: la home. */
+  const page = qs.get('page') || decodeURIComponent((location.hash || '').slice(1));
   const theme = qs.get('theme') === 'light' ? 'light' : 'dark';
   const lang = qs.get('lang') || 'it';
   const slug = (location.pathname.match(/^\/apps\/([^/]+)/) || [])[1] || '';
@@ -84,14 +90,33 @@
     }
   }
 
+  /* Quale tema della casa è (`synthwave`, `kyoto`…): da qui il kit prende il carattere
+     dei titoli e la forma dei bordi, che un colore non dice. Finisce in un attributo,
+     quindi passa solo un nome fatto di lettere e cifre. */
+  const HOUSE = /^[a-z0-9]{1,24}$/;
+  function applyHouse(id) {
+    if (typeof id !== 'string' || !HOUSE.test(id)) return;
+    document.documentElement.setAttribute('data-house', id);
+    window.jenny.house = id;
+  }
+
   document.documentElement.setAttribute('data-theme', theme);
   document.documentElement.lang = lang;
+
+  /* Chiama una funzione dell'app: una sui dati (`todos.add`, torna `{record}`,
+     `{records, count}`…) o una Python di run.py (torna quel che la funzione
+     restituisce). Un rifiuto o un errore è un'eccezione col suo testo. */
+  async function call(name, params = {}) {
+    const data = await action(name, params);
+    return data && typeof data.result === 'object' && data.result !== null ? data.result : data;
+  }
 
   async function action(name, params = {}) {
     const url = '/api/apps/' + encodeURIComponent(slug)
       + '/actions/' + encodeURIComponent(name)
       + '?params=' + encodeURIComponent(JSON.stringify(params))
-      + '&token=' + encodeURIComponent(token);
+      + '&token=' + encodeURIComponent(token)
+      + (notebook ? '&notebook=' + encodeURIComponent(notebook) : '');
     const res = await fetch(url);
     let data = null;
     try { data = await res.json(); } catch { /* non-JSON error body */ }
@@ -106,6 +131,13 @@
       { type: 'jenny:discuss', slug, text: String(text || '') },
       '*'
     );
+  }
+
+  /* La scheda di un pezzo della Bottega (`<autore>.<nome>`, come `jenny.corso-tedesco`):
+     un'app che vive dentro un corso la apre dal suo stato vuoto. La casa la mostra;
+     installare o avviare resta un tocco dell'utente sulla scheda. */
+  function openStore(id) {
+    window.parent.postMessage({ type: 'jenny:store-open', slug, id: String(id || '') }, '*');
   }
 
   /* ── Navigazione interna ──────────────────────────────────────────────────
@@ -217,6 +249,7 @@
       window.jenny.theme = next;
       applyTokens(msg.tokens);
       applyAccent(msg.accent, msg.onAccent);
+      applyHouse(msg.house);
     } else if (msg.type === 'jenny:go-back') {
       // Prima il dialog più in alto, poi la schermata: l'ordine è quello della
       // catena dei livelli della SPA, che qui dentro non arriva a guardare.
@@ -297,10 +330,12 @@
      (``download_file`` con ``app``) e si mostra da qui. */
   function media(name) {
     return '/apps/' + encodeURIComponent(slug) + '/_media/' + encodeURIComponent(String(name || ''))
-      + '?token=' + encodeURIComponent(token);
+      + '?token=' + encodeURIComponent(token)
+      + (notebook ? '&notebook=' + encodeURIComponent(notebook) : '');
   }
 
-  window.jenny = { slug, theme, lang, accent: null, action, discuss, navigate, back, media };
+  window.jenny = { slug, notebook, page, theme, lang, accent: null, house: null, call, action, discuss, openStore, navigate, back, media };
   applyTokens(qs.get('tokens'));
   applyAccent(qs.get('accent'), qs.get('onAccent'));
+  applyHouse(qs.get('house'));
 })();

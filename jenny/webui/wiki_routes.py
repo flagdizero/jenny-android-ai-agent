@@ -113,6 +113,7 @@ def _collect_projects(wikis_dir: Path) -> tuple[list[dict[str, Any]], list[dict[
     continuerebbe a offrire quel che non si apre.
     """
     from jenny.session.keys import is_valid_project_name
+    from jenny.store.covers import notebook_cover
     from jenny.utils.wiki_paths import discover_wiki_roots, is_wiki_page_rel
 
     projects: list[dict[str, Any]] = []
@@ -133,6 +134,10 @@ def _collect_projects(wikis_dir: Path) -> tuple[list[dict[str, Any]], list[dict[
             # la risposta onesta, e non deve far cadere l'intero elenco.
             pages = 0
         entry = {"name": name, "modified": modified, "pages": pages}
+        # Un quaderno nato da un flusso della bottega ha le copertine del pezzo.
+        cover = notebook_cover(root)
+        if cover is not None:
+            entry["cover"] = cover
         if is_valid_project_name(name):
             projects.append(entry)
         else:

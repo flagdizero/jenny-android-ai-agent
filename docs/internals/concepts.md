@@ -100,7 +100,7 @@ Dream (`jenny/agent/dream.py`) is not a periodic job: it runs when a conversatio
 
 ## Tools and safety
 
-Tools are **not** discovered by scanning the filesystem — they are registered explicitly. A fixed list of 27 modules under `jenny/agent/tools/` each declare a `TOOLS = [...]` list of tool classes (53 in all: a few names have one class per scope — `app` has three, `notebook` two), collected once at startup by `jenny/agent/tools/loader.py` — plus `my`, `memory` and `use_app` (the one tool every Jenny App action runs through), which are built outside the loader because each needs a live reference it cannot provide; a module missing that declaration, or a name collision between two tools, is a startup error rather than a silent gap. Common tool groups include:
+Tools are **not** discovered by scanning the filesystem — they are registered explicitly. A fixed list of 28 modules under `jenny/agent/tools/` each declare a `TOOLS = [...]` list of tool classes (55 in all: a few names have one class per scope — `app` has three, `notebook` two), collected once at startup by `jenny/agent/tools/loader.py` — plus `my`, `memory` and `use_app` (the one tool every Jenny App action runs through), which are built outside the loader because each needs a live reference it cannot provide; a module missing that declaration, or a name collision between two tools, is a startup error rather than a silent gap. Common tool groups include:
 
 - file read/write/edit, search, and multi-file patching, scoped to the workspace;
 - Python code execution (`python_exec`), in-process, with a module allowlist that is explicitly not a security sandbox;
@@ -108,7 +108,7 @@ Tools are **not** discovered by scanning the filesystem — they are registered 
 - location (last-known injected into context, or an on-demand fresh GPS fix);
 - cron reminders and monitors;
 - subagent spawning;
-- `use_app`, the single tool through which every mini-app action is called, present while at least one app has an action.
+- `use_app`, the single tool through which every mini-app function is called, present while at least one app has a function.
 
 Tool behavior is part of the model contract: names, schemas, and error messages are effectively an interface the model has learned to use, so changing them is a compatibility-affecting change, not just a refactor. See [Architecture — Tools](./architecture.md#tools) for the full module table and [Tool reference](../reference/tools.md) for per-tool behavior and limits.
 

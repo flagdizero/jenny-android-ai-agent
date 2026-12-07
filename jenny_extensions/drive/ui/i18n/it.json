@@ -98,6 +98,14 @@
         "why": "in questi giorni il telefono non è mai stato sul Wi-Fi, e la copia non usa i dati mobili.",
         "todo": "basta qualche minuto sul Wi-Fi, oppure fai la copia adesso."
       },
+      "waitingMobile": {
+        "why": "in questi giorni il telefono non ha avuto una rete da usare: niente Wi-Fi, e i dati mobili solo in roaming o con Risparmio dati acceso.",
+        "todo": "basta qualche minuto sul Wi-Fi, oppure fai la copia adesso."
+      },
+      "waitingFirst": {
+        "why": "la prima copia porta tutto, e per questo aspetta il Wi-Fi anche con i dati mobili permessi.",
+        "todo": "basta qualche minuto sul Wi-Fi, oppure falla adesso."
+      },
       "consent_needed": {
         "why": "Google ha tolto a Jenny il permesso di salvare nel tuo Drive. Succede togliendolo dalle impostazioni dell'account, o cambiando password.",
         "todo": "ridarlo: scegli l'account e conferma, due tocchi."
@@ -125,6 +133,9 @@
     },
     "more": {
       "offSub": "Quella che c'è resta nel tuo Drive.",
+      "mobile": "Anche con i dati mobili",
+      "mobileSub": "Solo le modifiche: la prima copia aspetta il Wi-Fi. Mai in roaming né con Risparmio dati.",
+      "mobileSubSize": "L'ultima copia ha mandato {size}. Mai in roaming né con Risparmio dati.",
       "password": "Password della copia",
       "passwordSub": "Cambiala quando vuoi: la vecchia non serve, e le copie già fatte si apriranno con la nuova."
     },

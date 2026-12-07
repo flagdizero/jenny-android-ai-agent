@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deutsch</title>
+<link rel="stylesheet" href="/html-mobile/assets/apps/jenny-kit.css">
+<script src="/html-mobile/assets/apps/jenny-sdk.js"></script>
+<script>
+  /* Lo schermo si apre con il permesso nell'indirizzo (?token=…): un file chiamato per nome
+     non se lo porta dietro, quindi glielo si passa a mano. */
+  document.write('<script src="srs.js' + location.search + '"><\/script>');
+  document.write('<script src="strings.js' + location.search + '"><\/script>');
+</script>
+<style>
+  /* Il corso veste lo strato «casa» del kit: testata, fogli, pagine in basso. Qui solo
+     quel che è suo: le carte del ripasso, i passi della lezione, l'indice delle lezioni. */
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .grow { flex: 1; }
+  .muted { color: var(--text2); font-size: 13px; }
+  .label { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text3); font-weight: 650; margin: 16px 4px 8px; }
+  .card { background: var(--bg2); border: var(--bw) solid var(--border2); border-radius: var(--sheet-radius);
+    box-shadow: var(--sheet-shadow); padding: 14px 16px; margin: 8px 0; }
+  button { border-radius: var(--btn-radius); border-width: var(--bw); }
+  .btn-primary { box-shadow: var(--sheet-shadow); font-weight: 650; }
+  .big { font: var(--display-weight) 28px/1.2 var(--font-display); letter-spacing: var(--display-track); color: var(--heading); margin: 6px 0; overflow-wrap: anywhere; }
+  .big .muted { font: 400 14px/1.3 var(--font-sans); letter-spacing: 0; }
+  .it { color: var(--text2); }
+  .ex { margin-top: 12px; font-size: 15px; }
+  /* le righe da fare: un pallino (fatto, adesso, dopo) e due righe di testo */
+  .todo { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+  .todo[role=button] { cursor: pointer; }
+  .dot { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border2); flex: none; display: grid; place-items: center; font-size: 11px; color: var(--text3); box-sizing: border-box; }
+  .dot.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); opacity: .55; }
+  .dot.now { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-subtle); }
+  .todo .t { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: var(--heading); }
+  .todo .t small { display: block; font-weight: 400; color: var(--text2); font-size: 13px; margin-top: 1px; }
+  .todo .min { color: var(--text3); font-size: 12.5px; white-space: nowrap; }
+  .todo.off .t { color: var(--text2); font-weight: 500; }
+  .todo.was .t { color: var(--text3); font-weight: 500; }
+  .bignum { display: flex; align-items: center; gap: 14px; margin: 2px 0 6px; }
+  .bignum b { font: var(--num-weight) 54px/1 var(--font-num); color: var(--heading); letter-spacing: -.02em; }
+  .bignum span { color: var(--text2); font-size: 14px; line-height: 1.35; }
+  .bignum span strong { display: block; color: var(--heading); font-weight: 600; }
+  .lhead { display: flex; align-items: baseline; gap: 8px; }
+  .lhead strong { flex: 1; font-size: 16px; color: var(--heading); }
+  .pill { font-size: 11.5px; color: var(--accent); font-weight: 650; white-space: nowrap; }
+  .pill.ok { color: var(--text3); }
+  .goal { color: var(--text2); font-size: 13.5px; margin: 4px 0 2px; line-height: 1.45; }
+  .steps { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 4px; }
+  .steps .todo { padding: 6px 0; }
+  .steps .todo .t { font-size: 14.5px; }
+  .wide { width: 100%; margin-top: 12px; min-height: 50px; font-size: 15px; font-weight: 650; }
+  .more { display: flex; align-items: center; gap: 13px; width: 100%; text-align: left; padding: 12px 16px; margin-bottom: 8px;
+    font-weight: 600; font-size: 14.5px; background: var(--bg2); border-color: var(--border2); border-radius: var(--sheet-radius); color: var(--heading); }
+  .more i { font-size: 20px; color: var(--accent); }
+  .more span { flex: 1; }
+  .more small { display: block; color: var(--text2); font-weight: 400; font-size: 12.5px; margin-top: 1px; }
+  .done-card { padding: 22px 8px 10px; text-align: center; }
+  .done-card .tick { width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center;
+    font-size: 26px; margin: 0 auto 16px; box-shadow: 0 0 0 9px var(--accent-subtle); }
+  .done-card h3 { margin: 0 0 6px; font: var(--display-weight) 24px/1.2 var(--font-display); letter-spacing: var(--display-track); }
+  .done-card p { margin: 0; color: var(--text2); font-size: 14px; line-height: 1.5; }
+  .scene h3 { margin: 0 0 8px; font-size: 16px; }
+  .scene p { color: var(--text2); font-size: 14px; line-height: 1.5; margin: 0 0 8px; }
+  .scene p b { color: var(--heading); }
+  .teacher { margin-top: 16px; }
+  .teacher strong { color: var(--heading); }
+  .teacher ul { margin: 6px 0 0; padding: 0; list-style: none; }
+  .teacher li { font-size: 13.5px; color: var(--text2); padding: 4px 0 4px 26px; position: relative; line-height: 1.4; }
+  .teacher li i { position: absolute; left: 0; top: 5px; color: var(--accent); font-size: 16px; }
+  .teacher li b { color: var(--heading); font-weight: 600; }
+  .note { font-size: 12.5px; color: var(--text3); text-align: center; margin-top: 10px; line-height: 1.45; }
+  .meter { height: 3px; border-radius: 2px; background: var(--border2); overflow: hidden; margin: 12px 0 6px; }
+  .meter i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+  /* l'indice delle lezioni: numero, titolo in tedesco, cosa impari */
+  .lessons .l { display: flex; align-items: center; gap: 14px; padding: 10px 0; cursor: pointer; }
+  .lessons .l + .l { border-top: 1px solid var(--border); }
+  .lessons .n { flex: none; width: 26px; text-align: center; font: var(--num-weight) 17px/1 var(--font-num); color: var(--text3); }
+  .lessons .l > div { flex: 1; min-width: 0; }
+  .lessons b { display: block; font-size: 15.5px; font-weight: 600; color: var(--heading); }
+  .lessons small { display: block; font-size: 12.5px; line-height: 1.35; }
+  .lessons .done b { color: var(--text2); }
+  .lessons .done > i { color: var(--accent); opacity: .6; font-size: 18px; }
+  .lessons .cur .n, .lessons .cur b { color: var(--accent); }
+  .lessons .far { opacity: .5; }
+  /* una sessione di carte: in cima quanto manca, la carta al centro */
+  .cardtop { display: flex; align-items: center; gap: 12px; padding: 10px 0 6px; color: var(--text2); font-size: 13px; font-weight: 600; }
+  .cardtop button { width: 40px; height: 40px; padding: 0; margin-left: -10px; background: none; border: 0; color: var(--text2); font-size: 21px; display: grid; place-items: center; }
+  .cardtop .bar { flex: 1; height: 3px; border-radius: 2px; background: var(--border2); overflow: hidden; }
+  .cardtop .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .25s; }
+  .session .card { padding: 26px 18px 18px; text-align: center; margin-top: 10px; }
+  .session .card .big { font-size: 34px; margin: 8px 0 10px; }
+  .session .card .feedback .big { font-size: 24px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .choices button { min-height: 50px; text-align: center; white-space: normal; }
+  .good { border-color: var(--green) !important; color: var(--green); }
+  .bad { border-color: var(--error) !important; color: var(--error); }
+  .picked { border-color: var(--accent) !important; background: var(--accent-subtle); }
+  .feedback { margin-top: 14px; padding: 12px; border-radius: var(--radius); background: var(--bg3); }
+  .keys { display: flex; gap: 6px; margin: 8px 0; justify-content: center; }
+  .keys button { padding: 6px 13px; }
+  input.answer { width: 100%; font-size: 18px; box-sizing: border-box; text-align: center; margin-top: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; min-height: 42px; justify-content: center; }
+  .chips button { padding: 7px 11px; }
+  .built { border-bottom: 1px dashed var(--border2); padding-bottom: 8px; }
+  .der { color: #5b8fd6; } .die { color: #d6607a; } .das { color: #4fa873; }
+  .gloss { border-bottom: 1px dotted var(--accent); cursor: pointer; }
+  .tip { display: inline-block; font-size: 12px; background: var(--accent-subtle); border-radius: 6px; padding: 0 5px; margin-left: 3px; }
+  .text { font-size: 17px; line-height: 1.65; }
+  .dlg p { margin: 7px 0; }
+  .dlg b { color: var(--text2); font-weight: 500; }
+  .dlg .tr { display: none; color: var(--text2); font-size: 14px; }
+  .dlg p.show .tr { display: block; }
+  .state { font-size: 16px; width: 24px; text-align: center; color: var(--accent); }
+  .dots { letter-spacing: 1px; color: var(--accent); font-size: 11px; }
+  .timer { font: var(--num-weight) 22px/1 var(--font-num); color: var(--heading); }
+  .quickhead { padding: 14px 4px 12px; }
+  .actions { display: grid; gap: 8px; margin-top: 14px; }
+  .actions button { min-height: 50px; font-weight: 650; }
+  .list-row small { margin-top: 1px; }
+  details.card summary { font-weight: 600; color: var(--heading); cursor: pointer; }
+  details.card select { width: auto; margin: 6px 0; }
+</style>
+</head>
+<body class="house has-tabbar">
+<main id="app"><div class="empty">…</div></main>
+<nav class="tabbar" id="tabs" hidden></nav>
+<script>
+'use strict';
+/* Il corso sono due cose sole. Ogni giorno il ripasso: poche parole, e quando è finito lo
+   schermo dice «per oggi hai fatto». Quando vuoi, la lezione: quattro passi in fila, due con
+   Jenny (te la presenta, la scena) e due qui (le parole nuove, le letture). Andare avanti si
+   può sempre; quello che conta lo calcola srs.js, qui si disegna e basta. */
+const $ = (sel, el = document) => el.querySelector(sel);
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+};
+const app = $('#app');
+let db = null, st = null, tab = 'oggi', session = null, sub = null;
+
+async function q(action, params) {
+  const res = await jenny.action(action, Object.assign({ limit: 5000 }, params || {}));
+  return res.records || [];
+}
+async function load() {
+    const keys = ['units', 'words', 'texts', 'progress', 'opened', 'reads', 'trials', 'placement', 'mine', 'errors', 'prefs', 'language'];
+  const lists = await Promise.all(keys.map((k) => q(k + '.query')));
+  db = {};
+  keys.forEach((k, i) => { db[k] = lists[i]; });
+  /* La lingua scelta per il quaderno quando si è preso il corso; nessuna, l'italiano. */
+  setLanguage((db.language.find((r) => r.id === 'language') || {}).code);
+  /* Le parole e gli errori scritti prima della 1.7 hanno la traduzione in «it». */
+  for (const r of db.mine.concat(db.errors)) if (r.tr == null && r.it != null) r.tr = r.it;
+  recompute();
+}
+function recompute() { st = SRS.compute(db, SRS.today()); }
+function saveProgress(p) {
+  const i = db.progress.findIndex((x) => x.id === p.id);
+  if (i >= 0) db.progress[i] = p; else db.progress.push(p);
+  const { id, rb, rd, pb, pd, lapses, seen, at } = p;
+  jenny.action('progress.set', { id, rb, rd, pb, pd, lapses: lapses || 0, seen: seen || '', at: at || '' }).catch(showError);
+}
+function showError(err) {
+  const box = h('div', { class: 'card bad' }, t('saveFailed'), String(err && err.message || err));
+  app.prepend(box);
+}
+function wordTitle(w) {
+  const de = SRS.answerOf(w);
+  const art = w.art || '';
+  if (!art) return h('span', {}, w.de || '');
+  return h('span', {}, h('span', { class: art }, art), ' ', de.slice(art.length + 1), w.de.includes(',') ? h('span', { class: 'muted' }, ' ·' + w.de.split(',')[1]) : '');
+}
+const label = (text) => h('div', { class: 'label' }, text);
+function todo(state, title, small, min, run) {
+  const mark = state === 'done' ? '✓' : '';
+  return h('div', { class: `todo${state === 'off' ? ' off' : state === 'done' ? ' was' : ''}`, role: run ? 'button' : null, onclick: run || null },
+    h('span', { class: `dot ${state}` }, mark),
+    h('span', { class: 't' }, title, small ? h('small', {}, small) : null),
+    min ? h('span', { class: 'min' }, t('minutes', { min })) : null);
+}
+function more(icon, title, small, run) {
+  return h('button', { type: 'button', class: 'more', onclick: run },
+    h('i', { class: `ti ${icon}` }), h('span', {}, title, small ? h('small', {}, small) : null));
+}
+
+/* ── la lezione e il suo prossimo pezzo ──────────────────────────────── */
+
+const unitOf = (n) => st.units.find((u) => u.n === n);
+function readDone() {
+  const done = {};
+  for (const r of db.reads || []) done[r.text] = Math.max(done[r.text] || 0, Number(r.score) / Number(r.total || 1));
+  return done;
+}
+function textsOf(n) {
+  const u = unitOf(n);
+  return ((u && u.texts) || []).map((id) => db.texts.find((x) => x.id === id)).filter(Boolean);
+}
+function presentAsk(n) { jenny.discuss(t('askPresent', { n })); }
+function sceneAsk(n) { jenny.discuss(t('askScene', { n })); }
+function openText(id) { jenny.navigate('#text', { text: id }); renderText(id); }
+function openLesson(n) { jenny.navigate('#unit', { unit: n }); renderUnit(n); }
+
+/** Il prossimo pezzo della lezione in corso: cosa dire, quanto ci vuole, cosa fa il tasto.
+ *  `again` è come lo si dice quando per oggi hai già fatto. */
+function piece() {
+  const n = st.unitN;
+  if (!unitOf(n) || st.step === 'fine' || st.step === 'inizio') return null;
+  if (st.step === 'incontro') {
+    return { title: t('presentTitle', { n }), small: t('presentSmall'), min: 5,
+      again: t('presentAgain', { n }), againSmall: t('presentAgainSmall'), run: () => presentAsk(n) };
+  }
+  if (st.step === 'parole') {
+    const count = st.dose || Math.min(st.fresh.length, st.prefs.newPerDay);
+    const min = Math.max(2, Math.round(count * 0.75));
+    const which = st.fresh.length > count ? t('wordsNowLeft', { count, left: st.fresh.length })
+      : count === 1 ? t('wordsLastOne') : t('wordsLast', { count });
+    return { title: t('wordsTitle', { n }), small: which, min, words: true,
+      again: t('continueLesson', { n }), againSmall: t('moreNewWords', { words: t('newWords', { n: count }), min }),
+      run: () => startSession('new', count) };
+  }
+  if (st.step === 'lettura') {
+    const read = readDone();
+    const text = textsOf(n).find((x) => !(read[x.id] >= 0.5));
+    if (!text) return null;
+    return { title: t('readingTitle', { n }), small: text.title, min: 4,
+      again: t('continueLesson', { n }), againSmall: t('readingAgainSmall', { title: text.title }), run: () => openText(text.id) };
+  }
+  return { title: t('sceneTitle', { n }), small: t('sceneSmall'), min: 5,
+    again: t('sceneAgain', { n }), againSmall: t('sceneAgainSmall'), run: () => sceneAsk(n) };
+}
+function stepOf(n) {
+  const i = st.info[n];
+  return i.passed ? null : (SRS.STEPS.find((s) => !i.done[s]) || 'scena');
+}
+function stepRows(n) {
+  const i = st.info[n];
+  const now = stepOf(n);
+  const state = (s) => i.done[s] ? 'done' : s === now ? 'now' : 'off';
+  const readings = i.readTotal === 2 ? t('readings2') : i.readTotal === 3 ? t('readings3') : t('readingsN');
+  const current = n === st.unitN;
+  const p = current ? piece() : null;
+  const run = (s) => current && s === now && p ? p.run : null;
+  return h('div', { class: 'steps' },
+    todo(state('incontro'), t('stepPresent'), null, null, run('incontro')),
+    todo(state('parole'), i.done.parole ? t('stepWordsDone', { total: i.wordsTotal })
+      : t('stepWords', { learned: i.learned, total: i.wordsTotal }), null, null, run('parole')),
+    todo(state('lettura'), i.done.lettura || !i.read ? readings
+      : t('readingsOf', { readings, read: i.read, total: i.readTotal }), null, null, run('lettura')),
+    todo(state('scena'), t('stepScene'), null, null, run('scena')));
+}
+function lessonCard(n) {
+  const u = unitOf(n);
+  const i = st.info[n];
+  const now = stepOf(n);
+  const pill = i.passed ? h('span', { class: 'pill ok' }, t('pillDone'))
+    : h('span', { class: 'pill' }, t('pillStep', { i: SRS.STEPS.indexOf(now) + 1 }));
+  return h('div', { class: 'card' },
+    h('div', { class: 'lhead', role: 'button', onclick: () => openLesson(n) }, h('strong', {}, `${n} · ${u.title}`), pill),
+    h('div', { class: 'goal' }, t('youWillBeAble', { goal: u.goal.charAt(0).toLowerCase() + u.goal.slice(1) })),
+    stepRows(n),
+    h('button', { type: 'button', class: 'wide', onclick: () => openLesson(n) }, t('openLesson')));
+}
+function sceneCard(n) {
+  const u = unitOf(n);
+  const last = (db.trials || []).filter((r) => Number(r.n) === n).pop();
+  const nextOne = n < st.last ? t('sceneNext', { next: n + 1 }) : t('sceneNextEnd');
+  return h('div', { class: 'card scene' },
+    h('h3', {}, t('sceneHead')),
+    h('p', {}, u.situation, t('sceneYou'), h('b', {}, t('sceneHow')), t('sceneTime')),
+    h('p', {}, h('b', {}, t('goalLabel')), u.goal),
+    last && last.note ? h('p', {}, h('b', {}, t('lastTime')), last.note) : null,
+    h('p', {}, t('sceneIf', { next: nextOne })),
+    h('button', { type: 'button', class: 'btn-primary wide', onclick: () => sceneAsk(n) }, t('sceneButton')));
+}
+function teacherCard() {
+  const li = (icon, bold, rest) => h('li', {}, h('i', { class: `ti ${icon}` }), h('b', {}, bold), rest);
+  return h('div', { class: 'card teacher' },
+    h('strong', {}, t('teacherTitle')),
+    h('ul', {},
+      li('ti-school', t('teacherLessonB'), t('teacherLesson')),
+      li('ti-message-question', t('teacherAskB'), t('teacherAsk')),
+      li('ti-repeat', t('teacherErrorsB'), t('teacherErrors'))),
+    h('button', { type: 'button', class: 'wide', onclick: () => jenny.discuss() }, t('talkToJenny')));
+}
+
+/* ── i tab ───────────────────────────────────────────────────────────── */
+
+function tabs() {
+  const nav = $('#tabs');
+  const pages = [['oggi', 'sun', t('tabToday')], ['lezioni', 'book-2', t('tabLessons')], ['parole', 'letter-case', t('tabWords')]];
+  nav.replaceChildren(...pages.map(([k, icon, text]) =>
+    h('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; session = null; render(); window.scrollTo(0, 0); } },
+      h('i', { class: `ti ti-${icon}` }), h('span', {}, text))));
+  /* Durante le carte, la prova d'ingresso e dentro una lezione le pagine non ci sono. */
+  const shown = st.placed && !session;
+  nav.hidden = !shown;
+  document.body.classList.toggle('has-tabbar', shown);
+  document.body.classList.toggle('session', !!session);
+}
+/* La testata di una pagina: una riga piccola, il titolo, una riga sotto. */
+function pageHead(eyebrow, title, ...under) {
+  return h('div', { class: 'head' }, h('div', { class: 'eyebrow' }, eyebrow), h('h1', {}, title), under);
+}
+function render() {
+  sub = null;
+  tabs();
+  if (!st.placed) return renderPlacement();
+  if (session) return renderCard();
+  ({ oggi: renderToday, lezioni: renderLessons, parole: renderWords })[tab]();
+}
+
+/* ── oggi ────────────────────────────────────────────────────────────── */
+
+const reviewLeft = () => st.due.length + st.mineNew.length;
+/* Quel che c'è da fare oggi: il ripasso (quante parole, quanti minuti) e un pezzo di lezione. */
+function todayPlan(p) {
+  const left = reviewLeft();
+  /* Una parola può tornare due volte (riconoscerla e usarla): si contano le parole, i
+     minuti dalle carte. */
+  const words = left ? new Set(st.due.map((c) => c.word.id)).size + st.mineNew.length : 0;
+  const reviewMin = left ? Math.max(1, Math.round(left * 15 / 60)) : 0;
+  /* Un pezzo di lezione fatto oggi basta: il prossimo sta in «Se hai ancora voglia». */
+  const lesson = st.lessonToday ? null : p;
+  return { left, words, reviewMin, lesson, total: reviewMin + (lesson ? lesson.min : 0) };
+}
+function todayCard(p, plan) {
+  const { left, words, reviewMin, lesson } = plan;
+  const rows = [];
+  if (left) {
+    rows.push(h('div', { class: 'bignum' }, h('b', {}, String(words)),
+      h('span', {}, h('strong', {}, t('toReview', { n: words })), t('minutes', { min: reviewMin }))));
+  } else if (st.reviewedToday) {
+    rows.push(todo('done', t('reviewDone', { words: t('word', { n: st.reviewedToday }) })));
+  } else if (Object.keys(st.progress).length) {
+    rows.push(todo('done', t('nothingToReview')));
+  }
+  if (st.lessonToday && st.unitN) {
+    rows.push(todo('done', t('lessonPieceDone', { n: st.unitN }),
+      st.learnedToday ? t('newWords', { n: st.learnedToday }) : null));
+  } else if (lesson) {
+    rows.push(todo(left ? '' : 'now', lesson.title, lesson.small, lesson.min));
+  }
+  const go = left ? () => startSession('review') : lesson ? lesson.run : null;
+  return h('div', { class: 'card' }, rows,
+    go ? h('button', { type: 'button', class: 'btn-primary wide', onclick: go }, t('start')) : null);
+}
+function doneCard(p) {
+  const tomorrow = SRS.compute(db, SRS.addDays(st.day, 1)).dueAll;
+  const did = [];
+  if (st.reviewedToday) did.push(t('reviewedN', { n: st.reviewedToday }));
+  if (st.learnedToday) did.push(t('newWords', { n: st.learnedToday }));
+  const text = (did.length ? did.join(', ') + '. ' : '') + t('canStop')
+    + (tomorrow ? t('tomorrow', { words: t('word', { n: tomorrow }) }) : '');
+  const out = [h('div', { class: 'done-card' }, h('div', { class: 'tick' }, '✓'), h('h3', {}, t('doneToday')), h('p', {}, text)),
+    label(t('stillKeen'))];
+  if (p) out.push(more('ti-book', p.again, p.againSmall, p.run));
+  out.push(more('ti-messages', t('chatTitle'), t('chatSmall'), () => jenny.discuss(t('askChat'))));
+  if (st.known >= 8) out.push(more('ti-bolt', t('sprintTitle'), t('sprintSmall'), startSprint));
+  if (p && p.words) out.push(h('div', { class: 'note' }, t('moreNewNote')));
+  return out;
+}
+/* Il corso saluta in tedesco, secondo l'ora. */
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 11 ? 'Guten Morgen.' : hour < 18 ? 'Guten Tag.' : 'Guten Abend.';
+}
+function renderToday() {
+  const p = piece();
+  const plan = todayPlan(p);
+  const u = unitOf(st.unitN);
+  const parts = [pageHead(st.step === 'fine' || !u ? t('levelA1') : `${t('lessonN', { n: st.unitN })} · ${u.title}`, greeting(),
+    plan.total && !st.doneToday && st.step !== 'fine'
+      ? h('div', { class: 'sub' }, t('todayAbout', { min: plan.total })) : null)];
+  if (st.step === 'fine') {
+    parts.push(h('div', { class: 'done-card' }, h('div', { class: 'tick' }, '✓'), h('h3', {}, t('a1Done')),
+      h('p', {}, reviewLeft() ? t('a1Review', { words: t('word', { n: reviewLeft() }) }) : t('a1Auto'))));
+    if (reviewLeft()) parts.push(h('button', { type: 'button', class: 'btn-primary wide', onclick: () => startSession('review') }, t('reviewButton')));
+  } else if (st.doneToday) {
+    parts.push(...doneCard(p));
+  } else {
+    parts.push(todayCard(p, plan));
+  }
+  if (st.step !== 'fine') {
+    parts.push(label(t('yourLesson')), lessonCard(st.unitN));
+    if (st.step === 'scena') parts.push(sceneCard(st.unitN));
+  }
+  parts.push(teacherCard());
+  app.replaceChildren(...parts);
+}
+function setPrefs(change) {
+  const p = Object.assign({ id: 'prefs' }, SRS.DEFAULTS, (db.prefs || [])[0] || {}, change);
+  db.prefs = [p];
+  jenny.action('prefs.set', { id: 'prefs', newPerDay: p.newPerDay, reviewsPerDay: p.reviewsPerDay }).catch(showError);
+  recompute(); render();
+}
+async function openUnit(n) {
+  await jenny.action('open_unit', { n });
+  db.opened.push({ n, ts: new Date().toISOString() });
+  recompute(); render();
+}
+
+/* ── una sessione di carte ───────────────────────────────────────────── */
+
+/* Il ripasso: le tue parole e i tuoi errori nuovi (Jenny li ha messi lì), poi le carte di
+   oggi. Le parole nuove: *count* parole della lezione, ognuna vista e subito riconosciuta. */
+function startSession(kind, count) {
+  const queue = [];
+  const learnAll = (list) => { for (const w of list) { queue.push({ word: w, kind: 'study' }); queue.push({ word: w, kind: 'r' }); } };
+  if (kind === 'review') {
+    learnAll(st.mineNew);
+    for (const c of st.due) queue.push({ word: c.word, kind: c.kind });
+  } else learnAll(st.fresh.slice(0, count || st.prefs.newPerDay));
+  session = { queue, done: 0, right: 0, kind };
+  jenny.navigate('#session', { session: true });
+  render();
+}
+function nextCard(correct) {
+  const c = session.queue.shift();
+  session.done += 1;
+  if (correct) session.right += 1;
+  else if (c && c.kind !== 'study') session.queue.push(c);  // sbagliata: torna in fondo
+  render();
+}
+function grade(c, correct) {
+  if (c.kind === 'study') return;
+  const day = SRS.today();
+  const prev = st.progress[c.word.id] || st.eff(c.word) || SRS.learn(c.word.id, day);
+  const next = SRS.answer(prev, c.kind, correct, day);
+  delete next.virtual;
+  saveProgress(next);
+}
+function renderCard() {
+  const c = session.queue[0];
+  if (!c) return renderSessionEnd();
+  const share = Math.round(session.done / Math.max(1, session.done + session.queue.length) * 100);
+  const head = h('div', { class: 'cardtop' },
+    h('button', { type: 'button', 'aria-label': t('enough'), onclick: () => jenny.back() }, h('i', { class: 'ti ti-x' })),
+    h('span', { class: 'bar' }, h('i', { style: `width:${share}%` })),
+    h('span', {}, t('toDo', { n: session.queue.length })));
+  const w = c.word;
+  let body;
+  if (c.kind === 'study') body = studyCard(c);
+  else if (c.kind === 'r') body = recognitionCard(c);
+  else {
+    const v = SRS.variant(w, st.progress[w.id], SRS.today());
+    body = v === 'article' ? articleCard(c) : v === 'gap' ? gapCard(c) : v === 'order' ? orderCard(c) : typeCard(c);
+  }
+  app.replaceChildren(head, body);
+  const input = $('input.answer', app);
+  if (input) input.focus();
+}
+/* La fine di un giro di carte dice com'è andata e cosa viene dopo: il prossimo pezzo della
+   lezione, o «per oggi hai fatto». Tornare indietro resta sempre possibile. */
+function renderSessionEnd() {
+  recompute();
+  const p = piece();
+  const lines = [h('p', { class: 'big' }, t('done')),
+    session.kind === 'new'
+      ? h('p', {}, t('newWordsBack'))
+      : h('p', {}, t('rightOf', { right: session.right, done: session.done }))];
+  if (st.doneToday) lines.push(h('p', { class: 'muted' }, t('doneTodayStop')));
+  const actions = h('div', { class: 'actions' });
+  /* Un pezzo che resta qui (carte, lettura) disegna da sé; uno che porta in chat lascia
+     dietro di sé la pagina di oggi. */
+  const next = (run) => () => { session = null; run(); if (!session && !sub) render(); };
+  if (p && !st.doneToday) actions.append(h('button', { type: 'button', class: 'btn-primary', onclick: next(p.run) }, t('nextTo', { title: p.title })));
+  else if (p) actions.append(h('button', { type: 'button', onclick: next(p.run) }, `${p.again}: ${p.againSmall}`));
+  actions.append(h('button', { type: 'button', class: p && !st.doneToday ? '' : 'btn-primary', onclick: () => jenny.back() },
+    st.doneToday ? t('backToday') : t('enough')));
+  app.replaceChildren(h('div', { class: 'card' }, lines, actions));
+}
+function exampleOf(w) {
+  return w.ex ? h('div', { class: 'ex' }, w.ex, h('div', { class: 'it' }, w.ex_tr || '')) : null;
+}
+function after(card, c, correct, shown) {
+  grade(c, correct);
+  card.append(h('div', { class: 'feedback' }, h('strong', { class: correct ? 'good' : 'bad' }, correct ? t('right') : t('notYet')),
+    shown || null, h('div', { class: 'big' }, wordTitle(c.word)), h('div', { class: 'it' }, c.word.tr), exampleOf(c.word)),
+    h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn-primary', onclick: () => nextCard(correct) }, t('next'))));
+}
+function studyCard(c) {
+  const w = c.word;
+  const card = h('div', { class: 'card' }, h('div', { class: 'muted' }, t('newWord')), h('div', { class: 'big' }, wordTitle(w)),
+    h('div', { class: 'it' }, w.tr), exampleOf(w));
+  card.append(h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn-primary', onclick: () => {
+    saveProgress(SRS.learn(w.id, SRS.today()));
+    nextCard(true);
+  } }, t('gotIt'))));
+  return card;
+}
+/* Una scelta fra più risposte: il tocco **sceglie** e si può cambiare idea; il giudizio
+   arriva con «Controlla» (`reveal`). Rispondere al primo tocco puniva un dito scivolato. */
+function choiceBox(options, onPick) {
+  const box = h('div', { class: 'choices' });
+  let picked = null;
+  for (const option of options) {
+    box.append(h('button', { type: 'button', onclick: (e) => {
+      if (box.dataset.done) return;
+      for (const b of box.children) b.classList.remove('picked');
+      e.currentTarget.classList.add('picked');
+      picked = option;
+      onPick(option);
+    } }, option));
+  }
+  box.reveal = (right) => {
+    box.dataset.done = '1';
+    for (const b of box.children) {
+      b.disabled = true;
+      b.classList.remove('picked');
+      if (b.textContent === right) b.classList.add('good');
+      else if (b.textContent === picked) b.classList.add('bad');
+    }
+    return picked === right;
+  };
+  return box;
+}
+function recognitionCard(c) {
+  const w = c.word;
+  const card = h('div', { class: 'card' }, h('div', { class: 'muted' }, t('meaning')), h('div', { class: 'big' }, wordTitle(w)));
+  const check = h('button', { type: 'button', class: 'btn-primary', disabled: true, onclick: () => {
+    check.remove();
+    after(card, c, box.reveal(w.tr));
+  } }, t('check'));
+  const box = choiceBox(SRS.choices(w, db.words.concat(db.mine || []), SRS.today()), () => { check.disabled = false; });
+  card.append(box, h('div', { class: 'actions' }, check));
+  return card;
+}
+function typingCard(c, prompt, expected, extra) {
+  const card = h('div', { class: 'card' }, prompt);
+  const input = h('input', { class: 'answer', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: t('typeGerman') });
+  const keys = h('div', { class: 'keys' }, ['ä', 'ö', 'ü', 'ß'].map((k) => h('button', { type: 'button', onclick: () => { input.value += k; input.focus(); } }, k)));
+  const check = () => {
+    if (!input.value.trim() || input.disabled) return;
+    const verdict = SRS.checkTyped(input.value, expected);
+    input.disabled = true; checkBtn.remove();
+    after(card, c, verdict !== 'no', verdict === 'almost' ? h('div', {}, t('almost', { expected }))
+      : verdict === 'no' ? h('div', {}, t('youTyped', { given: input.value, expected })) : null);
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+  const checkBtn = h('button', { type: 'button', class: 'btn-primary', onclick: check }, t('check'));
+  card.append(extra || '', input, keys, checkBtn);
+  return card;
+}
+function typeCard(c) {
+  const w = c.word;
+  return typingCard(c, [h('div', { class: 'muted' }, w.art ? t('howSayArticle') : t('howSay')), h('div', { class: 'big' }, w.tr)], SRS.answerOf(w));
+}
+function gapCard(c) {
+  const w = c.word;
+  return typingCard(c, [h('div', { class: 'muted' }, t('fillGap')), h('div', { class: 'big' }, w.gap), h('div', { class: 'it' }, w.ex_tr || '')], w.ans);
+}
+function articleCard(c) {
+  const w = c.word;
+  const noun = SRS.answerOf(w).split(' ').slice(1).join(' ');
+  const card = h('div', { class: 'card' }, h('div', { class: 'muted' }, t('derDieDas')), h('div', { class: 'big' }, noun), h('div', { class: 'it' }, w.tr));
+  const box = h('div', { class: 'choices' });
+  box.style.gridTemplateColumns = '1fr 1fr 1fr';
+  for (const art of ['der', 'die', 'das']) {
+    box.append(h('button', { type: 'button', class: art, onclick: (e) => {
+      for (const b of box.children) b.disabled = true;
+      e.currentTarget.classList.add(art === w.art ? 'good' : 'bad');
+      after(card, c, art === w.art);
+    } }, art));
+  }
+  card.append(box);
+  return card;
+}
+function orderCard(c) {
+  const w = c.word;
+  const sentence = w.kind === 'error' ? w.de : w.ex;
+  const target = sentence.replace(/[.!?]+$/, '');
+  const card = h('div', { class: 'card' }, h('div', { class: 'muted' }, w.kind === 'error' ? t('rebuild') : t('putInOrder')),
+    h('div', { class: 'big' }, w.kind === 'error' ? w.tr : (w.ex_tr || w.tr)),
+    w.kind === 'error' && w.wrong ? h('div', { class: 'muted' }, t('youHadWritten', { wrong: w.wrong })) : null);
+  const built = h('div', { class: 'chips built' });
+  const pool = h('div', { class: 'chips' });
+  for (const part of SRS.scramble(sentence, w.id + SRS.today())) {
+    const chip = h('button', { type: 'button', onclick: () => {
+      (chip.parentElement === pool ? built : pool).append(chip);
+    } }, part);
+    pool.append(chip);
+  }
+  const check = h('button', { type: 'button', class: 'btn-primary', onclick: () => {
+    const given = [...built.children].map((b) => b.textContent).join(' ');
+    const ok = SRS.norm(given) === SRS.norm(target);
+    for (const b of card.querySelectorAll('.chips button')) b.disabled = true;
+    check.remove();
+    after(card, c, ok, ok ? null : h('div', {}, t('sentenceIs', { sentence })));
+  } }, t('check'));
+  card.append(built, pool, check);
+  return card;
+}
+
+/* ── giro veloce: un minuto di parole note, senza voti ───────────────── */
+
+function startSprint() {
+  const known = db.words.filter((w) => { const p = st.eff(w); return p && p.rb >= 2; });
+  const words = SRS.shuffled(known, String(Date.now())).slice(0, 60);
+  let right = 0, i = 0;
+  const end = Date.now() + 60000;
+  session = { queue: [{}], done: 0, right: 0, kind: 'sprint' };
+  jenny.navigate('#sprint', { session: true });
+  tabs();
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    const timer = $('.timer', app); if (timer) timer.textContent = `${left}s`;
+    if (left > 0 && session && session.kind === 'sprint') setTimeout(tick, 250);
+    else if (session && session.kind === 'sprint') finish();
+  };
+  const finish = () => {
+    app.replaceChildren(h('div', { class: 'card' }, h('p', { class: 'big' }, t('perMinute', { n: right })),
+      h('p', { class: 'muted' }, t('sprintNote')),
+      h('button', { type: 'button', class: 'btn-primary', onclick: () => jenny.back() }, t('backToday'))));
+    session.kind = 'sprint-done';
+  };
+  const show = () => {
+    const w = words[i++ % words.length];
+    const box = h('div', { class: 'choices' });
+    for (const option of SRS.choices(w, db.words, String(Date.now()))) {
+      box.append(h('button', { type: 'button', onclick: () => { if (option === w.tr) right += 1; show(); } }, option));
+    }
+    app.replaceChildren(h('div', { class: 'row quickhead' }, h('span', { class: 'timer grow' }, ''), h('span', {}, t('rightCount', { n: right }))),
+      h('div', { class: 'card' }, h('div', { class: 'big' }, wordTitle(w)), box));
+  };
+  show(); tick();
+}
+
+/* ── le lezioni ──────────────────────────────────────────────────────── */
+
+function renderLessons() {
+  const left = st.last - st.through;
+  const months = Math.max(1, Math.round(left * 7 / 30));
+  const head = pageHead(t('levelA1'), t('tabLessons'),
+    h('div', { class: 'meter' }, h('i', { style: `width:${Math.round(st.through / Math.max(1, st.last) * 100)}%` })),
+    h('div', { class: 'sub' }, t('doneOf', { through: st.through, last: st.last })));
+  const path = h('div', { class: 'card lessons' });
+  for (const u of st.units) {
+    const i = st.info[u.n];
+    const now = u.n === st.unitN && !i.passed;
+    const far = !i.passed && !now && u.n > st.unitN + 2;
+    path.append(h('div', { class: `l${i.passed ? ' done' : now ? ' cur' : far ? ' far' : ''}`, role: 'button', onclick: () => openLesson(u.n) },
+      h('span', { class: 'n' }, String(u.n)),
+      h('div', {}, h('b', {}, u.title), h('small', {}, u.goal)),
+      i.passed ? h('i', { class: 'ti ti-check' })
+        : now ? h('span', { class: 'pill' }, t('pillStep', { i: SRS.STEPS.indexOf(stepOf(u.n)) + 1 })) : null));
+  }
+  app.replaceChildren(head, path,
+    h('div', { class: 'note' }, left ? t('pace', { months: t('months', { n: months }) }) : t('a1Complete')),
+    h('div', { class: 'note' }, t('tapLesson')));
+}
+function renderUnit(n) {
+  sub = 'unit';
+  const u = unitOf(n);
+  const i = st.info[n];
+  if (!u) return renderLessons();
+  const current = n === st.unitN && !i.passed;
+  const dlg = h('div', { class: 'dlg' }, (u.dialogue || []).map((line) => h('p', { onclick: (e) => e.currentTarget.classList.toggle('show') },
+    h('b', {}, `${line.who}: `), line.de, h('span', { class: 'tr' }, line.tr))));
+  const words = (u.words || []).map((id) => db.words.find((w) => w.id === id)).filter(Boolean);
+  const top = h('div', { class: 'card' }, h('div', { class: 'big' }, `${u.n} · ${u.title}`), h('p', {}, u.situation),
+    h('p', { class: 'muted' }, t('youWillBeAble', { goal: u.goal.charAt(0).toLowerCase() + u.goal.slice(1) })), current || i.opened ? stepRows(n) : null);
+  const actions = h('div', { class: 'actions' });
+  if (current && !i.opened) {
+    actions.append(h('button', { type: 'button', class: 'btn-primary', onclick: () => presentAsk(n) }, t('presentButton')),
+      h('button', { type: 'button', onclick: () => openUnit(n) }, t('readAlone')));
+  } else if (current) {
+    if (st.fresh.length) actions.append(h('button', { type: 'button', class: st.step === 'parole' ? 'btn-primary' : '', onclick: () => startSession('new', st.dose || Math.min(st.fresh.length, st.prefs.newPerDay)) }, t('studyNew')));
+    if (!i.trial) actions.append(h('button', { type: 'button', class: st.step === 'scena' ? 'btn-primary' : '', onclick: () => sceneAsk(n) }, t('sceneButton')));
+  }
+  const read = readDone();
+  const readable = i.opened || i.passed;
+  const readings = h('div', { class: 'card' }, h('strong', {}, t('readingsHead')),
+    readable ? null : h('p', { class: 'muted' }, t('readingsLocked')),
+    h('div', { class: 'list' }, textsOf(n).map((text) => {
+      const score = read[text.id];
+      return h('div', { class: 'list-row', role: readable ? 'button' : null, tabindex: readable ? 0 : null, onclick: readable ? () => openText(text.id) : null },
+        h('span', { class: 'state' }, score == null ? '·' : score >= 0.5 ? '✓' : '↻'), h('span', { class: 'grow' }, text.title));
+    })));
+  app.replaceChildren(top, actions.children.length ? actions : '',
+    h('div', { class: 'card' }, h('strong', {}, t('rule')), h('p', {}, u.rule), (u.examples || []).map((e) => h('p', {}, e.de, h('div', { class: 'it' }, e.tr)))),
+    h('div', { class: 'card' }, h('strong', {}, t('dialogue')), h('p', { class: 'muted' }, t('tapLine')), dlg),
+    h('div', { class: 'card' }, h('strong', {}, t('wordsCount', { n: words.length })), h('div', { class: 'list' },
+      words.map((w) => h('div', { class: 'list-row' }, h('span', { class: 'grow' }, wordTitle(w), h('small', {}, w.tr)))))),
+    readings);
+}
+
+/* ── una lettura ─────────────────────────────────────────────────────── */
+
+/* Il testo è tutto tedesco; le parole spiegate al volo stanno in «glosses» (parola →
+   traduzione), e si spiega la prima volta che compaiono. */
+function textNodes(body, glosses) {
+  const out = [];
+  const marks = [];
+  for (const [word, tip] of Object.entries(glosses || {})) {
+    const m = new RegExp(`(^|[^A-Za-zÄÖÜäöüß])(${word})(?![A-Za-zÄÖÜäöüß])`).exec(body);
+    if (m) marks.push({ at: m.index + m[1].length, word, tip });
+  }
+  marks.sort((a, b) => a.at - b.at);
+  let last = 0;
+  for (const { at, word, tip } of marks) {
+    if (at < last) continue;
+    out.push(body.slice(last, at));
+    out.push(h('span', { class: 'gloss', onclick: (e) => {
+      const el = e.currentTarget;
+      if (el.nextSibling && el.nextSibling.className === 'tip') el.nextSibling.remove();
+      else el.after(h('span', { class: 'tip' }, tip));
+    } }, word));
+    last = at + word.length;
+  }
+  out.push(body.slice(last));
+  return out;
+}
+function renderText(id) {
+  sub = 'text';
+  const text = db.texts.find((x) => x.id === id);
+  if (!text) return render();
+  /* Si risponde a tutte, poi «Controlla» le giudica insieme. */
+  const answers = {};
+  const boxes = [];
+  const check = h('button', { type: 'button', class: 'btn-primary', disabled: true, onclick: () => {
+    check.parentNode.remove();
+    (text.qs || []).forEach((item, k) => { answers[k] = boxes[k].reveal(item.ok); });
+    finish();
+  } }, t('checkAnswers'));
+  const qs = h('div', {}, (text.qs || []).map((item, k) => {
+    const box = choiceBox(SRS.shuffled([item.ok].concat(item.no), text.id + k), () => {
+      answers[k] = true;
+      check.disabled = Object.keys(answers).length < text.qs.length;
+    });
+    boxes.push(box);
+    return h('div', { class: 'card' }, h('strong', {}, item.q), box);
+  }), h('div', { class: 'actions' }, check));
+  const finish = async () => {
+    const score = Object.values(answers).filter(Boolean).length;
+    db.reads.push({ text: text.id, score, total: text.qs.length, ts: new Date().toISOString() });
+    recompute();
+    app.append(h('div', { class: 'card' }, h('p', {}, t('scoreOf', { score, total: text.qs.length }), score * 2 >= text.qs.length ? t('readingDone') : t('readAgain')),
+      h('button', { type: 'button', class: 'btn-primary', onclick: () => jenny.back() }, t('back'))));
+    await jenny.action('reads.add', { text: text.id, score, total: text.qs.length }).catch(showError);
+  };
+  app.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'muted' }, t('lessonN', { n: text.u }) + (text.de.includes('{') ? t('tapUnderlined') : '')),
+    h('div', { class: 'big' }, text.title), h('p', { class: 'text' }, textNodes(text.de, text.glosses))), qs);
+}
+
+/* ── le parole ───────────────────────────────────────────────────────── */
+
+function dots(box) { return '●'.repeat(Math.min(box || 0, 6)) + '○'.repeat(6 - Math.min(box || 0, 6)); }
+function renderWords() {
+  const rows = [];
+  for (const u of st.units) {
+    if (!st.info[u.n].opened) continue;
+    rows.push(h('div', { class: 'muted', style: 'margin-top:12px' }, `${u.n}. ${u.title}`));
+    for (const id of u.words || []) {
+      const w = db.words.find((x) => x.id === id);
+      if (!w) continue;
+      const p = st.eff(w);
+      rows.push(h('div', { class: 'list-row' }, h('span', { class: 'grow' }, wordTitle(w), h('small', {}, w.tr)),
+        h('span', { class: 'dots', title: t('dotsTitle') }, p ? `${dots(p.rb)} ${dots(p.pb)}` : t('newTag'))));
+    }
+  }
+  const mine = (db.mine || []).concat(db.errors || []);
+  if (mine.length) {
+    rows.push(h('div', { class: 'muted', style: 'margin-top:12px' }, t('yourWords')));
+    for (const w of mine) rows.push(h('div', { class: 'list-row' }, h('span', { class: 'grow' }, w.de, h('small', {}, w.tr))));
+  }
+  const prefs = h('details', { class: 'card' }, h('summary', {}, t('perDay')),
+    h('div', { class: 'row' }, h('span', { class: 'grow' }, t('newPerDay')),
+      h('select', { onchange: (e) => setPrefs({ newPerDay: Number(e.target.value) }) },
+        [5, 8, 12].map((n) => h('option', { value: n, selected: st.prefs.newPerDay === n }, String(n))))),
+    h('div', { class: 'row' }, h('span', { class: 'grow' }, t('reviewsPerDay')),
+      h('select', { onchange: (e) => setPrefs({ reviewsPerDay: Number(e.target.value) }) },
+        [40, 60, 100].map((n) => h('option', { value: n, selected: st.prefs.reviewsPerDay === n }, String(n))))),
+    h('p', { class: 'muted' }, t('prefsNote')));
+  app.replaceChildren(pageHead(t('levelA1'), t('tabWords')),
+    h('div', { class: 'card bignum' }, h('b', {}, String(st.known)), h('span', {}, h('strong', {}, t('recognised')),
+      `${st.through} ${t('lessonsDone')}`)),
+  h('p', { class: 'muted' }, t('dotsNote')),
+  rows.length ? h('div', { class: 'card list' }, rows) : h('div', { class: 'empty' }, t('noWords')),
+  prefs);
+}
+
+/* ── da dove parti ───────────────────────────────────────────────────── */
+
+function renderPlacement() {
+  app.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'big' }, t('whereStart')),
+    h('p', {}, t('placementBody', { n: st.units.length })),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn-primary', onclick: () => place(0) }, t('fromZero')),
+      h('button', { type: 'button', onclick: () => placementTest(1) }, t('testMe')))));
+}
+async function place(upto) {
+  await jenny.action('placement.add', { upto });
+  db.placement.push({ upto, ts: new Date().toISOString() });
+  recompute(); render();
+}
+function placementTest(n) {
+  const u = st.units.find((x) => x.n === n);
+  if (!u) return place(n - 1);
+  const sample = SRS.shuffled(u.words || [], 'place' + n).slice(0, 6).map((id) => db.words.find((w) => w.id === id)).filter(Boolean);
+  app.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'muted' }, t('placementHead', { n, total: st.units.length, title: u.title })),
+    h('p', {}, t('knowAll')),
+    h('div', { class: 'list' }, sample.map((w) => h('div', { class: 'list-row' }, wordTitle(w)))),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn-primary', onclick: () => placementTest(n + 1) }, t('yesMost')),
+      h('button', { type: 'button', onclick: () => place(n - 1) }, n === 1 ? t('noZero') : t('noFrom', { n })))));
+}
+
+/* ── avvio ───────────────────────────────────────────────────────────── */
+
+window.addEventListener('popstate', (e) => {
+  const s = e.state || {};
+  if (session && !s.session) session = null;
+  if (s.unit) return renderUnit(s.unit);
+  if (s.text) return renderText(s.text);
+  recompute(); render();
+});
+/* Jenny ha aperto una lezione, segnato la scena o aggiunto una parola: si rilegge, ma non
+   sotto le mani di chi sta facendo una carta, leggendo un testo o guardando una lezione. */
+window.addEventListener('jenny:data-changed', async () => { if (!session && !sub) { await load(); render(); } });
+/* Il corso vive in un quaderno: aperto da fuori (nessun quaderno), lo si dice, e un
+   tasto porta alla scheda del corso nella Bottega, da dove parte in un tocco. Di solito
+   non ci si arriva: la casa apre già «Dove lo prendi?» del corso al posto di questo. */
+if (!jenny.notebook) {
+  const en = String(jenny.lang || '').startsWith('en');
+  app.replaceChildren(h('div', { class: 'card' },
+    h('h2', {}, en ? 'The course lives in a notebook' : 'Il corso vive in un quaderno'),
+    h('p', {}, en
+      ? 'Start it once: a notebook for German is made, this app goes on its board, and Jenny asks you the first questions.'
+      : 'Avvialo una volta: nasce un quaderno per il tedesco, questa app va sulla sua bacheca e Jenny ti fa le prime domande.'),
+    h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn-primary',
+      onclick: () => jenny.openStore('jenny.corso-tedesco') }, en ? 'Start the course' : 'Avvia il corso'))));
+} else {
+  /* La schedina «Lezione» della bacheca apre l'app sulla lezione in corso (`jenny.page`). */
+  load().then(() => {
+    if (jenny.page === 'lezione' && unitOf(st.unitN)) renderUnit(st.unitN);
+    else render();
+  }).catch((err) => { app.replaceChildren(h('div', { class: 'empty' }, t('cannotOpen'), String(err.message || err))); });
+}
+</script>
+</body>
+</html>

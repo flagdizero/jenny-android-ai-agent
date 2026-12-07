@@ -105,6 +105,28 @@ class CronSchedule:
     radius_m: float | None = None
     zone_name: str | None = None
     until_ms: int | None = None
+    # Solo per una ``zone`` il cui raggio è una stima: la mappa dà un punto e non dice
+    # quanto è grande il posto (un viale, un parco). Dentro ``core_m`` si è lì di sicuro;
+    # fra ``core_m`` e ``radius_m`` forse. Una zona così, armata con l'utente già nella
+    # parte incerta, si stringe al nucleo (``CronService.narrow_zone``): altrimenti da un
+    # albergo a 600 m sarebbe «già dentro» e l'arrivo non si vedrebbe più. Lo mette solo
+    # il flusso di un quaderno.
+    core_m: float | None = None
+    # Solo per una ``zone``, quando del posto si sa di più di un punto (v.
+    # :mod:`jenny.cron.zones`). ``street``: il nome della sua via secondo la mappa del
+    # telefono — «lì» è dovunque quella mappa dica lo stesso nome, e il cerchio è solo la
+    # parte dove vale chiederlo; accanto al punto, entro ``core_m``, lo si è comunque.
+    # ``shape``: la sua forma (``jenny.utils.geo_shape``), il
+    # contorno di un'area o la linea di una via — «lì» è dentro o sopra, e il cerchio è
+    # quello che la contiene. Li mette solo il flusso di un quaderno.
+    street: str | None = None
+    shape: dict[str, Any] | None = None
+    # L'istante di questo job (``at_ms``, ``until_ms``) è l'ora di un posto, non quella
+    # dell'orologio dell'utente: quando il telefono cambia fuso non si sposta
+    # (``CronService.follow_timezone``). Lo mette solo il flusso di un quaderno, per un
+    # campo che dice «è l'ora di quel posto»: l'arrivo di un volo è un istante solo,
+    # dovunque sia il telefono.
+    fixed: bool = False
 
 
 @dataclass
@@ -129,7 +151,7 @@ class CronPayload:
     # relativo a ``wiki/``). Il turno la legge e la usa per dire «cosa e perché».
     why: str | None = None
     # Il filtro di un ricorrente su un dato di un'app: ``{app, params, field, op,
-    # value}``. A ogni scadenza il codice fa girare il lettore dell'app e
+    # value}``. A ogni scadenza il codice fa girare le funzioni a orario dell'app e
     # confronta; il turno parte solo quando la condizione diventa vera (v.
     # :mod:`jenny.cron.condition`). Mai su un ``at``.
     condition: dict[str, Any] | None = None

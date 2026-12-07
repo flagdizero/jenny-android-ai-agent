@@ -42,7 +42,7 @@ BROWSER_USER_AGENT = (
     "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 )
 
-# Le richieste che l'agente fa da sé (le azioni http delle app, la rete dei lettori)
+# Le richieste che l'agente fa da sé (la rete delle funzioni delle app)
 # si presentano con un nome e un recapito, come chiede la policy di Wikimedia: dal
 # telefono un browser finto riceve 403 «robot policy», e ``python-httpx`` pure. Il
 # modello, rifiutato, riprovava e poi ripiegava su fonti peggiori.
@@ -61,8 +61,13 @@ async def open_validated_stream(
     validate: Validator | None = None,
     headers: dict[str, str] | None = None,
     https_only: bool = False,
+    accept: frozenset[int] = frozenset({200}),
 ) -> AsyncIterator[tuple[httpx.Response, str]]:
     """La risposta ``200`` in streaming e l'URL finale che l'ha data.
+
+    *accept* allarga gli stati che arrivano al chiamante invece di diventare un
+    errore: la bottega vuole anche il ``304`` (indice non cambiato) e il ``404``
+    (pezzo che il server non ha), e li guarda da sé.
 
     Ogni salto passa da *validate* (``network.validate_url_target`` se non
     detto) e, con *https_only*, deve essere https: un downgrade a metà catena è
@@ -85,13 +90,14 @@ async def open_validated_stream(
         # che ometterlo, e il tipo resta leggibile (``**extra`` era un dict che
         # pyright confrontava con ogni parametro di ``stream``).
         async with client.stream("GET", current, headers=headers) as response:
-            if response.is_redirect:
+            # httpx conta anche il 304 fra i redirect: uno stato chiesto in *accept* no.
+            if response.is_redirect and response.status_code not in accept:
                 location = response.headers.get("location")
                 if not location:
                     raise ValueError("redirect without a Location header")
                 current = str(httpx.URL(current).join(location))
                 continue
-            if response.status_code != 200:
+            if response.status_code not in accept:
                 raise ValueError(f"HTTP {response.status_code}")
             yield response, current
             return

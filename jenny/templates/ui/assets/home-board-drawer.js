@@ -670,11 +670,10 @@ export class BoardDrawer {
       const v = section.view || {};
       h3.append(v.name || section.app, el('span', 'home-drawer-owner', i18n.t('board.section.kind.app')));
       if (section.slip?.blocks?.length) {
-        /* La striscia intera, coi blocchi della bacheca: stessi dati, stessi
-           controlli (qui sempre attivi), un solo modo di disegnarli. */
+        /* Il primo componente dell'app, coi blocchi della bacheca: stessi dati, da
+           leggere, un solo modo di disegnarli. Si cambia nell'app («Apri l'app»). */
         const slip = el('div', 'home-drawer-slip');
         const ctx = {
-          act: (req) => this._act(section, req),
           media: (name) => api.getAppMediaUrl(section.app, name).then((url) => {
             this._photoUrls.push(url);
             return url;
@@ -691,11 +690,6 @@ export class BoardDrawer {
       if (v.field && (v.state === 'ok' || v.state === 'alarm' || v.state === 'stale')) {
         tools.appendChild(button('home-drawer-link', i18n.t('board.app.remindWhen'),
           () => this._addCondition(section, v)));
-      }
-      if (!section.slip) {
-        for (const verb of (v.verbs || []).slice(0, 2)) {
-          tools.appendChild(button('home-drawer-link', verb, () => this._verb(section, verb)));
-        }
       }
       if (v.state === 'trashed') {
         /* L'app e' nel cestino, non sparita: si rimette da qui, e la sezione
@@ -915,30 +909,7 @@ export class BoardDrawer {
     return table;
   }
 
-  /** Un controllo della striscia nel cassetto: l'azione dell'app, poi si rilegge. */
-  async _act(section, { action, params } = {}) {
-    if (!action) return;
-    if (this._refuseLocked()) return;
-    try {
-      await api.runAppAction(section.app, action, params || {});
-    } catch (err) {
-      console.warn('home.drawer: strip action failed', err);
-      writeFailedToast(err, 'board.slip.failed');
-    }
-    await this.reload();
-  }
 
-  async _verb(section, verb) {
-    if (this._refuseLocked()) return;
-    try {
-      await api.runAppAction(section.app, verb, section.params || {});
-    } catch (err) {
-      console.warn('home.drawer: verb failed', err);
-      showToast(String(err?.message || err), 'error');
-      return;
-    }
-    await this.reload();
-  }
 
   async _cutThread(conn) {
     if (!(await confirmDialog(i18n.t('board.drawer.threadRemoveConfirm', { card: conn.title })))) return;

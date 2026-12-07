@@ -216,6 +216,14 @@ class Tool(ABC):
         """Run the tool; returns a string or list of content blocks."""
         ...
 
+    def follow_timezone(self, name: str | None) -> None:
+        """Il telefono ha cambiato fuso: uno strumento che ne tiene una copia la aggiorna.
+
+        Lo strumento vive quanto il gateway, e la copia è quella dell'avvio: atterrati in
+        un altro paese, il giornale di un quaderno segnava ancora l'ora di casa. Di base
+        non fa niente (``GatewayContainer.follow_timezone``).
+        """
+
     def _cast_object(self, obj: Any, schema: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(obj, dict):
             return obj

@@ -37,8 +37,8 @@ from jenny.agent.tools.context import (
     reset_request_context,
 )
 from jenny.agent.tools.download import DOWNLOADS_SUBDIR, DownloadFileTool
-from jenny.apps.manifest import AppAction
-from jenny.apps.storage import StorageError, execute_storage_action
+from jenny.apps.manifest import AppFunction
+from jenny.apps.storage import StorageError, execute_data_function
 from jenny.security.workspace_access import (
     WorkspaceScopeResolver,
     build_workspace_scope,
@@ -59,8 +59,8 @@ def _project(install: Path) -> Path:
     return install / "wikis" / "palestra"
 
 
-def _action(op: str) -> AppAction:
-    return AppAction(name=op, description="", kind="storage", collection="todos", op=op)
+def _action(op: str) -> AppFunction:
+    return AppFunction(name=op, description="", kind="data", collection="todos", op=op)
 
 
 # ── downloads/ segue il turno ────────────────────────────────────────────
@@ -102,12 +102,12 @@ async def test_a_download_is_refused_in_read_only_before_the_network(install: Pa
 # ── le mini-app sono personali ───────────────────────────────────────────
 
 
-@pytest.mark.parametrize("op", ["append", "set", "update", "delete"])
+@pytest.mark.parametrize("op", ["add", "set", "update", "delete"])
 async def test_a_project_cannot_change_the_personal_app_data(install: Path, op: str) -> None:
     """La scrittura vista sul telefono il 22/08: la Todo personale, da una chat di lavoro."""
     with enter_workspace_scope(build_workspace_scope(_project(install), "restricted")):
         with pytest.raises(StorageError) as err:
-            await execute_storage_action(
+            await execute_data_function(
                 install / "apps" / "todo", _action(op), {"text": "x", "id": "1"}
             )
     text = str(err.value)
@@ -128,16 +128,16 @@ async def test_an_app_placed_on_the_board_is_writable_from_that_notebook(install
         "id": "lista", "title": "Lista", "pos": {"x": 1, "y": 1},
         "app": {"slug": "todo", "params": {}}}))
     with enter_workspace_scope(build_workspace_scope(_project(install), "restricted")):
-        result = await execute_storage_action(
-            install / "apps" / "todo", _action("append"), {"text": "x"}
+        result = await execute_data_function(
+            install / "apps" / "todo", _action("add"), {"text": "x"}
         )
     assert result["ok"] is True
     other = install / "wikis" / "soldi"
     (other / "wiki").mkdir(parents=True)
     with enter_workspace_scope(build_workspace_scope(other, "restricted")):
         with pytest.raises(StorageError):
-            await execute_storage_action(
-                install / "apps" / "todo", _action("append"), {"text": "y"}
+            await execute_data_function(
+                install / "apps" / "todo", _action("add"), {"text": "y"}
             )
 
 
@@ -146,14 +146,14 @@ async def test_a_project_can_still_read_them(install: Path) -> None:
     app = install / "apps" / "todo"
     (app / "data" / "todos.jsonl").write_text('{"id":"1","text":"ciao"}\n', encoding="utf-8")
     with enter_workspace_scope(build_workspace_scope(_project(install), "restricted")):
-        result = await execute_storage_action(app, _action("query"), {})
+        result = await execute_data_function(app, _action("query"), {})
     assert result.get("ok") is not False
 
 
 async def test_the_personal_chat_writes_them_as_always(install: Path) -> None:
     app = install / "apps" / "todo"
     with enter_workspace_scope(build_workspace_scope(install, "full")):
-        result = await execute_storage_action(app, _action("append"), {"text": "x"})
+        result = await execute_data_function(app, _action("add"), {"text": "x"})
     assert result["ok"] is True
 
 
@@ -168,8 +168,8 @@ async def test_a_bound_scope_that_is_not_a_wiki_is_not_a_project(install: Path) 
     plain = install / "altro"
     plain.mkdir()
     with enter_workspace_scope(build_workspace_scope(plain, "restricted")):
-        result = await execute_storage_action(
-            install / "apps" / "todo", _action("append"), {"text": "x"}
+        result = await execute_data_function(
+            install / "apps" / "todo", _action("add"), {"text": "x"}
         )
     assert result["ok"] is True
 
@@ -201,8 +201,8 @@ async def test_a_project_whose_folder_is_missing_is_still_a_project(
     try:
         with enter_workspace_scope(scope):
             with pytest.raises(StorageError) as err:
-                await execute_storage_action(
-                    install / "apps" / "todo", _action("append"), {"text": "x"}
+                await execute_data_function(
+                    install / "apps" / "todo", _action("add"), {"text": "x"}
                 )
     finally:
         reset_request_context(token)
@@ -222,8 +222,8 @@ async def test_a_personal_root_that_happens_to_contain_a_wiki_is_not_a_project(
     """
     (install / "wiki").mkdir()
     with enter_workspace_scope(build_workspace_scope(install, "restricted")):
-        result = await execute_storage_action(
-            install / "apps" / "todo", _action("append"), {"text": "x"}
+        result = await execute_data_function(
+            install / "apps" / "todo", _action("add"), {"text": "x"}
         )
     assert result["ok"] is True
 
@@ -243,8 +243,8 @@ async def test_a_subagent_inside_a_project_has_no_key_and_is_still_refused(
     try:
         with enter_workspace_scope(build_workspace_scope(_project(install), "restricted")):
             with pytest.raises(StorageError):
-                await execute_storage_action(
-                    install / "apps" / "todo", _action("append"), {"text": "x"}
+                await execute_data_function(
+                    install / "apps" / "todo", _action("add"), {"text": "x"}
                 )
     finally:
         reset_request_context(token)

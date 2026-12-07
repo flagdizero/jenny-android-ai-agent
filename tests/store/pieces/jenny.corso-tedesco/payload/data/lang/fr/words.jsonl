@@ -1,0 +1,58 @@
+{"ex_tr": "Salut, je suis Tom.", "id": "w-hallo", "tr": "salut, bonjour"}
+{"ex_tr": "Bonjour, Madame Müller !", "id": "w-gutentag", "tr": "bonjour"}
+{"ex_tr": "Bonjour, Anna !", "id": "w-gutenmorgen", "tr": "bonjour (le matin)"}
+{"ex_tr": "Bonsoir, Monsieur Schmidt !", "id": "w-gutenabend", "tr": "bonsoir"}
+{"ex_tr": "Salut, Tom !", "id": "w-tschuess", "tr": "salut, au revoir (en partant)"}
+{"ex_tr": "Au revoir, Madame Weber !", "id": "w-aufwiedersehen", "tr": "au revoir"}
+{"ex_tr": "Je suis Marco.", "id": "w-ich", "tr": "je, moi"}
+{"ex_tr": "Tu es Lisa ?", "id": "w-du", "tr": "tu, toi (à quelqu'un que tu tutoies)"}
+{"ex_tr": "Moi, je suis Anna, et toi, tu es Tom.", "id": "w-sein", "tr": "être"}
+{"ex_tr": "Je m'appelle Giulia.", "id": "w-heissen", "tr": "s'appeler"}
+{"ex_tr": "Je m'appelle Paul.", "id": "w-name-der", "tr": "le nom"}
+{"ex_tr": "Mon nom, c'est Lisa.", "id": "w-mein", "tr": "mon, ma"}
+{"ex_tr": "Quel est ton nom ?", "id": "w-dein", "tr": "ton, ta (à quelqu'un que tu tutoies)"}
+{"ex_tr": "Comment tu t'appelles ?", "id": "w-wie", "tr": "comment"}
+{"ex_tr": "D'où viens-tu ?", "id": "w-woher", "tr": "d'où"}
+{"ex_tr": "Je viens de Bologne.", "id": "w-kommen", "tr": "venir"}
+{"ex_tr": "Tom vient de Hambourg.", "id": "w-aus", "tr": "de (provenance) ; hors de"}
+{"ex_tr": "Marco vient d'Italie.", "id": "w-italien-c", "tr": "l'Italie"}
+{"ex_tr": "Anna vient d'Allemagne.", "id": "w-deutschland-c", "tr": "l'Allemagne"}
+{"ex_tr": "Oui, je suis Anna.", "id": "w-ja", "tr": "oui"}
+{"ex_tr": "Non, je suis Lisa.", "id": "w-nein", "tr": "non"}
+{"ex_tr": "Moi, c'est Tom. Et toi ?", "id": "w-und", "tr": "et"}
+{"ex_tr": "Voici M. Müller.", "id": "w-herr-der", "tr": "monsieur ; le monsieur"}
+{"ex_tr": "Voici Mme Rossi.", "id": "w-frau-die", "tr": "madame ; la femme"}
+{"ex_tr": "Anna et Tom sont allemands.", "id": "w-deutsche-der", "tr": "l'Allemand, l'Allemande (personne)"}
+{"ex_tr": "Comment s'appelle la dame ?", "id": "w-dame-die", "tr": "la dame"}
+{"ex_tr": "Bienvenue, Marco !", "id": "w-herzlichwillkommen", "tr": "bienvenue"}
+{"ex_tr": "D'où viens-tu ? – D'Europe, d'Italie.", "id": "w-europa-c", "tr": "l'Europe"}
+{"ex_tr": "Comment vas-tu, Anna ?", "id": "w-gehen", "tr": "aller"}
+{"ex_tr": "Comme ci, comme ça, merci.", "id": "w-es", "tr": "il, elle (neutre) ; ça"}
+{"ex_tr": "Voici Tom. Il vient de Hambourg.", "id": "w-er", "tr": "il, lui"}
+{"ex_tr": "Voici Lisa. Elle habite à Cologne.", "id": "w-sie", "tr": "elle ; ils, elles"}
+{"ex_tr": "Je vais bien.", "id": "w-gut", "tr": "bon, bien"}
+{"ex_tr": "Je vais mal.", "id": "w-schlecht", "tr": "mauvais, mal"}
+{"ex_tr": "Je suis très fatiguée.", "id": "w-sehr", "tr": "très"}
+{"ex_tr": "Bien, merci. Et toi ?", "id": "w-danke", "tr": "merci"}
+{"ex_tr": "Pardon ? Tu habites où ?", "id": "w-bitte", "tr": "s'il te plaît, s'il vous plaît ; je t'en prie"}
+{"ex_tr": "Moi aussi, je viens d'Italie.", "id": "w-auch", "tr": "aussi"}
+{"ex_tr": "Tom n'habite pas à Berlin.", "id": "w-nicht", "tr": "ne… pas"}
+{"ex_tr": "Luca est fatigué, mais pas très.", "id": "w-aber", "tr": "mais"}
+{"ex_tr": "Tu es fatiguée, Sara ?", "id": "w-muede", "tr": "fatigué"}
+{"ex_tr": "J'habite à Munich.", "id": "w-wohnen", "tr": "habiter"}
+{"ex_tr": "Tu habites où ?", "id": "w-wo", "tr": "où"}
+{"ex_tr": "Paul habite à Hambourg.", "id": "w-in", "tr": "dans, à, en"}
+{"ex_tr": "Cologne est une ville d'Allemagne.", "id": "w-stadt-die", "tr": "la ville"}
+{"ex_tr": "Zéro plus zéro, ça fait zéro.", "id": "w-null", "tr": "zéro"}
+{"ex_tr": "Deux plus un, ça fait trois.", "id": "w-eins", "tr": "un (en comptant)"}
+{"ex_tr": "Un plus un, ça fait deux.", "id": "w-zwei", "tr": "deux"}
+{"ex_tr": "Trois plus trois, ça fait six.", "id": "w-drei", "tr": "trois"}
+{"ex_tr": "Deux plus deux, ça fait quatre.", "id": "w-vier", "tr": "quatre"}
+{"ex_tr": "Quatre plus un, ça fait cinq.", "id": "w-fuenf", "tr": "cinq"}
+{"ex_tr": "Six plus un, ça fait sept.", "id": "w-sechs", "tr": "six"}
+{"ex_tr": "Sept plus un, ça fait huit.", "id": "w-sieben", "tr": "sept"}
+{"ex_tr": "Cinq plus trois, ça fait huit.", "id": "w-acht", "tr": "huit"}
+{"ex_tr": "Neuf, huit, sept… zéro !", "id": "w-neun", "tr": "neuf"}
+{"ex_tr": "Cinq plus cinq, ça fait dix.", "id": "w-zehn", "tr": "dix"}
+{"ex_tr": "Alors, tu habites où ?", "id": "w-also", "tr": "donc, alors"}
+{"ex_tr": "Tom arrive tout de suite.", "id": "w-gleich", "tr": "tout de suite ; pareil"}

@@ -620,6 +620,16 @@ class NotifierBridge(context: Context) {
     }
 
     /**
+     * Toglie dalla tendina gli avvisi di una conversazione che non c'è più (un
+     * quaderno cancellato): un tocco su uno di quelli porterebbe a un quaderno
+     * che non esiste, e restavano lì finché l'utente non li scorreva via.
+     */
+    fun clearConversation(conversation: String): Boolean {
+        clearAlerts(appContext, "gone", conversation)
+        return true
+    }
+
+    /**
      * Come [postAlert], per la risposta a un messaggio scritto nell'app: tace
      * se l'app è davanti, su qualunque pagina.
      *

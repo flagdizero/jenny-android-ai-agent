@@ -84,9 +84,20 @@ class SkillsLoader:
     specific tools or perform certain tasks.
     """
 
-    def __init__(self, workspace: Path, disabled_skills: set[str] | None = None):
+    def __init__(
+        self,
+        workspace: Path,
+        disabled_skills: set[str] | None = None,
+        *,
+        place_root: Path | None = None,
+    ):
         self.workspace = workspace
         self.workspace_skills = workspace / "skills"
+        # Le capacità di un quaderno stanno nella sua cartella (``wikis/<nome>/skills/``):
+        # si vedono solo nei turni di quel quaderno, e cancellarlo le porta via. Una
+        # capacità di quaderno non prende il nome di una generale: con lo stesso nome
+        # vince la generale (``list_skills`` lo dice nel log).
+        self.place_skills = place_root / "skills" if place_root is not None else None
         self.disabled_skills = disabled_skills or set()
         # ``SKILL.md`` letti e frontmatter gia' parsato, per percorso, validi
         # finche' ``(mtime_ns, size)`` del file restano quelli.
@@ -97,9 +108,27 @@ class SkillsLoader:
         # la risoluzione del secondo.
         self._file_cache: dict[Path, tuple[tuple[int, int], str, dict | None]] = {}
 
+    def at(self, place_root: Path | None) -> "SkillsLoader":
+        """Lo stesso elenco visto da un posto: con un quaderno, anche le sue capacità.
+
+        Condivide la cache dei file: la chiave è il percorso, quindi un ``SKILL.md``
+        letto da un posto vale per tutti.
+        """
+        loader = SkillsLoader(self.workspace, self.disabled_skills, place_root=place_root)
+        loader._file_cache = self._file_cache
+        return loader
+
+    def skill_file(self, name: str) -> Path:
+        """Il ``SKILL.md`` di *name*: la generale se c'è, altrimenti quella del posto."""
+        general = self.workspace_skills / name / "SKILL.md"
+        if self.place_skills is None or general.exists():
+            return general
+        local = self.place_skills / name / "SKILL.md"
+        return local if local.exists() else general
+
     def _read_skill(self, name: str) -> tuple[str, dict | None] | None:
         """Testo e metadata del ``SKILL.md`` di *name*, dalla cache se il file non e' cambiato."""
-        path = self.workspace_skills / name / "SKILL.md"
+        path = self.skill_file(name)
         try:
             stat = path.stat()
         except OSError:
@@ -162,6 +191,21 @@ class SkillsLoader:
             List of skill info dicts with 'name', 'path', 'source', 'disabled'.
         """
         skills = self._skill_entries_from_dir(self.workspace_skills, "workspace", include_disabled=include_disabled)
+        if self.place_skills is not None:
+            general = {s["name"] for s in skills}
+            if self.workspace_skills.is_dir():
+                # Anche le generali spente: il nome resta loro.
+                general |= {d.name for d in self.workspace_skills.iterdir()
+                            if (d / "SKILL.md").exists()}
+            for clash in sorted(general & {d.name for d in self.place_skills.iterdir()
+                                           if (d / "SKILL.md").exists()}
+                                if self.place_skills.is_dir() else ()):
+                logger.warning("Notebook skill {} has the name of a general one; "
+                               "the general one wins", clash)
+            skills += self._skill_entries_from_dir(
+                self.place_skills, "notebook", skip_names=general,
+                include_disabled=include_disabled,
+            )
 
         if self.disabled_skills:
             skills = [s for s in skills if s["name"] not in self.disabled_skills]

@@ -1,0 +1,58 @@
+{"ex_tr": "Hello, I'm Tom.", "id": "w-hallo", "tr": "hello, hi"}
+{"ex_tr": "Hello, Ms Müller!", "id": "w-gutentag", "tr": "hello, good day (a bit formal)"}
+{"ex_tr": "Good morning, Anna!", "id": "w-gutenmorgen", "tr": "good morning"}
+{"ex_tr": "Good evening, Mr Schmidt!", "id": "w-gutenabend", "tr": "good evening"}
+{"ex_tr": "Bye, Tom!", "id": "w-tschuess", "tr": "bye"}
+{"ex_tr": "Goodbye, Ms Weber!", "id": "w-aufwiedersehen", "tr": "goodbye"}
+{"ex_tr": "I'm Marco.", "id": "w-ich", "tr": "I"}
+{"ex_tr": "Are you Lisa?", "id": "w-du", "tr": "you (one person you know well)"}
+{"ex_tr": "I'm Anna, and you're Tom.", "id": "w-sein", "tr": "to be"}
+{"ex_tr": "My name is Giulia.", "id": "w-heissen", "tr": "to be called"}
+{"ex_tr": "My name is Paul.", "id": "w-name-der", "tr": "name"}
+{"ex_tr": "My name is Lisa.", "id": "w-mein", "tr": "my"}
+{"ex_tr": "What's your name?", "id": "w-dein", "tr": "your (to someone you call du)"}
+{"ex_tr": "What's your name?", "id": "w-wie", "tr": "how; what (in “Wie heißt du?”)"}
+{"ex_tr": "Where are you from?", "id": "w-woher", "tr": "where from"}
+{"ex_tr": "I come from Bologna.", "id": "w-kommen", "tr": "to come"}
+{"ex_tr": "Tom comes from Hamburg.", "id": "w-aus", "tr": "from (where you're from); out of"}
+{"ex_tr": "Marco comes from Italy.", "id": "w-italien-c", "tr": "Italy"}
+{"ex_tr": "Anna comes from Germany.", "id": "w-deutschland-c", "tr": "Germany"}
+{"ex_tr": "Yes, I'm Anna.", "id": "w-ja", "tr": "yes"}
+{"ex_tr": "No, I'm Lisa.", "id": "w-nein", "tr": "no"}
+{"ex_tr": "I'm Tom. And you?", "id": "w-und", "tr": "and"}
+{"ex_tr": "This is Mr Müller.", "id": "w-herr-der", "tr": "Mr; gentleman"}
+{"ex_tr": "This is Ms Rossi.", "id": "w-frau-die", "tr": "Ms, Mrs; woman"}
+{"ex_tr": "Anna and Tom are German.", "id": "w-deutsche-der", "tr": "German (a person)"}
+{"ex_tr": "What's the lady's name?", "id": "w-dame-die", "tr": "lady"}
+{"ex_tr": "Welcome, Marco!", "id": "w-herzlichwillkommen", "tr": "welcome"}
+{"ex_tr": "Where are you from? – From Europe, from Italy.", "id": "w-europa-c", "tr": "Europe"}
+{"ex_tr": "How are you, Anna?", "id": "w-gehen", "tr": "to go"}
+{"ex_tr": "So-so, thanks.", "id": "w-es", "tr": "it"}
+{"ex_tr": "This is Tom. He's from Hamburg.", "id": "w-er", "tr": "he; it (for a der word)"}
+{"ex_tr": "This is Lisa. She lives in Cologne.", "id": "w-sie", "tr": "she; they"}
+{"ex_tr": "I'm fine.", "id": "w-gut", "tr": "good, well"}
+{"ex_tr": "I'm not well.", "id": "w-schlecht", "tr": "bad, badly"}
+{"ex_tr": "I'm very tired.", "id": "w-sehr", "tr": "very"}
+{"ex_tr": "Fine, thanks. And you?", "id": "w-danke", "tr": "thank you, thanks"}
+{"ex_tr": "Sorry? Where do you live?", "id": "w-bitte", "tr": "please; you're welcome"}
+{"ex_tr": "I'm from Italy too.", "id": "w-auch", "tr": "also, too"}
+{"ex_tr": "Tom doesn't live in Berlin.", "id": "w-nicht", "tr": "not"}
+{"ex_tr": "Luca is tired, but not very.", "id": "w-aber", "tr": "but"}
+{"ex_tr": "Are you tired, Sara?", "id": "w-muede", "tr": "tired"}
+{"ex_tr": "I live in Munich.", "id": "w-wohnen", "tr": "to live (somewhere)"}
+{"ex_tr": "Where do you live?", "id": "w-wo", "tr": "where"}
+{"ex_tr": "Paul lives in Hamburg.", "id": "w-in", "tr": "in"}
+{"ex_tr": "Cologne is a city in Germany.", "id": "w-stadt-die", "tr": "town, city"}
+{"ex_tr": "Zero and zero is zero.", "id": "w-null", "tr": "zero"}
+{"ex_tr": "Two and one is three.", "id": "w-eins", "tr": "one (counting)"}
+{"ex_tr": "One and one is two.", "id": "w-zwei", "tr": "two"}
+{"ex_tr": "Three and three is six.", "id": "w-drei", "tr": "three"}
+{"ex_tr": "Two and two is four.", "id": "w-vier", "tr": "four"}
+{"ex_tr": "Four and one is five.", "id": "w-fuenf", "tr": "five"}
+{"ex_tr": "Six and one is seven.", "id": "w-sechs", "tr": "six"}
+{"ex_tr": "Seven and one is eight.", "id": "w-sieben", "tr": "seven"}
+{"ex_tr": "Five and three is eight.", "id": "w-acht", "tr": "eight"}
+{"ex_tr": "Nine, eight, seven … zero!", "id": "w-neun", "tr": "nine"}
+{"ex_tr": "Five and five is ten.", "id": "w-zehn", "tr": "ten"}
+{"ex_tr": "So, where do you live?", "id": "w-also", "tr": "so, well (not “also”!)"}
+{"ex_tr": "Tom's coming in a moment.", "id": "w-gleich", "tr": "in a moment; the same"}

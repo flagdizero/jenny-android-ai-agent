@@ -4,7 +4,8 @@ Fino all'11/11/2026 il fuso si leggeva una volta all'avvio, e un ricorrente lo
 portava scritto dal giorno in cui era nato: atterrati a Tokyo, «ogni giorno alle
 7» suonava alle 7 di Roma, cioè alle 15. Adesso ogni ora scritta su un job è
 un'ora dell'orologio dell'utente, e quando il telefono cambia fuso tutti i job
-lo seguono, senza eccezioni.
+lo seguono. Resta fermo solo l'istante di un job ``fixed``: è l'ora di un posto
+(l'arrivo di un volo), che non dipende da dove si trova il telefono.
 """
 
 from __future__ import annotations
@@ -113,6 +114,28 @@ def test_a_timezone_named_on_the_job_follows_too(service) -> None:
     service.follow_timezone(TOKYO)
 
     assert service.get_job(job.id).schedule.tz == TOKYO
+
+
+def test_the_time_of_a_place_stays_where_it_is(service, tmp_path) -> None:
+    """«Un'ora dopo l'arrivo a Lisbona» è un istante solo: col telefono a Roma o a Tokyo."""
+    at = _ms(_in(5, 15, 30, LISBON))
+    until = _ms(_in(6, 14, 30, LISBON))
+    one = service.add_job("arrivo", CronSchedule(kind="at", at_ms=at, fixed=True), "avanti",
+                          **_bound())
+    watch = service.add_job("volo", CronSchedule(kind="every", every_ms=1_800_000,
+                                                 until_ms=until, fixed=True), "guarda",
+                            **_bound())
+    plain = service.add_job("museo", CronSchedule(kind="at", at_ms=at), "vai", **_bound())
+
+    assert service.follow_timezone(TOKYO) == 1      # solo quello dell'orologio dell'utente
+
+    assert service.get_job(one.id).schedule.at_ms == at
+    assert service.get_job(watch.id).schedule.until_ms == until
+    assert service.get_job(plain.id).schedule.at_ms != at
+    # E lo resta dopo un riavvio: sta scritto sul job.
+    again = _service(tmp_path, tz=LISBON)
+    assert again.get_job(one.id).schedule.fixed and again.get_job(one.id).schedule.at_ms == at
+    assert not again.get_job(plain.id).schedule.fixed
 
 
 def test_a_one_time_job_keeps_its_wall_clock(service) -> None:

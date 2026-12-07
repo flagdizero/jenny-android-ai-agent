@@ -32,6 +32,10 @@ SYSTEM_JOB_PURPOSES: dict[str, str] = {
     "update_check": (
         "Update check: looks for a newer Jenny app release and tells you once per version."
     ),
+    "shop": (
+        "Shop: once a day, if you took something from the shop, checks for new versions "
+        "of what you have. Nothing is sent about you."
+    ),
     "peers": (
         "Other Jennys: sends again the messages still waiting for your other Jenny "
         "to be reachable."

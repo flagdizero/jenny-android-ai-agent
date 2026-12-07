@@ -871,6 +871,21 @@ class UpdatesConfig(Base):
     notify_in_chat: bool = True
 
 
+class ShopConfig(Base):
+    """La bottega in rete: da dove arriva la vetrina, e se ci si collega.
+
+    ``enabled`` spento vuol dire **nessuna richiesta**, di nessun tipo, e la porta
+    della pagina App sparisce. Nella casa non c'e' un interruttore: si cambia a
+    mano, in ``config.json`` o dall'officina. Acceso, Jenny va in rete solo
+    quando apri la bottega, quando installi o aggiorni, e una volta al giorno se
+    hai preso almeno un pezzo (``jenny/store/remote.py``). ``url`` vuoto è la
+    vetrina su GitHub Pages (``remote.DEFAULT_SHOP_URL``); si cambia solo per le prove.
+    """
+
+    enabled: bool = True
+    url: str = ""
+
+
 class FloatingConfig(Base):
     """Mascotte flottante: la finestra che sta sopra le altre app.
 
@@ -1002,6 +1017,7 @@ class Config(BaseSettings):
     apps: AppsConfig = Field(default_factory=AppsConfig)
     snapshots: SnapshotConfig = Field(default_factory=SnapshotConfig)
     updates: UpdatesConfig = Field(default_factory=UpdatesConfig)
+    shop: ShopConfig = Field(default_factory=ShopConfig)
     floating: FloatingConfig = Field(default_factory=FloatingConfig)
     home: HomeConfig = Field(default_factory=HomeConfig)
     model_presets: dict[str, ModelPresetConfig] = Field(

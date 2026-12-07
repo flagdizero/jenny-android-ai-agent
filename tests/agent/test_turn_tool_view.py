@@ -35,14 +35,9 @@ def _app(ws: Path, slug: str) -> None:
     d = ws / "apps" / slug
     d.mkdir(parents=True)
     (d / "app.json").write_text(json.dumps({
-        "name": slug.title(), "description": f"{slug} app",
-        "actions": [
-            {"name": "add", "description": "Add", "kind": "storage", "op": "append",
-             "collection": "items", "params": {"what": {"type": "string"}}},
-            {"name": "list", "description": "List", "kind": "storage", "op": "query",
-             "collection": "items"},
-        ],
-        "summary": {"collection": "items", "view": "list", "columns": {"what": {"label": "W"}}},
+        "format": 3, "name": slug.title(), "description": f"{slug} app",
+        "data": {"items": {"fields": {"what": {"type": "string"}}, "ops": ["add", "query"]}},
+        "components": [{"id": "main", "name": "Main", "collection": "items", "view": "list", "columns": {"what": {"label": "W"}}}],
     }))
 
 

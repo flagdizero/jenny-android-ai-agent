@@ -44,7 +44,7 @@ _HARDCODED_TOOL_MODULES = [
 ]
 ```
 
-That is the order `discover()` walks (27 modules at the time of writing; the file is the authority).
+That is the order `discover()` walks (28 modules at the time of writing; the file is the authority).
 
 To add a new tool:
 

@@ -109,6 +109,12 @@ def purge_app(workspace: Path, trash_id: str) -> str:
     (:func:`delete_app`), è l'unico ``rmtree`` delle app."""
     path, slug = _entry_dir(workspace, trash_id)
     shutil.rmtree(path)
+    if not _app_dir(workspace, slug).is_dir():
+        # Buttata per sempre e non rinata nel frattempo: anche le chiavi che
+        # l'utente le aveva dato (stanno fuori dal workspace, non nel cestino).
+        from jenny.apps.keyring import forget_app
+
+        forget_app(workspace, slug)
     return slug
 
 

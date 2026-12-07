@@ -77,6 +77,14 @@ const LOCAL_URL_REF = /url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g;
    rifiuterebbe comunque). Un'immagine si guarda e basta: non naviga. */
 const SAFE_IMAGE_HREF = /^(?:data:image\/|(?![a-z][a-z0-9+.-]*:|\/\/))/i;
 
+/* **La scheda della Bottega.** Jenny propone un pezzo con `jenny://store/<id>`
+   (il tool `store`, `jenny/agent/tools/store.py`) e `shared/store-card.js` ne
+   fa la scheda. DOMPurify di serie toglie ogni schema che non conosce, e il
+   link arrivava vuoto: la scheda non compariva mai. Resta solo questa forma
+   esatta, con l'id del catalogo; un tocco su un link `jenny:` non va da nessuna
+   parte (`contentLinkTarget` lo lascia inerte), e in chat diventa la scheda. */
+const STORE_HREF = /^jenny:\/\/store\/[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 function prefixedId(id) {
   return id.startsWith(ID_PREFIX) ? id : ID_PREFIX + id;
 }
@@ -99,6 +107,10 @@ function svgHref(node, value) {
 function installHooks() {
   if (hooked || typeof DOMPurify === 'undefined' || typeof DOMPurify.addHook !== 'function') return;
   DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
+    if (node.localName === 'a' && node.namespaceURI !== SVG_NS && data.attrName === 'href') {
+      if (STORE_HREF.test(data.attrValue)) data.forceKeepAttr = true;
+      return;
+    }
     if (node.namespaceURI !== SVG_NS) return;
     if (data.attrName === 'href' || data.attrName === 'xlink:href') {
       const kept = svgHref(node, data.attrValue);

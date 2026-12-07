@@ -33,7 +33,8 @@ export function showToast() {}
 export function showUndo() { return () => {}; }
 """,
     "rpc-client.js": "export const rpc = { calls: [], async apps(m, p) { this.calls.push([m, p]); return { ok: true }; } };\n",
-    "dialog.js": "export async function confirmDialog() { return true; }\n",
+    "dialog.js": ("export async function confirmDialog() { return true; }\n"
+                  "export async function promptDialog() { return null; }\n"),
     "i18n.js": "export const i18n = { t: (k) => k };\n",
     "ws-manager.js": "export const wsManager = { on() {}, off() {}, request() {} };\n",
     "theme.js": "export function currentTheme() { return {}; }\nexport function themeTokens() { return ''; }\n",
@@ -104,6 +105,9 @@ def _run(body: str, *, state: str | None = "free", rename: bool = False) -> None
         (root / "shared").mkdir()
         shutil.copy(ASSETS / "home-notebook.js", root / "home-notebook.js")
         shutil.copy(ASSETS / "shared" / "apps-actions.js", root / "shared" / "apps-actions.js")
+        # `apps-actions.js` cambia altezza ai fogli con `shared/sheet.js`: vero, coi suoi vicini.
+        for name in ("sheet.js", "dom.js"):
+            shutil.copy(ASSETS / "shared" / name, root / "shared" / name)
         shutil.copy(ASSETS / "shared" / "spines.js", root / "shared" / "spines.js")
         for name, text in _NEIGHBORS.items():
             (root / "shared" / name).write_text(text, encoding="utf-8")

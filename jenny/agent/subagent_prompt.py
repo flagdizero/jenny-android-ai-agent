@@ -126,13 +126,15 @@ class PromptMixin:
         # ``root`` un aiutante lanciato in un quaderno cercava ``<quaderno>/skills``,
         # che non esiste, e riceveva un elenco vuoto. (Lo stesso errore, per
         # Jenny, è corretto in ``ContextBuilder``.)
-        skills_summary = SkillsLoader(
-            self.workspace,
-            disabled_skills=self.disabled_skills,
-        ).build_skills_summary()
         builder = ContextBuilder(self.workspace)
         place = builder._turn_place(root, None)
         notebook = place if place is not None and place.is_notebook else None
+        # Lanciato da un quaderno, l'aiutante vede anche le capacità di quel quaderno.
+        skills_summary = SkillsLoader(
+            self.workspace,
+            disabled_skills=self.disabled_skills,
+            place_root=notebook.root if notebook is not None else None,
+        ).build_skills_summary()
         has = ContextBuilder._tool_predicate(tool_names)
         # Le app, come le vede Jenny da quel posto: un aiutante che ha ``use_app``
         # (``subagent_toolbox._add_app_tools``) deve sapere quali ci sono e che i

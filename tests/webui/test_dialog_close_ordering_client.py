@@ -43,6 +43,8 @@ _HARNESS = """
 import assert from 'node:assert/strict';
 
 const i18n = { t: (key) => 'i18n:' + key };
+// `shared/sheet.js`: qui il foglio non sale, il fuoco arriva subito.
+const focusWhenSettled = (field) => field?.focus();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* Un elemento ridotto a quel che questi tre modali toccano: listener, testo,
@@ -72,6 +74,7 @@ class FakeEl {
     for (const entry of list) entry.fn({ type, target: this });
   }
   focus() { this.focused++; }
+  querySelector() { return null; }
 }
 
 /* Il `<dialog>`: `close()` azzera `open` di sincrono e **accoda** l'evento, con
@@ -260,15 +263,16 @@ def test_a_double_tap_resolves_as_cancelled_instead_of_throwing() -> None:
 def test_no_modal_resolves_on_a_timer() -> None:
     """La scommessa non torni da un'altra porta: nessun `setTimeout` risolutore.
 
-    Il `setTimeout` che resta è quello del `focus()` sull'input, che non risolve
-    niente.
+    Non ne resta nessuno: il `focus()` sull'input, che era l'ultimo, dal
+    03/12/2026 passa da `focusWhenSettled` (`shared/sheet.js`), quando il foglio
+    è arrivato.
     """
     src = _source()
     body = function(src, "closeThenResolve")
     assert "setTimeout" not in body, "la risoluzione torna a dipendere dall'ordine di due task source"
     assert "addEventListener('close'" in body and "{ once: true }" in body
     timers = re.findall(r"setTimeout\(\(\) => ([^,]+),", src)
-    assert timers == ["inputEl.focus()"], f"timer inattesi: {timers}"
+    assert timers == [], f"timer inattesi: {timers}"
 
 
 # ── La regola detta prima, e l'errore che tiene aperto (collaudo 27/09/2026) ──

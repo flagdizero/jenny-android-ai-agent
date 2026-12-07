@@ -357,12 +357,17 @@ export class AppsSource {
   launcherEntries() {
     const rows = [];
     for (const app of this.jennyApps) {
-      const problem = app.broken ? (app.error || i18n.t('apps.invalidManifest')) : null;
+      // Un'app che vive in un quaderno si apre solo dalla sua bacheca: qui sarebbe
+      // un libro senza maestra. Resta in `jennyApps`, da dove la bacheca la apre.
+      if (app.per_notebook) continue;
+      const problem =app.broken ? (app.error || i18n.t('apps.invalidManifest')) : null;
       rows.push({
         key: `jenny:${app.slug}`, id: app.slug, kind: 'jenny',
         name: app.name || app.slug,
         glyph: app.broken ? 'ti-alert-triangle' : (app.icon || 'ti-apps'),
-        icon: null,
+        /* L'icona venuta dalla bottega con l'app, se c'e' (``data:``): al posto
+           del glifo, nella stessa tessera arrotondata. */
+        icon: app.broken ? null : (app.icon_image || null),
         description: app.description || '',
         problem,
         hasServer: !!app.has_server,

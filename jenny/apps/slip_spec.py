@@ -1,4 +1,4 @@
-"""La striscia di un'app: i blocchi del suo ``summary``, convalidati, e la sua taglia.
+"""La schedina di un componente: i suoi blocchi, convalidati, e la sua taglia.
 
 Sulla bacheca di un quaderno un'app e' una **striscia** di carta: un'intestazione
 (icona, nome, un dato a destra) e sotto pochi blocchi presi da un vocabolario
@@ -11,30 +11,57 @@ S 2 · M 4 · L 6 · XL 9. Ogni blocco occupa righe intere; una lista conta al s
 ``max``, cosi' la taglia viene dal manifest e non dai dati, e la bacheca non
 salta quando i dati cambiano. Oltre XL l'app e' rotta, con un errore leggibile.
 
-I controlli (spunta, tasto, interruttore, − / +) chiamano **solo azioni gia'
-dichiarate** dall'app: la striscia non sa fare niente che l'app non sappia gia'.
+Fuori dall'app si legge e basta: niente spunte, tasti, interruttori o − / +. Un
+controllo vive nello schermo dell'app, dove l'utente vede anche il Salva.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NoReturn
 
 from jenny.board.model import SLIP_ROWS
 
 MAX_BLOCKS = 4
 MAX_LIST = 5
 MAX_COLUMNS = 3
-MAX_BUTTONS = 6
-MAX_SWITCHES = 4
-MAX_COUNTERS = 2
 MAX_NUMBERS = 3
 MAX_NOTE_LINES = 3
 MAX_CHART_DAYS = 31
 KINDS = ("value", "numbers", "chart", "status", "progress", "bars", "table", "events",
-         "checklist", "buttons", "switches", "counter", "week", "month", "note", "photos")
+         "week", "month", "note", "photos")
+# I blocchi coi tasti di prima: un errore che dice dove va il controllo.
+CONTROL_KINDS = ("checklist", "buttons", "switches", "counter")
 MAX_PHOTOS = 3
+# Il codice di una lingua in una scritta per lingua: ``{"it": "parole", "id": "kata"}``.
+LANG_CODE_RE = re.compile(r"^[a-z]{2,3}$")
+
+
+class LangText(dict):
+    """Una scritta per lingua (codice → testo): la striscia la risolve quando disegna."""
+
+
+def localized(value: Any, language: str | None) -> Any:
+    """*value* con ogni :class:`LangText` sostituita dalla scritta in *language*.
+
+    Senza quella lingua, la scritta di partenza (``languages.DEFAULT_LANGUAGE``), poi la
+    prima.
+    """
+    from jenny.apps.languages import DEFAULT_LANGUAGE
+
+    if isinstance(value, LangText):
+        for code in (language, DEFAULT_LANGUAGE):
+            if code and code in value:
+                return value[code]
+        return next(iter(value.values()), "")
+    if isinstance(value, dict):
+        return {k: localized(v, language) for k, v in value.items()}
+    if isinstance(value, list):
+        return [localized(v, language) for v in value]
+    return value
+
+
 # I blocchi che leggono un campo dell'ultimo record (e che quindi possono dare
 # alla striscia il suo «valore» per la chat e l'orologio).
 VALUE_KINDS = ("value", "chart", "progress")
@@ -61,17 +88,16 @@ def size_for(rows: int) -> str | None:
 
 
 class _Ctx:
-    """Quel che serve per convalidare: le azioni, il lettore, la collezione di base."""
+    """Quel che serve per convalidare: lo stato, la collezione di base, i parametri."""
 
-    def __init__(self, where_: str, actions: list[Any], reader: dict | None,
+    def __init__(self, where_: str, reader: dict | None,
                  collection: str | None, params: dict) -> None:
         self.where_ = where_
-        self.actions = {a.name: a for a in actions}
         self.reader = reader
         self.collection = collection
         self.params = params
 
-    def fail(self, msg: str) -> None:
+    def fail(self, msg: str) -> NoReturn:
         raise ValueError(f"{self.where_}{msg}")
 
     def name(self, raw: Any, what: str) -> str:
@@ -80,12 +106,12 @@ class _Ctx:
         return raw
 
     def reader_field(self, name: str, what: str, types: tuple[str, ...] | None = None) -> None:
-        """Con un lettore che legge ``readings`` i campi sono i suoi: si controllano."""
+        """Con uno stato (``readings``) i campi sono i suoi: si controllano."""
         if self.reader is None:
             return
         spec = self.reader["fields"].get(name)
         if spec is None:
-            self.fail(f".{what}: {name!r} is not a field of the reader "
+            self.fail(f".{what}: {name!r} is not a field of the app's `state` "
                       f"({', '.join(self.reader['fields'])})")
         if types and spec.get("type") not in types:
             self.fail(f".{what}: {name!r} is a {spec.get('type')} field, needs {'/'.join(types)}")
@@ -110,27 +136,6 @@ class _Ctx:
                 self.fail(f".where.{key}: {val} is not a declared param")
         return dict(filt)
 
-    def action(self, raw: Any, what: str, *, needs: tuple[str, ...] = (),
-               op: str | None = None, collection: str | None = None) -> str:
-        if not isinstance(raw, str) or raw not in self.actions:
-            self.fail(f".{what}: {raw!r} is not an action of this app")
-        act = self.actions[raw]
-        if op is not None and (act.kind != "storage" or act.op != op):
-            self.fail(f".{what}: {raw!r} must be a storage '{op}' action")
-        if collection is not None and act.collection != collection:
-            self.fail(f".{what}: {raw!r} writes {act.collection!r}, not {collection!r}")
-        for name in needs:
-            if name not in (act.params or {}):
-                self.fail(f".{what}: {raw!r} must declare the param {name!r}")
-        # Un tasto non sa chiedere niente: i parametri obbligatori sono solo quelli
-        # che la striscia puo' riempire (la posa, e quelli che il blocco manda).
-        reserved = {"id"} if act.op in ("set", "update", "delete") else set()
-        missing = [p for p in act.required if p not in self.params and p not in needs
-                   and p not in reserved]
-        if missing:
-            self.fail(f".{what}: {raw!r} requires {', '.join(missing)}, which a tap cannot "
-                      "fill — open the app for it, or make the param optional")
-        return raw
 
     def max_rows(self, raw: dict, default: int = MAX_LIST) -> int:
         n = raw.get("max", default)
@@ -138,10 +143,15 @@ class _Ctx:
             self.fail(f".max must be between 1 and {MAX_LIST}")
         return n
 
-    def text(self, raw: dict, key: str) -> str:
+    def text(self, raw: dict, key: str) -> Any:
         val = raw.get(key, "")
+        if isinstance(val, dict) and val and all(
+                isinstance(k, str) and LANG_CODE_RE.match(k) and isinstance(v, str)
+                for k, v in val.items()):
+            # Una scritta per lingua: la sceglie la striscia, con la lingua dell'app.
+            return LangText({k: v.strip()[:40] for k, v in val.items()})
         if not isinstance(val, str):
-            self.fail(f".{key} must be text")
+            self.fail(f".{key} must be text, or one text per language code")
         return val.strip()[:40]
 
 
@@ -244,61 +254,8 @@ def _events(c: _Ctx, raw: dict) -> dict:
             "rows": n}
 
 
-def _checklist(c: _Ctx, raw: dict) -> dict:
-    n = c.max_rows(raw)
-    coll = c.source(raw)
-    done = c.name(raw.get("done"), "done")
-    out = {"collection": coll, "where": c.where(raw), "max": n,
-           "text": c.name(raw.get("text"), "text"), "done": done,
-           "hideDone": bool(raw.get("hideDone", False))}
-    if raw.get("toggle") is not None:
-        out["toggle"] = c.action(raw.get("toggle"), "toggle", needs=(done,), op="update",
-                                 collection=coll)
-    return {**out, "rows": n}
 
 
-def _buttons(c: _Ctx, raw: dict) -> dict:
-    items = raw.get("actions")
-    if not isinstance(items, list) or not 1 <= len(items) <= MAX_BUTTONS:
-        c.fail(f".actions must list 1 to {MAX_BUTTONS} actions")
-    out = []
-    for i, it in enumerate(items):
-        name = it.get("action") if isinstance(it, dict) else it
-        act = c.action(name, f"actions[{i}]")
-        label = c.text(it, "label") if isinstance(it, dict) else ""
-        out.append({"action": act, "label": label})
-    return {"actions": out, "rows": (len(out) + 2) // 3}
-
-
-def _switches(c: _Ctx, raw: dict) -> dict:
-    items = raw.get("items")
-    if not isinstance(items, list) or not 1 <= len(items) <= MAX_SWITCHES:
-        c.fail(f".items must list 1 to {MAX_SWITCHES} switches")
-    coll = c.source(raw)
-    out = []
-    for i, it in enumerate(items):
-        if not isinstance(it, dict):
-            c.fail(f".items[{i}] must be an object")
-        fld = c.name(it.get("field"), f"items[{i}].field")
-        out.append({"field": fld, "label": c.text(it, "label"),
-                    "action": c.action(it.get("action"), f"items[{i}].action", needs=(fld,))})
-    return {"collection": coll, "where": c.where(raw), "items": out, "rows": len(out)}
-
-
-def _counter(c: _Ctx, raw: dict) -> dict:
-    items = raw.get("items")
-    if not isinstance(items, list) or not 1 <= len(items) <= MAX_COUNTERS:
-        c.fail(f".items must list 1 or {MAX_COUNTERS} counters")
-    out = []
-    for i, it in enumerate(items):
-        if not isinstance(it, dict):
-            c.fail(f".items[{i}] must be an object")
-        fld = c.name(it.get("field"), f"items[{i}].field")
-        c.reader_field(fld, f"items[{i}].field", ("number",))
-        out.append({"field": fld, "label": c.text(it, "label"),
-                    "dec": c.action(it.get("dec"), f"items[{i}].dec"),
-                    "inc": c.action(it.get("inc"), f"items[{i}].inc")})
-    return {"items": out, "rows": 2}
 
 
 def _week(c: _Ctx, raw: dict) -> dict:
@@ -337,7 +294,6 @@ def _photos(c: _Ctx, raw: dict) -> dict:
 _PARSERS = {
     "value": _value, "numbers": _numbers, "chart": _chart, "status": _status,
     "progress": _progress, "bars": _bars, "table": _table, "events": _events,
-    "checklist": _checklist, "buttons": _buttons, "switches": _switches, "counter": _counter,
     "week": _week, "month": _month, "note": _note, "photos": _photos,
 }
 
@@ -355,24 +311,28 @@ def _meta(c: _Ctx, raw: Any) -> dict | None:
     return {"field": fld, "unit": c.text(raw, "unit"), "label": c.text(raw, "label")}
 
 
-def parse_slip(raw: dict, *, actions: list[Any], reader: dict | None, collection: str | None,
-               params: dict) -> SlipSpec:
-    """``summary.blocks`` e ``summary.meta`` convalidati, con la taglia.
+def parse_slip(raw: dict, *, reader: dict | None, collection: str | None,
+               params: dict, where_: str = "app.json: summary") -> SlipSpec:
+    """``blocks`` e ``meta`` di un componente convalidati, con la taglia.
 
-    *collection* e' quella del riassunto (``readings`` con un lettore): un blocco
+    *collection* e' quella del componente (``readings`` con uno stato): un blocco
     che non ne nomina una legge quella. ``ValueError`` con un messaggio che si
     legge, nello stile del resto del manifest.
     """
-    base = "app.json: summary"
+    base = where_
     blocks_raw = raw.get("blocks")
     if not isinstance(blocks_raw, list) or not 1 <= len(blocks_raw) <= MAX_BLOCKS:
         raise ValueError(f"{base}.blocks must list 1 to {MAX_BLOCKS} blocks")
     blocks = []
     for i, b in enumerate(blocks_raw):
         kind = b.get("kind") if isinstance(b, dict) else None
+        if kind in CONTROL_KINDS:
+            raise ValueError(f"{base}.blocks[{i}]: '{kind}' is a control, and the board only "
+                             "reads — put it in the app's screen, and show the data here "
+                             "with a reading block")
         if kind not in _PARSERS:
             raise ValueError(f"{base}.blocks[{i}].kind must be one of {list(KINDS)}")
-        c = _Ctx(f"{base}.blocks[{i}] ({kind})", actions, reader if
+        c = _Ctx(f"{base}.blocks[{i}] ({kind})", reader if
                  (b.get("collection") in (None, "readings")) else None, collection, params)
         blocks.append({"kind": kind, **_PARSERS[kind](c, b)})
     months = [b for b in blocks if b["kind"] == "month"]
@@ -384,16 +344,17 @@ def parse_slip(raw: dict, *, actions: list[Any], reader: dict | None, collection
                          "the app")
     if months:
         size = "XL"
-    meta = _meta(_Ctx(f"{base}", actions, reader, collection, params), raw.get("meta"))
+    meta = _meta(_Ctx(f"{base}", reader, collection, params), raw.get("meta"))
     return SlipSpec(blocks=blocks, meta=meta, size=size, rows=rows)
 
 
-def legacy_blocks(section: Any, actions: list[Any] | None = None) -> SlipSpec:
-    """Le forme di prima (``view``) come blocchi, senza riscrivere il manifest.
+
+def shape_blocks(section: Any) -> SlipSpec:
+    """La forma corta di un componente (``view``, ``field``, ``columns``) come blocchi.
 
     value → valore (+ i chip come numeri); chips → numeri; progress → valore e
-    avanzamento; list / table → tabella (al piu' 3 colonne, 5 righe); i verbi
-    → tasti. Il dato in alto, per una lista, e' il conteggio.
+    avanzamento; list / table → tabella (al piu' 3 colonne, 5 righe). Il dato in
+    alto, per una lista, e' il conteggio.
     """
     blocks: list[dict] = []
     meta = None
@@ -431,15 +392,6 @@ def legacy_blocks(section: Any, actions: list[Any] | None = None) -> SlipSpec:
                 {"field": n, "label": (section.fields.get(n) or {}).get("label", n),
                  "unit": (section.fields.get(n) or {}).get("unit", "")}
                 for n in extras[:MAX_NUMBERS]]})
-    # Un verbo di prima diventa un tasto solo se un tocco basta: un'azione che
-    # vuole altro (il testo di una cosa da comprare) resta nell'app.
-    acts = {a.name: a for a in actions or []}
-    verbs = [v for v in section.verbs if v in acts and all(
-        p in section.params or (p == "id" and acts[v].op in ("set", "update", "delete"))
-        for p in acts[v].required)]
-    if verbs:
-        blocks.append({"kind": "buttons", "rows": 1,
-                       "actions": [{"action": v, "label": ""} for v in verbs]})
     rows = sum(b["rows"] for b in blocks)
     size = size_for(rows) or "XL"
     return SlipSpec(blocks=blocks, meta=meta, size=size, rows=rows)

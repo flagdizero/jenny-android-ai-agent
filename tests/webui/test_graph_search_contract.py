@@ -114,7 +114,7 @@ def _harness_dir(tmp_path: Path) -> Path:
     for name in ("home-board-automation.js", "home-board-agenda.js"):
         shutil.copy(ASSETS / name, assets / name)
     for name in ("pinch-zoom.js", "horizontal-swipe.js", "cron-view.js", "dom.js", "when.js",
-                 "bot-name.js"):
+                 "bot-name.js", "sheet.js"):
         shutil.copy(ASSETS / "shared" / name, assets / "shared" / name)
     # L'anteprima di una pagina passa dal sanificatore del filo (03/11/2026).
     for name in ("markdown.js",):

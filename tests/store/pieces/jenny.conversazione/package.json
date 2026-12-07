@@ -1,0 +1,23 @@
+{
+  "id": "jenny.conversazione",
+  "kind": "skill",
+  "lives": "notebook",
+  "part_of": "jenny.corso-tedesco",
+  "version": "1.3",
+  "group": {"it": "Per imparare", "en": "To learn"},
+  "title": {"it": "Conversazione in lingua", "en": "Language conversation"},
+  "summary": {
+    "it": "Jenny parla con te nella lingua che stai imparando, al tuo livello.",
+    "en": "Jenny talks with you in the language you are learning, at your level."
+  },
+  "description": {
+    "it": "Per fare pratica parlando. Jenny usa le parole che conosci, te ne porta una nuova alla volta e ti aiuta a correggerti senza trasformare la chiacchierata in un esame. Con l'app «Tedesco A1» sul quaderno resta dentro l'unità che stai facendo.",
+    "en": "Practice by talking. Jenny uses the words you know, brings one new word at a time and helps you correct yourself without turning the chat into an exam. With the “German A1” app on the notebook she stays inside the unit you are doing."
+  },
+  "say": {"it": "facciamo due chiacchiere in tedesco", "en": "let's chat in German"},
+  "preview": [
+    {"who": "user", "text": {"it": "Ich bin müde heute.", "en": "Ich bin müde heute."}},
+    {"who": "jenny", "text": {"it": "Ich verstehe! Warum bist du müde? (perché sei stanco?)", "en": "Ich verstehe! Warum bist du müde?"}},
+    {"who": "user", "text": {"it": "Ich habe viel gearbeitet.", "en": "Ich habe viel gearbeitet."}}
+  ]
+}

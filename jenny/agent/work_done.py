@@ -28,7 +28,13 @@ def journal_file_items(root: Path, keys: Iterable[str]) -> list[dict[str, Any]]:
     sono voci; un registro che non si legge si salta. Legge dal database, senza
     aprire registri vivi: un elenco chiesto per un turno finito non deve
     rimetterne in memoria il registro.
+
+    I dati di un'app sono una voce sola, la sua cartella ``data``: una chiamata a
+    un'app tocca insieme la collezione, lo stato, la riga per Jenny e l'elenco di
+    quel che aspetta, e sei file interni non dicono all'utente niente di più.
     """
+    from jenny.agent.write_journal import app_data_file
+
     items: list[dict[str, Any]] = []
     seen: set[str] = set()
     for key in keys:
@@ -38,7 +44,11 @@ def journal_file_items(root: Path, keys: Iterable[str]) -> list[dict[str, Any]]:
             continue
         for entry in entries:
             path = str(entry.get("path") or "")
-            if not path or path.endswith("/") or path in seen:
+            if not path or path.endswith("/"):
+                continue
+            if app_data_file(path) is not None:
+                path = path.rsplit("/", 1)[0]
+            if path in seen:
                 continue
             seen.add(path)
             items.append({"kind": "file", "label": path, "undoable": True})

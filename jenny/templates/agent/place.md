@@ -11,9 +11,9 @@ so do not plan one. Another notebook is changed only when the user names it — 
 `notebook=<name>` to `note`, `page`, `board` or `spawn`.
 {% if place_kind == "notebook" and has is defined and has('app') %}
 
-The user's apps live in `workspace/apps/` and are still made from here{% if has('spawn') %}: an `app-builder`
-writes and tests one, `app action=publish` makes it live, `app action=place` puts it on this
-board{% endif %}. Never send the user to another chat for it.
+An app the user asks for here is made from here{% if has('spawn') %}: an `app-builder` writes and tests
+one, `app action=publish` makes it live{% endif %}. A new one belongs to this notebook: it goes on
+this board and keeps its data here. Never send the user to another chat for it.
 {% endif %}
 {% if capture %}
 

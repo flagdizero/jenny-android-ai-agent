@@ -217,17 +217,61 @@ class LocationBridge(context: Context) {
                 // indirizzo nudo è il numero civico, che sta già nell'indirizzo.
                 val feature = a.featureName ?: ""
                 val name = if (feature == a.subThoroughfare || feature == a.thoroughfare) "" else feature
+                // Cos'è il posto trovato, per chi deve decidere quanto è grande «lì»:
+                // un indirizzo, una via senza numero (un viale, una piazza: un punto
+                // solo per tutta la sua lunghezza), un posto con un nome, una zona
+                // senza via (un quartiere, un parco, un aeroporto), o una città intera
+                // (o qualcosa di più grande). Il Geocoder non dà i confini: questo è
+                // quel che si ricava.
+                val hasStreet = !a.thoroughfare.isNullOrBlank()
+                val whole = listOf(a.locality, a.subAdminArea, a.adminArea, a.countryName)
+                val kind = when {
+                    hasStreet && name.isNotBlank() -> "place"
+                    hasStreet && a.subThoroughfare.isNullOrBlank() -> "street"
+                    hasStreet -> "address"
+                    name.isBlank() || whole.contains(name) -> "city"
+                    else -> "area"
+                }
                 out.put(
                     JSONObject()
                         .put("name", name)
                         .put("address", address)
                         .put("lat", a.latitude)
                         .put("lng", a.longitude)
+                        .put("kind", kind)
+                        // La via come la chiama questa mappa, senza numero: è lo stesso
+                        // nome che `streetAt` dà a chi ci sta sopra (v. sotto).
+                        .put("street", a.thoroughfare ?: "")
+                        // Il paese, due lettere: a chi deve sapere che ora è lì
+                        // serve per scegliere tra i fusi (v. `place_timezone.py`).
+                        .put("country", a.countryCode ?: "")
                 )
             }
             out.toString()
         } catch (e: Exception) {
             Log.w(TAG, "findPlaces failed", e)
+            null
+        }
+    }
+
+    /**
+     * «Che via è qui»: il nome della via nel punto, come lo dà questa mappa, o `""` se lì
+     * non ne dà una (in mezzo a un parco, in un aeroporto); `null` se la mappa non
+     * risponde. È lo stesso nome che `findPlaces` mette in `street` per un posto cercato:
+     * la stessa mappa, nella stessa lingua, nelle due direzioni — per questo chi è in un
+     * punto qualunque di un viale si riconosce dal nome, senza sapere quant'è lungo.
+     *
+     * Non guarda il permesso di posizione: le coordinate le dà chi chiama. Da un thread
+     * Python, non dal main.
+     */
+    fun streetAt(lat: Double, lng: Double): String? {
+        return try {
+            if (!Geocoder.isPresent()) return null
+            val geocoder = Geocoder(appContext, Locale.getDefault())
+            val results = geocoder.getFromLocation(lat, lng, 3) ?: return null
+            results.firstNotNullOfOrNull { it.thoroughfare?.takeIf { s -> s.isNotBlank() } } ?: ""
+        } catch (e: Exception) {
+            Log.w(TAG, "streetAt failed", e)
             null
         }
     }

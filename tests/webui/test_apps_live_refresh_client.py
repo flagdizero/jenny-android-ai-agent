@@ -40,7 +40,8 @@ export function showToast() {}
 export function showUndo() { return () => {}; }
 """,
     "rpc-client.js": "export const rpc = { calls: [], async apps(m, p) { this.calls.push([m, p]); return { ok: true }; } };\n",
-    "dialog.js": "export async function confirmDialog() { return true; }\n",
+    "dialog.js": ("export async function confirmDialog() { return true; }\n"
+                  "export async function promptDialog() { return null; }\n"),
     "i18n.js": "export const i18n = { t: (k) => k, locale: 'it' };\n",
     "ws-manager.js": "export const wsManager = new EventTarget();\n",
     "theme.js": """
@@ -79,7 +80,7 @@ def _run(body: str) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "shared").mkdir()
-        for name in ("apps-source.js", "apps-actions.js"):
+        for name in ("apps-source.js", "apps-actions.js", "sheet.js", "dom.js"):
             shutil.copy(ASSETS / "shared" / name, root / "shared" / name)
         for name, text in _NEIGHBORS.items():
             (root / "shared" / name).write_text(text, encoding="utf-8")
@@ -265,5 +266,19 @@ def test_a_first_reading_that_fails_still_says_so() -> None:
         api.getJennyApps = async () => ({ apps: [{ slug: 'orto' }] });
         await source.loadJennyApps();
         assert.equal(source.jennyListFailed(), false, 'una lettura buona spegne il guasto');
+        """
+    )
+
+
+def test_an_app_of_a_notebook_is_not_in_the_drawer() -> None:
+    """Si apre solo dalla bacheca del suo quaderno: nel cassetto sarebbe un libro
+    senza maestra. Resta nell'elenco, da dove la bacheca la apre."""
+    _run(
+        """
+        const source = new AppsSource();
+        source.jennyApps = [{ slug: 'spesa', name: 'Spesa' },
+                            { slug: 'lessico', name: 'Lessico', per_notebook: true }];
+        assert.deepEqual(source.launcherEntries().map((r) => r.id), ['spesa']);
+        assert.equal(source.jennyApps.length, 2);
         """
     )

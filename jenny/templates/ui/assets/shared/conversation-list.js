@@ -67,6 +67,14 @@ export function isOpenableProjectName(name) {
   return typeof name === 'string' && VALID_NAME.test(name) && !name.includes('..');
 }
 
+/** Il nome di un quaderno come si legge: il nome di una cartella non ha spazi, e
+ *  «How-I-feel» o «lista_spesa» si mostrano «How I feel» e «lista spesa». Solo per
+ *  gli occhi: chiavi, percorsi e confronti usano sempre il nome vero. */
+export function notebookLabel(name) {
+  const text = String(name || '');
+  return text.replace(/[-_]+/g, ' ').trim() || text;
+}
+
 /** La chiave di sessione di un quaderno. */
 export function projectKey(name) {
   return `${PROJECT_PREFIX}${name}`;
@@ -198,6 +206,8 @@ export class ConversationList {
       this.projects = byRecent(data?.projects, (it) => ({
         name: it.name, modified: it.modified,
         pages: typeof it.pages === 'number' ? it.pages : null,
+        // Le copertine di un quaderno nato da un quaderno pronto della bottega (`store/covers.py`).
+        cover: it.cover && typeof it.cover === 'object' ? it.cover : null,
       }));
       // Stesso ordine delle righe apribili, e `reason` viaggia con la voce: la
       // riga la disegna chi sa cosa dire, e cosa dire dipende dal motivo.

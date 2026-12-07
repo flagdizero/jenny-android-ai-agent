@@ -36,6 +36,7 @@ class AgentProgressHook(AgentHook):
         tool_hint_max_length: int = 40,
         set_tool_context: Callable[..., None] | None = None,
         on_iteration: Callable[[int], None] | None = None,
+        hold_text_for: frozenset[str] = frozenset(),
     ) -> None:
         super().__init__(reraise=True)
         self._on_progress = on_progress
@@ -51,6 +52,14 @@ class AgentProgressHook(AgentHook):
         self._on_iteration = on_iteration
         self._stepper = IncrementalAnswerStepper()
         self._reasoning_open = False
+        # I tool il cui testo d'accompagnamento non è per l'utente: una nota del
+        # modello a se stesso («Saving that, one sec.»), spesso in un'altra lingua.
+        # Dove l'insieme non è vuoto il testo di un messaggio si trattiene finché
+        # il messaggio è finito: se chiama uno di quei tool si butta, altrimenti
+        # esce tutto insieme. Vietarlo nel prompt non bastava (misurato sul
+        # flusso di un quaderno: tre formulazioni, la riga restava).
+        self._hold_text_for = hold_text_for
+        self._held: list[str] = []
 
     def wants_streaming(self) -> bool:
         return self._on_stream is not None
@@ -73,11 +82,21 @@ class AgentProgressHook(AgentHook):
             # Answer text has started; close the reasoning segment so the UI can
             # lock the bubble before the answer renders below it.
             await self.emit_reasoning_end()
-            if self._on_stream:
+            if self._hold_text_for:
+                self._held.append(incremental)
+            elif self._on_stream:
                 await self._on_stream(incremental)
+
+    def _text_is_aside(self, context: AgentHookContext) -> bool:
+        """Il messaggio chiama un tool il cui testo d'accompagnamento non si mostra."""
+        return bool(self._hold_text_for) and any(
+            getattr(tc, "name", None) in self._hold_text_for for tc in context.tool_calls or [])
 
     async def on_stream_end(self, context: AgentHookContext, *, resuming: bool) -> None:
         await self.emit_reasoning_end()
+        held, self._held = "".join(self._held), []
+        if held and self._on_stream and not (resuming and self._text_is_aside(context)):
+            await self._on_stream(held)
         if self._on_stream_end:
             await self._on_stream_end(resuming=resuming)
         self._stepper.reset()
@@ -95,7 +114,7 @@ class AgentProgressHook(AgentHook):
         if self._on_progress:
             if not self._on_stream and not context.streamed_content:
                 thought = self._strip_think(context.response.content if context.response else None)
-                if thought:
+                if thought and not self._text_is_aside(context):
                     await self._on_progress(thought)
             tool_hint = self._strip_think(self._tool_hint(context.tool_calls))
             tool_events = [build_tool_event_start_payload(tc) for tc in context.tool_calls]

@@ -266,7 +266,7 @@ async def before_tool(name: str, params: Any) -> str | None:
         what = f"open {target}" if action == "open" else f"download from {target}"
     elif name == APP_TOOL:
         app = " ".join(str(args.get("app") or "").split())[:60]
-        act = " ".join(str(args.get("action") or "").split())[:60]
+        act = " ".join(str(args.get("fn") or "").split())[:60]
         target = f"app:{app}.{act}"
         action = "app"
         what = f"run the action {act!r} of the app {app!r}"

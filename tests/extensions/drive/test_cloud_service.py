@@ -47,6 +47,7 @@ def _env(tmp_path: Path, *, sink: MemorySink | None = None, available: bool = Tr
     snapshots = SnapshotService(SnapshotEngine(ws, runtime / "snapshots"), SnapshotConfig())
     shared = sink if sink is not None else MemorySink()
     provider = {"value": ""}
+    mobile = {"value": False}
 
     async def factory():
         return shared
@@ -54,17 +55,22 @@ def _env(tmp_path: Path, *, sink: MemorySink | None = None, available: bool = Tr
     async def set_provider(value: str) -> None:
         provider["value"] = value
 
+    async def set_mobile_data(on: bool) -> None:
+        mobile["value"] = on
+
     service = CloudBackupService(
         snapshots,
         state_dir=runtime / "cloud_backup",
         sink_factory=factory if available else None,
         get_provider=lambda: provider["value"],
         set_provider=set_provider,
+        get_mobile_data=lambda: mobile["value"],
+        set_mobile_data=set_mobile_data,
         backend=_BACKEND,
         password_iterations=_ROUNDS,
     )
     return SimpleNamespace(
-        service=service, sink=shared, provider=provider,
+        service=service, sink=shared, provider=provider, mobile=mobile,
         ws=ws, runtime=runtime, snapshots=snapshots,
     )
 
@@ -303,6 +309,102 @@ async def test_tick_never_uses_mobile_data_and_alerts_once(tmp_path: Path) -> No
     assert first["alert"] == {"days": 3, "error": "no_wifi", "never": True}
     assert second["alert"] is None  # una volta per serie
     assert not any(k.startswith("snapshots/") for k in env.sink.files)
+
+
+async def test_mobile_data_is_off_by_default_and_a_choice_of_the_user(tmp_path: Path) -> None:
+    env = _env(tmp_path)
+    assert env.service.status()["mobile_data"] is False
+
+    assert await env.service.set_mobile_data(True) == {"ok": True, "mobile_data": True}
+    assert env.service.status()["mobile_data"] is True
+    assert await env.service.set_mobile_data(False) == {"ok": True, "mobile_data": False}
+
+
+async def test_mobile_data_needs_someone_who_writes_the_choice(tmp_path: Path) -> None:
+    env = _env(tmp_path)
+    bare = CloudBackupService(
+        env.snapshots, state_dir=tmp_path / "other", sink_factory=None,
+        get_provider=lambda: "", set_provider=env.service._set_provider,
+    )
+    assert bare.status()["mobile_data"] is False
+    with pytest.raises(CloudUnavailableError):
+        await bare.set_mobile_data(True)
+
+
+async def _with_a_copy(env, hours: float) -> int:
+    await env.service.enable(PW)
+    await env.service.run()
+    return _age(env, last_success_ms=hours)
+
+
+async def test_with_mobile_data_on_a_usable_mobile_network_counts_like_wifi(tmp_path: Path) -> None:
+    env = _env(tmp_path)
+    now = await _with_a_copy(env, 21)
+    env.mobile["value"] = True
+
+    result = await env.service.tick(charging=True, unmetered=False, metered_ok=True, now_ms=now)
+
+    assert result["action"] == "ran"
+
+
+async def test_mobile_data_still_waits_for_the_charger_only_until_a_day(tmp_path: Path) -> None:
+    # Solo la rete cambia: la regola della carica resta quella del Wi-Fi.
+    env = _env(tmp_path)
+    now = await _with_a_copy(env, 21)
+    env.mobile["value"] = True
+
+    tick = env.service.tick
+    assert (await tick(charging=False, unmetered=False, metered_ok=True, now_ms=now))["action"] == "wait"
+    now = _age(env, last_success_ms=25)
+    assert (await tick(charging=False, unmetered=False, metered_ok=True, now_ms=now))["action"] == "ran"
+
+
+async def test_mobile_data_off_ignores_a_usable_mobile_network(tmp_path: Path) -> None:
+    env = _env(tmp_path)
+    now = await _with_a_copy(env, 30)
+
+    result = await env.service.tick(charging=True, unmetered=False, metered_ok=True, now_ms=now)
+
+    assert result["action"] == "wait"
+
+
+async def test_mobile_data_on_but_roaming_or_data_saver_waits(tmp_path: Path) -> None:
+    # Roaming e Risparmio dati arrivano dal telefono come «rete a consumo non usabile».
+    env = _env(tmp_path)
+    now = await _with_a_copy(env, 80)
+    env.mobile["value"] = True
+
+    result = await env.service.tick(charging=True, unmetered=False, metered_ok=False, now_ms=now)
+
+    assert result["action"] == "wait"
+    assert result["alert"] == {"days": 3, "error": "no_network", "never": False}
+
+
+async def test_the_first_copy_waits_for_wifi_even_with_mobile_data_on(tmp_path: Path) -> None:
+    # La prima porta tutto: sui dati mobili no, e l'avviso dice «Wi-Fi».
+    env = _env(tmp_path)
+    await env.service.enable(PW)
+    env.mobile["value"] = True
+    now = _age(env, enabled_at_ms=80)
+
+    result = await env.service.tick(charging=True, unmetered=False, metered_ok=True, now_ms=now)
+
+    assert result["action"] == "wait"
+    assert result["alert"] == {"days": 3, "error": "no_wifi", "never": True}
+    assert not any(k.startswith("snapshots/") for k in env.sink.files)
+
+
+async def test_a_copy_to_send_again_whole_waits_for_wifi_too(tmp_path: Path) -> None:
+    # Dopo una prova di ripristino andata male la copia si rifà intera.
+    env = _env(tmp_path)
+    now = await _with_a_copy(env, 30)
+    env.mobile["value"] = True
+    env.service._mark_damaged()
+
+    result = await env.service.tick(charging=True, unmetered=False, metered_ok=True, now_ms=now)
+
+    assert result["action"] == "wait"
+    assert (await env.service.tick(charging=True, unmetered=True, now_ms=now))["action"] == "ran"
 
 
 async def test_a_new_streak_alerts_again(tmp_path: Path) -> None:

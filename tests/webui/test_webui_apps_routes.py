@@ -14,16 +14,12 @@ from websockets.http11 import Request as WsRequest
 from jenny.webui.ws_http import GatewayHTTPHandler
 
 NOTE_MANIFEST = {
+    "format": 3,
     "name": "Note",
     "description": "Note veloci",
     "icon": "ti-notes",
-    "actions": [
-        {"name": "add_note", "description": "Aggiunge", "kind": "storage",
-         "op": "append", "collection": "notes",
-         "params": {"testo": {"type": "string"}}, "required": ["testo"]},
-        {"name": "list_notes", "description": "Elenca", "kind": "storage",
-         "op": "query", "collection": "notes"},
-    ],
+    "data": {"notes": {"fields": {"testo": {"type": "string"}}, "required": ["testo"],
+                       "ops": ["add", "query"]}},
 }
 
 
@@ -85,8 +81,8 @@ class TestAppAction:
         workspace = _make_workspace(tmp_path)
         with patch.object(handler, "_get_workspace_root", return_value=workspace):
             response = await handler.apps_routes._action(
-                _make_request(_action_path("note", "add_note", {"testo": "ciao"})),
-                "note", "add_note",
+                _make_request(_action_path("note", "notes.add", {"testo": "ciao"})),
+                "note", "notes.add",
             )
         assert response.status_code == 200
         assert response.headers.get("Access-Control-Allow-Origin") == "*"
@@ -106,10 +102,10 @@ class TestAppAction:
             unknown_action = await handler.apps_routes._action(
                 _make_request(_action_path("note", "nope")), "note", "nope")
             bad_params = await handler.apps_routes._action(
-                _make_request("/api/apps/note/actions/add_note?params=%7Bnot"),
-                "note", "add_note")
+                _make_request("/api/apps/note/actions/notes.add?params=%7Bnot"),
+                "note", "notes.add")
             invalid_params = await handler.apps_routes._action(
-                _make_request(_action_path("note", "add_note", {})), "note", "add_note")
+                _make_request(_action_path("note", "notes.add", {})), "note", "notes.add")
         assert unknown_app.status_code == 404
         assert unknown_action.status_code == 404
         assert bad_params.status_code == 400
@@ -121,7 +117,7 @@ class TestAppAction:
     async def test_action_401_without_token(self, tmp_path):
         handler = _make_handler(tmp_path)
         response = await handler.apps_routes._action(
-            _make_request(_action_path("note", "add_note"), token=None), "note", "add_note")
+            _make_request(_action_path("note", "notes.add"), token=None), "note", "notes.add")
         assert response.status_code == 401
         assert response.headers.get("Access-Control-Allow-Origin") == "*"
 
@@ -139,8 +135,8 @@ class TestAppAction:
         handler = _make_handler(tmp_path)
         big = urllib.parse.quote(json.dumps({"testo": "x" * 7000}))
         response = await handler.apps_routes._action(
-            _make_request(f"/api/apps/note/actions/add_note?params={big}"),
-            "note", "add_note")
+            _make_request(f"/api/apps/note/actions/notes.add?params={big}"),
+            "note", "notes.add")
         assert response.status_code == 413
 
     async def test_broken_app_action_is_structured_error(self, tmp_path):
@@ -349,6 +345,7 @@ class TestAppsGateFailsClosed:
 
 
 VIEW_MANIFEST = {
+    "format": 3,
     "name": "Telecomando",
     "description": "Il telecomando di pibox",
     "icon": "ti-device-tv",

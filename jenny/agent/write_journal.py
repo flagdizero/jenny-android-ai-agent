@@ -76,7 +76,7 @@ import sqlite3
 import threading
 import time
 import zlib
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, field
@@ -208,6 +208,32 @@ class _ConflictError(Exception):
 
 _BOARD = "board"
 _LINES = "lines"
+_RECORDS = "records"
+_WANTS = "wants"
+
+# Com'è un file dei dati di un'app quando non c'è ancora: il «prima» della prima
+# scrittura, da cui togliere a pezzi come da ogni altro. Per ``wants.json`` è la
+# forma che legge ``jenny.apps.wants.read`` (un test le tiene uguali).
+_BLANK: dict[str, Any] = {
+    _RECORDS: [],
+    _WANTS: {"wants": [], "fired": {}, "retries": {}},
+}
+
+
+def app_data_file(rel: str) -> tuple[str | None, str, str] | None:
+    """``(quaderno, app, nome)`` se *rel* è un file dei dati di un'app, o ``None``.
+
+    I dati di un'app generale stanno in ``apps/<app>/data/``, quelli di un'app di
+    quaderno in ``wikis/<quaderno>/apps/<app>/data/``; il quaderno è ``None`` per
+    la prima.
+    """
+    parts = rel.split("/")
+    notebook = None
+    if len(parts) == 6 and parts[0] == DEFAULT_WIKIS_DIR:
+        notebook, parts = parts[1], parts[2:]
+    if len(parts) == 4 and parts[0] == "apps" and parts[2] == "data":
+        return notebook, parts[1], parts[3]
+    return None
 
 
 def _merge_kind(rel: str) -> str | None:
@@ -219,12 +245,34 @@ def _merge_kind(rel: str) -> str | None:
     turni — ``USER.md``, il diario di un quaderno, le note in fondo a una
     pagina, le regole di un ``AGENTS.md``: senza, una nota presa dopo rendeva
     impossibile tornare a prima di quella presa prima.
+    ``records``: una collezione di un'app (``.jsonl``, una riga per record con il
+    suo ``id``), che torna indietro record per record: quel che l'utente ha
+    toccato dopo dallo schermo dell'app resta. ``wants``: l'elenco di quel che
+    un'app aspetta, voce per voce. Gli altri file di un'app (la riga e la guida
+    per Jenny) tornano interi o restano: metà di una guida vecchia in mezzo a
+    quella nuova direbbe a Jenny due cose insieme.
     """
     parts = rel.split("/")
     if (len(parts) == 4 and parts[0] == DEFAULT_WIKIS_DIR and parts[2] == "board"
             and parts[3] == "board.json"):
         return _BOARD
+    data = app_data_file(rel)
+    if data is not None:
+        name = data[2]
+        if name.endswith(".jsonl"):
+            return _RECORDS
+        return _WANTS if name == "wants.json" else None
     return _LINES if rel.endswith(".md") else None
+
+
+def _records(text: str) -> list[Any]:
+    """Le righe di una collezione. Una riga rotta è un conflitto: non si riscrive
+    un file che non si sa leggere per intero."""
+    out = []
+    for line in text.splitlines():
+        if line.strip():
+            out.append(json.loads(line))
+    return out
 
 
 def _mergeable(rel: str) -> bool:
@@ -974,6 +1022,30 @@ _REMOVE = "remove"
 _RESTORE = "restore"
 
 
+#: Chi vuole sapere che un annulla ha rimesso dei file (:func:`on_undone`).
+_UNDONE: list[Callable[[Path, UndoReport], None]] = []
+
+
+def on_undone(callback: Callable[[Path, UndoReport], None]) -> None:
+    """*callback(radice, resoconto)* dopo ogni annulla vero (non un'anteprima).
+
+    Per chi tiene qualcosa in pari coi file che l'annulla rimette e che un file
+    non è: i job che un'app aspetta (``jenny/apps/undone.py``). Gira nel thread
+    dell'annulla, fuori dai suoi lock; un errore si scrive nel log e l'annulla
+    resta fatto.
+    """
+    if callback not in _UNDONE:
+        _UNDONE.append(callback)
+
+
+def _tell_undone(root: Path, report: UndoReport) -> None:
+    for callback in list(_UNDONE):
+        try:
+            callback(root, report)
+        except Exception:  # noqa: BLE001 — vedi on_undone
+            logger.opt(exception=True).warning("A listener of the undo failed")
+
+
 def undo_set(
     journals: list[WriteJournal], *, by: str = "user", into: WriteJournal | None = None,
     keep_groups: Iterable[str] = (), group_of: Any = None, never: Any = None,
@@ -1016,7 +1088,10 @@ def undo_set(
     with _UNDO_LOCK, ExitStack() as stack:
         for _key, journal in held:
             stack.enter_context(journal._lock)
-        return run.go(dry_run=dry_run, token=token)
+        report = run.go(dry_run=dry_run, token=token)
+    if not dry_run:
+        _tell_undone(run.root, report)
+    return report
 
 
 class _UndoRun:
@@ -1245,9 +1320,11 @@ class _UndoRun:
             return None
         try:
             raw = (self.root / key).read_text(encoding="utf-8")
-            if _merge_kind(key) == _LINES:
+            kind = _merge_kind(key)
+            if kind == _LINES:
                 return self._reverted_lines(chain)(raw)
-            return self._reverted(chain)(json.loads(raw))
+            current = _records(raw) if kind == _RECORDS else json.loads(raw)
+            return self._reverted(chain, kind)(current)
         except (_ConflictError, OSError, ValueError, zlib.error):
             return None
 
@@ -1269,8 +1346,8 @@ class _UndoRun:
             raise ValueError("no content for this version")
         return _read_object(self.objects, str(sig)).decode("utf-8")
 
-    def _reverted(self, chain: list[dict[str, Any]]):
-        pairs = [(self._blob_json(e.get("before")), self._blob_json(e.get("after")))
+    def _reverted(self, chain: list[dict[str, Any]], kind: str | None = _BOARD):
+        pairs = [(self._blob_json(e.get("before"), kind), self._blob_json(e.get("after"), kind))
                  for e in chain]
 
         def change(current: Any) -> Any:
@@ -1301,22 +1378,33 @@ class _UndoRun:
             except (_ConflictError, OSError, ValueError, zlib.error):
                 return False
             return True
+        kind = _merge_kind(key)
         try:
-            change = self._reverted(chain)
+            change = self._reverted(chain, kind)
         except (OSError, ValueError, zlib.error):
             return False
-        from jenny.board.store import rewrite_json
-
         try:
-            rewrite_json(self.root / key, change)
+            if kind == _RECORDS:
+                # Sotto il cancello di chi scrive le collezioni: un tocco dallo
+                # schermo arrivato in questo istante non va perso.
+                from jenny.apps.storage import rewrite_records
+
+                rewrite_records(self.root / key, change)
+            else:
+                from jenny.board.store import rewrite_json
+
+                rewrite_json(self.root / key, change)
         except (_ConflictError, OSError, ValueError):
             return False
         return True
 
-    def _blob_json(self, sig: Any) -> Any:
+    def _blob_json(self, sig: Any, kind: str | None = _BOARD) -> Any:
+        if sig is None and kind in _BLANK:
+            return json.loads(json.dumps(_BLANK[kind]))
         if not _is_sha(sig):
             raise ValueError("no content for this version")
-        return json.loads(_read_object(self.objects, str(sig)).decode("utf-8"))
+        text = _read_object(self.objects, str(sig)).decode("utf-8")
+        return _records(text) if kind == _RECORDS else json.loads(text)
 
     def _undo_dir(self, key: str, chain: list[dict[str, Any]]) -> None:
         # Una cartella nuova si toglie se è rimasta vuota; una che c'era è già

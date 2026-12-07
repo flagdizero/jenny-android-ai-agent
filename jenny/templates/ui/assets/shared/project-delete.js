@@ -11,7 +11,10 @@
  * Quel che segue la cancellazione
  * (uscire dallo scope, ridisegnare un elenco, tornare all'explorer) è di chi
  * chiama e cambia da chiamante a chiamante; quel che è comune, e va detto allo
- * stesso modo dovunque, è la domanda: quante conversazioni si porta via.
+ * stesso modo dovunque, è la domanda: quante conversazioni si porta via, e
+ * se ci sono, le sue app con i loro progressi e quello che Jenny ha imparato lì
+ * (`app_data`, `skills` di `describe_project`): un quaderno è una Jenny chiusa,
+ * e quello che è suo va via con lui.
  */
 
 import { api } from './api-client.js';
@@ -30,7 +33,20 @@ export const NOTEBOOK_DELETE_WORDS = {
   failed: 'workspace.deleteProjectFailed',
   busy: 'workspace.deleteProjectBusy',
   ok: 'workspace.deleteProjectForever',
+  alsoApps: 'workspace.deleteProjectAlsoApps',
+  alsoSkills: 'workspace.deleteProjectAlsoSkills',
+  alsoBoth: 'workspace.deleteProjectAlsoBoth',
 };
+
+/** La chiave della frase «con lui va via anche…» per *described*, o `null`. */
+export function alsoGoesKey(described, words = NOTEBOOK_DELETE_WORDS) {
+  const apps = Number(described?.app_data) > 0;
+  const skills = Number(described?.skills) > 0;
+  if (apps && skills) return words.alsoBoth || null;
+  if (apps) return words.alsoApps || null;
+  if (skills) return words.alsoSkills || null;
+  return null;
+}
 
 /** Chiede conferma e cancella *name*. Ritorna `true` solo se è sparito davvero.
  *
@@ -53,9 +69,10 @@ export async function deleteProjectFlow(name, words = NOTEBOOK_DELETE_WORDS) {
     console.warn('project describe failed:', err);
   }
   const messages = described?.conversation?.messages;
-  const question = messages
+  const also = alsoGoesKey(described, words);
+  const question = (messages
     ? i18n.t(words.confirmWithChat, { name, count: messages })
-    : i18n.t(words.confirm, { name });
+    : i18n.t(words.confirm, { name })) + (also ? ` ${i18n.t(also)}` : '');
   /* Definitivo, e lo dice: bottone rosso «Elimina per sempre», non il
      «Conferma» di ogni domanda (scelta dell'utente, 10/10/2026). */
   const ok = words.ok ? i18n.t(words.ok) : null;

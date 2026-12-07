@@ -128,8 +128,16 @@ class TestOnlyTheUserTurnAsks:
         from jenny.agent.loop import AgentLoop
         from jenny.bus.events import InboundMessage
 
+        class _Loop(SimpleNamespace):
+            # Le righe di contesto per turno cambiano da un ramo all'altro (``flows``
+            # ne ha una sua): ognuna che il doppio non conosce non porta niente.
+            def __getattr__(self, name):
+                if name.endswith("_runtime_lines"):
+                    return lambda *_a, **_k: []
+                raise AttributeError(name)
+
         seen: dict = {}
-        fake = SimpleNamespace(
+        fake = _Loop(
             workspace_scopes=SimpleNamespace(
                 for_message=lambda *_a, **_kw: SimpleNamespace(project_path=None)),
             _runtime_chat_id=lambda m: m.chat_id,

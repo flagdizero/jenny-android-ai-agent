@@ -109,7 +109,7 @@ def test_app_creator_states_which_language_the_app_speaks() -> None:
     text = (APP_CREATOR / "SKILL.md").read_text(encoding="utf-8")
     assert "language the user is speaking" in text
     assert "<html lang>" in text
-    for covered in ("action and param names", "UI labels", "placeholders", "empty"):
+    for covered in ("function and param names", "UI labels", "placeholders", "empty"):
         assert covered in text, covered
 
 

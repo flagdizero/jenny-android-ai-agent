@@ -272,3 +272,34 @@ async def test_a_saved_every_deadline_within_one_interval_is_kept_at_restart(tmp
         assert restarted.get_job(job.id).state.next_run_at_ms == saved
     finally:
         restarted.stop()
+
+
+# -- Chi parla all'utente gira prima dei lavori di sistema ----------------------
+
+
+async def test_a_reminder_due_with_a_system_job_runs_first(tmp_path) -> None:
+    """Dream e il giardiniere stanno in testa allo store e durano minuti: un promemoria
+    dovuto nello stesso giro aspettava dietro di loro (un passaggio di mezzanotte arrivato
+    cinque minuti dopo, sul telefono, il 13/11/2026)."""
+    from jenny.cron.types import CronJob, CronPayload
+
+    workspace = tmp_path / "workspace"
+    ran: list[str] = []
+
+    async def on_job(job):
+        ran.append(job.name)
+
+    service = CronService(workspace, on_job=on_job, max_sleep_ms=100)
+    service.register_system_job(CronJob(
+        id="dream", name="dream", schedule=CronSchedule(kind="every", every_ms=_HOUR),
+        payload=CronPayload(kind="system_event")))
+    await service.start()
+    try:
+        a = service.add_job("A", CronSchedule(kind="every", every_ms=_HOUR), "a", **_bound())
+        b = service.add_job("B", CronSchedule(kind="every", every_ms=_HOUR), "b", **_bound())
+        assert [j.id for j in service._store.jobs][0] == "dream"
+        _make_due(service, "dream", a.id, b.id)
+        await _wait_until(lambda: len(ran) == 3)
+    finally:
+        service.stop()
+    assert ran == ["A", "B", "dream"]

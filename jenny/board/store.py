@@ -52,7 +52,12 @@ from jenny.board.model import (
     ownership_violations,
 )
 from jenny.security.subagent_policy import journal_touch
-from jenny.utils.path import atomic_write, load_with_recovery, path_lock, rotate_valid_json_backup
+from jenny.utils.path import (
+    atomic_write,
+    load_with_recovery,
+    path_lock,
+    rotate_valid_json_backup,
+)
 
 
 class BoardOwnershipError(Exception):

@@ -1,0 +1,58 @@
+{"ans": "Hallo", "de": "hallo", "ex": "Hallo, ich bin Tom.", "gap": "___, ich bin Tom.", "id": "w-hallo", "u": 1}
+{"ans": "Guten", "de": "guten Tag", "ex": "Guten Tag, Frau Müller!", "gap": "___ Tag, Frau Müller!", "id": "w-gutentag", "u": 1}
+{"ans": "Morgen", "de": "guten Morgen", "ex": "Guten Morgen, Anna!", "gap": "Guten ___, Anna!", "id": "w-gutenmorgen", "u": 1}
+{"ans": "Guten", "de": "guten Abend", "ex": "Guten Abend, Herr Schmidt!", "gap": "___ Abend, Herr Schmidt!", "id": "w-gutenabend", "u": 1}
+{"ans": "Tschüss", "de": "tschüss", "ex": "Tschüss, Tom!", "gap": "___, Tom!", "id": "w-tschuess", "u": 1}
+{"ans": "Wiedersehen", "de": "auf Wiedersehen", "ex": "Auf Wiedersehen, Frau Weber!", "gap": "Auf ___, Frau Weber!", "id": "w-aufwiedersehen", "u": 1}
+{"ans": "Ich", "de": "ich", "ex": "Ich bin Marco.", "gap": "___ bin Marco.", "id": "w-ich", "u": 1}
+{"ans": "du", "de": "du", "ex": "Bist du Lisa?", "gap": "Bist ___ Lisa?", "id": "w-du", "u": 1}
+{"ans": "bist", "de": "sein", "ex": "Ich bin Anna, und du bist Tom.", "gap": "Ich bin Anna, und du ___ Tom.", "id": "w-sein", "u": 1}
+{"ans": "heiße", "de": "heißen", "ex": "Ich heiße Giulia.", "gap": "Ich ___ Giulia.", "id": "w-heissen", "u": 1}
+{"ans": "Name", "art": "der", "de": "der Name, die Namen", "ex": "Mein Name ist Paul.", "gap": "Mein ___ ist Paul.", "id": "w-name-der", "u": 1}
+{"ans": "Mein", "de": "mein", "ex": "Mein Name ist Lisa.", "gap": "___ Name ist Lisa.", "id": "w-mein", "u": 1}
+{"ans": "dein", "de": "dein", "ex": "Wie ist dein Name?", "gap": "Wie ist ___ Name?", "id": "w-dein", "u": 1}
+{"ans": "Wie", "de": "wie", "ex": "Wie heißt du?", "gap": "___ heißt du?", "id": "w-wie", "u": 1}
+{"ans": "Woher", "de": "woher", "ex": "Woher kommst du?", "gap": "___ kommst du?", "id": "w-woher", "u": 1}
+{"ans": "komme", "de": "kommen", "ex": "Ich komme aus Bologna.", "gap": "Ich ___ aus Bologna.", "id": "w-kommen", "u": 1}
+{"ans": "aus", "de": "aus", "ex": "Tom kommt aus Hamburg.", "gap": "Tom kommt ___ Hamburg.", "id": "w-aus", "u": 1}
+{"ans": "Italien", "de": "Italien", "ex": "Marco kommt aus Italien.", "gap": "Marco kommt aus ___.", "id": "w-italien-c", "u": 1}
+{"ans": "Deutschland", "de": "Deutschland", "ex": "Anna kommt aus Deutschland.", "gap": "Anna kommt aus ___.", "id": "w-deutschland-c", "u": 1}
+{"ans": "Ja", "de": "ja", "ex": "Ja, ich bin Anna.", "gap": "___, ich bin Anna.", "id": "w-ja", "u": 1}
+{"ans": "Nein", "de": "nein", "ex": "Nein, ich bin Lisa.", "gap": "___, ich bin Lisa.", "id": "w-nein", "u": 1}
+{"ans": "Und", "de": "und", "ex": "Ich bin Tom. Und du?", "gap": "Ich bin Tom. ___ du?", "id": "w-und", "u": 1}
+{"ans": "Herr", "art": "der", "de": "der Herr, die Herren", "ex": "Das ist Herr Müller.", "gap": "Das ist ___ Müller.", "id": "w-herr-der", "u": 1}
+{"ans": "Frau", "art": "die", "de": "die Frau, die Frauen", "ex": "Das ist Frau Rossi.", "gap": "Das ist ___ Rossi.", "id": "w-frau-die", "u": 1}
+{"ans": "Deutsche", "art": "der", "de": "der Deutsche, die Deutschen", "ex": "Anna und Tom sind Deutsche.", "gap": "Anna und Tom sind ___.", "id": "w-deutsche-der", "u": 1}
+{"ans": "Dame", "art": "die", "de": "die Dame, die Damen", "ex": "Wie heißt die Dame?", "gap": "Wie heißt die ___?", "id": "w-dame-die", "u": 1}
+{"ans": "willkommen", "de": "herzlich willkommen", "ex": "Herzlich willkommen, Marco!", "gap": "Herzlich ___, Marco!", "id": "w-herzlichwillkommen", "u": 1}
+{"ans": "Europa", "de": "Europa", "ex": "Woher kommst du? – Aus Europa, aus Italien.", "gap": "Woher kommst du? – Aus ___, aus Italien.", "id": "w-europa-c", "u": 1}
+{"ans": "geht", "de": "gehen", "ex": "Wie geht es dir, Anna?", "gap": "Wie ___ es dir, Anna?", "id": "w-gehen", "u": 2}
+{"ans": "Es", "de": "es", "ex": "Es geht, danke.", "gap": "___ geht, danke.", "id": "w-es", "u": 2}
+{"ans": "Er", "de": "er", "ex": "Das ist Tom. Er kommt aus Hamburg.", "gap": "Das ist Tom. ___ kommt aus Hamburg.", "id": "w-er", "u": 2}
+{"ans": "Sie", "de": "sie", "ex": "Das ist Lisa. Sie wohnt in Köln.", "gap": "Das ist Lisa. ___ wohnt in Köln.", "id": "w-sie", "u": 2}
+{"ans": "gut", "de": "gut", "ex": "Mir geht es gut.", "gap": "Mir geht es ___.", "id": "w-gut", "u": 2}
+{"ans": "schlecht", "de": "schlecht", "ex": "Es geht mir schlecht.", "gap": "Es geht mir ___.", "id": "w-schlecht", "u": 2}
+{"ans": "sehr", "de": "sehr", "ex": "Ich bin sehr müde.", "gap": "Ich bin ___ müde.", "id": "w-sehr", "u": 2}
+{"ans": "Danke", "de": "danke", "ex": "Danke, gut. Und dir?", "gap": "___, gut. Und dir?", "id": "w-danke", "u": 2}
+{"ans": "bitte", "de": "bitte", "ex": "Wie bitte? Wo wohnst du?", "gap": "Wie ___? Wo wohnst du?", "id": "w-bitte", "u": 2}
+{"ans": "auch", "de": "auch", "ex": "Ich komme auch aus Italien.", "gap": "Ich komme ___ aus Italien.", "id": "w-auch", "u": 2}
+{"ans": "nicht", "de": "nicht", "ex": "Tom wohnt nicht in Berlin.", "gap": "Tom wohnt ___ in Berlin.", "id": "w-nicht", "u": 2}
+{"ans": "aber", "de": "aber", "ex": "Luca ist müde, aber nicht sehr.", "gap": "Luca ist müde, ___ nicht sehr.", "id": "w-aber", "u": 2}
+{"ans": "müde", "de": "müde", "ex": "Bist du müde, Sara?", "gap": "Bist du ___, Sara?", "id": "w-muede", "u": 2}
+{"ans": "wohne", "de": "wohnen", "ex": "Ich wohne in München.", "gap": "Ich ___ in München.", "id": "w-wohnen", "u": 2}
+{"ans": "Wo", "de": "wo", "ex": "Wo wohnst du?", "gap": "___ wohnst du?", "id": "w-wo", "u": 2}
+{"ans": "in", "de": "in", "ex": "Paul wohnt in Hamburg.", "gap": "Paul wohnt ___ Hamburg.", "id": "w-in", "u": 2}
+{"ans": "Stadt", "art": "die", "de": "die Stadt, die Städte", "ex": "Köln ist eine Stadt in Deutschland.", "gap": "Köln ist eine ___ in Deutschland.", "id": "w-stadt-die", "u": 2}
+{"ans": "Null", "de": "null", "ex": "Null und null ist null.", "gap": "___ und null ist null.", "id": "w-null", "u": 2}
+{"ans": "eins", "de": "eins", "ex": "Zwei und eins ist drei.", "gap": "Zwei und ___ ist drei.", "id": "w-eins", "u": 2}
+{"ans": "zwei", "de": "zwei", "ex": "Eins und eins ist zwei.", "gap": "Eins und eins ist ___.", "id": "w-zwei", "u": 2}
+{"ans": "Drei", "de": "drei", "ex": "Drei und drei ist sechs.", "gap": "___ und drei ist sechs.", "id": "w-drei", "u": 2}
+{"ans": "vier", "de": "vier", "ex": "Zwei und zwei ist vier.", "gap": "Zwei und zwei ist ___.", "id": "w-vier", "u": 2}
+{"ans": "fünf", "de": "fünf", "ex": "Vier und eins ist fünf.", "gap": "Vier und eins ist ___.", "id": "w-fuenf", "u": 2}
+{"ans": "Sechs", "de": "sechs", "ex": "Sechs und eins ist sieben.", "gap": "___ und eins ist sieben.", "id": "w-sechs", "u": 2}
+{"ans": "Sieben", "de": "sieben", "ex": "Sieben und eins ist acht.", "gap": "___ und eins ist acht.", "id": "w-sieben", "u": 2}
+{"ans": "acht", "de": "acht", "ex": "Fünf und drei ist acht.", "gap": "Fünf und drei ist ___.", "id": "w-acht", "u": 2}
+{"ans": "Neun", "de": "neun", "ex": "Neun, acht, sieben … null!", "gap": "___, acht, sieben … null!", "id": "w-neun", "u": 2}
+{"ans": "zehn", "de": "zehn", "ex": "Fünf und fünf ist zehn.", "gap": "Fünf und fünf ist ___.", "id": "w-zehn", "u": 2}
+{"ans": "Also", "de": "also", "ex": "Also, wo wohnst du?", "gap": "___, wo wohnst du?", "id": "w-also", "u": 2}
+{"ans": "gleich", "de": "gleich", "ex": "Tom kommt gleich.", "gap": "Tom kommt ___.", "id": "w-gleich", "u": 2}

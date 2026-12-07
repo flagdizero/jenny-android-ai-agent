@@ -233,6 +233,10 @@ async def _publish(
     ``publish_inbound`` fa backpressure da solo (coda limitata): se il gateway è
     sommerso, questo task attende il proprio turno invece di scartare.
     """
+    if source == SOURCE_NOTIFICATION and await _to_notebook_app(text, channel, thread):
+        logger.info("Native text handed to a notebook app (thread={}, chars={})",
+                    thread, len(text))
+        return
     # Un id di turno, come lo dà Telegram ai suoi messaggi: senza, il turno non
     # legava un registro (``agent.turn_work``) e quel che scriveva — una nota
     # presa dall'orologio — non si poteva annullare. Il finale entra nel filo
@@ -259,6 +263,35 @@ async def _publish(
         "Native text published (source={}, thread={}, chars={}, screen={})",
         source, thread, len(text), screen.get("package") if screen else None,
     )
+
+
+async def _to_notebook_app(text: str, channel: str, thread: str | None) -> bool:
+    """La risposta a una notifica di un quaderno che un'app conduce: va a quel quaderno.
+
+    Il tag di una notifica consegnata in un quaderno comincia col quaderno
+    (``notifier.alert_fields``). Se quel quaderno ha un'app che lo conduce, chi risponde
+    sta rispondendo a lei — «fatto il check-in?», «com'è andata oggi?» — e la frase entra
+    nella chat del quaderno (``apps.voice.heard``) invece che in quella personale, dove
+    Jenny non avrebbe né la domanda né l'app. Senza resta tutto com'era: un quaderno è
+    una sessione alla tastiera, e la tendina porta alla conversazione personale.
+    """
+    if not thread:
+        return False
+    from jenny.apps import voice
+    from jenny.config.paths import get_workspace_path
+    from jenny.runtime.notifier import CONVERSATION_TAG_SEPARATOR, alert_conversation
+    from jenny.session.keys import project_name
+
+    conversation = alert_conversation(thread.split(CONVERSATION_TAG_SEPARATOR, 1)[0])
+    if conversation is None:
+        return False
+    notebook = project_name(conversation)
+    try:
+        return bool(await voice.heard(get_workspace_path(), notebook, text, origin=channel,
+                                      thread=thread))
+    except Exception as exc:  # noqa: BLE001 — le parole dell'utente non si perdono: strada di sempre
+        logger.warning("Native text not handed to the notebook {}: {}", conversation, exc)
+        return False
 
 
 def on_native_text(

@@ -18,8 +18,8 @@ def _app(workspace: Path, slug: str = "orto", records: int = 2) -> Path:
     (d / "app").mkdir(parents=True)
     (d / "data").mkdir()
     (d / "app.json").write_text(json.dumps({
-        "name": "Orto", "description": "x",
-        "section": {"value": {"collection": "letture", "field": "umidita"}},
+        "format": 3, "name": "Orto", "description": "x",
+        "components": [{"id": "main", "name": "Main", "collection": "letture", "field": "umidita", "aggregate": "last"}],
     }))
     (d / "app" / "index.html").write_text("<p>orto</p>")
     (d / "data" / "letture.jsonl").write_text(

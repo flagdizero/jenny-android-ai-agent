@@ -102,8 +102,9 @@ class GatewayContainer:
         Il fuso dell'utente resta ``agents.defaults.timezone``: se è «auto» segue
         il telefono, se nel file ne è scritto uno a mano resta quello, e qui non
         cambia niente. Chi lo rilegge a ogni uso (``user_timezone``, il pannello)
-        vede quello nuovo da sé; qui si aggiornano le tre copie prese all'avvio —
-        il prompt, gli aiutanti, lo scheduler — e lo scheduler sposta i job.
+        vede quello nuovo da sé; qui si aggiornano le copie prese all'avvio — il
+        prompt, gli aiutanti, gli strumenti che ne tengono una (il giornale di un
+        quaderno), lo scheduler — e lo scheduler sposta i job.
         """
         try:
             from jenny.config.loader import load_config
@@ -122,6 +123,12 @@ class GatewayContainer:
                 subagents = getattr(agent, "subagents", None)
                 if subagents is not None:
                     subagents.timezone = name
+                tools = getattr(agent, "tools", None)
+                if tools is not None:
+                    for tool_name in tools.tool_names:
+                        tool = tools.get(tool_name)
+                        if tool is not None:
+                            tool.follow_timezone(name)
             moved = self.cron.follow_timezone(name) if self.cron is not None else 0
             logger.info("Timezone is now {} ({} job(s) moved)", name, moved)
         except Exception:
@@ -445,7 +452,7 @@ class GatewayContainer:
         """Gli avvisi «la casa è cambiata» vanno sulla WebUI (``runtime/ui_events``).
 
         Una scrittura che non viene dalla bacheca o dallo schermo stesso — l'editore,
-        un'app posata, una passata di Dream, un lettore che ricalcola, le
+        un'app posata, una passata di Dream, una funzione che ricalcola, le
         bozze di un subagent — ridisegna quel che è aperto. L'avviso delle bozze
         può arrivare da un thread (le RPC fanno il disco fuori dal loop), quindi
         rientra nel loop con ``call_soon_threadsafe``.
@@ -609,6 +616,11 @@ class GatewayContainer:
 
         run_pending(self.config.workspace_path)
         self._finish_interrupted_undos()
+        # Un quaderno cancellato a mano lascia la macchina dei suoi pezzi (il
+        # codice del corso, un'app di quaderno): va via qui. Non solleva.
+        from jenny.store.homes import remove_homeless
+
+        remove_homeless(self.config.workspace_path)
 
         # Backpressure su dispositivi memory-constrained (Android): code limitate.
         # I delta di streaming/progress usano try_publish_outbound (scartabili),
@@ -648,6 +660,19 @@ class GatewayContainer:
 
         for old_name, new_name in self._resumed_renames:
             follow_renamed_notebook(self.cron, old_name, new_name)
+
+        # Una funzione in background di un'app che chiede di svegliare Jenny.
+        from jenny.apps.wake import set_bus as set_app_wake_bus
+
+        set_app_wake_bus(self.bus)
+        # Quel che le app dei quaderni aspettano (``jenny/apps/wants.py``) e la loro
+        # voce (``jenny/apps/voice.py``): lo scheduler e il bus; la consegna in chat
+        # arriva quando nasce l'agente.
+        from jenny.apps import voice as app_voice
+        from jenny.apps import wants as app_wants
+
+        app_wants.bind(lambda: self.cron)
+        app_voice.bind(bus=self.bus)
 
         # Versioning locale del workspace: snapshot automatici di sistema.
         # Lo store vive FUORI dal workspace (sibling), così lo swap atomico
@@ -756,10 +781,10 @@ class GatewayContainer:
         # registrare i vivi.
         self._retire_orphan_system_jobs()
 
-        # L'orologio dei quaderni (``jenny/board/clock.py``): i lettori delle app,
+        # L'orologio dei quaderni (``jenny/board/clock.py``): le funzioni a orario delle app,
         # gli eventi delle sezioni mini app e le schede tolte, un giro ogni quarto
-        # d'ora su tutti i quaderni (il passo e' anche l'intervallo minimo di un
-        # lettore, ``board.micro.MIN_EVERY_MINUTES``). Registrato con
+        # d'ora su tutti i quaderni (il passo e' anche l'intervallo minimo di una
+        # funzione a orario, ``board.micro.MIN_EVERY_MINUTES``). Registrato con
         # la wiki accesa; a farlo tacere quando la wiki si spegne e' il cancello
         # in ``CronDispatcher._run_reminders``, letto da disco.
         if config.wiki.enabled:
@@ -799,6 +824,21 @@ class GatewayContainer:
             logger.info("Update check: every {}h", updates_cfg.check_interval_h)
         else:
             logger.info("Update check: disabled")
+
+        # La bottega: un giro al giorno, sempre registrato. Decide da sé, a ogni giro,
+        # se andare in rete (bottega accesa e almeno un pezzo preso: ``remote.daily_check``).
+        from jenny.runtime.cron_dispatch import SHOP_EVERY_MS
+
+        self.cron.register_system_job(CronJob(
+            id="shop",
+            name="shop",
+            schedule=CronSchedule(
+                kind="every",
+                every_ms=SHOP_EVERY_MS,
+                tz=config.agents.defaults.timezone,
+            ),
+            payload=CronPayload(kind="system_event"),
+        ))
 
         # La coda delle altre Jenny: il giro si registra solo a collegamento
         # acceso (un risveglio ogni quarto d'ora per chi non l'usa sarebbe
@@ -918,6 +958,9 @@ class GatewayContainer:
             message_tool.set_send_callback(self._deliver_to_channel)
         agent.mirror_delivery = self._deliverer.mirror
         agent.say_in_chat = self._deliverer.say_in_chat
+        from jenny.apps import voice as app_voice
+
+        app_voice.bind(bus=self.bus, say_in_chat=self._deliverer.say_in_chat)
         self._wire_plan_driver(agent, config)
         # Dopo l'onboarding il canale c'è già: le domande fra Jenny si legano
         # subito. Al boot normale le lega ``_wire_peer_questions``, più avanti.
@@ -1373,6 +1416,18 @@ class GatewayContainer:
             from jenny.runtime import timezone_follow
             timezone_follow.bind(self.follow_timezone)
             await self.cron.start()
+            # I job delle app come li vogliono i loro elenchi: un ripristino, un'app
+            # tolta a gateway spento, un job perso. Un errore qui non ferma l'avvio.
+            try:
+                # Da qui un annulla che rimette i dati di un'app la rimette anche in
+                # pari (job, stato calcolato): ``jenny/apps/undone.py``.
+                from jenny.apps import undone as app_undone
+                from jenny.apps import wants as app_wants
+
+                app_undone.bind(self.config.workspace_path, asyncio.get_running_loop())
+                await app_wants.reconcile_all(self.config.workspace_path)
+            except Exception:  # noqa: BLE001
+                logger.exception("apps: wants not reconciled at start")
             if self.zone_watch is not None:
                 await self.zone_watch.start()
             await self.snapshot.start()

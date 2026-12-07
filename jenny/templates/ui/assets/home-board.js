@@ -44,6 +44,7 @@ import { shortDate } from './shared/when.js';
 import { api } from './shared/api-client.js';
 import { rpc } from './shared/rpc-client.js';
 import { i18n } from './shared/i18n.js';
+import { focusWhenSettled, keepSheetHeight } from './shared/sheet.js';
 import { zoneWatchText } from './shared/cron-view.js';
 import { ensureVendor, escapeHtml, showToast, showUndo } from './shared/utils.js';
 import { sanitizeContent } from './shared/markdown.js';
@@ -217,11 +218,6 @@ export function sinceText(row) {
 const WALL_MAX = 1000;
 const AIR = 100;
 const ZOOM_EXTENT = [0.3, 2.2];
-/* La striscia: una riga e' il 3,55% della larghezza (`SLIP_ROWS` in
-   `jenny/board/model.py`, e `--slip-row` nel CSS). I suoi controlli si toccano da
-   quando una riga supera NEAR_ROW_PX pixel sullo schermo. */
-const SLIP_ROW = 0.0355;
-const NEAR_ROW_PX = 30;
 const ITEM_BOX = { card: [20, 40], postit: [24, 44], notes: [24, 36], photos: [21, 32], auto: [30, 40] };
 /* Entrando, la bacheca si inquadra tutta (`zoomToFit`): l'aria in pixel fra le
    schede e il bordo, e l'ingrandimento massimo di quell'inquadratura — a
@@ -259,7 +255,8 @@ function pinCenter(el, box, zoom = 1) {
 export class HomeBoard {
   /**
    * @param onOpenCard  `(cardId, title)` — apre il cassetto.
-   * @param onOpenApp   `(slug)` — apre lo schermo di un'app (o la sua prova).
+   * @param onOpenApp   `(slug, {page})` — apre lo schermo di un'app, sulla sua home o su
+   *                    *page* (la pagina di una schedina).
    * @param onOpenPage  `(path, label, cardId)` — apre una pagina nel lettore.
    * @param onAskJenny  `(text)` — porta una frase gia' scritta nella chat.
    * @param sheet       il foglio condiviso della bacheca (`HomeBoardSheet`).
@@ -269,6 +266,9 @@ export class HomeBoard {
     this.canvas = document.getElementById('home-board-canvas');
     this.wall = document.getElementById('home-board-wall');
     this.threads = document.getElementById('home-board-threads');
+    /* I fili delle schedine delle app hanno uno strato loro: sopra le schede (l'icona
+       dell'app compresa), sotto le schedine. Senza `z-index`: lo dice l'ordine nel DOM. */
+    this.componentThreads = document.getElementById('home-board-component-threads');
     this.sinceBtn = document.getElementById('home-board-since');
     this.listEl = document.getElementById('home-board-list');
     this.emptyEl = document.getElementById('home-board-empty');
@@ -436,9 +436,13 @@ export class HomeBoard {
       const el = this._autoLabel(label, data);
       if (el) this.wall.appendChild(el);
     }
-    /* Una scheda-app con dati e' una striscia; le altre, polaroid. */
+    /* Le schede: una scheda-app e' la sua icona, una polaroid. Poi i fili delle
+       schedine delle app, e sopra le schedine: il tratteggio passa sopra l'icona e
+       sotto ogni schedina, sempre. */
+    for (const card of data.cards) this.wall.appendChild(this._polaroid(card));
+    this.wall.appendChild(this.componentThreads);
     for (const card of data.cards) {
-      this.wall.appendChild(card.slip ? this._slip(card) : this._polaroid(card));
+      for (const comp of card.components || []) this.wall.appendChild(this._component(comp, card));
     }
     /* I fili sopra le schede, e niente `z-index` (la casa ne ha uno solo, quello
        di Jenny): li mette sopra l'ordine nel DOM. */
@@ -464,10 +468,6 @@ export class HomeBoard {
   _applyView() {
     const v = this.view;
     this.wall.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
-    /* «Da vicino»: i controlli delle strisce si toccano solo quando una riga
-       e' alta abbastanza per un dito; piu' lontano la striscia intera apre l'app. */
-    const rowPx = (this.canvas?.clientWidth || 0) * SLIP_ROW * v.k;
-    this.wall.classList.toggle('is-near', rowPx >= NEAR_ROW_PX);
   }
 
   /** Lega d3-zoom alla tela, una volta. Un dito sul fondo sposta il muro, due lo
@@ -593,6 +593,9 @@ export class HomeBoard {
     for (const p of this.data.notePostits || []) take(p.pos, ITEM_BOX.notes[0], ITEM_BOX.notes[1]);
     for (const p of this.data.galleries || []) take(p.pos, ITEM_BOX.photos[0], ITEM_BOX.photos[1]);
     for (const p of this.data.autoLabels || []) take(p.pos, ITEM_BOX.auto[0], ITEM_BOX.auto[1]);
+    for (const c of this.data.cards) {
+      for (const comp of c.components || []) take(comp.pos, comp.box[0], comp.box[1]);
+    }
     this._zoom.translateExtent([
       [((x0 - AIR) / 100) * W, ((y0 - AIR) / 100) * H],
       [((x1 + AIR) / 100) * W, ((y1 + AIR) / 100) * H],
@@ -638,7 +641,8 @@ export class HomeBoard {
     if (dx || dy) this._zoom.translateBy(this._sel, dx / this.view.k, dy / this.view.k);
   }
 
-  /** Inquadra tutto quel che sta sul muro: le schede e i post-it, misurati
+  /** Inquadra tutto quel che sta sul muro: le schede, i post-it e i foglietti
+   *  delle app (che pendono dalla loro tessera e possono stare lontani), misurati
    *  dove sono davvero (inclinati, con la didascalia), centrati nella finestra
    *  con `FIT_PAD` d'aria e sopra la busta, che sta ferma in basso. Fra 0,3 e
    *  grandezza naturale; un muro vuoto torna all'origine. Falso se la tela non
@@ -648,7 +652,8 @@ export class HomeBoard {
     const box = this.canvas.getBoundingClientRect();
     if (!box?.width || !box?.height) return false;
     const items = this.wall.querySelectorAll(
-      '.home-board-card, .home-board-postit, .home-board-gallery, .home-board-autolabel');
+      '.home-board-card, .home-board-postit, .home-board-gallery, .home-board-autolabel, '
+      + '.home-board-component');
     if (!items.length) {
       this._lookAt(window.d3.zoomIdentity);
       return true;
@@ -696,10 +701,11 @@ export class HomeBoard {
     if (!this.canvas) return;
     this._itemDrag?.cancel();
     for (const el of [...this.wall.children]) {
-      if (el !== this.threads) el.remove();
+      if (el !== this.threads && el !== this.componentThreads) el.remove();
     }
     if (this._cardBar) this._cardBar.hidden = true;
     if (this.threads) this.threads.innerHTML = '';
+    if (this.componentThreads) this.componentThreads.innerHTML = '';
     if (this.listEl) {
       this.listEl.innerHTML = '';
       this.listEl.hidden = true;
@@ -934,8 +940,13 @@ export class HomeBoard {
     const photo = document.createElement('div');
     photo.className = 'home-board-photo';
     photo.style.background = `linear-gradient(160deg, ${a}, ${b})`;
-    if (card.glyph || card.app?.icon) {
-      /* Un'app senza dati (niente striscia) mostra la sua icona. */
+    if (card.app?.iconImage && !card.glyph) {
+      /* Una scheda-app e' la sua icona: quella venuta dalla bottega, intera, come
+         nella pagina App e nella testata del quaderno. */
+      photo.classList.add('has-image');
+      photo.style.background = `center / cover no-repeat url("${card.app.iconImage}")`;
+    } else if (card.glyph || card.app?.icon) {
+      /* Una scheda-app e' la sua icona: le schedine stanno accanto (`_component`). */
       const icon = document.createElement('i');
       icon.className = `ti ${card.glyph ? `ti-${card.glyph}` : card.app.icon}`;
       icon.setAttribute('aria-hidden', 'true');
@@ -971,79 +982,51 @@ export class HomeBoard {
     return el;
   }
 
-  /** Una scheda che **e'** un'app con dati: la sua striscia.
+  /** Una schedina: un componente dell'app di una scheda-app, da leggere.
    *
-   *  Carta larga due polaroid, alta la sua taglia (S/M/L/XL): l'intestazione con
-   *  l'icona, il nome e un dato a destra (quello dell'app, o il suo stato), e
-   *  sotto i blocchi, disegnati da `home-board-blocks.js`. Si tocca come una
-   *  polaroid (apre l'app), si porta e si tiene premuta allo stesso modo; i
-   *  controlli dentro si usano solo da vicino (`is-near` sul muro). */
-  _slip(card) {
-    const slip = card.slip;
+   *  Carta larga due polaroid, alta la sua taglia (S/M/L/XL): in testa il nome del
+   *  componente e un dato a destra (quello dell'app, o il suo stato), sotto i
+   *  blocchi di `home-board-blocks.js`. Un filo suo la lega all'icona dell'app
+   *  (`drawThreads`). Il tocco apre l'app su quella pagina; si trascina come un
+   *  post-it; non si toglie: la toglie chi toglie l'icona, cioe' l'app. */
+  _component(comp, card) {
+    const slip = comp.slip || {};
+    const item = comp;
+    item.card = card.id;
     const el = document.createElement('div');
-    el.className = `home-board-item home-board-card home-board-slip is-${slip.size} is-${slip.state || 'ok'}`;
-    /* Un gruppo, non un bottone: dentro ci sono controlli veri. Invio lo apre. */
-    el.setAttribute('role', 'group');
+    el.className = `home-board-item home-board-slip home-board-component is-${slip.size || 'S'} is-${slip.state || 'ok'}`;
+    el.setAttribute('role', 'button');
     el.tabIndex = 0;
-    el.style.setProperty('--tilt', `${this._tilt(card.id) / 3}deg`);
+    el.style.setProperty('--tilt', `${this._tilt(`${card.id}:${comp.id}`) / 3}deg`);
     const head = document.createElement('div');
     head.className = 'home-board-slip-head';
-    const badge = document.createElement('span');
-    badge.className = 'home-board-slip-icon';
-    const [a, b] = tintFor(card.id);
-    badge.style.background = `linear-gradient(160deg, ${a}, ${b})`;
-    const icon = document.createElement('i');
-    icon.className = `ti ${slip.icon || card.app?.icon || 'ti-apps'}`;
-    icon.setAttribute('aria-hidden', 'true');
-    badge.appendChild(icon);
     const name = document.createElement('span');
     name.className = 'home-board-slip-name';
-    name.textContent = card.title;
+    name.textContent = comp.title || card.title;
     const meta = document.createElement('span');
     meta.className = 'home-board-slip-meta';
     meta.textContent = metaText(slip);
-    head.append(badge, name, meta);
+    head.append(name, meta);
     const body = document.createElement('div');
     body.className = 'home-board-slip-body';
-    const ctx = { act: (req) => this._act(card, req), media: (name) => this._media(card, name) };
+    const ctx = { media: (file) => this._media(card, file) };
     for (const b of slip.blocks || []) body.appendChild(renderBlock(b, ctx));
     el.append(head, body);
-    if (card.signal && card.signal !== 'new') {
-      const sig = document.createElement('span');
-      sig.className = `home-board-sig-corner is-${card.signal}`;
-      el.appendChild(sig);
-    } else if (card.signal === 'new') {
-      const sig = document.createElement('span');
-      sig.className = 'home-board-sig-dot';
-      el.appendChild(sig);
-    }
-    const sigWord = card.signal ? `, ${i18n.t(`board.signal.${card.signal}`)}` : '';
     const metaWord = meta.textContent ? `, ${meta.textContent}` : '';
-    el.setAttribute('aria-label', `${card.title}${metaWord}${sigWord}`);
-    this._place(el, card);
-    this._bind(el, card, 'card');
+    el.setAttribute('aria-label', i18n.t('board.component.label', {
+      app: card.title, name: comp.title || card.title }) + metaWord);
+    el.dataset.card = card.id;
+    el.dataset.component = comp.id;
+    this._place(el, { ...item, id: `${card.id}:${comp.id}` });
+    this._bind(el, item, 'component');
     return el;
   }
 
   /** Un'immagine del blocco Foto: un `blob:` che si rilascia al prossimo disegno. */
   async _media(card, name) {
-    const url = await api.getAppMediaUrl(card.app?.slug, name);
+    const url = await api.getAppMediaUrl(card.app?.slug, name, { notebook: this.notebook || '' });
     (this._mediaUrls ||= []).push(url);
     return url;
-  }
-
-  /** Un controllo di una striscia: l'azione dell'app, poi la bacheca si rilegge.
-   *  Se non va, l'avviso e la striscia torna com'era (si rilegge lo stesso). */
-  async _act(card, { action, params } = {}) {
-    const slug = card.app?.slug;
-    if (!slug || !action) return;
-    try {
-      await api.runAppAction(slug, action, params || {});
-    } catch (err) {
-      console.warn('home.board: strip action failed', err);
-      writeFailedToast(err, 'board.slip.failed');
-    }
-    this.refreshApp(slug);
   }
 
   /** Il post-it delle attese di una scheda: le prime `postitRows` (tre),
@@ -1403,6 +1386,12 @@ export class HomeBoard {
         this._openAttached(kind, item.id);
         return;
       }
+      /* Una schedina apre la sua app, sulla pagina che mostra. */
+      if (kind === 'component') {
+        const owner = this.data?.cards.find((c) => c.id === item.card);
+        if (owner) this.openCard(owner, { page: item.opens || '' });
+        return;
+      }
       /* La polaroid di un'app apre l'app. */
       if (card) this.openCard(card);
       else this.onOpenCard?.(item.id, '');
@@ -1421,13 +1410,8 @@ export class HomeBoard {
       moved = false;
       this._itemDrag = null;
     };
-    /* Un controllo di una striscia, da vicino: e' suo il tocco, non della
-       scheda (niente trascinamento, niente pressione lunga, niente apertura). */
-    const onControl = (e) => !!e.target?.closest?.('.home-board-control')
-      && this.wall.classList.contains('is-near');
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
-      if (onControl(e)) return;
       /* Un secondo dito mentre un altro e' gia' giu': e' una pinza, non un
          trascinamento (la prende d3-zoom, v. `_bindZoom`). */
       if (e.isPrimary === false || this._itemDrag) return;
@@ -1491,11 +1475,17 @@ export class HomeBoard {
       clearTimeout(timer);
       if (moved && el._next) {
         el.classList.remove('is-dragging');
+        /* Posata, torna nel suo strato (portandola era l'ultima nel DOM): una
+           schedina sopra il suo tratteggio, ogni altra cosa sotto. */
+        this.wall.insertBefore(el, kind === 'component' ? this.threads : this.componentThreads);
         item.pos = { ...el._next, by: 'user' };
         el.querySelector('.home-board-pin')?.classList.replace('is-jenny', 'is-user');
         this._fitExtent();
         this.drawThreads();
-        rpc.board('move', this.notebook, { kind, id: item.id, x: item.pos.x, y: item.pos.y })
+        const where = kind === 'component'
+          ? { kind, id: item.card, component: item.id }
+          : { kind, id: item.id };
+        rpc.board('move', this.notebook, { ...where, x: item.pos.x, y: item.pos.y })
           .catch((err) => {
             console.warn('home.board: move failed', err);
             writeFailedToast(err, 'board.moveFailed');
@@ -1515,7 +1505,6 @@ export class HomeBoard {
         el._suppress = false;
         return;
       }
-      if (onControl(e)) return;
       open();
     });
     el.addEventListener('keydown', (e) => {
@@ -1608,12 +1597,13 @@ export class HomeBoard {
   }
 
   /** Il tocco su una polaroid. Una scheda che **e'** un'app apre il suo
-   *  schermo. Un'app senza schermo, o che non c'e' piu' (nel cestino, rotta),
-   *  apre il cassetto, che dice il resto. */
-  openCard(card) {
+   *  schermo — la home, o *page* se lo tocca una sua schedina. Un'app senza
+   *  schermo, o che non c'e' piu' (nel cestino, rotta), apre il cassetto, che
+   *  dice il resto. */
+  openCard(card, { page = '' } = {}) {
     const app = card.app;
     if (app && this.onOpenApp && app.state === 'live' && app.hasScreen) {
-      this.onOpenApp(app.slug);
+      this.onOpenApp(app.slug, { page });
       return;
     }
     this.onOpenCard?.(card.id, card.title || '');
@@ -1663,6 +1653,7 @@ export class HomeBoard {
       ...(d.autoLabels || []).map((l) => `auto:${l.card}`),
       ...(d.notePostits || []).map((p) => `notes:${p.card}`),
       ...(d.galleries || []).map((g) => `gallery:${g.card}`),
+      ...(d.cards || []).flatMap((c) => (c.components || []).map((k) => `component:${c.id}:${k.id}`)),
     ];
     return {
       cards: JSON.stringify((d.cards || []).map((c) => [c.id, c.pos?.x, c.pos?.y])),
@@ -1830,7 +1821,7 @@ export class HomeBoard {
     actions.append(cancel, ok);
     body.append(label, appBox, actions);
     this.sheet.open(title, body);
-    input.focus();
+    focusWhenSettled(input, this.sheet.dialog);
   }
 
   /** «Togli dalla bacheca»: subito, con un Annulla di qualche secondo al posto
@@ -1838,6 +1829,11 @@ export class HomeBoard {
   async removeCard(cardId, title) {
     const notebook = this.notebook;
     if (!notebook || this._refuseLocked()) return;
+    /* L'app che conduce il quaderno: con lei si ferma il percorso, e lo si chiede
+       prima. Le altre schede se ne vanno con l'Annulla. */
+    const card = this.data?.cards.find((c) => c.id === cardId);
+    if (card?.app?.conducts
+      && !(await confirmDialog(i18n.t('board.card.removeConducting', { title })))) return;
     try {
       await rpc.board('card.remove', notebook, { id: cardId });
     } catch (err) {
@@ -1872,6 +1868,7 @@ export class HomeBoard {
     const svg = this.threads;
     if (!svg || !this.canvas || !this.data || this.listView) return false;
     svg.innerHTML = '';
+    this.componentThreads.innerHTML = '';
     this.wall.querySelectorAll('.home-board-thread-label').forEach((l) => l.remove());
     this.wall.querySelectorAll('.home-board-item').forEach((i) => i.classList.remove('is-lifted', 'is-linked'));
     /* Le coordinate dei fili sono quelle del muro (origine e ingrandimento
@@ -1884,8 +1881,10 @@ export class HomeBoard {
     if (this.focus && !self) this.focus = null;
     this.canvas.classList.toggle('is-focus', Boolean(this.focus));
     self?.classList.add('is-lifted');
-    /* La scheda sollevata sopra le altre e sotto i fili. */
-    if (self && self.nextElementSibling !== svg) this.wall.insertBefore(self, svg);
+    /* La scheda sollevata sopra le altre e sotto i fili (e le schedine delle app). */
+    if (self && self.nextElementSibling !== this.componentThreads) {
+      this.wall.insertBefore(self, this.componentThreads);
+    }
     let lit = false;
     for (const conn of this.data.connections) {
       const ea = elOf(conn.a);
@@ -1918,7 +1917,7 @@ export class HomeBoard {
        etichetta, dal suo chiodo a quello della sua scheda. Quelli di tutto il
        quaderno non hanno una scheda, e quindi niente filo. */
     for (const postit of this.wall.querySelectorAll(
-      '.home-board-postit, .home-board-gallery, .home-board-autolabel')) {
+      '.home-board-postit, .home-board-gallery, .home-board-autolabel, .home-board-component')) {
       const card = elOf(postit.dataset.card);
       if (!card) continue;
       const on = this.focus === postit.dataset.card;
@@ -1929,9 +1928,10 @@ export class HomeBoard {
       line.setAttribute('y1', a.y);
       line.setAttribute('x2', b.x);
       line.setAttribute('y2', b.y);
-      const tone = postit.classList.contains('home-board-autolabel') ? 'is-auto' : 'is-postit';
+      const tone = postit.classList.contains('home-board-autolabel') ? 'is-auto'
+        : postit.classList.contains('home-board-component') ? 'is-component' : 'is-postit';
       line.setAttribute('class', `${tone} ${!this.focus ? 'is-rest' : on ? 'is-on' : 'is-off'}`);
-      svg.appendChild(line);
+      (tone === 'is-component' ? this.componentThreads : svg).appendChild(line);
       if (!on) continue;
       lit = true;
       postit.classList.add('is-linked');
@@ -2009,7 +2009,7 @@ export class HomeBoard {
       onSave: ({ text, when }) => this._cronAct('reminder.add', { card: '', text, when }),
     });
     this.sheet.open(i18n.t('board.agenda.new'), form);
-    form.querySelector('input')?.focus();
+    focusWhenSettled(form.querySelector('input'), this.sheet.dialog);
   }
 
   _openNotebookAutomations() {
@@ -2066,7 +2066,7 @@ export class HomeBoard {
     input.value = query;
     this.searchQuery = query;
     this.sheet.open(i18n.t('board.search.title'), body);
-    input.focus();
+    focusWhenSettled(input, this.sheet.dialog);
     try {
       this._graph ||= await api.getGraph(this.notebook);
     } catch (err) {
@@ -2233,9 +2233,13 @@ export class HomeBoardSheet {
 
   open(title, content) {
     if (!this.dialog) return;
-    this.titleEl.textContent = title || '';
-    this.body.innerHTML = '';
-    this.body.appendChild(content);
+    /* Gia' aperto (l'elenco dei foglietti che diventa una nota, la ricerca che
+       diventa l'anteprima): cambia altezza scivolando, non a scatto. */
+    keepSheetHeight(this.dialog, () => {
+      this.titleEl.textContent = title || '';
+      this.body.innerHTML = '';
+      this.body.appendChild(content);
+    });
     if (!this.dialog.open) this.dialog.showModal();
   }
 

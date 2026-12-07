@@ -187,6 +187,9 @@ class NoteTool(Tool):
         self._timezone = timezone
         self._now = now
 
+    def follow_timezone(self, name: str | None) -> None:
+        self._timezone = name
+
     @classmethod
     def enabled(cls, ctx: Any) -> bool:
         return True

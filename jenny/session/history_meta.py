@@ -132,6 +132,10 @@ PLAN_TURN_EVENTS = frozenset({PLAN_STEP_EVENT, PLAN_REMINDER_EVENT})
 #: niente da contare), ma resta un testo scritto dal codice.
 PLAN_DONE_EVENT = "plan_done"
 
+#: Il turno che nasce quando una funzione in background di un'app finisce e chiede
+#: di svegliare Jenny (``jenny/apps/wake.py``). Testo scritto dal codice.
+APP_DONE_EVENT = "app_done"
+
 #: Ogni turno che il driver apre, per chi deve saltarne il testo (gli appunti).
 PLAN_DRIVER_EVENTS = PLAN_TURN_EVENTS | {PLAN_DONE_EVENT}
 
@@ -142,6 +146,7 @@ _INJECTED_EVENTS = frozenset({
     PLAN_STEP_EVENT,
     PLAN_REMINDER_EVENT,
     PLAN_DONE_EVENT,
+    APP_DONE_EVENT,
 })
 
 

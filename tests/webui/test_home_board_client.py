@@ -221,6 +221,8 @@ def test_dragging_a_card_tells_the_server_and_turns_its_pin_red() -> None:
       assert.equal(move.params.id, 'acero');
       assert.equal(move.params.kind, 'card');
       assert.ok(el.querySelector('.home-board-pin.is-user'));
+      // Posata, i fili le tornano sopra: l'ultimo nel muro è di nuovo il loro strato.
+      assert.equal(el.parentNode.lastElementChild.id, 'home-board-threads');
     """)
 
 
@@ -989,7 +991,7 @@ def test_the_drawer_offers_rename_and_remove_at_the_bottom() -> None:
     """)
 
 
-# ── Le app sulla bacheca: la polaroid che e' un'app, il suo valore, il tocco ─
+# ── Le app sulla bacheca: l'icona che e' l'app, le sue schedine, il tocco ──
 
 _PF_SLIP = {
     "size": "M", "name": "Portafoglio", "icon": "ti-chart-pie", "hasScreen": True,
@@ -1012,13 +1014,15 @@ _SPESA_SLIP = {
     "at": "2026-10-06T09:00:00+00:00", "meta": {"value": 3, "label": "da comprare"},
     "recordId": "i1",
     "blocks": [
-        {"kind": "checklist", "rows": 3, "more": 0, "toggle": "set_done", "doneField": "done",
-         "left": 3, "items": [{"id": "i1", "text": "Latte", "done": False},
-                              {"id": "i2", "text": "Uova", "done": False},
-                              {"id": "i3", "text": "Caffè", "done": True}]},
-        {"kind": "buttons", "rows": 1, "actions": [
-            {"action": "clear", "label": "Svuota", "params": {}}]}],
+        {"kind": "table", "rows": 3, "more": 0, "columns": [{"field": "text", "label": ""}],
+         "items": [{"text": "Latte"}, {"text": "Uova"}, {"text": "Caffè"}]}],
 }
+
+def _comp(cid: str, title: str, slip: dict, x: int, y: int, *, opens: str) -> dict:
+    """Un componente come lo mette ``board/view.py``: accanto all'icona, col suo posto."""
+    return {"id": cid, "title": title, "opens": opens, "slip": slip,
+            "box": [40, 29 if slip["size"] == "S" else 39], "pos": {"x": x, "y": y, "by": "auto"}}
+
 
 _COVER_BOARD = {
     **BOARD,
@@ -1027,11 +1031,13 @@ _COVER_BOARD = {
         {"id": "portafoglio", "title": "Portafoglio", "glyph": "", "pages": 0, "signal": None,
          "pos": {"x": 30, "y": 40, "by": "user"}, "pinned": False, "box": [40, 39],
          "app": {"slug": "etf", "params": {}, "hasScreen": True, "state": "live",
-                 "icon": "ti-chart-line"}, "slip": _PF_SLIP},
+                 "icon": "ti-chart-line"},
+         "components": [_comp("main", "Portafoglio", _PF_SLIP, 50, 40, opens="")]},
         {"id": "waterbot", "title": "WaterBot", "glyph": "", "pages": 0, "signal": None,
          "pos": {"x": 60, "y": 40, "by": "user"}, "pinned": False, "box": [40, 29],
          "app": {"slug": "waterbot", "params": {"sensor": "acerello"}, "hasScreen": False,
-                 "state": "live", "icon": "ti-droplet"}, "slip": _WB_SLIP},
+                 "state": "live", "icon": "ti-droplet"},
+         "components": [_comp("main", "WaterBot", _WB_SLIP, 80, 40, opens="")]},
         {"id": "orto-app", "title": "Orto", "glyph": "", "pages": 0, "signal": None,
          "pos": {"x": 60, "y": 70, "by": "user"}, "pinned": False,
          "app": {"slug": "orto", "params": {}, "hasScreen": True, "state": "live",
@@ -1039,7 +1045,8 @@ _COVER_BOARD = {
         {"id": "spesa", "title": "Spesa", "glyph": "", "pages": 0, "signal": None,
          "pos": {"x": 10, "y": 80, "by": "user"}, "pinned": False, "box": [40, 39],
          "app": {"slug": "spesa", "params": {}, "hasScreen": True, "state": "live",
-                 "icon": "ti-shopping-cart"}, "slip": _SPESA_SLIP},
+                 "icon": "ti-shopping-cart"},
+         "components": [_comp("lista", "Da comprare", _SPESA_SLIP, 30, 80, opens="lista")]},
     ],
 }
 
@@ -1053,33 +1060,62 @@ def _run_covers(script: str) -> None:
 
 
 @requires_jsdom
-def test_an_app_with_data_is_a_strip_and_a_thing_keeps_its_photo() -> None:
+def test_an_app_from_the_shop_shows_its_own_icon_not_the_glyph() -> None:
+    import copy
+
+    board = copy.deepcopy(_COVER_BOARD)
+    icon = "data:image/svg+xml;base64,PHN2Zy8+"
+    next(c for c in board["cards"] if c["id"] == "orto-app")["app"]["iconImage"] = icon
+    head = (_SETUP.replace("__BOARD__", json.dumps(board)).replace("__CARD__", json.dumps(CARD)))
+    run_home(head + _CARDS + """
+      const photo = document.querySelector('.home-board-card[data-id="orto-app"] .home-board-photo');
+      assert.ok(photo.classList.contains('has-image'));
+      assert.ok(photo.style.background.includes('PHN2Zy8'), photo.style.background);
+      assert.equal(photo.querySelector('i.ti'), null, "niente glifo sopra l'icona");
+      // Un'app senza icona sua tiene il glifo.
+      assert.ok(document.querySelector('.home-board-card[data-id="waterbot"] .home-board-photo i.ti-droplet'));
+    """)
+
+
+@requires_jsdom
+def test_an_app_is_its_icon_and_its_components_are_slips_beside_it() -> None:
     _run_covers("""
       const card = (id) => document.querySelector(`.home-board-card[data-id="${id}"]`);
-      // La scheda-soggetto tiene la sua foto: la foglia, nessuna striscia.
+      const comp = (id, c) => document.querySelector(
+        `.home-board-component[data-card="${id}"][data-component="${c}"]`);
+      // La scheda-soggetto tiene la sua foto: la foglia.
       assert.ok(card('acero').classList.contains('home-board-polaroid'));
       assert.ok(card('acero').querySelector('.home-board-photo i.ti-leaf'));
-      // Un'app con dati: una striscia della sua taglia, coi suoi blocchi.
-      const water = card('waterbot');
+      // Un'app e' la sua icona, sempre: con o senza dati.
+      for (const [id, glyph] of [['waterbot', 'ti-droplet'], ['portafoglio', 'ti-chart-line'],
+        ['orto-app', 'ti-plant']]) {
+        assert.ok(card(id).classList.contains('home-board-polaroid'), id);
+        assert.ok(card(id).querySelector(`.home-board-photo i.${glyph}`), id);
+        assert.ok(!card(id).classList.contains('home-board-slip'), id);
+      }
+      // Accanto, i componenti che l'app mostra: schedine della loro taglia, coi blocchi.
+      const water = comp('waterbot', 'main');
       assert.ok(water.classList.contains('home-board-slip') && water.classList.contains('is-S'));
       assert.equal(water.querySelector('.home-board-slip-name').textContent, 'WaterBot');
       assert.match(water.querySelector('.is-value .home-board-block-big').textContent, /^38%$/);
       assert.ok(water.querySelector('.is-value svg polyline'), "manca l'andamento");
-      // Il dato in alto: l'app non lo dichiara, quindi l'ora della lettura.
-      assert.match(water.querySelector('.home-board-slip-meta').textContent, /^at /);
-      assert.match(water.getAttribute('aria-label'), /^WaterBot, at /);
+      // Un dato di un altro giorno dice «since», di oggi «at» (la data della prova e' vecchia).
+      assert.match(water.querySelector('.home-board-slip-meta').textContent, /^(at|since) /);
+      assert.match(water.getAttribute('aria-label'), /^WaterBot of WaterBot, (at|since) /);
       // Ferma: grigia, e l'eta' in alto; le barre col loro peso, e quante altre.
-      const pf = card('portafoglio');
+      const pf = comp('portafoglio', 'main');
       assert.ok(pf.classList.contains('is-stale') && pf.classList.contains('is-M'));
       assert.match(pf.querySelector('.home-board-slip-meta').textContent, /^stopped · .* ago$/);
       assert.match(pf.querySelector('.home-board-block-delta').textContent, /^\\+14\\.9 %$/);
       const rows = [...pf.querySelectorAll('.is-bars .home-board-block-row')];
       assert.deepEqual(rows.map((r) => (r.children.length ? [...r.children].map((c) => c.textContent)
         .filter(Boolean).join(' ') : r.textContent)), ['VWCE 5,827 €', 'and 2 more']);
-      // Un'app senza dati: una polaroid con la sua icona.
-      assert.ok(card('orto-app').querySelector('.home-board-photo i.ti-plant'));
-      // Il dato in alto dichiarato dall'app.
-      assert.equal(card('spesa').querySelector('.home-board-slip-meta').textContent, '3 da comprare');
+      // Un'app che non mostra niente: solo l'icona.
+      assert.equal(document.querySelector('.home-board-component[data-card="orto-app"]'), null);
+      // Il dato in alto dichiarato dall'app; niente da spuntare o premere sulla bacheca.
+      const spesa = comp('spesa', 'lista');
+      assert.equal(spesa.querySelector('.home-board-slip-meta').textContent, '3 da comprare');
+      assert.equal(spesa.querySelectorAll('input, button').length, 0);
     """)
 
 
@@ -1105,7 +1141,76 @@ def test_an_offline_sensor_has_a_red_pill_even_with_fresh_data() -> None:
 
 
 @requires_jsdom
-def test_the_drawer_of_an_app_card_opens_on_its_whole_strip() -> None:
+def test_a_date_in_a_table_is_not_shown_as_it_is_stored() -> None:
+    """Sul s22 (30/11/2026) la striscia diceva «2026-11-30T18:10:00+01:00»."""
+    run_home("""
+      import assert from 'node:assert/strict';
+      import { boot } from './boot.mjs';
+      await boot();
+      const { renderBlock } = await import(__UI__ + '/assets/home-board-blocks.js');
+      const now = new Date();
+      const cells = (value) => [...renderBlock({ kind: 'table', rows: 1, more: 0,
+        columns: [{ field: 'p', label: 'P' }, { field: 'q', label: 'Q' }],
+        items: [{ p: 'pomodori', q: value }] }).querySelectorAll('span')].map((s) => s.textContent);
+      const today = cells(now.toISOString());
+      assert.equal(today[0], 'pomodori');
+      assert.doesNotMatch(today[1], /\\d{4}-\\d{2}-\\d{2}/);
+      assert.match(today[1], /\\d:\\d\\d/);
+      const day = cells('2026-03-07')[1];
+      assert.doesNotMatch(day, /2026/);
+      assert.match(day, /7/);
+      // Un testo che non e' una data resta com'e'.
+      assert.equal(cells('2026 anno buono')[1], '2026 anno buono');
+    """.replace("__UI__", json.dumps(str(UI))))
+
+
+@requires_jsdom
+def test_a_slip_says_its_numbers_once_and_its_date_honestly() -> None:
+    """Sul s22 (05/12/2026): «0 % of 100 % … 0 %», «Today · at Dec 4» e una riga
+    tratteggiata vuota sotto «Today» con un punto solo."""
+    run_home("""
+      import assert from 'node:assert/strict';
+      import { boot } from './boot.mjs';
+      await boot();
+      const { renderBlock, metaText } = await import(__UI__ + '/assets/home-board-blocks.js');
+      const text = (b) => renderBlock({ rows: 1, ...b }).textContent;
+      // Una percentuale su 100 si dice una volta.
+      const pct = text({ kind: 'progress', value: 0, max: 100, unit: '%', pct: 0 });
+      assert.equal((pct.match(/%/g) || []).length, 1, pct);
+      // Un valore che non e' una percentuale tiene il massimo e la percentuale in fondo.
+      const pages = text({ kind: 'progress', value: 3, max: 10, unit: 'p', pct: 30 });
+      assert.match(pages, /10/);
+      assert.match(pages, /30 %/);
+      // Oggi l'ora; un giorno prima «dal …», non «alle …».
+      const now = new Date(2026, 11, 5, 11, 0);
+      const today = metaText({ state: 'ok', at: new Date(2026, 11, 5, 9, 30).toISOString() }, now);
+      const before = metaText({ state: 'ok', at: new Date(2026, 11, 4, 21, 6).toISOString() }, now);
+      assert.notEqual(today, before);
+      assert.doesNotMatch(before, /\\d:\\d\\d/, before);
+      // Un punto solo: la riga lo dice; nessuno: resta muta.
+      assert.notEqual(text({ kind: 'chart', points: [5] }).trim(), '');
+      assert.equal(text({ kind: 'chart', points: [] }).trim(), '');
+    """.replace("__UI__", json.dumps(str(UI))))
+
+
+@requires_jsdom
+def test_each_component_has_its_own_thread_to_the_icon() -> None:
+    _run_wall("""
+      routes['/api/board'] = __COVER__;
+      await B.load('altro');
+      const lines = [...document.querySelectorAll('#home-board-component-threads line.is-component')];
+      assert.equal(lines.length, 3);
+      // Il tratteggio passa sopra l'icona dell'app e sotto ogni schedina: lo dice l'ordine.
+      const onWall = [...document.getElementById('home-board-wall').children];
+      const layer = onWall.indexOf(document.getElementById('home-board-component-threads'));
+      const of = (sel) => onWall.map((el, i) => (el.matches(sel) ? i : -1)).filter((i) => i >= 0);
+      assert.ok(of('.home-board-polaroid').every((i) => i < layer));
+      assert.ok(of('.home-board-component').length === 3 && of('.home-board-component').every((i) => i > layer));
+    """.replace("__COVER__", json.dumps(_COVER_BOARD)))
+
+
+@requires_jsdom
+def test_the_drawer_of_an_app_card_reads_its_first_component() -> None:
     card = json.loads(json.dumps(CARD))
     card.update(id="spesa", title="Spesa")
     card["userSections"] = [{"id": "@card", "kind": "app", "app": "spesa", "params": {},
@@ -1115,56 +1220,37 @@ def test_the_drawer_of_an_app_card_opens_on_its_whole_strip() -> None:
     head = (_SETUP.replace("__BOARD__", json.dumps(_COVER_BOARD))
             .replace("__CARD__", json.dumps(card)))
     run_home(head + _CARDS + """
-      const { calls } = await import('./boot.mjs');
-      routes['/api/apps/spesa/actions/set_done'] = { ok: true };
       await app.openCard('spesa', 'Spesa');
       await tick(40);
       const drawer = $('home-board-drawer');
       const slip = drawer.querySelector('.home-drawer-slip');
-      assert.ok(slip, 'manca la striscia nel cassetto');
-      assert.deepEqual([...slip.querySelectorAll('.is-checklist .home-board-block-cell')]
-        .map((c) => c.textContent), ['Latte', 'Uova', 'Caffè']);
+      assert.ok(slip, 'manca la schedina nel cassetto');
+      assert.deepEqual([...slip.querySelectorAll('.is-table span')].map((c) => c.textContent)
+        .filter(Boolean), ['Latte', 'Uova', 'Caffè']);
+      // Da leggere: niente da spuntare o premere.
+      assert.equal(slip.querySelectorAll('input, button').length, 0);
       // L'app della scheda non si toglie dal suo cassetto, ne' si sposta.
       const own = slip.closest('.home-drawer-section');
       assert.ok(![...own.querySelectorAll('button')].some((b) => b.textContent === 'Remove'));
       assert.equal(own.querySelector('.is-move'), null);
-      // Nel cassetto i controlli sono sempre svegli.
-      slip.querySelector('.is-checklist input').click();
-      await tick(30);
-      assert.ok(calls.some((c) => c.startsWith('/api/apps/spesa/actions/set_done')));
     """)
 
 
 @requires_jsdom
-def test_strip_controls_work_only_up_close() -> None:
+def test_a_tap_on_a_component_opens_the_app_on_its_page() -> None:
     _run_covers("""
-      const { calls } = await import('./boot.mjs');
-      routes['/api/apps/spesa/actions/set_done'] = { ok: true };
-      routes['/api/apps/spesa/actions/clear'] = { ok: true };
       const opened = [];
-      app.appsSource().awaitJennyApps = async () => [{ slug: 'spesa' }];
-      app.appsActions().openApp = (slug) => opened.push(slug);
-      const spesa = () => document.querySelector('.home-board-card[data-id="spesa"]');
-      const box = () => spesa().querySelector('.is-checklist input');
-      const actions = () => calls.filter((c) => c.startsWith('/api/apps/spesa/actions/'));
-      // Da lontano: la spunta non agisce, e il tocco apre l'app.
-      $('home-board-wall').classList.remove('is-near');
-      box().click();
+      app.appsSource().awaitJennyApps = async () => [{ slug: 'spesa' }, { slug: 'etf' }];
+      app.appsActions().openApp = (slug, opts) => opened.push([slug, opts?.page || '']);
+      const comp = (id) => document.querySelector(`.home-board-component[data-card="${id}"]`);
+      comp('spesa').click();
       await tick(20);
-      assert.equal(actions().length, 0);
-      assert.equal(box().checked, false);
-      assert.deepEqual(opened, ['spesa']);
-      // Da vicino: spunta Latte (l'azione dichiarata, coi parametri giusti), e non apre.
-      $('home-board-wall').classList.add('is-near');
-      box().click();
+      assert.deepEqual(opened, [['spesa', 'lista']]);
+      assert.equal(app.view, 'board');
+      // Un componente senza pagina apre la home dell'app.
+      comp('portafoglio').click();
       await tick(20);
-      const call = decodeURIComponent(actions().at(-1));
-      assert.match(call, /set_done\\?params=/);
-      assert.deepEqual(JSON.parse(call.split('params=')[1]), { id: 'i1', done: true });
-      spesa().querySelector('.home-board-block-btn').click();
-      await tick(20);
-      assert.match(actions().at(-1), /\\/clear\\?params=%7B%7D$/);
-      assert.deepEqual(opened, ['spesa']);
+      assert.deepEqual(opened.at(-1), ['etf', '']);
     """)
 
 

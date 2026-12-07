@@ -47,7 +47,11 @@ export function showToast(text, type) { globalThis.toasts.push([text, type]); }
 export function showUndo() { return () => {}; }
 """,
     "rpc-client.js": "export const rpc = { calls: [], async apps(m, p) { this.calls.push([m, p]); return { ok: true }; } };\n",
-    "dialog.js": "export async function confirmDialog() { return true; }\n",
+    "dialog.js": ("export async function confirmDialog() { return true; }\n"
+                  "export async function promptDialog() { return null; }\n"
+                  "export const asked = [];\n"
+                  "export async function detailDialog(opts) { asked.push(opts);"
+                  " return globalThis.pick ?? null; }\n"),
     "i18n.js": "export const i18n = { t: (k) => k, locale: 'it' };\n",
     "theme.js": """
 export function currentTheme() { return { scheme: 'dark', accent: '#b2543f', onAccent: '#fff' }; }
@@ -101,8 +105,11 @@ const { AppsActions } = await import('./shared/apps-actions.js');
 const source = { onAppDataChanged() {}, jennyApps: [
   { slug: 'orto', name: 'Orto <b>' },
   { slug: 'meteo', name: 'Meteo', view_kind: 'external' },
+  { slug: 'corso', name: 'Corso', per_notebook: true, notebooks: ['tedesco-a', 'tedesco-b'] },
+  { slug: 'solo', name: 'Solo', per_notebook: true, notebooks: ['tedesco'] },
 ] };
-const actions = new AppsActions(source, { sendChatPrompt() {} });
+const prompts = [];
+const actions = new AppsActions(source, { sendChatPrompt(text, opts) { prompts.push([text, opts]); } });
 const veils = () => document.body.children;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 """
@@ -113,6 +120,9 @@ def _run(body: str) -> None:
         root = Path(tmp)
         (root / "shared").mkdir()
         shutil.copy(ASSETS / "shared" / "apps-actions.js", root / "shared" / "apps-actions.js")
+        # `apps-actions.js` cambia altezza ai fogli con `shared/sheet.js`: vero, coi suoi vicini.
+        for name in ("sheet.js", "dom.js"):
+            shutil.copy(ASSETS / "shared" / name, root / "shared" / name)
         for name, text in _NEIGHBORS.items():
             (root / "shared" / name).write_text(text, encoding="utf-8")
         entry = root / "prova.mjs"
@@ -136,7 +146,7 @@ def test_a_gateway_app_opens_in_a_veil_with_its_frame() -> None:
         assert.ok(frame.src.startsWith('/apps/orto/index.html?token=app-orto'),
                   'nella cornice il token dell\u2019app, mai il segreto del gateway');
         assert.ok(!frame.src.includes('segreto'));
-        assert.deepEqual(Object.keys(actions._openApp).sort(), ['depth', 'iframe', 'overlay', 'slug']);
+        assert.deepEqual(Object.keys(actions._openApp).sort(), ['depth', 'iframe', 'notebook', 'overlay', 'slug']);
         assert.equal(actions._openApp.slug, 'orto');
         assert.equal(actions._openApp.overlay, veil);
         assert.equal(actions._openApp.iframe, frame);
@@ -209,5 +219,54 @@ def test_a_failed_external_view_leaves_the_open_app_alone() -> None:
         assert.equal(actions._openApp, open);
         assert.deepEqual(toasts, [['apps.viewProxyFailed', 'error']]);
         assert.equal(veils().length, 1);
+        """
+    )
+
+
+def test_an_app_opened_from_a_board_knows_its_notebook_and_talks_there() -> None:
+    _run(
+        """
+        await actions.openApp('orto', { notebook: 'tedesco' });
+        const frame = veils()[0].children[0];
+        assert.ok(frame.src.includes('&notebook=tedesco'), 'la cornice non dice il quaderno');
+        assert.equal(actions._openApp.notebook, 'tedesco');
+        actions._onAppMessage({ source: frame.contentWindow,
+                                data: { type: 'jenny:discuss', text: 'ciao' } });
+        assert.equal(prompts.length, 1);
+        assert.deepEqual(prompts[0][1], { notebook: 'tedesco' });
+        assert.notEqual(prompts[0][0], '');
+        // `jenny.discuss()` senza testo: la chat si apre col campo vuoto.
+        await actions.openApp('orto', { notebook: 'tedesco' });
+        actions._onAppMessage({ source: veils()[0].children[0].contentWindow,
+                                data: { type: 'jenny:discuss', text: '' } });
+        assert.deepEqual(prompts[1], ['', { notebook: 'tedesco' }]);
+        actions.closeApp();
+        await actions.openApp('orto');
+        assert.ok(!actions._openApp.iframe.src.includes('notebook='));
+        assert.equal(actions._openApp.notebook, '');
+        """
+    )
+
+
+def test_an_app_kept_per_notebook_opened_from_outside_asks_which_notebook() -> None:
+    _run(
+        """
+        const { asked } = await import('./shared/dialog.js');
+        /* L'elenco in mano è vecchio (letto prima della posa): la casa lo rilegge. */
+        const stale = source.jennyApps.find((a) => a.slug === 'solo');
+        stale.notebooks = [];
+        source.loadJennyApps = async () => { stale.notebooks = ['tedesco']; };
+        await actions.openApp('solo');
+        assert.equal(actions._openApp.notebook, 'tedesco', 'posata in un quaderno solo: quello');
+        actions.closeApp();
+        globalThis.pick = 'tedesco-b';
+        await actions.openApp('corso');
+        assert.deepEqual(asked.at(-1).actions.map((a) => a.id), ['tedesco-a', 'tedesco-b']);
+        assert.equal(actions._openApp.notebook, 'tedesco-b');
+        actions.closeApp();
+        globalThis.pick = null;
+        const before = actions._openApp;
+        await actions.openApp('corso');
+        assert.equal(actions._openApp, before, 'chiuso il dialogo, non si apre niente');
         """
     )

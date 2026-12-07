@@ -22,18 +22,23 @@ Only proceed to file creation AFTER the user has confirmed name and description 
 ## Where a Skill's Code Lives, and How It Runs
 
 <rule>
-**A skill's helper code lives inside the skill folder, at `skills/<name>/scripts/<mod>.py`.
+**`<skills folder>` below is the folder named in the Skills section of your prompt** — the one
+where a skill made in this chat is born. In the main chat it is the general `skills/`; in a
+notebook it is that notebook's own `skills/`, and the skill belongs to the notebook: only its
+chats load it. Never create a skill anywhere else.
+
+**A skill's helper code lives inside the skill folder, at `<skills folder>/<name>/scripts/<mod>.py`.
 NEVER write a helper module to the workspace root.** Nothing sweeps the workspace root — the
 danger is the opposite one. A module dropped there has no owner: it sits among the bootstrap
 documents looking like leftover debris, nothing records which skill depends on it, and the
 only way to find out whether it still matters is to open it and guess. Under
-`skills/<name>/scripts/` the folder itself is the answer.
+`<skills folder>/<name>/scripts/` the folder itself is the answer.
 
 **`python_exec` is the only execution tool on this platform.** There is no shell: never write
 `python3 …`, `bash …`, or any other command line into a skill.
 
 **Every `python_exec` call that touches a skill's own scripts MUST pass
-`working_dir="<workspace>/skills/<name>/scripts"`**, and then `import <mod>` plainly.
+`working_dir="<skills folder>/<name>/scripts"`**, and then `import <mod>` plainly.
 `working_dir` puts that directory at the head of `sys.path` and makes relative paths resolve
 against it. Without it a bare `import <mod>` raises `ModuleNotFoundError` and a relative
 `open("scripts/x.py")` reads from the workspace root instead. Every path *outside* the scripts
@@ -49,7 +54,7 @@ Copy-pasteable shape:
 
 ```
 python_exec(
-    working_dir="<workspace>/skills/my-skill/scripts",
+    working_dir="<skills folder>/my-skill/scripts",
     code="import my_helper; print(my_helper.run('<workspace>/data/input.json'))",
 )
 ```
@@ -103,7 +108,7 @@ Only after the user confirms the name and description:
    ```
    python_exec(
        working_dir="<workspace>/skills/skill-creator/scripts",
-       code="import init_skill; init_skill.init_skill('skill-name', '<workspace>/skills', [], False)",
+       code="import init_skill; init_skill.init_skill('skill-name', '<skills folder>', [], False)",
    )
    ```
 
@@ -130,7 +135,7 @@ After the body is complete:
 ```
 python_exec(
     working_dir="<workspace>/skills/skill-creator/scripts",
-    code="import quick_validate; print(quick_validate.validate_skill('<workspace>/skills/skill-name'))",
+    code="import quick_validate; print(quick_validate.validate_skill('<skills folder>/skill-name'))",
 )
 ```
 
@@ -407,7 +412,7 @@ Skip this step only if the skill being developed already exists, and iteration o
 
 When creating a new skill from scratch, always run the `init_skill.py` script via `python_exec`. The script conveniently generates a new template skill directory that automatically includes everything a skill requires, making the skill creation process much more efficient and reliable.
 
-For `Jenny`, custom skills should live under the active workspace `skills/` directory so they can be discovered automatically at runtime (for example, `<workspace>/skills/my-skill/SKILL.md`).
+For `Jenny`, a new skill lives in `<skills folder>` (the folder the Skills section of your prompt names) so it is discovered automatically at runtime (for example, `<skills folder>/my-skill/SKILL.md`).
 
 The script has no command line — it exposes
 `init_skill(skill_name, path, resources, include_examples)`. Import it and call it:
@@ -415,7 +420,7 @@ The script has no command line — it exposes
 ```
 python_exec(
     working_dir="<workspace>/skills/skill-creator/scripts",
-    code="import init_skill; init_skill.init_skill('my-skill', '<workspace>/skills', [], False)",
+    code="import init_skill; init_skill.init_skill('my-skill', '<skills folder>', [], False)",
 )
 ```
 
@@ -428,11 +433,11 @@ Examples:
 ```
 python_exec(
     working_dir="<workspace>/skills/skill-creator/scripts",
-    code="import init_skill; init_skill.init_skill('my-skill', '<workspace>/skills', ['scripts', 'references'], False)",
+    code="import init_skill; init_skill.init_skill('my-skill', '<skills folder>', ['scripts', 'references'], False)",
 )
 python_exec(
     working_dir="<workspace>/skills/skill-creator/scripts",
-    code="import init_skill; init_skill.init_skill('my-skill', '<workspace>/skills', ['scripts'], True)",
+    code="import init_skill; init_skill.init_skill('my-skill', '<skills folder>', ['scripts'], True)",
 )
 ```
 
@@ -484,7 +489,7 @@ Once development of the skill is complete, it must be packaged into a distributa
 ```
 python_exec(
     working_dir="<workspace>/skills/skill-creator/scripts",
-    code="import package_skill; package_skill.package_skill('<workspace>/skills/my-skill')",
+    code="import package_skill; package_skill.package_skill('<skills folder>/my-skill')",
 )
 ```
 
@@ -493,7 +498,7 @@ Optional output directory specification (second argument, absolute):
 ```
 python_exec(
     working_dir="<workspace>/skills/skill-creator/scripts",
-    code="import package_skill; package_skill.package_skill('<workspace>/skills/my-skill', '<workspace>/dist')",
+    code="import package_skill; package_skill.package_skill('<skills folder>/my-skill', '<workspace>/dist')",
 )
 ```
 

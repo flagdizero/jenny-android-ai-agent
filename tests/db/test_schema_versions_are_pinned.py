@@ -41,6 +41,7 @@ PINNED = {
     "plans": 1,
     "sessions": 1,
     "staged": 1,
+    "store": 1,
     "subagents": 1,
     "taint": 1,
     "token_usage": 1,
@@ -69,9 +70,10 @@ def test_no_schema_moved_and_none_was_added() -> None:
 
 
 def test_the_build_still_installs_over_and_under_the_previous_one() -> None:
-    """Stesso ``versionCode`` dell'ultima release (2.1.0, 30/11/2026): l'APK
-    pubblicato si rimette sopra una build di sviluppo senza disinstallare (una
-    disinstallazione cancella il workspace). Lo alza solo ``scripts/release.py``,
-    al rilascio successivo, insieme a questo numero."""
+    """Il ``versionCode`` è pinnato: lo alza ``scripts/release.py`` al rilascio, insieme
+    a questo numero. Su questo ramo è 21, due sopra l'ultima release (2.1.0, 19): la 20 è
+    la prima senza il motore dei flussi, la 21 porta nel kit lo strato «casa» che i pezzi
+    della bottega usano per lo schermo (chiedono una Jenny dalla 21 in su). Una build più
+    alta si installa sopra quella pubblicata senza disinstallare."""
     gradle = (_REPO / "android" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
-    assert re.search(r"^\s*versionCode = 19\s*$", gradle, re.MULTILINE)
+    assert re.search(r"^\s*versionCode = 21\s*$", gradle, re.MULTILINE)

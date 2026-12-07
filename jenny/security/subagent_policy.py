@@ -331,7 +331,7 @@ def _is_control(parts: tuple[str, ...]) -> bool:
     if len(parts) == 1 and parts[0] in _CONTROL_FILES:
         return True
     inner = _project_relative(parts)
-    return _under(parts, _CONTROL_DIRS) or (bool(inner) and inner[0] in _PROJECT_CONTROL)
+    return (_under(parts, _CONTROL_DIRS) or (bool(inner) and inner[0] in _PROJECT_CONTROL))
 
 
 def _is_untrusted_src(parts: tuple[str, ...]) -> bool:
@@ -396,13 +396,17 @@ def policy_after_tool(name: str, params: object) -> None:
     if policy is None:
         if name in UNTRUSTED_TOOLS:
             note_turn_taint([_untrusted_source(name, args)])
+        elif name == APP_TOOL and _app_goes_out(args):
+            # Una funzione d'app che va in rete riporta testo da fuori, come una
+            # pagina: il turno di Jenny lo sa.
+            note_turn_taint([f"app:{str(args.get('app') or '').strip()}"])
         return
     # Due ``if`` e non un ``elif``: un tool può stare in entrambi (``debug``).
     if name in UNTRUSTED_TOOLS:
         policy.mark_untrusted(_untrusted_source(name, args))
     if name in PRIVATE_TOOLS:
         policy.mark_private(name)
-    elif name == APP_TOOL and app_action_kind(policy.install_root, args) == APP_HTTP_GET:
+    elif name == APP_TOOL and app_action_kind(policy.install_root, args) in _APP_NET:
         # La risposta di un server o di un dispositivo viene da fuori: dopo, il lavoro
         # è contaminato come dopo una pagina web.
         policy.mark_untrusted(f"app:{str(args.get('app') or '').strip()}")
@@ -500,13 +504,15 @@ def policy_before_tool(name: str, params: object) -> str | None:
 # riceve come lei (``subagent_toolbox._add_app_tools``), ma un aiutante spesso
 # legge il web: un'azione d'app si giudica da cosa fa, letta dal manifest.
 #
-# - lettura (storage ``query``): sempre. I dati di un'app sono dell'utente.
-# - scrittura (storage ``append``/``set``/``update``/``delete``): non da un lavoro
+# - lettura (una ``query``, una funzione Python senza ``writes`` né ``net``): sempre.
+#   I dati di un'app sono dell'utente.
+# - scrittura (``add``/``set``/``update``/``delete``, una funzione con ``writes``): non da un lavoro
 #   che ha letto contenuto non fidato. Le scritture nelle app non hanno bozze né
 #   annulla: le fa Jenny.
-# - rete, GET: non all'incrocio (è un'uscita, e i parametri vanno nell'indirizzo);
+# - rete che legge (``net: "read"``): non all'incrocio (è un'uscita, e i parametri
+#   vanno nell'indirizzo);
 #   altrimenti sì, e dopo il lavoro è contaminato (:func:`policy_after_tool`).
-# - rete, non GET (comandare un dispositivo, mandare a un server): non da un
+# - rete che manda (``net: "send"``: comandare un dispositivo, mandare a un server): non da un
 #   lavoro contaminato.
 #
 # La sola lettura e la posa sulla bacheca restano quelle dell'esecutore
@@ -526,22 +532,38 @@ def app_action_kind(install_root: Path, params: object) -> str | None:
     """
     args = params if isinstance(params, dict) else {}
     slug = str(args.get("app") or "").strip()
-    action_name = str(args.get("action") or "").strip()
-    if not slug or not action_name:
+    fn_name = str(args.get("fn") or "").strip()
+    if not slug or not fn_name:
         return None
     try:
-        from jenny.apps.executor import resolve_action
+        from jenny.apps.executor import resolve_function
         from jenny.apps.manifest import find_app
 
         app = find_app(Path(install_root), slug)
         if app is None:
             return None
-        action = resolve_action(app, action_name)
+        fn = resolve_function(app, fn_name)
     except Exception:  # noqa: BLE001 — un'app rotta la racconta l'esecutore
         return None
-    if action.kind == "http":
-        return APP_HTTP_GET if (action.method or "GET").upper() == "GET" else APP_HTTP_SEND
-    return APP_READ if action.op == "query" else APP_WRITE
+    if fn.net:
+        # Una funzione che in rete solo legge *e* scrive i dati dell'app si giudica
+        # come una che manda: ha tutte e due le cose che un lavoro contaminato non fa.
+        return APP_HTTP_SEND if fn.sends or fn.changes_data else APP_HTTP_GET
+    return APP_WRITE if fn.changes_data else APP_READ
+
+
+_APP_NET = frozenset({APP_HTTP_GET, APP_HTTP_SEND})
+
+
+def _app_goes_out(args: dict) -> bool:
+    """La funzione d'app di *args* va in rete (fuori da un subagent: l'installazione
+    è il workspace del processo)."""
+    try:
+        from jenny.config.paths import get_workspace_path
+
+        return app_action_kind(get_workspace_path(), args) in _APP_NET
+    except Exception:  # noqa: BLE001 — senza workspace non c'è niente da marcare
+        return False
 
 
 def app_refusal(policy: SubagentRunPolicy, args: dict) -> str | None:

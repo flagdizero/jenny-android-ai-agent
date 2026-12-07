@@ -314,7 +314,7 @@ async def _root_app_tool(env: Env) -> Path:
     try:
         with patch("jenny.config.paths.get_workspace_path", lambda: env.ws):
             await AppTool().execute(action="draft", slug="conta", files={
-                "app.json": json.dumps({"name": "Conta", "description": "x"})})
+                "app.json": json.dumps({"format": 3, "name": "Conta", "description": "x"})})
             out = await AppTool().execute(action="place", slug="conta", card="schede")
     finally:
         reset_request_context(token)
@@ -509,8 +509,11 @@ _ASKS_FOR_OTHERS = frozenset({"place_files.py", "spawn.py"})
 # Chi chiede dove si è senza scrivere niente: ``suggest_notebook`` (in
 # ``journal.py``) lo chiede per non proporre il quaderno in cui si è già. Le
 # due funzioni che allungano il diario, nello stesso modulo, la radice la
-# ricevono da chi le chiama (``note``, che ha la sua sonda).
-_ASKS_WITHOUT_WRITING = frozenset({"journal.py"})
+# ricevono da chi le chiama (``note``, che ha la sua sonda). ``use_app``
+# (``app_actions.py``) chiede il nome del quaderno per le app che tengono i dati
+# per quaderno: non scrive file, e le scritture dell'app passano dal cancello
+# della posa (``jenny/apps/permissions.py``).
+_ASKS_WITHOUT_WRITING = frozenset({"journal.py", "app_actions.py"})
 
 
 def test_every_module_that_asks_for_the_write_root_has_a_probe() -> None:

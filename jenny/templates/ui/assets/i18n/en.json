@@ -453,6 +453,9 @@
     "deleteProjectConfirm": "Delete the notebook “{name}” for good? Its pages, board, reminders and conversation go with it, and it can't be undone.",
     "deleteProjectConfirmWithChat": "Delete the notebook “{name}” for good? Its pages, board, reminders and conversation ({count} messages) go with it, and it can't be undone.",
     "deleteProjectForever": "Delete for good",
+    "deleteProjectAlsoApps": "Its apps and their progress go with it too.",
+    "deleteProjectAlsoSkills": "What Jenny learned for it goes with it too.",
+    "deleteProjectAlsoBoth": "Its apps, their progress and what Jenny learned for it go with it too.",
     "deleteProjectFailed": "I could not delete the notebook “{name}”. Nothing was changed.",
     "deleteProjectBusy": "I'm still working in “{name}”: delete it once I've finished.",
     "changedOnDisk": "The file changed since you opened it: nothing was saved. Close the editor and reopen it to see how it is now.",
@@ -480,6 +483,12 @@
     "invalidManifest": "invalid manifest",
     "open": "Open",
     "edit": "Edit",
+    "keys": "Keys",
+    "keyPrompt": "Key “{name}” for {host}",
+    "keyHintSet": "Already set. Leave it empty to keep it.",
+    "keyHintUnset": "Jenny adds it to the requests to {host}. Nobody else reads it, not even her.",
+    "keySaved": "Key saved",
+    "keyFailed": "Key not saved",
     "uninstall": "Uninstall",
     "appInfo": "App info",
     "brokenConfirm": "The app \"{name}\" is broken: {error}. Ask Jenny to fix it?",
@@ -525,7 +534,8 @@
     "placeGo": "Put it there",
     "placed": "“{name}” is in {notebook}",
     "placeFailed": "I couldn't put it there",
-    "placeNoNotebooks": "You have no notebooks yet: make one from the Notebooks page."
+    "placeNoNotebooks": "You have no notebooks yet: make one from the Notebooks page.",
+    "pickNotebook": "“{name}”: which notebook?"
   },
   "header": {
     "back": "Back"
@@ -970,8 +980,8 @@
       },
       "rollbackSheet": {
         "title": "Go back to before the plan?",
-        "sub": "The app puts the files back as they were at {time}. Jenny has no part in it: the code does it, file by file. Reminders, automations and app data the plan created are not undone.",
-        "subNoTime": "The app puts the files back as they were before the plan. Jenny has no part in it: the code does it, file by file. Reminders, automations and app data the plan created are not undone.",
+        "sub": "The app puts the files back as they were at {time}. Jenny has no part in it: the code does it, file by file. Reminders and automations the plan created are not undone.",
+        "subNoTime": "The app puts the files back as they were before the plan. Jenny has no part in it: the code does it, file by file. Reminders and automations the plan created are not undone.",
         "restored": "{count} files come back as they were",
         "restoredOne": "1 file comes back as it was",
         "removed": "{count} new files go away",
@@ -997,6 +1007,52 @@
         "failed": "That didn't work. Try again.",
         "planRunning": "Another plan is working on this notebook: wait for it to finish, or stop it first.",
         "rollbackFailed": "Going back stopped halfway: the notebook may be only partly restored. Trying again is safe."
+      }
+    },
+    "places": {
+      "title": "Places",
+      "heading": "Where the app waits for you",
+      "empty": "No app in this notebook is waiting for you at a place.",
+      "strip": {
+        "count": "{n} places",
+        "countOne": "1 place",
+        "seen": "{seen} of {total} visited",
+        "missing": "{n} of {total} not found"
+      },
+      "place": {
+        "onMap": "On the map: {found}",
+        "missing": "not on the map",
+        "missingLong": "Not on the map: the app cannot see you arrive.",
+        "pending": "the map is looking for it",
+        "later": "later",
+        "pinned": "You chose this point yourself.",
+        "here": "I'm here",
+        "map": "See on the map",
+        "notThere": "It's not there",
+        "find": "Find it",
+        "mapOwn": "Use the map's own",
+        "noted": "Noted: you are at {place}.",
+        "unpinned": "{place}: the map looks for it again.",
+        "askWrong": "The map put \"{place}\" at \"{found}\", but it is not there. The right place is ",
+        "askMissing": "\"{place}\" is not on the map. The right place is "
+      },
+      "fix": {
+        "pick": "Which one is it?",
+        "nothing": "The map found nothing for “{place}”.",
+        "noMap": "This phone cannot look places up on the map.",
+        "other": "Search with other words",
+        "otherAsk": "Other words to find “{place}”",
+        "search": "Search",
+        "ask": "Ask Jenny",
+        "moved": "{place}: moved to the point you chose."
+      },
+      "error": {
+        "not_found": "It is no longer there.",
+        "bad_state": "The app no longer waits there.",
+        "bad_request": "The request is not valid.",
+        "unavailable": "Places are not available now.",
+        "invalid": "The app could not take it.",
+        "internal": "That did not work: try again."
       }
     },
     "empty": "Nothing here yet.\nGo ahead.",
@@ -2018,8 +2074,180 @@
         "protocol": "The other Jenny didn't answer as expected."
       }
     },
+    "store": {
+      "title": "Shop",
+      "doorSub": "ready notebooks, tools and skills",
+      "doorNew": "{count} new",
+      "unavailable": "The shop is not answering. Try again in a moment.",
+      "take": "To get",
+      "mine": "Yours · {count}",
+      "search": "Search the shop…",
+      "searchMine": "Search yours…",
+      "emptyTake": "Nothing to show here.",
+      "emptyMine": "You have nothing of this kind yet.",
+      "askTitle": "Not what you are looking for?",
+      "askSub": "Ask Jenny: she makes it and it ends up with yours.",
+      "askExample": "I would like an app that…",
+      "gesture": {
+        "ready": "a notebook that does it",
+        "tools": "open from the Apps page",
+        "learn": "work in every chat",
+        "notebook": "live in the notebook you put them in"
+      },
+      "state": {
+        "installed": "Installed",
+        "update": "Update",
+        "free": "Free",
+        "inNotebook": "In {name}"
+      },
+      "origin": {
+        "jenny": "made by Jenny",
+        "file": "from a file",
+        "fileUnreviewed": "from a file · not reviewed",
+        "bottega": "from the shop",
+        "changed": "changed by you",
+        "off": "off"
+      },
+      "preview": "What it is like, in three lines",
+      "fact": {
+        "say": "You use it with words, in the chat",
+        "hosts": "It talks to these sites",
+        "code": "It contains code",
+        "codeSub": "we read it before putting it here",
+        "source": "Its code is open",
+        "sourceSub": "commit {commit} · see it on GitHub"
+      },
+      "install": "Install",
+      "update": "Update",
+      "use": {
+        "app": "Open",
+        "skill": "Use it now"
+      },
+      "under": "Remove it whenever you like: it goes to the trash, with Undo.",
+      "close": "Close",
+      "failed": "That did not work. Try again.",
+      "installed": "“{name}” is with yours.",
+      "updated": "“{name}” is up to date.",
+      "where": {
+        "title": "Where do you take it?",
+        "sub": "A ready notebook always starts new: it works the way its maker meant.",
+        "newSub": "made right now, and Jenny starts at once",
+        "newNamed": "New notebook · {name}",
+        "here": "already here · open it",
+        "subPiece": "It lives in the notebook you put it in, and goes away with it.",
+        "newSubPiece": "made right now, with this inside"
+      },
+      "language": {
+        "title": "Which language do you learn in?",
+        "sub": "The explanations, translations and the course screen: chosen now, for this notebook."
+      },
+      "later": "Later",
+      "more": "More about {name}",
+      "menu": {
+        "open": "Open",
+        "use": "Use it now",
+        "on": "Turn back on",
+        "onSub": "Jenny uses it again",
+        "off": "Turn off",
+        "offSub": "it stays with yours, Jenny does not use it",
+        "export": "Export as a file",
+        "exportSub": "the machinery, without your data",
+        "remove": "Remove",
+        "removeSub": "goes to the trash, with Undo"
+      },
+      "removed": "“{name}” is in the trash",
+      "undo": "Undo",
+      "card": {
+        "look": "Look",
+        "installedOther": "Installed",
+        "here": "In “{name}”",
+        "updated": "Updated"
+      },
+      "one": {
+        "ready": "Ready notebook",
+        "tools": "Tool",
+        "learn": "Jenny learns",
+        "notebook": "For a notebook"
+      },
+      "quoted": "“{text}”",
+      "continue": "Continue in “{name}”",
+      "includes": "Includes",
+      "includesMine": "{name} (already yours)",
+      "busy": "Getting “{name}” ready…",
+      "shelf": {
+        "all": "All",
+        "ready": "Ready notebooks",
+        "tools": "Tools",
+        "learn": "Jenny learns",
+        "notebook": "For one of your notebooks"
+      },
+      "begin": "Start",
+      "beginElsewhere": "Start in a new notebook",
+      "add": "Add to a notebook",
+      "addElsewhere": "Add to another notebook",
+      "underNotebook": "It lives in its notebook and goes away with it.",
+      "refresh": "Refresh the shop window",
+      "shop": {
+        "updated": "Shop window updated",
+        "unchanged": "Nothing new: this is the latest shop window",
+        "from": "The shop window comes from {host} · none of your data",
+        "stale": "The server does not answer: shop window of {when}"
+      },
+      "newer": "Needs a newer Jenny",
+      "outdated": "Waiting for a new version",
+      "error": {
+        "offline": "The shop does not answer. Try again in a moment.",
+        "needs_newer": "It needs a newer Jenny.",
+        "outdated": "The shop still has an older version of this piece, which this Jenny no longer reads. It will work when its new version is out.",
+        "shop_off": "The online shop is off.",
+        "skill_unreadable": "This skill's header has a mistake, so I can't write the switch in it. Ask Jenny to fix it."
+      }
+    },
     "wikiRef": {
       "missing": "This page is no longer there."
+    },
+    "journey": {
+      "title": "The path",
+      "today": "today at {time}",
+      "tomorrow": "tomorrow at {time}",
+      "on": "{day}, {time}",
+      "copyOf": "{n} of {of}",
+      "phaseOf": "step {n} of {of}",
+      "strip": {
+        "broken": "{app} isn't answering · the notebook isn't guided",
+        "finished": "finished",
+        "activeLabel": "Path: now {phase}"
+      },
+      "openPage": "Open {page}",
+      "openApp": "Open {app}",
+      "nowTitle": "Now",
+      "todayTitle": "Today",
+      "todayCount": "{done} of {total}",
+      "placeMissing": "not on the map",
+      "upcomingTitle": "Coming up",
+      "moment": "A moment",
+      "phasesTitle": "The stages",
+      "repeated": "repeats",
+      "earlier": "Earlier",
+      "doneStatus": "The path is finished.",
+      "brokenStatus": "{app} isn't answering: until it's fixed, the notebook isn't guided.",
+      "fix": "Ask Jenny to fix it",
+      "fixPrompt": "The app “{app}” that guides this notebook isn't answering ({error}). Fix it.",
+      "moveAsk": "Move to “{phase}”? The app decides.",
+      "moveGo": "Move",
+      "cancel": "Cancel",
+      "passed": "The notebook is now in {phase}.",
+      "undone": "Back in {phase}.",
+      "markFrom": "from {phase}",
+      "markUndo": "undo",
+      "markUndoLabel": "Undo the move to {phase}",
+      "markCopy": "{phase} · {copy}",
+      "error": {
+        "internal": "That didn't work, try again",
+        "unavailable": "The app isn't answering right now, try again",
+        "bad_request": "That stage is gone",
+        "not_found": "No app guides this notebook"
+      }
     }
   },
   "skills": {
@@ -2244,7 +2472,8 @@
       "actions": "Actions on the card {title}",
       "what": "What goes in it?",
       "whatNothing": "Nothing for now",
-      "appPlaced": "“{name}” is on the board, next to {card}"
+      "appPlaced": "“{name}” is on the board, next to {card}",
+      "removeConducting": "Remove {title}? The notebook's path stops."
     },
     "cover": {
       "minutes": "{count} min ago",
@@ -2258,6 +2487,8 @@
       "broken": "stopped reading",
       "stoppedFor": "stopped · {age}",
       "updatedAt": "at {time}",
+      "updatedSince": "since {date}",
+      "onePoint": "one point so far",
       "online": "online",
       "offline": "offline",
       "of": "of {max}",
@@ -2345,6 +2576,9 @@
     "wiki": {
       "integrated": "✓ in the wiki",
       "pending": "to be worked into the notebook"
+    },
+    "component": {
+      "label": "{name} of {app}"
     }
   },
   "place": {

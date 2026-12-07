@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import time
 from functools import partial
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from loguru import logger
@@ -67,6 +68,7 @@ class StateHandlersMixin:
         extract_document_text: bool
         sessions: SessionManager
         tools: ToolRegistry
+        workspace: Path
         workspace_scopes: WorkspaceScopeResolver
 
         # Metodi dell'host (loop.py) invocati da questi handler.
@@ -351,6 +353,11 @@ class StateHandlersMixin:
             "replay_sent": True,
         }
         ctx.history = [] if fresh else ctx.session.get_history(**_hist_kwargs)
+        # Le app del quaderno che sentono i turni hanno contato quello di prima
+        # (``jenny/apps/turns.py``): la loro frase per Jenny è già aggiornata.
+        from jenny.apps import turns as app_turns
+
+        await app_turns.settle(Path(self.workspace), ctx.session_key)
         self._runtime_events().record_turn_runtime(
             ctx.session_key,
             await self.llm_runtime(),

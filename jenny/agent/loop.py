@@ -109,6 +109,7 @@ from jenny.security.workspace_access import (
     reset_workspace_scope,
 )
 from jenny.session.history_meta import (
+    APP_DONE_EVENT,
     INJECTED_EVENT_META,
     MID_TURN_META,
     PLAN_DONE_EVENT,
@@ -1031,8 +1032,26 @@ class AgentLoop(
                 *screen_runtime_lines(msg.metadata),
                 *line_runtime_lines(msg.metadata),
                 *self._plan_runtime_lines(msg, session, session.key),
+                *self._apps_runtime_lines(session.key),
             ],
         )
+
+    def _apps_runtime_lines(self, session_key: str | None) -> list[str]:
+        """Quel che le app del quaderno dicono a Jenny in questo turno (``reader.tell``,
+        ``jenny/apps/turns.py``): la seduta a 15 scambi, per esempio."""
+        from jenny.apps import turns as app_turns
+
+        return app_turns.runtime_lines(Path(self.workspace), session_key)
+
+    def _app_asides(self, session_key: str | None) -> frozenset[str]:
+        from jenny.apps import turns as app_turns
+
+        return app_turns.asides(Path(self.workspace), session_key)
+
+    def _apps_turn_ended(self, msg: InboundMessage, session_key: str) -> None:
+        from jenny.apps import turns as app_turns
+
+        app_turns.turn_ended(Path(self.workspace), session_key, msg.metadata)
 
     async def _dispatch_command_inline(
         self,
@@ -1589,6 +1608,7 @@ class AgentLoop(
             tool_hint_max_length=self.tool_hint_max_length,
             set_tool_context=self._set_tool_context,
             on_iteration=lambda iteration: setattr(self, "_current_iteration", iteration),
+            hold_text_for=self._app_asides(session_key),
         )
         hook: AgentHook = loop_hook
         # **Su un turno effimero non cadono tutti gli hook extra: cadono quelli
@@ -2213,6 +2233,10 @@ class AgentLoop(
                             msg, session_key,
                             stop_reason=getattr(outcome, "stop_reason", ""),
                         )
+                        # Un turno dell'utente in un quaderno è un evento per le app
+                        # che lo sentono (``jenny/apps/turns.py``): il conto della
+                        # seduta lo fa il loro codice, non il modello.
+                        self._apps_turn_ended(msg, session_key)
                         # Il rientro di un aiutante di una richiesta di un'altra
                         # Jenny: se era l'ultimo, l'aggiornamento parte.
                         await self._peer_turn_ended(msg, outcome)
@@ -2366,7 +2390,8 @@ class AgentLoop(
         # Il turno che chiude un piano finito (``PlanDriver._done_message``) non è
         # un passo, ma il suo testo lo scrive il codice: in storia va come quello
         # di un passo, riga sintetica e non bolla dell'utente.
-        driver_row = is_plan or msg.metadata.get(INJECTED_EVENT_META) == PLAN_DONE_EVENT
+        driver_row = is_plan or msg.metadata.get(INJECTED_EVENT_META) in (
+            PLAN_DONE_EVENT, APP_DONE_EVENT)
         # Il rientro di un aiutante durante una pianificazione e' ancora
         # pianificazione: sola lettura e ``plan_propose`` (``loop_plan.py``).
         await self._plan_system_turn(msg, key)
@@ -2472,6 +2497,11 @@ class AgentLoop(
         # nel turno dell'utente (``_build_initial_messages``): dicono la stessa
         # cosa due volte, e devono venire dalla stessa fonte.
         turn_tools = self._system_turn_tools(msg, key, session, silent=silent)
+        # Le funzioni partite dal turno prima (un evento) hanno finito: quel che le app
+        # dicono a Jenny (``_apps_runtime_lines``) lo conta già.
+        from jenny.apps import turns as app_turns
+
+        await app_turns.settle(Path(self.workspace), key)
         messages = self.context.build_messages(
             available_tools=(turn_tools or self.tools).tool_names,
             history=history,
@@ -2489,6 +2519,7 @@ class AgentLoop(
             current_runtime_lines=[
                 *self._location_runtime_lines(channel, chat_id),
                 *self._plan_runtime_lines(msg, session, key),
+                *self._apps_runtime_lines(key),
             ],
         )
         # Il rientro si rimandera' com'e' partito (``SENT_CONTENT_META``): scritto

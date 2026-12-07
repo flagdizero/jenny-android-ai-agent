@@ -48,6 +48,9 @@ _JOURNALED: dict[str, tuple[str, str]] = {
     "agent/tools/app_tool.py": (
         "agent/tools/app_tool.py", "journal_touch sulla cartella della bozza",
     ),
+    "agent/tools/flow.py": (
+        "board/store.py", "i dati del flusso passano dall'imbuto della bacheca (journal_touch)",
+    ),
     "agent/tools/download.py": ("agent/tools/download.py", "journal_touch sul file scaricato"),
     "agent/tools/skill_switch.py": (
         "agent/tools/skill_switch.py",
@@ -70,14 +73,29 @@ _JOURNALED: dict[str, tuple[str, str]] = {
         "agent/tools/memory_entries.py", "journal_touch in _commit: una voce scritta nel turno si annulla",
     ),
     "agent/tools/ssh.py": ("agent/tools/ssh.py", "journal_touch sulla destinazione di down"),
+    # I dati delle app: quel che un'app scrive su richiesta di Jenny o di un suo
+    # aiutante (``use_app``) torna indietro col turno, record per record; quel che
+    # scrive da sé (a orario, a un evento, da un tasto) no, e non passa dal registro.
+    "apps/storage.py": (
+        "apps/storage.py", "note_write → journal_touch prima di ogni scrittura di una "
+        "collezione, quando chi chiama è Jenny (``journal``)",
+    ),
+    "apps/functions.py": (
+        "apps/storage.py", "stato, riga e guida passano da storage.note_write e da "
+        "edit_collection con ``journal``",
+    ),
+    "apps/executor.py": (
+        "apps/storage.py", "non scrive: decide ``journal`` (chi chiama è Jenny, e la "
+        "funzione finisce dentro il turno) e lo passa a chi scrive",
+    ),
 }
 
 # Chi scrive e non passa dal registro, con la ragione: o non è raggiungibile da
 # chi lavora sotto un registro, o non scrive file del lavoro. Sotto un registro
 # lavorano gli aiutanti **e** il turno di Jenny in un passo di un piano
-# (``plan-<id>``): per quel turno ``cron`` e le azioni delle app sono raggiungibili,
-# e restano fuori perché non sono file — il foglio «Torna a prima» lo dice
-# all'utente (``home.plan.rollbackSheet.sub``).
+# (``plan-<id>``): per quel turno ``cron`` è raggiungibile, e resta fuori perché un
+# job non è un file — il foglio «Torna a prima» lo dice all'utente
+# (``home.plan.rollbackSheet.sub``).
 _NOT_JOURNALED: dict[str, str] = {
     "agent/tools/cron.py": (
         "i job sono righe di state.sqlite, non file: il registro rimette file, e un job "
@@ -89,17 +107,6 @@ _NOT_JOURNALED: dict[str, str] = {
     ),
     "agent/tools/ssh_jobs.py": "stato locale dei job SSH, non un file del lavoro",
     "agent/tools/ssh_transport.py": "stato locale del trasporto SSH",
-    "apps/storage.py": (
-        "i dati delle app li scrivono le azioni delle app (``use_app``, di Jenny e dal "
-        "02/12/2026 anche dei suoi aiutanti puliti): sono lo stato dell'app, che l'utente "
-        "cambia anche da sé, e rimetterli indietro cancellerebbe i suoi tocchi. Restano dopo "
-        "il ritorno di un piano e lo stop di un aiutante; si vedono fra le cose non "
-        "annullabili del turno che li ha chiesti"
-    ),
-    "apps/executor.py": (
-        "chiede alla sola lettura per le azioni http, che non scrivono file sul telefono; "
-        "le scritture sono di apps/storage.py"
-    ),
     "session/manager.py": "il magazzino delle sessioni, scritto dal runtime",
     "webui/transcript_store.py": "il verbale dei turni, scritto dal runtime",
     "agent/subagent_records.py": "la contabilità degli aiutanti, scritta dal runtime",
@@ -120,8 +127,6 @@ _OUTSIDE_UNDO: dict[str, tuple[str, str] | str] = {
     "agent/tools/spawn.py": "non scrive: il lavoro dell'aiutante sta nel suo registro",
     "agent/tools/ssh_jobs.py": ("agent/tools/ssh.py", "ssh_job"),
     "agent/tools/ssh_transport.py": ("agent/tools/ssh.py", "ssh_exec, ssh_job, ssh_transfer"),
-    "apps/storage.py": ("agent/tools/app_actions.py", "use_app, le azioni che scrivono"),
-    "apps/executor.py": ("agent/tools/app_actions.py", "use_app, le azioni che scrivono"),
     "session/manager.py": "il runtime, non un'azione del turno",
     "webui/transcript_store.py": "il runtime, non un'azione del turno",
     "agent/subagent_records.py": "il runtime, non un'azione del turno",

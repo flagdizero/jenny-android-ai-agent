@@ -110,3 +110,28 @@ async def test_the_switch_lives_in_the_extensions_section(env, tmp_path, monkeyp
     raw = json.loads(path.read_text("utf-8"))
     assert raw["extensions"] == {"drive": {"provider": "drive"}}
     assert load_config(path).extensions["drive"]["provider"] == "drive"
+
+
+async def test_mobile_data_is_two_addresses_and_lives_next_to_the_switch(
+    env, tmp_path, monkeypatch
+) -> None:
+    # «Anche con i dati mobili» sta accanto a ``provider``, in ``extensions.drive``:
+    # come l'accensione, il telefono ripristinato la ritrova.
+    from jenny.config.loader import save_config
+    from jenny.config.schema import Config
+
+    path = tmp_path / "config.json"
+    save_config(Config(), path)
+    monkeypatch.setattr("jenny.config.loader.get_config_path", lambda: path)
+
+    assert _json(await env.call("/api/backup/cloud"))["mobile_data"] is False
+    on = await env.call("/api/backup/cloud/mobile-data/on")
+    assert _json(on) == {"ok": True, "mobile_data": True}
+    assert json.loads(path.read_text("utf-8"))["extensions"] == {"drive": {"mobileData": True}}
+    assert _json(await env.call("/api/backup/cloud"))["mobile_data"] is True
+
+    off = await env.call("/api/backup/cloud/mobile-data/off")
+    assert _json(off) == {"ok": True, "mobile_data": False}
+    assert json.loads(path.read_text("utf-8"))["extensions"]["drive"]["mobileData"] is False
+    assert await env.call("/api/backup/cloud/mobile-data/maybe") is None
+    assert (await env.call("/api/backup/cloud/mobile-data/on", token=None)).status_code == 401

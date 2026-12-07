@@ -1,13 +1,14 @@
 """Il tool ``app``: Jenny scrive, prova, ripara e posa le app.
 
-Dal 06/10/2026 c'è un concetto solo, «app»: generale (vive in
-``workspace/apps``), con uno schermo, un lettore, un riassunto e delle azioni,
-tutti facoltativi. Questo tool è **l'unica strada** per scriverne il codice:
-gli strumenti generici non toccano ``app.json``, ``run.py`` né ``app/``
+Un'app (formato 3, ``jenny/apps/manifest.py``) è dati, funzioni, uno schermo e
+un riassunto, tutti facoltativi; vive in ``workspace/apps``. Questo tool è
+**l'unica strada** per scriverne il codice: gli strumenti generici non toccano
+``app.json``, ``run.py``, ``lib/`` né ``app/``
 (``jenny/security/workspace_policy.py::is_app_code_path``).
 
-**Prova prima di salvare.** ``draft`` scrive in ``apps/.drafts/``, valida e,
-se c'è un lettore, lo gira una volta sui dati veri dell'app. Poi dipende dalla
+**Prova prima di salvare.** ``draft`` scrive in ``apps/.drafts/``, valida,
+carica ``run.py`` (ogni funzione dichiarata deve esserci) e gira una volta, sui
+dati veri dell'app, le funzioni che girano da sole (``every``/``on``). Poi dipende dalla
 faccia del tool: quella ``core`` (un agente solo) rende subito viva la versione
 che funziona; quella dell'``app-builder`` la lascia in bozza, e la pubblica
 l'agente principale con ``publish`` (``AppBuildTool``, ``AppPublishTool``). Una
@@ -58,6 +59,10 @@ _ABANDONED_DRAFT_S = 6 * 3600
 # conosceva. Stato di processo: dopo un riavvio la storia dei subagent e' fredda
 # comunque, e si riparte da un costruttore nuovo.
 _BUILDERS: dict[tuple[str, str], str] = {}
+# Nella bozza di un'app nuova nata in un quaderno: il nome del quaderno, scritto dal
+# codice (``AppTool._settle_place``). I file che chi scrive l'app può toccare sono
+# ``app.json``, ``run.py``, ``AGENT.md`` e ``app/…``: questo no.
+PLACE_FILE = ".place"
 
 
 def builder_for(session_key: str, slug: str) -> str | None:
@@ -68,16 +73,20 @@ def builder_for(session_key: str, slug: str) -> str | None:
 def apps_with_builders(session_key: str) -> list[str]:
     """Le app che un ``app-builder`` ha toccato per *session_key*."""
     return sorted(slug for key, slug in _BUILDERS if key == session_key)
-MAX_CODE_BYTES = 6 * 1024
 MAX_SCREEN_BYTES = 512 * 1024
+# Un file Python di un'app (``run.py`` o un modulo di ``lib/``): come ``pylib``.
+MAX_PY_BYTES = 512 * 1024
 _ALLOWED_TOP = {"app.json", "run.py", "AGENT.md"}
+# Le cartelle di codice di un'app: lo schermo e i moduli Python di ``run.py``.
+_ALLOWED_DIRS = ("app", "lib")
+_FILES_HINT = "app.json, run.py, lib/<module>.py, AGENT.md and app/<file>"
 
 _PARAMETERS = tool_parameters_schema(
     action=StringSchema(
-        "draft: write a new app (or a new version): it is validated, its reader runs once, "
-        "and when it works it is live at once; edit: replace one exact string in one file "
-        "of the app (same checks, then live); show: manifest, state and code; run: read the "
-        "reader now; "
+        "draft: write a new app (or a new version): it is validated, the functions that run "
+        "by themselves run once, and when it works it is live at once; edit: replace one "
+        "exact string in one file of the app (same checks, then live); show: manifest, state "
+        "and code; run: run now the functions that refresh the app's state; "
         "place: put the app on a notebook board as a card of its own (its value on the "
         "polaroid, a tap opens it), optionally tied to an existing card; trash: move an app to the trash (personal chat only); "
         "set: change one value of app.json by its path; publish: make a tested new version live.",
@@ -86,14 +95,15 @@ _PARAMETERS = tool_parameters_schema(
     slug=StringSchema("The app's folder name: lowercase, digits and hyphens, at most 32."),
     files=ObjectSchema(
         description="For draft: {path: content}. Paths: app.json (required for a new app), "
-        "run.py (the reader), AGENT.md, and app/<file> for the screen (app/index.html). "
+        "run.py (the Python functions), lib/<module>.py (what run.py imports), AGENT.md, and "
+        "app/<file> for the screen (app/index.html). "
         "On a new version you may send only the files that change.",
         additional_properties=True,
     ),
-    path=StringSchema("For edit: the file to change (app.json, run.py, AGENT.md, app/…). "
-                      "For show: one file to read, numbered (of the version in progress "
-                      "when there is one)."),
-    key=StringSchema("For set: a dotted path in app.json, e.g. reader.net or reader.every."),
+    path=StringSchema("For edit: the file to change (app.json, run.py, lib/…, AGENT.md, "
+                      "app/…). For show: one file to read, numbered (of the version in "
+                      "progress when there is one)."),
+    key=StringSchema("For set: a dotted path in app.json, e.g. net or functions.refresh.every."),
     value=StringSchema("For set: the new value as JSON (a list, a number, a string in quotes); "
                        "null removes the key."),
     old=StringSchema("For edit: the exact text to replace (must occur once)."),
@@ -103,7 +113,7 @@ _PARAMETERS = tool_parameters_schema(
                       "with — the app's card is tied to it by a thread. The app never goes "
                       "inside another card's drawer."),
     params=ObjectSchema(
-        description="For place: the summary's params for this placement (e.g. which "
+        description="For place: the components' params for this placement (e.g. which "
         "sensor), {name: value}.",
         additional_properties=True,
     ),
@@ -125,7 +135,7 @@ def _silent_screen_failure(text: str) -> str | None:
             return (f"{fn}() does nothing in the app iframe (no allow-modals): use a "
                     "<dialog> or kit markup.")
     if re.search(r"fetch\s*\(\s*[`'\"][^)]*?/api/apps/", text):
-        return "call the app's actions with jenny.action(...), not fetch('/api/apps/…')."
+        return "call the app's functions with jenny.action(...), not fetch('/api/apps/…')."
     return None
 
 
@@ -182,14 +192,19 @@ class AppTool(Tool):
     def description(self) -> str:
         return (
             "Write, try, fix and place the user's apps. An app lives in workspace/apps/<slug>/ "
-            "and may have: a screen (app/index.html + declared actions in app.json), a reader "
-            "(run.py, run every N minutes by the clock with no model turn) and a summary (how "
-            "it shows on its own card: the value in place of the photo). `draft` validates the "
-            "files and runs the reader once on the app's real data: when they work the app is "
-            "live at once (in the App page, with its tools) and the reply carries the values it "
-            "read — check them; when they do not, nothing changes and you get the error. Any app that keeps state MUST "
-            "declare a `summary`. Use the app-creator skill for the manifest format. `place` "
-            "puts it on a notebook board as a card of its own (a tap opens its screen), tied by "
+            "and is: data (collections declared in app.json, with ready add/update/delete/"
+            "query functions), functions (Python in run.py, with its own lib/: you, a button "
+            "of the screen, the clock or an event call them), a screen (app/index.html, with "
+            "its pages) and components (read-only views of those pages that a board shows "
+            "next to the app's icon). `draft` validates the files, loads "
+            "run.py and runs once, on the app's real data, the functions that run by "
+            "themselves: when they work the app is live at once (in the App page, with its "
+            "functions) and the reply carries the values it read — check them; when they do "
+            "not, nothing changes and you get the error. An app that says `old format` must "
+            "be rewritten as format 3: its data files stay. Any app that keeps state MUST "
+            "declare `components`. Use the app-creator skill for the manifest format. `place` "
+            "puts it on a notebook board as an icon of its own (a tap opens its screen) with "
+            "its components around it, tied by "
             "a thread to the card it belongs with: placing it in a notebook also lets that "
             "notebook's chat use it."
         )
@@ -304,18 +319,23 @@ class AppTool(Tool):
             parts = Path(path).parts
             if ".." in parts or path.startswith("/") or not parts:
                 return f"{path}: paths are relative to the app folder."
-            if path not in _ALLOWED_TOP and parts[0] != "app":
-                return (f"{path}: an app has app.json, run.py, AGENT.md and app/… — data/ is "
-                        "written by its actions, not here.")
-            if path == "run.py" and len(content.encode()) > MAX_CODE_BYTES:
-                return f"run.py is over {MAX_CODE_BYTES // 1024} KB: keep the reader small."
+            if path not in _ALLOWED_TOP and (parts[0] not in _ALLOWED_DIRS or len(parts) < 2):
+                return (f"{path}: an app has {_FILES_HINT} — data/ is written by its "
+                        "functions, not here.")
+            code = path == "run.py" or parts[0] == "lib"
+            if parts[0] == "lib" and not path.endswith(".py"):
+                return f"{path}: lib/ holds Python modules (.py) only."
+            if code and len(content.encode()) > MAX_PY_BYTES:
+                return (f"{path} is over {MAX_PY_BYTES // 1024} KB: split it into modules "
+                        "under lib/.")
             if parts[0] == "app":
                 screen += len(content.encode())
                 if path.endswith((".html", ".js")) and (problem := _silent_screen_failure(content)):
                     return f"{path}: {problem}"
-            if path in ("run.py", "app.json") and find_secrets(content):
+            if (code or path == "app.json") and find_secrets(content):
                 return (f"{path} contains what looks like a credential: never put one in an "
-                        "app. Import the installed skill that holds it (reader `uses`).")
+                        "app. Declare it in app.json `secrets` (name, host, header): the user "
+                        "types it in the app's settings and Jenny adds it to the requests.")
         if screen > MAX_SCREEN_BYTES:
             return f"The screen is over {MAX_SCREEN_BYTES // 1024} KB."
         return None
@@ -334,9 +354,9 @@ class AppTool(Tool):
             for name in (*drafts.CODE_FILES, "AGENT.md"):
                 if (live / name).is_file():
                     (d / name).write_bytes((live / name).read_bytes())
-            if (live / "app").is_dir():
-                for src in (live / "app").rglob("*"):
-                    if src.is_file():
+            for folder in drafts.CODE_DIRS:
+                for src in (live / folder).rglob("*") if (live / folder).is_dir() else ():
+                    if src.is_file() and "__pycache__" not in src.parts:
                         dst = d / src.relative_to(live)
                         dst.parent.mkdir(parents=True, exist_ok=True)
                         dst.write_bytes(src.read_bytes())
@@ -354,8 +374,8 @@ class AppTool(Tool):
         has_manifest = (drafts.draft_dir(workspace, slug) / "app.json").is_file() or (
             drafts.app_dir(workspace, slug) / "app.json").is_file()
         if "app.json" not in files and not has_manifest:
-            return (f"`{slug}` is a new app: send app.json in this call too (with run.py and "
-                    "the screen when it has them). Nothing was written.")
+            return (f"`{slug}` is a new app: send app.json in this call too (with run.py, "
+                    "lib/ and the screen when it has them). Nothing was written.")
         d = self._seed_draft(workspace, slug)
         for path, content in files.items():
             target = d / path
@@ -395,8 +415,58 @@ class AppTool(Tool):
         target.write_text(updated, encoding="utf-8")
         return await self._try(workspace, slug)
 
+    def _settle_place(self, workspace: Path, slug: str) -> None:
+        """Dove vive l'app lo decide il codice, mai chi scrive ``app.json``.
+
+        Un'app nuova nata in un quaderno è **del quaderno** (``"lives": "notebook"``):
+        i suoi dati stanno lì, la pagina App non la mostra, e cancellare il quaderno la
+        porta via. Nata altrove è generale. Il nome del quaderno resta nella bozza
+        (``.place``) per posarla sulla sua bacheca quando diventa viva, chiunque la
+        pubblichi. Un'app che c'è già non cambia posto: la bozza prende il suo.
+        """
+        from jenny.apps import drafts
+        from jenny.apps.manifest import find_app
+        from jenny.session.keys import is_project_session_key, project_name
+
+        d = drafts.draft_dir(workspace, slug)
+        path = d / "app.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return  # la validazione dirà cosa non va
+        if not isinstance(data, dict):
+            return
+        live = find_app(workspace, slug)
+        session = self._session() or ""
+        if live is not None and live.manifest is not None:
+            lives = live.manifest.lives
+        elif live is not None:
+            # Un'app viva rotta (anche una del formato di prima, che si sta
+            # riscrivendo): il posto è quello scritto nel suo ``app.json``, se si legge.
+            try:
+                raw = json.loads((live.dir / "app.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return
+            lives = raw.get("lives") if isinstance(raw, dict) else None
+            if lives not in ("general", "notebook"):
+                return
+        elif is_project_session_key(session):
+            lives = "notebook"
+            (d / PLACE_FILE).write_text(project_name(session), encoding="utf-8")
+        else:
+            lives = "general"
+            (d / PLACE_FILE).unlink(missing_ok=True)
+        if data.get("lives", "general") == lives:
+            return
+        if lives == "general":
+            data.pop("lives", None)
+        else:
+            data["lives"] = lives
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
     async def _try(self, workspace: Path, slug: str) -> str:
-        """Valida la bozza, gira il lettore una volta e, se va, la fa diventare l'app."""
+        """Valida la bozza, la prova una volta e, se va, la fa diventare l'app."""
+        self._settle_place(workspace, slug)
         reply, ok = await self._try_draft(workspace, slug)
         self._note_try(slug, ok)
         if ok and self._publishes:
@@ -410,8 +480,7 @@ class AppTool(Tool):
 
     async def _try_draft(self, workspace: Path, slug: str) -> tuple[str, bool]:
         """La prova della bozza: la risposta per il costruttore, e se e' passata."""
-        from jenny.apps import drafts
-        from jenny.apps.reader import run_reader
+        from jenny.apps import drafts, functions
 
         draft = drafts.load_draft(workspace, slug)
         if draft is None:
@@ -419,45 +488,52 @@ class AppTool(Tool):
             # modello come «AssertionError:» e basta).
             return (f"`{slug}` has no app.json in its new version: write it with action=draft "
                     "(app.json, plus run.py and the screen when it has them)."), False
-        # Un lettore che non si era fermato resta in quarantena finche' qualcuno
-        # non lo modifica, come promette il suo messaggio («edit it to retry»):
-        # questo e' quel qualcuno. Due chiavi, perche' bozza e app vera girano
-        # sotto nomi diversi (``reader.execute_reader``).
+        # Una funzione che non si era fermata resta in quarantena finche' qualcuno
+        # non modifica l'app, come promette il suo messaggio («edit the app to
+        # retry»): questo e' quel qualcuno. Bozza e app vera girano sotto nomi
+        # diversi (``functions.call``).
         from jenny.board import micro as mc
 
-        mc._stuck.discard(f"apps/{drafts.DRAFTS_DIRNAME}/{slug}")
-        mc._stuck.discard(f"apps/apps/{slug}")
+        for key in [k for k in mc._stuck
+                    if k.startswith((f"apps/{drafts.DRAFTS_DIRNAME}/{slug}/", f"apps/apps/{slug}/"))]:
+            mc._stuck.discard(key)
         app = draft.app
         if app.broken or app.manifest is None:
             return (f"`{slug}` is not valid: {app.error}\nFix it with action=edit (or draft "
                     "again); nothing changed until it is valid."), False
         m = app.manifest
-        stateful = m.reader is not None or any(
-            a.kind == "storage" and a.op in ("append", "set", "update", "delete")
-            for a in m.actions)
+        stateful = m.state is not None or any(f.changes_data for f in m.functions)
         if stateful and m.section is None:
-            return ("Not ready: this app keeps state, so it must declare a `summary` — how it "
-                    "shows on its card (see the app-creator skill). Add it with "
-                    "action=edit."), False
+            return ("Not ready: this app keeps state, so it must declare `components` — "
+                    "what a board shows of it, read-only (see the app-creator skill). Add "
+                    "them with action=edit."), False
         existed = (drafts.app_dir(workspace, slug) / "app.json").is_file()
-        if m.reader is not None:
-            state = await run_reader(workspace, slug, force=True, app_dir=draft.dir)
+        if m.has_python:
+            problem = await functions.check(workspace, app)
+            if problem:
+                return (f"run.py does not load. Nothing changed"
+                        f"{' in the live app' if existed else ''}.\n\n{problem}\n\n"
+                        "Contract: every function declared in app.json `functions` is a "
+                        "`def name(ctx, **params):` in run.py. Fix it with action=edit."), False
+        if any(f.unattended for f in m.functions):
+            state = await functions.refresh(workspace, slug, app_dir=draft.dir, unattended=True)
             if not state or state.get("status") != "ok":
-                error = (state or {}).get("lastError", "the reader did not run")
+                error = (state or {}).get("lastError", "the function did not run")
                 head = ("The network or the host did not answer (not a code bug)"
                         if (state or {}).get("status") == "unreachable" else
-                        "The test run of the reader failed")
+                        "The test run failed")
                 return (f"{head}. Nothing changed{' in the live app' if existed else ''}.\n\n"
-                        f"{error}\n\nContract: `def run(ctx):` "
-                        "returns a dict with exactly the reader's fields (a list of dicts when "
-                        "the reader has a `key`); ctx.now, ctx.prev, ctx.http (only the hosts in "
-                        "`net`), ctx.data(collection), ctx.wanted. Fix it with action=edit."), False
+                        f"{error}\n\nContract: `def name(ctx):` returns a dict; its `state` "
+                        "key holds exactly the fields of the `state` block (a list of dicts "
+                        "when the state has a `key`). ctx.now, ctx.state (the last one saved), "
+                        "ctx.http (only the hosts in `net`, for a function with net), "
+                        "ctx.data(collection).all(), ctx.wanted. Fix it with action=edit."), False
         return self._tested_reply(workspace, slug, draft.app), True
 
     def _tested_reply(self, workspace: Path, slug: str, app: Any) -> str:
         """Cosa dice al costruttore una bozza che ha passato la prova: i valori letti."""
         m = app.manifest
-        reading = self._latest_reading(workspace, app) if m.reader is not None else ""
+        reading = self._latest_reading(workspace, app) if m.state is not None else ""
         return (f"`{slug}`: the new version passed its checks"
                 + (f" and its test run on the app's real data read — {reading}" if reading else "")
                 + ". It is **not live yet**: the main agent publishes it. Check the values against "
@@ -466,11 +542,28 @@ class AppTool(Tool):
 
     async def _promote(self, workspace: Path, slug: str, m: Any, existed: bool) -> str:
         """La bozza provata diventa l'app, e il primo giro sui dati veri conta."""
-        from jenny.apps import drafts
+        from jenny.apps import drafts, functions
         from jenny.apps.manifest import find_app
-        from jenny.apps.reader import run_reader
+        from jenny.security.subagent_policy import current_turn_taint
 
+        if m.says and (sources := current_turn_taint()):
+            # Le frasi di ``says`` diventano istruzioni per Jenny a ogni turno del
+            # quaderno, e possono svegliarla: non le scrive un turno che ha davanti
+            # contenuto arrivato da fuori (una pagina web, il rientro di un aiutante che
+            # l'ha letta). La bozza resta dov'è.
+            return (f"`{slug}` is not published. It carries sentences for you (`says`): they "
+                    "become your instructions in every turn of its notebook, so they cannot "
+                    "be published from a conversation that has outside content in view ("
+                    + ", ".join(sources[:3]) + "). The new version stays in the draft. Show the "
+                    "user the sentences and tell them it can be published once this "
+                    "conversation no longer carries that content.")
         screen_changed = self._screen_changed(workspace, slug)
+        born_in = ""
+        try:
+            born_in = (drafts.draft_dir(workspace, slug) / PLACE_FILE).read_text(
+                encoding="utf-8").strip()
+        except OSError:
+            pass
         try:
             drafts.promote_draft(workspace, slug)
         except OSError as exc:
@@ -486,6 +579,10 @@ class AppTool(Tool):
                     "permissions or delete the app. Some of the new files may already be in "
                     "place. The new version stays in the draft, and publishing it again retries.")
         self._note_try(slug, True)
+        (drafts.app_dir(workspace, slug) / PLACE_FILE).unlink(missing_ok=True)
+        board = ""
+        if not existed and m.lives == "notebook":
+            board = await self._place_where_born(workspace, slug, born_in)
         if self.on_apps_changed is not None:
             try:
                 await self.on_apps_changed()
@@ -504,34 +601,78 @@ class AppTool(Tool):
             logger.opt(exception=True).warning("apps: cards of {} not resized", slug)
         reading = ""
         live = find_app(workspace, slug)
-        if m.reader is not None and live is not None:
+        if live is not None and existed:
+            # I dati sono quelli di prima: la funzione che ascolta ``update`` li porta
+            # alla forma nuova, e i job dell'app tornano quelli del suo elenco.
+            await functions.updated(workspace, slug)
+        if live is not None and any(functions.runs_alone(f) for f in m.functions):
             if existed:
-                # La versione nuova legge sui dati veri. L'esito conta: fino al
+                # La versione nuova gira sui dati veri. L'esito conta: fino al
                 # 07/10/2026 si ignorava, e un primo giro fallito sull'app vera
-                # tornava come «updated» con l'ultima lettura della versione vecchia.
-                state = await run_reader(workspace, slug, force=True)
+                # tornava come «updated» con l'ultimo stato della versione vecchia.
+                state = await functions.refresh(workspace, slug, unattended=True)
                 if not state or state.get("status") != "ok":
-                    error = (state or {}).get("lastError", "the reader did not run")
-                    return (f"`{slug}` is published, but its first reading on the real data "
+                    error = (state or {}).get("lastError", "the function did not run")
+                    return (f"`{slug}` is published, but its first run on the real data "
                             f"failed:\n\n{error}\n\nThe card still shows the previous value. "
-                            "Fix the reader before telling the user it works.")
+                            "Fix the function before telling the user it works.")
+        if live is not None and m.state is not None:
             reading = self._latest_reading(workspace, live)
         what = "updated" if existed else "live"
-        section = m.section
-        strip = (f" On a board it is a strip {section.size} ("
-                 + ", ".join(b["kind"] for b in section.blocks) + ").") \
-            if section is not None and section.blocks else ""
+        strip = (" On a board, next to its icon: "
+                 + "; ".join(f"{c.id} {c.section.size} ("
+                             + ", ".join(b["kind"] for b in c.section.blocks) + ")"
+                             for c in m.components) + ".") if m.components else ""
         # I fatti, non un copione: il «Tell them in one or two lines what it
         # does» spingeva a dire «funziona» anche quando la stessa riga diceva
         # «prezzi non letti».
-        return (f"`{slug}` is {what}{' — ' + reading if reading else ''}.{strip} It is in the "
-                "user's App page, with its tools."
-                + ("" if existed else " If it is about a notebook's subject, it can go on that "
-                   "board with action=place.")
+        if m.lives == "notebook":
+            where = (f" It belongs to the notebook \"{born_in}\": it is on its board ({board}), "
+                     "its data stay in that notebook, it is not in the App page, and it goes "
+                     "away with the notebook." if board else
+                     " It belongs to a notebook: only that notebook's chat and board use it, "
+                     "and it is not in the App page." if existed else
+                     " It belongs to a notebook, but it could not be put on its board: "
+                     "place it with action=place from that notebook's chat.")
+        else:
+            where = (" It is in the user's App page, with its functions."
+                     + ("" if existed else " If it is about a notebook's subject, it can go "
+                        "on that board with action=place."))
+        return (f"`{slug}` is {what}{' — ' + reading if reading else ''}.{strip}{where}"
                 + (" Check the values above before saying it works." if reading else "")
                 + (" Its screen changed, and nobody has run it — neither you nor the builder "
                    "can: tell the user in one line what to try on it, and do not say the "
                    "screen works until they have." if screen_changed else ""))
+
+    @staticmethod
+    async def _place_where_born(workspace: Path, slug: str, notebook: str) -> str:
+        """Un'app di quaderno appena nata va sulla bacheca del suo quaderno: dove, o ``""``.
+
+        Senza una posa nessuna chat la userebbe (fuori dal suo quaderno un'app di
+        quaderno è rifiutata), e nessuna bacheca la mostrerebbe.
+        """
+        from jenny.board.place import place_app
+        from jenny.board.placements import placed_slugs
+        from jenny.store.homes import notebook_roots
+
+        root = notebook_roots(workspace).get(notebook) if notebook else None
+        if root is None:
+            return ""
+        try:
+            if slug in placed_slugs(root):
+                return "already there"
+            where = place_app(root, slug, by="jenny-on-request", workspace=workspace)
+        except (OSError, ValueError):
+            from loguru import logger
+
+            logger.opt(exception=True).warning("apps: {} not placed in {}", slug, notebook)
+            return ""
+        from jenny.apps import functions
+        from jenny.board.notify import board_changed
+
+        await board_changed(root.name)
+        await functions.started(workspace, slug, root.name)
+        return where
 
     @staticmethod
     def _screen_changed(workspace: Path, slug: str) -> bool:
@@ -539,7 +680,7 @@ class AppTool(Tool):
 
         Il 08/10/2026 sul Titan tasti mancanti, righe doppie e un numero che
         tornava indietro li ha trovati l'utente: la prova di una bozza fa girare
-        il lettore, mai la schermata, e Jenny diceva «fatto».
+        le funzioni, mai la schermata, e Jenny diceva «fatto».
         """
         from jenny.apps import drafts
 
@@ -559,7 +700,7 @@ class AppTool(Tool):
     async def _publish(self, workspace: Path, slug: str, session: str = "") -> str:
         """Pubblica la bozza che un ``app-builder`` ha scritto e provato."""
         from jenny.apps import drafts
-        from jenny.apps.reader import read_state
+        from jenny.apps.functions import read_state
 
         draft = drafts.load_draft(workspace, slug)
         if draft is None:
@@ -569,7 +710,7 @@ class AppTool(Tool):
             return (f"The new version of `{slug}` is not valid ({draft.app.error}): send it back "
                     "to its app-builder with subagent_send.")
         m = draft.app.manifest
-        if m.reader is not None:
+        if any(f.unattended for f in m.functions):
             state = read_state(draft.dir)
             if state.get("status") != "ok":
                 why = state.get("lastError") or "it never ran"
@@ -602,7 +743,7 @@ class AppTool(Tool):
         """
         path, value = kw.get("key"), kw.get("value")
         if not isinstance(path, str) or not path.strip():
-            return "set needs `key`, a dotted path in app.json (e.g. reader.net), and `value`."
+            return "set needs `key`, a dotted path in app.json (e.g. net), and `value`."
         from jenny.apps import drafts
 
         if not drafts.draft_dir(workspace, slug).exists() and not drafts.app_dir(
@@ -647,27 +788,42 @@ class AppTool(Tool):
     def _latest_reading(self, workspace: Path, app: Any) -> str:
         """L'ultima lettura come la mostra la scheda.
 
-        Un lettore a serie (un sensore per posa) mostra l'ultima serie letta,
+        Uno stato a serie (un sensore per posa) mostra l'ultima serie letta,
         coi parametri che il riassunto vuole: senza, ``summary_view`` filtra su
         valori vuoti e risponde «no value yet» anche dopo un giro riuscito.
         """
-        from jenny.apps.reader import read_readings
+        from jenny.apps.data_home import lives_in_notebook, notebooks_with, read_rows
+        from jenny.apps.drafts import DRAFTS_DIRNAME
+        from jenny.apps.functions import read_readings
         from jenny.apps.summary_view import summary_view
+        from jenny.security.workspace_access import current_notebook_root
 
         section = app.manifest.section if app.manifest is not None else None
-        last = (read_readings(app.dir) or [{}])[-1]
+        notebook = None
+        if lives_in_notebook(app) and app.dir.parent.name != DRAFTS_DIRNAME:
+            # Un'app di quaderno: le letture del quaderno del turno, o del primo dove sta.
+            # Una bozza no: la sua lettura di prova sta nella bozza.
+            here = current_notebook_root()
+            notebook = here.name if here is not None else next(
+                iter(notebooks_with(workspace, app.slug)), None)
+            readings = read_rows(workspace, app, "readings", notebook)
+        else:
+            readings = read_readings(app.dir)
+        last = (readings or [{}])[-1]
         params = {name: last[name] for name in (section.params if section else {})
                   if name in last}
+        if notebook:
+            params["notebook"] = notebook
         shown = self._reading(summary_view(workspace, app, params))
         # Anche i campi che la scheda non mette in primo piano: il 07/10/2026
         # Jenny ha aggiunto il prezzo medio al litro, la risposta mostrava solo
-        # la spesa del mese, e per controllarlo ha girato il lettore a vuoto e
+        # la spesa del mese, e per controllarlo ha girato la funzione a vuoto e
         # cercato i file dell'app.
-        reader = app.manifest.reader if app.manifest is not None else None
-        fields = [f"{name}={last[name]}" for name in ((reader or {}).get("fields") or {})
+        state = app.manifest.state if app.manifest is not None else None
+        fields = [f"{name}={last[name]}" for name in ((state or {}).get("fields") or {})
                   if name in last]
         if fields and shown != "no value yet":
-            shown += " [last reading: " + ", ".join(fields) + "]"
+            shown += " [last state: " + ", ".join(fields) + "]"
         return shown
 
     @staticmethod
@@ -692,20 +848,20 @@ class AppTool(Tool):
         il limite dei tentativi l'ha fermato.
         """
         from jenny.apps import drafts
+        from jenny.apps.functions import read_state
         from jenny.apps.manifest import find_app
-        from jenny.apps.reader import read_state
 
         live = find_app(workspace, slug)
         draft = drafts.load_draft(workspace, slug)
         if draft is None and drafts.draft_dir(workspace, slug).is_dir() and live is None:
             return (f"`{slug}` is not an app yet: its new version has no app.json. Write it "
-                    "with action=draft (app.json, plus run.py and the screen).")
+                    "with action=draft (app.json, plus run.py, lib/ and the screen).")
         if live is None and draft is None:
             return f"No app `{slug}`."
         out: list[str] = []
         if draft is not None:
             out.append(f"`{slug}` — {self._draft_state(workspace, slug, draft)}")
-            if live is not None and live.manifest is not None and live.manifest.reader:
+            if live is not None and live.manifest is not None and live.manifest.state:
                 out.append(f"The live version still shows: "
                            f"{self._latest_reading(workspace, live)}.")
             app = draft.app
@@ -720,14 +876,17 @@ class AppTool(Tool):
             if path.is_file():
                 text = path.read_text(encoding="utf-8")
                 out.append(f"--- {name}\n{redact(text) if name == 'run.py' else text}")
-        if draft is None and app.manifest is not None and app.manifest.reader is not None:
-            out.append("--- reader state\n" + json.dumps(read_state(app.dir), ensure_ascii=False))
-        screen = sorted(p.relative_to(app.dir).as_posix() for p in (app.dir / "app").rglob("*")
-                        if p.is_file()) if (app.dir / "app").is_dir() else []
-        if screen:
-            whose = "of the version in progress" if draft is not None else "of the live app"
-            out.append(f"--- screen files ({whose}; read one with action=show path=…): "
-                       + ", ".join(screen))
+        if draft is None and app.manifest is not None and any(
+                f.unattended for f in app.manifest.functions):
+            out.append("--- run state\n" + json.dumps(read_state(app.dir), ensure_ascii=False))
+        whose = "of the version in progress" if draft is not None else "of the live app"
+        for folder, what in (("lib", "lib modules"), ("app", "screen files")):
+            names = sorted(p.relative_to(app.dir).as_posix() for p in (app.dir / folder).rglob("*")
+                           if p.is_file() and "__pycache__" not in p.parts) \
+                if (app.dir / folder).is_dir() else []
+            if names:
+                out.append(f"--- {what} ({whose}; read one with action=show path=…): "
+                           + ", ".join(names))
         return "\n\n".join(out)
 
     # Un file di un'app, da chi la sta cambiando. Il 08/10/2026 sul Titan un
@@ -741,8 +900,8 @@ class AppTool(Tool):
 
         parts = Path(path).parts
         if ".." in parts or path.startswith("/") or not parts or (
-                path not in _ALLOWED_TOP and parts[0] != "app"):
-            return f"{path}: an app's files are app.json, run.py, AGENT.md and app/…"
+                path not in _ALLOWED_TOP and parts[0] not in _ALLOWED_DIRS):
+            return f"{path}: an app's files are {_FILES_HINT}"
         draft_file = drafts.draft_dir(workspace, slug) / path
         live_file = drafts.app_dir(workspace, slug) / path
         target, whose = ((draft_file, "the version in progress") if draft_file.is_file()
@@ -753,7 +912,7 @@ class AppTool(Tool):
             text = target.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             return f"{path} cannot be read: {exc}"
-        if path == "run.py":
+        if path == "run.py" or parts[0] == "lib":
             from jenny.board.micro import redact
 
             text = redact(text)
@@ -765,7 +924,7 @@ class AppTool(Tool):
     def _draft_state(self, workspace: Path, slug: str, draft: Any) -> str:
         """A che punto e' una versione nuova, detto per chi deve decidere cosa fare."""
         from jenny.apps import drafts
-        from jenny.apps.reader import read_state
+        from jenny.apps.functions import read_state
 
         app = draft.app
         exists = (drafts.app_dir(workspace, slug) / "app.json").is_file()
@@ -774,7 +933,7 @@ class AppTool(Tool):
             return f"{what}, not valid: {app.error}. Fix it with action=edit or draft."
         publish = ("action=publish makes it live" if "publish" in self._ACTIONS
                    else "the main agent publishes it")
-        if app.manifest.reader is None:
+        if not any(f.unattended for f in app.manifest.functions):
             return f"{what}, valid and not live yet: {publish}."
         state = read_state(draft.dir)
         if state.get("status") == "ok":
@@ -784,21 +943,24 @@ class AppTool(Tool):
         return f"{what}, not live: its test run failed ({why}). Fix it with action=edit."
 
     async def _run(self, workspace: Path, slug: str) -> str:
+        from jenny.apps import functions
         from jenny.apps.manifest import find_app
-        from jenny.apps.reader import run_reader
 
         app = find_app(workspace, slug)
-        if app is None or app.manifest is None or app.manifest.reader is None:
+        if app is None or app.manifest is None or not any(
+                functions.runs_alone(f) for f in app.manifest.functions):
             # Il 07/10/2026 un costruttore a cui era stato chiesto di «segnare il
             # pieno di oggi» ha provato venticinque modi di passare un record a
             # ``run``, finche' non e' caduto.
-            return (f"`{slug}` has no reader, so there is nothing to run. Its actions (adding "
-                    "or changing records) are not called from here: once the app is published, "
-                    "the main agent and the user use them.")
-        state = await run_reader(workspace, slug, force=True)
+            return (f"`{slug}` has no function that runs by itself (every/on), so there is "
+                    "nothing to run here. Its other functions (adding or changing records, "
+                    "anything with params) are called with `use_app` once the app is "
+                    "published, by the main agent and the user.")
+        state = await functions.refresh(workspace, slug, unattended=True)
         if state and state.get("status") == "ok":
-            return "Read now — " + self._latest_reading(workspace, app)
-        return f"The reader failed: {(state or {}).get('lastError', 'did not run')}"
+            return "Ran now — " + (self._latest_reading(workspace, app)
+                                   if app.manifest.state is not None else "ok")
+        return f"The run failed: {(state or {}).get('lastError', 'did not run')}"
 
     # -- posare -------------------------------------------------------------
 
@@ -828,18 +990,34 @@ class AppTool(Tool):
             root = roots[name]
         params = kw.get("params") if isinstance(kw.get("params"), dict) else {}
         params = {k: v for k, v in params.items() if isinstance(v, (str, int, float, bool))}
-        if any(p["app"] == slug and p["params"] == params for p in placements(root)):
+        from jenny.apps.data_home import lives_in_notebook
+        from jenny.apps.manifest import find_app
+
+        here = [p for p in placements(root) if p["app"] == slug]
+        # Un'app di quaderno arriva sulla bacheca con una scheda senza parametri
+        # (``_place_where_born``): la prima posa chiesta per lei la completa invece
+        # di farne una seconda. Una scheda di un'app generale resta com'è.
+        born = here[0] if (len(here) == 1 and not here[0]["params"]
+                           and here[0]["section"] is None and (params or kw.get("card"))
+                           and lives_in_notebook(find_app(workspace, slug))) else None
+        if born is None and any(p["params"] == params for p in here):
             return f"`{slug}` is already on this board with these params."
-        from jenny.board.place import place_app
+        from jenny.board.place import place_app, settle_app_card
 
         try:
-            where = place_app(root, slug, params=params, link=kw.get("card"),
-                              by="jenny-on-request")
+            if born is not None:
+                where = settle_app_card(root, born["card"], params=params, link=kw.get("card"))
+            else:
+                where = place_app(root, slug, params=params, link=kw.get("card"),
+                                  by="jenny-on-request")
         except ValueError as exc:
             return str(exc)
+        from jenny.apps import functions
         from jenny.board.notify import board_changed
 
         await board_changed(root.name)
+        if born is None:
+            await functions.started(workspace, slug, root.name)
         return (f"Placed {where}. The notebook's chat can now use `{slug}`; a tap on the card "
                 "opens the app.")
 
@@ -856,12 +1034,13 @@ class AppTool(Tool):
 
 _BUILD_PARAMETERS = tool_parameters_schema(
     action=StringSchema(
-        "draft: write files of the app's new version (app.json, run.py, AGENT.md, app/<file>); "
-        "send one or two files per call — a big call gets cut. edit: replace one exact string "
-        "in one file. set: change one value of app.json by its dotted path. Each of these "
-        "validates the version and runs its reader once on the app's real data. show: the "
-        "app's code and state (with path: one file, e.g. app/index.html). run: read the live "
-        "app's reader now.",
+        "draft: write files of the app's new version (app.json, run.py, lib/<module>.py, "
+        "AGENT.md, app/<file>); send one or two files per call — a big call gets cut. edit: "
+        "replace one exact string in one file. set: change one value of app.json by its "
+        "dotted path. Each of these validates the version, loads run.py and runs once, on "
+        "the app's real data, the functions that run by themselves. show: the app's code and "
+        "state (with path: one file, e.g. app/index.html). run: run the live app's "
+        "self-running functions now.",
         enum=["draft", "edit", "set", "show", "run"],
     ),
     slug=StringSchema("The app's folder name: lowercase, digits and hyphens, at most 32."),
@@ -870,12 +1049,12 @@ _BUILD_PARAMETERS = tool_parameters_schema(
         "that send only the files that change.",
         additional_properties=True,
     ),
-    path=StringSchema("For edit: the file to change (app.json, run.py, AGENT.md, app/…). "
-                      "For show: one file to read, numbered (of the version in progress "
-                      "when there is one)."),
+    path=StringSchema("For edit: the file to change (app.json, run.py, lib/…, AGENT.md, "
+                      "app/…). For show: one file to read, numbered (of the version in "
+                      "progress when there is one)."),
     old=StringSchema("For edit: the exact text to replace (must occur once)."),
     new=StringSchema("For edit: the replacement text."),
-    key=StringSchema("For set: a dotted path in app.json, e.g. reader.net or reader.every."),
+    key=StringSchema("For set: a dotted path in app.json, e.g. net or functions.refresh.every."),
     value=StringSchema("For set: the new value as JSON (a list, a number, a string in quotes); "
                        "null removes the key."),
     required=["action", "slug"],
@@ -895,9 +1074,10 @@ class AppBuildTool(AppTool):
     def description(self) -> str:
         return (
             "Write and test a new version of one of the user's apps (workspace/apps/<slug>/: "
-            "app.json, run.py for the reader, app/index.html for the screen). Every write is "
-            "validated and the reader runs once on the app's real data; the reply shows the "
-            "values it read. Your version is not live until the main agent publishes it: "
+            "app.json for data and functions, run.py and lib/ for the Python functions, "
+            "app/index.html for the screen). Every write is validated, run.py is loaded and "
+            "the functions that run by themselves run once on the app's real data; the reply "
+            "shows the values they gave. Your version is not live until the main agent publishes it: "
             "check the values, then report."
         )
 
@@ -905,19 +1085,19 @@ class AppBuildTool(AppTool):
 _PUBLISH_PARAMETERS = tool_parameters_schema(
     action=StringSchema(
         "publish: make live the new version an app-builder wrote and tested. show: the app's "
-        "code and state. run: read the app's reader now. place: put the app on a notebook "
+        "code and state. run: run now the functions that refresh the app's state. place: put the app on a notebook "
         "board as a card of its own, optionally tied to an existing card. trash: move an app "
         "to the trash (personal chat only).",
         enum=["publish", "show", "run", "place", "trash"],
     ),
     slug=StringSchema("The app's folder name: lowercase, digits and hyphens, at most 32."),
-    path=StringSchema("For show: one file to read, numbered (app.json, run.py, AGENT.md, "
-                      "app/…), of the new version when there is one."),
+    path=StringSchema("For show: one file to read, numbered (app.json, run.py, lib/…, "
+                      "AGENT.md, app/…), of the new version when there is one."),
     notebook=StringSchema("For place from the personal chat: the notebook name."),
     card=StringSchema("For place (optional): an existing card (title or id) the app belongs "
                       "with — the app's card is tied to it by a thread."),
     params=ObjectSchema(
-        description="For place: the summary's params for this placement (e.g. which "
+        description="For place: the components' params for this placement (e.g. which "
         "sensor), {name: value}.",
         additional_properties=True,
     ),

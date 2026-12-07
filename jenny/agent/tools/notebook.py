@@ -155,6 +155,9 @@ class _NotebookTool(Tool):
         # Il servizio cron: ``remove_pages`` stacca il ``why`` dei promemoria (job).
         self._cron = cron
 
+    def follow_timezone(self, name: str | None) -> None:
+        self._timezone = name
+
     @classmethod
     def create(cls, ctx: Any) -> Tool:
         origin = getattr(ctx, "origin_session_key", None)

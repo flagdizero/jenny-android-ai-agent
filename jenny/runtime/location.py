@@ -106,6 +106,7 @@ def reset_location_state() -> None:
     _REFRESH_INFLIGHT = False
     _TELEGRAM.clear()
     _GEOCODE_CACHE.clear()
+    _STREET_CACHE.clear()
 
 
 def _resolve_bridge_class() -> Any:
@@ -325,7 +326,19 @@ class PlaceMatch:
     address: str
     latitude: float
     longitude: float
+    # Cos'è: ``address`` (una via col numero), ``street`` (una via senza numero: un
+    # viale, una piazza), ``place`` (un posto con un nome, in una via), ``area`` (una
+    # zona senza via: un quartiere, un parco, un aeroporto), ``city`` (una città
+    # intera, o qualcosa di più grande). Vuoto se il ponte non lo dice.
+    kind: str = ""
+    # Il paese, codice ISO a due lettere maiuscole. Vuoto se il ponte non lo dice.
+    country: str = ""
+    # La via come la chiama la mappa del telefono, senza numero: lo stesso nome che
+    # :func:`street_at` dà a chi ci sta sopra. Vuoto se il posto non ha una via.
+    street: str = ""
 
+
+PLACE_KINDS = ("address", "street", "place", "area", "city")
 
 # Il riquadro attorno al telefono in cui si cerca per primo: ~50 km per lato,
 # che e' «qui vicino» per una città e il suo intorno. Fuori non si rinuncia: se
@@ -336,7 +349,7 @@ _FIND_MAX_RESULTS = 5
 
 def _parse_matches(raw: Any) -> list[PlaceMatch]:
     """Parsa la risposta di ``LocationBridge.findPlaces``: un JSON
-    ``[{"name","address","lat","lng"}]``. Qualunque formato inatteso è una
+    ``[{"name","address","lat","lng","kind","country"}]``. Qualunque formato inatteso è una
     lista vuota, mai un'eccezione."""
     if not raw:
         return []
@@ -353,12 +366,17 @@ def _parse_matches(raw: Any) -> list[PlaceMatch]:
             continue
         if not (-90 <= lat <= 90 and -180 <= lng <= 180):
             continue
+        kind = str(item.get("kind") or "")
+        country = str(item.get("country") or "").strip().upper()
         out.append(
             PlaceMatch(
                 name=str(item.get("name") or "").strip(),
                 address=str(item.get("address") or "").strip(),
                 latitude=lat,
                 longitude=lng,
+                kind=kind if kind in PLACE_KINDS else "",
+                country=country if len(country) == 2 and country.isalpha() else "",
+                street=" ".join(str(item.get("street") or "").split())[:200],
             )
         )
     return out
@@ -410,6 +428,39 @@ async def find_places(query: str, near: LocationFix | None = None) -> list[Place
         if matches:
             return matches
     return []
+
+
+# «Che via è qui», per coordinate arrotondate (~11 m): chi cammina lungo un viale lo
+# chiede a ogni lettura, e a telefono fermo non serve richiederlo.
+_STREET_CACHE: dict[tuple[float, float], str] = {}
+_STREET_CACHE_MAX = 256
+
+
+async def street_at(lat: float, lng: float) -> str | None:
+    """Il nome della via in quel punto, come lo dà la mappa del telefono.
+
+    ``""`` se lì la mappa non dà una via (in mezzo a un parco, in un aeroporto); ``None``
+    se non risponde (niente rete, niente geocoder, fuori da Android): «non si sa», che
+    non è «nessuna via». È lo stesso nome di ``PlaceMatch.street`` per un posto cercato:
+    la stessa mappa nelle due direzioni, così un nome si confronta con l'altro senza
+    traslitterare niente. Non legge la posizione: le coordinate le dà chi chiama.
+    """
+    context = get_android_context()
+    if context is None:
+        return None
+    key = (round(lat, _GEOCODE_PRECISION), round(lng, _GEOCODE_PRECISION))
+    cached = _STREET_CACHE.get(key)
+    if cached is not None:
+        return cached
+    raw = await _BRIDGE.call(_get_bridge, context, "streetAt", float(lat), float(lng),
+                             timeout=_BRIDGE_TIMEOUT_S, level="DEBUG")
+    if raw is None:
+        return None
+    street = " ".join(str(raw).split())[:200]
+    if len(_STREET_CACHE) >= _STREET_CACHE_MAX:
+        _STREET_CACHE.clear()
+    _STREET_CACHE[key] = street
+    return street
 
 
 async def get_location(cfg: Any, *, precise: bool) -> LocationFix | None:

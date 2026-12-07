@@ -62,7 +62,7 @@ import { UnseenReplies } from './shared/unseen-replies.js';
 import { AppsSource } from './shared/apps-source.js';
 import { UpdateWatch } from './shared/update-watch.js';
 import { AppsActions } from './shared/apps-actions.js';
-import { isOpenableProjectName, projectKey, projectNameOf } from './shared/conversation-list.js';
+import { isOpenableProjectName, notebookLabel, projectKey, projectNameOf } from './shared/conversation-list.js';
 import { createProjectFlow } from './shared/project-create.js';
 import { deleteProjectFlow } from './shared/project-delete.js';
 import { readStorage, showToast, writeStorage } from './shared/utils.js';
@@ -77,10 +77,13 @@ import { i18n, tr } from './shared/i18n.js';
 import { HomeAppsTrash } from './home-apps-trash.js';
 import { HomeStaged } from './home-staged.js';
 import { HomePlan } from './home-plan.js';
+import { HomeJourney } from './home-journey.js';
+import { HomePlaces } from './home-places.js';
 import { HomeLine } from './home-line.js';
 import { HomeComposeMenu } from './home-compose-menu.js';
 import { HomeWorkshop } from './home-workshop.js';
 import { HomePeers, peersSummary } from './home-peers.js';
+import { HomeStore } from './home-store.js';
 import { sessionManager } from './shared/session-manager.js';
 import { chatIdOf, wsManager } from './shared/ws-manager.js';
 import { watchPairLinks } from './shared/peer-link.js';
@@ -135,6 +138,9 @@ const BACK_TO = {
   reminders: 'settings',
   /* «Cosa ricorda di te»: le voci di memoria (`home-memory.js`). */
   memory: 'settings',
+  /* «Bottega» (`home-store.js`): si apre dalla pagina App, o dalla chat con
+     «Guarda»; si torna da dove si e' venuti. */
+  store: 'chat',
   /* «Officina»: quel che si regola di rado (`home-workshop.js`). */
   workshop: 'settings',
 };
@@ -297,9 +303,12 @@ class HomeApp {
       onDraftsChange: () => this.staged.redraw(),
       helpers: () => this.work?.helpers || [],
     });
-    /* La storia riletta entra davanti al posto vivo: la scheda di un piano finito,
-       che sta nel filo al suo posto, va rimessa dove era (`HomePlan.place`). */
-    this.chat.onThreadChange = () => this.plan?.place();
+    /* La storia riletta entra davanti al posto vivo: la scheda di un piano
+       finito, che sta nel filo al suo posto, va rimessa dove era (`HomePlan.place`). */
+    this.chat.onThreadChange = () => {
+      this.plan?.place();
+      this.journey?.place();
+    };
 
     this.backBtn = document.getElementById('home-back');
     /* Il percorso della riga: la radice (di che posto e' la stanza) e i
@@ -388,6 +397,28 @@ class HomeApp {
     });
     /* «Altre Jenny»: la stanza delle collegate, dalle Impostazioni e dal + del
        foglio «Con chi parli». «Parla» apre la linea e porta alla chat. */
+    /* «Bottega»: la vetrina e «Già tue», dalla porta della pagina App e dalla
+       scheda che Jenny mostra in chat. Installare e togliere sono RPC
+       `store.*` dell'utente (`jenny/webui/store_commands.py`). */
+    this.storeRoom = new HomeStore({
+      body: document.getElementById('home-store-body'),
+      sheet: document.getElementById('home-store-sheet'),
+      onOpenApp: (slug) => this.appsActions().openApp(slug),
+      onUseSkill: (phrase) => this.openChatOver({ prefill: phrase }),
+      onNotebook: (name) => this.openNotebookChat(name),
+      onChange: () => this._paintStoreDoor(),
+    });
+    window.addEventListener('jenny:store-open', (event) => {
+      this.openStore({ item: event.detail?.id || null });
+    });
+    /* «Comincia» o «Aggiungi a un quaderno» fuori dalla Bottega (la scheda di
+       Jenny in chat). Nella chat di un quaderno la cosa si prende li', senza
+       chiedere dove; fuori, lo stesso «Dove lo prendi?» della vetrina. */
+    window.addEventListener('jenny:store-take', (event) => {
+      if (!event.detail?.id) return;
+      const notebook = projectNameOf(sessionManager.currentKey) || null;
+      this.storeRoom.take(event.detail.id, { notebook });
+    });
     this.peersRoom = new HomePeers({
       body: document.getElementById('home-peers-body'),
       sheet: document.getElementById('home-line-sheet'),
@@ -466,12 +497,13 @@ class HomeApp {
     /* L'elenco delle app arriva la prima volta che si apre la pagina App:
        senza aspettarlo, «Apri» da una polaroid o da un cassetto non faceva
        niente. */
-    const openApp = async (slug) => {
+    const openApp = async (slug, { page = '' } = {}) => {
       const source = this.appsSource();
       const apps = await source.awaitJennyApps();
       /* Un'app appena scritta in chat puo' non esserci ancora: si rilegge. */
       if (!apps.some((a) => a.slug === slug)) await source.loadJennyApps();
-      this.appsActions().openApp(slug);
+      /* Dalla bacheca: l'app sa di che quaderno è (`openApp`, «parla con Jenny»). */
+      this.appsActions().openApp(slug, { notebook: projectNameOf(sessionManager.currentKey) || '', page });
     };
     this.board = new HomeBoard({
       sheet: this.boardSheet,
@@ -480,9 +512,36 @@ class HomeApp {
       onOpenPage: (path, label, card, opts) => this.openPage(path, label, card, opts),
       onAskJenny: (text) => this._askInNotebook(text),
     });
+    /* Il percorso del quaderno (`home-journey.js`): la riga sulla bacheca e in
+       chat, il foglio del percorso, i segni dei passaggi nel filo. */
+    this.journey = new HomeJourney({
+      strips: [document.getElementById('home-journey-strip-board'),
+        document.getElementById('home-journey-strip-chat')],
+      sheet: this.boardSheet,
+      live: this.chat.live,
+      currentNotebook: () => projectNameOf(sessionManager.currentKey),
+      onChange: () => this.chat.liveChanged(),
+      openApp,
+      openPlaces: () => this.places?.openSheet(),
+      ask: (text) => this._askInNotebook(text),
+      hasOlder: () => !!(this.chat.pager?.hasMore && this.chat.pager.cursor),
+    });
+    /* I luoghi del quaderno (`home-places.js`): la striscia in cima alla
+       bacheca, e il foglio dove l'utente dice «sono qui» o corregge un punto. */
+    this.places = new HomePlaces({
+      strip: document.getElementById('home-places-strip'),
+      sheet: this.boardSheet,
+      currentNotebook: () => projectNameOf(sessionManager.currentKey),
+      ask: (text) => this._askInNotebook(text),
+    });
     /* I dati di un'app cambiano — scritti dal suo schermo o in chat, o
-       ricalcolati dal suo lettore: la sua polaroid si aggiorna da sola. */
-    this.appsSource().onAppDataChanged((slug) => this.board.refreshApp(slug));
+       ricalcolati dal suo lettore: la sua polaroid si aggiorna da sola, e i
+       luoghi dove aspetta l'utente si rileggono (uno visto, un punto trovato). */
+    this.appsSource().onAppDataChanged((slug) => {
+      this.board.refreshApp(slug);
+      this.places?.onAppDataChanged(slug);
+      this.journey?.onAppDataChanged(slug);
+    });
     this.drawer = new BoardDrawer({
       sheet: this.boardSheet,
       onOpenCard: (card, title) => this.openCard(card, title),
@@ -737,6 +796,8 @@ class HomeApp {
        Piano torna spento, e la bacheca e il lettore si chiudono o si aprono. */
     sessionManager.addEventListener('chat:switch', () => {
       this.plan.onConversationChanged();
+      this.places?.onConversationChanged();
+      this.journey?.onConversationChanged();
       this.composeMenu.onConversationChanged();
       this._applyPlanLock();
     });
@@ -757,6 +818,8 @@ class HomeApp {
       this.staged.handleFrame(e.detail);
       this.inbox.handleFrame(e.detail);
       this.plan.handleFrame(e.detail);
+      this.places?.handleFrame(e.detail);
+      this.journey?.handleFrame(e.detail);
       this.line.handleFrame(e.detail);
       this.chat.handleFrame(e.detail);
     });
@@ -801,6 +864,7 @@ class HomeApp {
     };
     /* «Chiedi a Jenny un'app» in cima alla pagina App. */
     this._wireAskApp();
+    this._wireStoreDoor();
     /* «Apri Chi risponde» sotto un errore che si ripara li'. */
     this.chat.onOpenModel = () => this.openModelFromChat();
     /* «Ho fatto» sotto le risposte dei turni che hanno toccato qualcosa. */
@@ -935,6 +999,54 @@ class HomeApp {
     tile.addEventListener('click', () => {
       this.openChatOver({ prefill: i18n.t('home.askApp.example') });
     });
+  }
+
+  /* La porta della bottega, sotto «Chiedi a Jenny un'app»: una riga con
+     un'icona fissa (tre tessere, nel markup). Le novita' cambiano solo la riga
+     sotto e il contatore. */
+  _wireStoreDoor() {
+    const door = document.getElementById('home-store-door');
+    if (!door || door.dataset.wired) return;
+    door.dataset.wired = '1';
+    door.addEventListener('click', () => this.openStore());
+    this.storeRoom.refresh().catch(() => {});
+  }
+
+  _paintStoreDoor() {
+    /* Bottega spenta (`shop.enabled` in config.json, a mano: nella casa non c'e'
+       un interruttore): niente porta, la pagina App resta delle app che hai. */
+    const door = document.getElementById('home-store-door');
+    if (door) door.hidden = this.storeRoom?.shop?.enabled === false;
+    const title = document.getElementById('home-store-door-title');
+    const sub = document.getElementById('home-store-door-sub');
+    const badge = document.getElementById('home-store-door-new');
+    if (title) title.textContent = i18n.t('home.store.title');
+    const fresh = this.storeRoom?.fresh() || [];
+    /* Con delle novita' la riga sotto dice i loro nomi: sono loro il motivo
+       per entrare. */
+    if (sub) {
+      sub.textContent = fresh.length
+        ? fresh.map((i) => i.title).join(' · ')
+        : i18n.t('home.store.doorSub');
+    }
+    if (badge) {
+      badge.hidden = !fresh.length;
+      badge.textContent = i18n.t('home.store.doorNew', { count: fresh.length });
+    }
+  }
+
+  /** «Bottega»; con *item*, dritta alla scheda di quel pezzo. */
+  openStore({ item = null } = {}) {
+    this._setView('store');
+    this.storeRoom.open({ item });
+  }
+
+  /** Il quaderno *name* e la sua chat sopra: dove un quaderno pronto appena preso ha
+   *  gia' la prima domanda di Jenny. */
+  async openNotebookChat(name) {
+    this.who.invalidate();
+    await this.openNotebook(name);
+    this.openChatOver({ key: projectKey(name) });
   }
 
   _paintAskApp() {
@@ -1301,6 +1413,8 @@ class HomeApp {
     const notebook = projectNameOf(sessionManager.currentKey);
     if (!notebook) return;
     if (!this._setView('board', () => this.openBoard({ fit }))) return;
+    this.places?.load(notebook);
+    this.journey?.load(notebook);
     await this.board.load(notebook, { fit });
   }
 
@@ -2157,6 +2271,7 @@ class HomeApp {
        intanto e' andata avanti per conto suo. */
     if (view !== 'updates') this.updatesRoom?.close();
     if (view !== 'peers') this.peersRoom?.close();
+    if (view !== 'store') this.storeRoom?.close();
     if (view !== 'memory') this.memoryRoom?.close();
     if (view !== 'workshop') this.workshopRoom?.close();
     if (view !== 'model') this._modelFromChat = false;
@@ -2228,7 +2343,7 @@ class HomeApp {
        `selectionchange` non e' garantito quando i nodi selezionati spariscono:
        la barra va chiusa qui, o resterebbe accesa sopra un'altra stanza. */
     this.audit?.refresh();
-    if (this.view === 'board') this._setHeadTitle(notebook);
+    if (this.view === 'board') this._setHeadTitle(notebookLabel(notebook));
     if (this.view === 'drawer' && this._cardTitle) this._setHeadTitle(this._cardTitle);
     if (this.view === 'jenny') {
       this._setHeadTitle(i18n.t('home.jenny.title', { name: this._personalName || DEFAULT_BOT_NAME }));
@@ -2238,6 +2353,7 @@ class HomeApp {
     if (this.view === 'backup') this._setHeadTitle(i18n.t('home.backup.title'));
     if (this.view === 'reminders') this._setHeadTitle(i18n.t('home.reminders.title'));
     if (this.view === 'memory') this._setHeadTitle(i18n.t('home.memory.title'));
+    if (this.view === 'store') this._setHeadTitle(i18n.t('home.store.title'));
     if (this.view === 'peers') {
       this._setHeadTitle(this.peersRoom?.headName() || i18n.t('home.peers.title'));
     }
@@ -2264,19 +2380,25 @@ class HomeApp {
     /* La pagina di una collegata e' della stanza «Altre Jenny», non delle
        Impostazioni: «Altre Jenny › Lavoro». */
     if (this.view === 'peers' && this.peersRoom?.headName()) root = i18n.t('home.peers.title');
+    /* La bottega e' della pagina App, da cui si apre. */
+    if (this.view === 'store') root = i18n.t('home.strip.app');
     /* E una pagina dell'officina e' dell'officina: «Officina › Telegram». */
     if (this.view === 'workshop' && this.workshopRoom?.headName()) root = i18n.t('home.workshopRoom.title');
     if (this.pathRootName) this.pathRootName.textContent = root;
     this._paintDot(this.pathRootDot, this.view === 'drawer' || this.view === 'reader' ? color : null);
-    this._paintDot(this.headDot, this.view === 'board' ? color : null);
+    this._paintDot(this.headDot, this.view === 'board' ? color : null,
+      this.view === 'board' && notebook ? this.who?.coverOf?.(notebook)?.icon : null);
     if (own && color) this.headEl?.style.setProperty('--path-line', color);
     else this.headEl?.style.removeProperty('--path-line');
   }
 
-  _paintDot(el, color) {
+  /* *icon*: l'icona di un quaderno nato da un quaderno pronto della bottega, al posto del
+     pallino (la stessa che il pezzo ha nel cassetto). */
+  _paintDot(el, color, icon = null) {
     if (!el) return;
     el.hidden = !color;
-    el.style.background = color || '';
+    el.classList?.toggle('is-art', Boolean(color && icon));
+    el.style.background = color && icon ? `center / cover no-repeat url("${icon}")` : color || '';
   }
 
   /** Il tocco sulla radice del percorso: porta al posto di cui la stanza e'.
@@ -2382,9 +2504,17 @@ class HomeApp {
    *  mettere una richiesta nel composer e mandarla. */
   appsActions() {
     return (this._appActions ||= new AppsActions(this.appsSource(), {
-      sendChatPrompt: (text) => this._sendInChat(text),
+      sendChatPrompt: (text, opts) => this._sendInChat(text, opts),
       keepsAppUnderChat: true,
       homePages: () => this.pagesPort(),
+      /* Un'app che vive in un corso, aperta da fuori senza un quaderno: invece
+         dello schermo vuoto, «Dove lo prendi?» del corso. E un'app che chiede la
+         scheda di un pezzo (`jenny.openStore`). */
+      startStorePiece: (id) => this.storeRoom.take(id),
+      openStorePiece: (id) => {
+        this.appsActions().closeApp();
+        this.openStore({ item: id });
+      },
       onAppClosed: (slug) => {
         this.board?.refreshApp(slug);
         this._reportChatOnScreen();
@@ -2430,14 +2560,19 @@ class HomeApp {
    *  scriveva sopra la mezza frase che avevi nel campo. Ora il foglio da cui
    *  arriva si chiude, la chat sale con la personale e la bozza si mette da
    *  parte finche' non mandi (v. `_prefill`). */
-  _sendInChat(text) {
+  /** Una frase pronta in chat, da un'app. Con *notebook* (l'app aperta dalla bacheca di quel
+   *  quaderno) nella chat del quaderno, dove Jenny ha il suo filo e le sue note; senza, in
+   *  quella personale. */
+  _sendInChat(text, { notebook = '' } = {}) {
     this._closeSheets();
-    if (this.chatOver && sessionManager.currentKey !== sessionManager.personalKey) this.closeChatOver();
+    const key = notebook && isOpenableProjectName(notebook) ? projectKey(notebook) : sessionManager.personalKey;
+    if (this.chatOver && sessionManager.currentKey !== key) this.closeChatOver();
+    /* Senza testo si apre la chat e basta: il campo resta com'era. */
     if (this.chatOver) {
-      this._prefill(text);
+      if (text) this._prefill(text);
       return;
     }
-    this.openChatOver({ key: sessionManager.personalKey, prefill: text });
+    this.openChatOver({ key, prefill: text || null });
   }
 
   /** Mette *text* nel campo **senza buttare la bozza**.
@@ -3361,7 +3496,7 @@ class HomeApp {
     for (const el of [this.overBack, this.overNotebooks, this.overNotebook, ...this.overSeps]) {
       if (el) el.hidden = !path;
     }
-    if (this.overNotebookName) this.overNotebookName.textContent = notebook || '';
+    if (this.overNotebookName) this.overNotebookName.textContent = notebook ? notebookLabel(notebook) : '';
     if (this.overNotebooksName) this.overNotebooksName.textContent = i18n.t('home.strip.notebooks');
     this.overNotebook?.setAttribute('aria-label', notebook ? i18n.t('home.over.toBoard', { name: notebook }) : '');
     this._paintDot(this.overDot, color);
@@ -3458,6 +3593,7 @@ class HomeApp {
     this.updatesRoom?.applyTranslations();
     this.backupRoom?.applyTranslations();
     this._paintAskApp();
+    this._paintStoreDoor();
     this.remindersRoom?.render();
     this.memoryRoom?.render();
     this.you?.sayMemory(this.memoryRoom?.value());

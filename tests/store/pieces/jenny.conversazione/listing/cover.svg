@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <rect width="320" height="200" fill="#f3efe8"/>
+  <g stroke="#1f1f1f" stroke-width="3">
+    <path d="M40 40 h150 a14 14 0 0 1 14 14 v46 a14 14 0 0 1 -14 14 h-110 l-24 20 v-20 h-16 a14 14 0 0 1 -14 -14 v-46 a14 14 0 0 1 14 -14 z" fill="#ffffff"/>
+    <path d="M130 100 h136 a14 14 0 0 1 14 14 v40 a14 14 0 0 1 -14 14 h-10 v20 l-24 -20 h-102 a14 14 0 0 1 -14 -14 v-40 a14 14 0 0 1 14 -14 z" fill="#f2c230"/>
+  </g>
+  <g font-family="Georgia, serif" fill="#1f1f1f">
+    <text x="50" y="84" font-size="22">Wie geht's?</text>
+    <text x="146" y="144" font-size="20">Gut, danke!</text>
+  </g>
+</svg>

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from jenny.apps.manifest import LoadedApp, action_signature, scan_apps
+from jenny.apps.manifest import LoadedApp, function_signature, scan_apps
 
 
 def _line(app: LoadedApp, *, here: bool) -> str:
@@ -22,16 +22,15 @@ def _line(app: LoadedApp, *, here: bool) -> str:
     # sembrerebbe un elenco che non e' stato caricato.
     m = app.manifest
     parts = [f"- **{m.name}** (`{app.slug}`) — {m.description}"]
-    if m.actions:
-        # Le firme corte, che ``use_app`` esegue: dal 03/11/2026 al posto dei
-        # nomi dei tool ``<slug>_<action>``, che portavano ciascuno la sua
-        # descrizione intera in ogni chiamata.
-        actions = ", ".join(f"`{action_signature(a)}`" for a in m.actions)
-        parts.append(f"actions: {actions}")
+    if m.functions:
+        # Le firme corte, che ``use_app`` esegue.
+        functions = ", ".join(f"`{function_signature(f)}`" for f in m.functions)
+        parts.append(f"functions: {functions}")
     else:
-        parts.append("no agent-facing actions (display-only app)")
-    if m.reader is not None:
-        parts.append(f"reader every {m.reader['every']} min")
+        parts.append("no functions (display-only app)")
+    every = [f.every for f in m.functions if f.every is not None]
+    if every:
+        parts.append(f"refreshes every {min(every)} min")
     if m.section is not None:
         parts.append(f"summary: {m.section.view}")
     if here:
@@ -45,18 +44,22 @@ def build_apps_summary(workspace: Path, notebook_root: Path | None = None) -> st
     """One markdown bullet per app; empty string when there are no apps.
 
     With *notebook_root* (a notebook's chat) the apps placed on its board come
-    first, as the ones this chat can use; the others are named as read-only.
+    first, as the ones this chat can use; the general ones are named as read-only.
+    An app that lives in a notebook is seen only there: never in the personal chat,
+    never in another notebook's (``jenny/apps/data_home.py``).
     """
+    from jenny.apps.data_home import lives_in_notebook
+
     apps = scan_apps(workspace)
-    if not apps:
-        return ""
     lines: list[str] = []
     if notebook_root is not None:
         from jenny.board.placements import placed_slugs
 
         placed = placed_slugs(notebook_root)
         mine = [a for a in apps if a.slug in placed]
-        others = [a for a in apps if a.slug not in placed]
+        others = [a for a in apps if a.slug not in placed and not lives_in_notebook(a)]
+        if not mine and not others:
+            return ""
         if mine:
             lines.append("On this notebook's board — this chat can use and change them:")
             lines.extend(_line(a, here=False) for a in mine)
@@ -69,5 +72,5 @@ def build_apps_summary(workspace: Path, notebook_root: Path | None = None) -> st
         lines.append("A new app the user asks for here is made from this chat too, then "
                      "placed on this board.")
     else:
-        lines.extend(_line(a, here=True) for a in apps)
+        lines.extend(_line(a, here=True) for a in apps if not lives_in_notebook(a))
     return "\n".join(lines)
