@@ -1,5 +1,5 @@
 /**
- * I blocchi di una striscia: la forma compatta di un'app sulla bacheca.
+ * I blocchi di una schedina: un componente di un'app, da leggere, sulla bacheca.
  *
  * Il gateway manda la striscia gia' calcolata (`jenny/apps/slip_view.py`): una
  * taglia (S/M/L/XL), un dato in alto, uno stato e pochi blocchi. Qui la si
@@ -10,10 +10,9 @@
  * finisce con «e altre N» al posto dell'ultima riga, cosi' l'altezza della
  * striscia non cambia mai coi dati.
  *
- * I controlli (spunta, tasto, interruttore, − / +) chiamano `ctx.act({action,
- * params})`: chi disegna la bacheca decide come (l'azione dell'app, poi la
- * rilettura). Portano la classe `home-board-control`, che la bacheca accende
- * solo da vicino.
+ * Solo da leggere: niente spunte, tasti, interruttori o − / + (dal 03/12/2026).
+ * Un controllo vive nello schermo dell'app, dove c'e' anche il Salva; la
+ * schedina toccata apre l'app su quella pagina.
  */
 
 import { shortDate } from './shared/when.js';
@@ -35,8 +34,17 @@ function formatValue(value, { digits } = {}) {
     const max = digits ?? (Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2);
     return new Intl.NumberFormat(locale(), { maximumFractionDigits: max }).format(value);
   }
-  return String(value);
+  const text = String(value);
+  /* Una data salvata da un'app (ISO) non si mostra com'e' scritta: sul s22 la
+     striscia di un'app nata in un quaderno diceva «2026-11-30T18:10:00+01:00». */
+  const day = DAY_ONLY.exec(text);
+  if (day) return shortDate(new Date(+day[1], +day[2] - 1, +day[3]), { locale: locale() }) || text;
+  if (STAMP.test(text)) return timeText(text) || text;
+  return text;
 }
+
+const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const STAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
 function withUnit(value, unit) {
   const v = formatValue(value);
@@ -86,30 +94,6 @@ function block(kind, rows) {
   return node;
 }
 
-/* Sulla bacheca un controllo agisce solo da vicino (`is-near` sul muro, che il
-   CSS rende anche non toccabile): da lontano il tocco passa alla striscia, che
-   apre l'app. Fuori dalla bacheca (il cassetto) e' sempre attivo. */
-function awake(node) {
-  const wall = node.closest('.home-board-wall');
-  return !wall || wall.classList.contains('is-near');
-}
-
-function control(node, ctx, request) {
-  node.classList.add('home-board-control');
-  node.addEventListener('click', (e) => {
-    if (!awake(node)) {
-      e.preventDefault();
-      return;
-    }
-    e.stopPropagation();
-    ctx.act?.(request());
-  });
-  node.addEventListener('pointerdown', (e) => {
-    if (awake(node)) e.stopPropagation();
-  });
-  return node;
-}
-
 /** Le righe di una lista: al piu' *max*; se ne restano, l'ultima dice quante. */
 function listRows(items, more) {
   if (!more) return { shown: items, more: 0 };
@@ -152,8 +136,13 @@ function numbers(b) {
 function chart(b) {
   const node = block('chart', b.rows);
   const spark = sparkSvg(b.points, { width: 300, height: 60, band: b.band, cls: 'home-board-block-chart' });
-  /* Meno di due punti: una linea tratteggiata, senza parole (lo stato le dice gia'). */
-  node.appendChild(spark || el('div', 'home-board-block-flat'));
+  /* Meno di due punti: una linea tratteggiata. Senza punti le parole le dice lo
+     stato («ancora nessun dato»); con uno solo lo stato e' «ok», e una riga vuota
+     sembrava rotta: dice che la linea parte dal prossimo. */
+  if (spark) node.appendChild(spark);
+  else if ((b.points || []).filter((p) => typeof p === 'number').length === 1) {
+    node.appendChild(el('div', 'home-board-block-flat has-word', i18n.t('board.slip.onePoint')));
+  } else node.appendChild(el('div', 'home-board-block-flat'));
   return node;
 }
 
@@ -162,7 +151,15 @@ function statusText(state, at, now) {
   if (state === 'empty') return i18n.t('board.slip.empty');
   if (state === 'broken' || state === 'quarantined') return i18n.t('board.slip.broken');
   if (state === 'stale' && at) return i18n.t('board.slip.stoppedFor', { age: ageText(at, now) });
-  if (at) return i18n.t('board.slip.updatedAt', { time: timeText(at, now) });
+  if (at) {
+    /* Oggi l'ora; un giorno prima la data, ma «dal 4 dic» e non «alle 4 dic»: la
+       schedina e' calcolata adesso, e' il suo dato a non cambiare da allora. */
+    const d = new Date(at);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toDateString() === now.toDateString()
+      ? i18n.t('board.slip.updatedAt', { time: timeText(at, now) })
+      : i18n.t('board.slip.updatedSince', { date: timeText(at, now) });
+  }
   return '';
 }
 
@@ -201,8 +198,13 @@ function progress(b) {
   const node = block('progress', b.rows);
   const top = el('div', 'home-board-block-line');
   top.append(el('span', 'home-board-block-strong', withUnit(b.value, b.unit)));
-  if (b.max) top.appendChild(el('span', 'home-board-block-label', i18n.t('board.slip.of', { max: withUnit(b.max, b.unit) })));
-  if (b.pct !== null && b.pct !== undefined) top.appendChild(el('span', 'home-board-block-label is-end', `${formatValue(b.pct, { digits: 0 })} %`));
+  /* Un valore che e' gia' una percentuale non ripete «di 100 %» e la percentuale
+     in fondo: «0 % di 100 % … 0 %» diceva tre volte la stessa cosa. */
+  const isPercent = String(b.unit || '').trim() === '%';
+  if (b.max && !(isPercent && Number(b.max) === 100)) {
+    top.appendChild(el('span', 'home-board-block-label', i18n.t('board.slip.of', { max: withUnit(b.max, b.unit) })));
+  }
+  if (b.pct !== null && b.pct !== undefined && !isPercent) top.appendChild(el('span', 'home-board-block-label is-end', `${formatValue(b.pct, { digits: 0 })} %`));
   const bar = el('div', 'home-board-block-bar');
   bar.setAttribute('role', 'progressbar');
   bar.setAttribute('aria-valuemin', '0');
@@ -269,72 +271,9 @@ function events(b) {
   return node;
 }
 
-function checklist(b, ctx) {
-  const node = block('checklist', b.rows);
-  const { shown, more } = listRows(b.items || [], b.more || 0);
-  for (const it of shown) {
-    const row = el('label', `home-board-block-row is-check${it.done ? ' is-done' : ''}`);
-    const box = el('input');
-    box.type = 'checkbox';
-    box.checked = !!it.done;
-    if (b.toggle && it.id) {
-      control(box, ctx, () => ({ action: b.toggle, params: { id: it.id, [b.doneField]: !it.done } }));
-    } else {
-      box.disabled = true;
-    }
-    row.append(box, el('span', 'home-board-block-cell', formatValue(it.text)));
-    node.appendChild(row);
-  }
-  if (!shown.length && !more) node.appendChild(el('div', 'home-board-block-row is-more', i18n.t('board.slip.allDone')));
-  if (more) node.appendChild(moreRow(more));
-  return node;
-}
 
-function buttons(b, ctx) {
-  const node = block('buttons', b.rows);
-  (b.actions || []).forEach((a, i) => {
-    const btn = el('button', `home-board-block-btn${i === 0 ? ' is-primary' : ''}`, a.label || a.action);
-    btn.type = 'button';
-    control(btn, ctx, () => ({ action: a.action, params: a.params || {} }));
-    node.appendChild(btn);
-  });
-  return node;
-}
 
-function switches(b, ctx) {
-  const node = block('switches', b.rows);
-  for (const it of b.items || []) {
-    const row = el('label', 'home-board-block-row is-switch');
-    const box = el('input');
-    box.type = 'checkbox';
-    box.setAttribute('role', 'switch');
-    box.checked = !!it.on;
-    control(box, ctx, () => ({ action: it.action, params: { [it.field]: !it.on, ...(it.withId && b.id ? { id: b.id } : {}) } }));
-    row.append(el('span', 'home-board-block-cell', it.label || it.field), box);
-    node.appendChild(row);
-  }
-  return node;
-}
 
-function counter(b, ctx) {
-  const node = block('counter', b.rows);
-  for (const it of b.items || []) {
-    const cell = el('div', 'home-board-block-counter');
-    const dec = el('button', 'home-board-block-round', '−');
-    dec.type = 'button';
-    dec.setAttribute('aria-label', i18n.t('board.slip.dec', { label: it.label || '' }));
-    control(dec, ctx, () => ({ action: it.dec, params: {} }));
-    const inc = el('button', 'home-board-block-round', '+');
-    inc.type = 'button';
-    inc.setAttribute('aria-label', i18n.t('board.slip.inc', { label: it.label || '' }));
-    control(inc, ctx, () => ({ action: it.inc, params: {} }));
-    const mid = el('div', 'home-board-block-counter-mid');
-    mid.append(el('span', 'home-board-block-label', it.label || ''), el('span', 'home-board-block-big', formatValue(it.value)));
-    cell.append(dec, mid, inc);
-    node.appendChild(cell);
-  }
-  return node;
-}
 
 function weekdayLetters() {
   // Lunedi' 5 gennaio 2026: sette giorni di fila, nella lingua di chi guarda.
@@ -401,11 +340,11 @@ function photos(b, ctx) {
 }
 
 const RENDERERS = {
-  value, numbers, chart, status, progress, bars: barsBlock, table, events, checklist, buttons,
-  switches, counter, week, month, note, photos,
+  value, numbers, chart, status, progress, bars: barsBlock, table, events, week, month, note,
+  photos,
 };
 
-/** Un blocco della striscia. Uno sconosciuto (un gateway piu' nuovo) resta vuoto. */
+/** Un blocco della schedina. Uno sconosciuto (un gateway piu' nuovo) resta vuoto. */
 export function renderBlock(b, ctx = {}) {
   if (b?.failed) return block('failed', b.rows);
   const fn = RENDERERS[b?.kind];

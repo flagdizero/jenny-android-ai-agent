@@ -61,6 +61,8 @@ def migrations() -> tuple[Migration, ...]:
     from jenny.db_migration import (
         cron,
         memory_page,
+        notebook_app_data,
+        notebook_skills,
         plans,
         sessions,
         small_state,
@@ -92,4 +94,10 @@ def migrations() -> tuple[Migration, ...]:
         # ``MEMORY.md`` in pagine, e il file resta (v. il suo modulo).
         Migration("memory_page", remove_after="2.4.0", run=memory_page.run,
                   pending=memory_page.pending),
+        # Non tocca il database: sposta file da ``apps/`` ai quaderni (v. il suo modulo).
+        Migration("notebook_app_data", remove_after="2.4.0", run=notebook_app_data.run,
+                  pending=notebook_app_data.pending, cleanup=notebook_app_data.cleanup),
+        # Sposta le skill di quaderno da ``skills/`` ai quaderni (v. il suo modulo).
+        Migration("notebook_skills", remove_after="2.4.0", run=notebook_skills.run,
+                  pending=notebook_skills.pending),
     )

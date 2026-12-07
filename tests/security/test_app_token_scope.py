@@ -29,12 +29,10 @@ from jenny.channels.http_utils import check_app_secret
 from jenny.webui.ws_http import GatewayHTTPHandler
 
 MANIFEST = {
+    "format": 3,
     "name": "Note",
     "description": "Note veloci",
-    "actions": [
-        {"name": "list_notes", "description": "Elenca", "kind": "storage",
-         "op": "query", "collection": "notes"},
-    ],
+    "data": {"notes": {"ops": ["query"]}},
 }
 
 
@@ -96,8 +94,8 @@ async def test_the_own_routes_accept_the_app_token(gateway) -> None:
     )
     assert static.status_code == 200
     action = await gateway.apps_routes._action(
-        make_request("/api/apps/note/actions/list_notes?params=%7B%7D", token=NOTE),
-        "note", "list_notes",
+        make_request("/api/apps/note/actions/notes.query?params=%7B%7D", token=NOTE),
+        "note", "notes.query",
     )
     assert action.status_code == 200, action.body
 
@@ -108,8 +106,8 @@ async def test_another_apps_routes_refuse_it(gateway) -> None:
     )
     assert static.status_code == 401
     action = await gateway.apps_routes._action(
-        make_request("/api/apps/altra/actions/list_notes?params=%7B%7D", token=NOTE),
-        "altra", "list_notes",
+        make_request("/api/apps/altra/actions/notes.query?params=%7B%7D", token=NOTE),
+        "altra", "notes.query",
     )
     assert action.status_code == 401
 
@@ -189,7 +187,7 @@ def test_the_frame_carries_the_app_token_not_the_gateway_secret() -> None:
     assert "getSecret" not in frame, "la cornice di un'app non riceve il segreto del gateway"
     assert "?token=${encodeURIComponent(token || '')}" in frame
     assert "await api.appToken(slug)" in actions
-    assert "frameForApp(slug, { overlay: true, token })" in actions
+    assert "frameForApp(slug, { overlay: true, token, notebook, page })" in actions
 
     pages = (ASSETS / "home-pages.js").read_text(encoding="utf-8")
     assert "await api.appToken(page.ref)" in pages

@@ -55,7 +55,7 @@ _PLACE_MD_RULES: tuple[tuple[str, str, str], ...] = (
         "il 06/10/2026 sul telefono, in «piante»: l'utente chiede un'app e Jenny risponde "
         "che «va chiesta dalla chat personale». A fermarla era la riga «write only inside "
         "this folder», perché le app stanno in ``workspace/apps``",
-        "are still made from here",
+        "is made from here",
     ),
     (
         "il criterio per tenere una cosa è verificabile da chi lo legge",
@@ -231,13 +231,16 @@ def test_memory_and_skills_are_named_at_the_installation_not_at_the_project(tmp_
     prompt = ContextBuilder(root).build_system_prompt(
         workspace=project, session_key="project:etna-guide"
     )
-    for tail in ("memory/wiki/", "memory/history.jsonl", "skills/"):
+    for tail in ("memory/wiki/", "memory/history.jsonl"):
         assert f"{project}/{tail}" not in prompt, (
             f"il prompt promette {tail} dentro la cartella del progetto, dove non c'è"
         )
         assert f"{root.resolve()}/{tail}" in prompt, (
             f"{tail} sta nell'installazione, e il prompt deve dire quel percorso"
         )
+    # Le capacità generali stanno nell'installazione; quelle del quaderno nella sua
+    # cartella (v. ``test_notebook_skills.py``).
+    assert f"{root.resolve()}/skills/" in prompt
     # La cartella di lavoro resta quella del turno: è vera, ed è l'unica delle
     # quattro affermazioni che non andava toccata.
     assert f"Your workspace is at: {project.resolve()}" in prompt

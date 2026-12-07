@@ -84,6 +84,11 @@ _CONDITIONAL_JOBS = [
 ]
 
 
+# I job del core registrati sempre: il loro cancello è dentro il giro. La bottega
+# guarda a ogni giro se è accesa e se hai preso qualcosa (``remote.daily_check``).
+_ALWAYS_JOBS = {"shop"}
+
+
 @pytest.mark.parametrize(("job_id", "toggle", "set_interval", "every_ms"), _CONDITIONAL_JOBS)
 def test_an_enabled_job_is_registered_with_its_configured_schedule(
     workspace: Path, job_id: str, toggle, set_interval, every_ms: int
@@ -127,7 +132,8 @@ def test_by_default_all_periodic_jobs_are_registered(workspace: Path) -> None:
     default passasse a ``False`` per sbaglio, i test sopra — che accendono
     esplicitamente — resterebbero verdi.
     """
-    expected = {p.values[0] for p in _CONDITIONAL_JOBS} | set(extensions.system_jobs())
+    expected = ({p.values[0] for p in _CONDITIONAL_JOBS} | _ALWAYS_JOBS
+                | set(extensions.system_jobs()))
     assert set(_jobs(Config())) == expected
 
 
@@ -142,7 +148,7 @@ def no_extensions() -> Iterator[None]:
 
 
 def test_without_extensions_only_the_core_jobs(workspace: Path, no_extensions) -> None:
-    assert set(_jobs(Config())) == {p.values[0] for p in _CONDITIONAL_JOBS}
+    assert set(_jobs(Config())) == {p.values[0] for p in _CONDITIONAL_JOBS} | _ALWAYS_JOBS
 
 
 def test_extension_jobs_are_registered_always(workspace: Path) -> None:
@@ -201,3 +207,9 @@ def test_the_retired_heartbeat_job_leaves_the_store(workspace: Path) -> None:
     assert isinstance(seed.cron, CronService)
 
     assert "heartbeat" not in _jobs(Config())
+
+
+def test_the_shop_job_runs_once_a_day(workspace: Path) -> None:
+    job = _jobs(Config())["shop"]
+    assert job.schedule.kind == "every" and job.schedule.every_ms == 24 * _HOUR_MS
+    assert job.payload.kind == "system_event"

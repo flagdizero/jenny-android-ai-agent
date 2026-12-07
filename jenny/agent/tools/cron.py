@@ -407,6 +407,12 @@ class CronTool(Tool, ContextAware):
             if job is None or (in_notebook_chat and job.notebook != notebook):
                 where = "in this notebook" if in_notebook_chat else ""
                 return f"No job `{job_id}` {where} (action='list' shows them).".replace("  ", " ")
+            if action == "remove" and (job.payload.board or {}).get("app"):
+                # Quel che un'app del quaderno aspetta (``jenny/apps/wants.py``): lo
+                # tiene l'app, e lo rimetterebbe alla prossima chiamata.
+                return (f"Job `{job_id}` belongs to an app of this notebook: it is not "
+                        "removed here, the app would create it again. Change it through "
+                        "the app (`use_app`); pausing it is fine.")
             if action == "remove":
                 return await self._remove_job(job_id)
             return await self._pause_job(job, paused=action == "pause")

@@ -135,12 +135,34 @@ export const rpc = {
     return send(`inbox.${method}`, params);
   },
 
+  /** La bottega (`store.list`, `.installed`, `.get`, `.install`, `.update`,
+   *  `.remove`, `.restore`, `.toggle`, `.export`, `.inspect`, `.import`):
+   *  `jenny/webui/store_commands.py`. Nessun tool del modello le raggiunge:
+   *  «Installa» e' un tocco dell'utente. */
+  store(method, params = {}) {
+    return send(`store.${method}`, params);
+  },
+
   /** Il piano a lista di un quaderno (`plan.get`, `plan.list`, `plan.approve`,
    *  `plan.stop`, `plan.rollback`, …): `jenny/webui/plan_commands.py`. Come le
    *  bozze, nessun tool del modello le raggiunge: Approva, Ferma e Torna
    *  indietro sono tocchi dell'utente per costruzione. */
   plan(method, params = {}) {
     return send(`plan.${method}`, params);
+  },
+
+  /** I luoghi di un quaderno (`places.list`, `places.search`, `places.set`,
+   *  `places.here`): `jenny/webui/places_commands.py`. Come il piano, nessun
+   *  tool del modello le raggiunge: il punto di un luogo lo sceglie l'utente. */
+  places(method, params = {}) {
+    return send(`places.${method}`, params);
+  },
+
+  /** Il percorso di un quaderno condotto da un'app (`path.get`, `path.go_to`):
+   *  `jenny/webui/path_commands.py`. Nessun tool del modello le raggiunge: una
+   *  tappa scelta a mano e' un tocco dell'utente, e decide l'app. */
+  path(method, params = {}) {
+    return send(`path.${method}`, params);
   },
 
   /** Salva un file di testo del workspace (tetto 1 MB, lato server).

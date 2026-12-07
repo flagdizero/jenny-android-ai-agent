@@ -102,6 +102,12 @@ UPDATE_SESSION_KEY = "cron:update_check"
 PEERS_JOB_ID = "peers"
 PEERS_EVERY_MS = 15 * 60 * 1000
 
+# Il controllo della bottega (``jenny/store/remote.py::daily_check``): una
+# richiesta al giorno all'indice, solo per chi ha preso almeno un pezzo e con la
+# bottega accesa, per il pallino «Aggiorna». Nessun turno, nessuna notifica.
+SHOP_JOB_ID = "shop"
+SHOP_EVERY_MS = 24 * 3600 * 1000
+
 # Una coda cortissima: il turno di annuncio è autosufficiente, e le versioni
 # annunciate in passato sono rumore che tornerebbe nel contesto a ogni release.
 _UPDATE_HISTORY_KEEP = 4
@@ -195,6 +201,8 @@ class CronDispatcher:
         # Chi viene da prima di «una sola Jenny» lo viene a sapere al primo job
         # con un agente: v. ``jenny/runtime/changed_notice.py``.
         self._changed_notice_checked = False
+        # Le app nel formato di prima, dette una volta: v. ``runtime/old_apps_notice.py``.
+        self._old_apps_checked = False
         self._crash_notice_checked = False
 
     async def dispatch(self, job: "CronJob") -> str | None:
@@ -247,6 +255,9 @@ class CronDispatcher:
         if not self._changed_notice_checked:
             self._changed_notice_checked = True
             await self._announce_what_changed(agent)
+        if not self._old_apps_checked:
+            self._old_apps_checked = True
+            await self._announce_old_apps(agent)
         if not self._crash_notice_checked:
             self._crash_notice_checked = True
             await self._announce_crashes(agent)
@@ -262,6 +273,8 @@ class CronDispatcher:
                 return await self._run_update_check(agent)
             if job.id == "reminders":
                 return await self._run_reminders(agent)
+            if job.id == SHOP_JOB_ID:
+                return await self._run_shop_check()
         elif is_bound_cron_job(job):
             return await run_bound_cron_job(job, agent=agent, cron=self._cron)
 
@@ -303,6 +316,20 @@ class CronDispatcher:
             await announce_what_changed(agent, workspace, self._cron)
         except Exception:
             logger.exception("one-jenny: change notice failed, retried at the next start")
+
+    async def _announce_old_apps(self, agent: "CronCapableAgent") -> None:
+        """L'avviso sulle app nel formato di prima. Non ferma il job."""
+        from pathlib import Path
+
+        from jenny.runtime.old_apps_notice import announce_old_apps
+
+        workspace = getattr(self._config, "workspace_path", None)
+        if not isinstance(workspace, Path):
+            return
+        try:
+            await announce_old_apps(agent, workspace, self._cron)
+        except Exception:
+            logger.exception("old apps: notice failed, retried at the next start")
 
     async def _announce_crashes(self, agent: "CronCapableAgent") -> None:
         """La riga dopo un crash (``runtime/crash_notice.py``). Non ferma il job."""
@@ -346,6 +373,23 @@ class CronDispatcher:
             cron=self._cron,
             migrate_legacy=migrate_legacy,
         )
+
+    async def _run_shop_check(self) -> str | None:
+        """Il giro giornaliero della bottega: aggiorna la copia dell'indice, niente altro."""
+        from pathlib import Path
+
+        workspace = getattr(self._config, "workspace_path", None)
+        if not isinstance(workspace, Path):
+            return None
+        from jenny.store.remote import daily_check
+
+        try:
+            result = await daily_check(workspace)
+        except Exception:  # noqa: BLE001 — un giro della bottega non ferma il cron
+            logger.exception("Cron: shop check failed")
+            return None
+        logger.info("Cron: shop check {}", result.get("status"))
+        return None
 
     async def _run_update_check(self, agent: "CronCapableAgent") -> str | None:
         """Update check: annuncia una versione nuova UNA volta sola, poi tace.

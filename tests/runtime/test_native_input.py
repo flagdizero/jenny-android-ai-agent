@@ -334,3 +334,67 @@ class TestDelivery:
         await asyncio.wait_for(fresh.arrived.wait(), 2)
         assert old.inbound == []
         assert fresh.inbound[0].content == "dopo il riavvio"
+
+
+class TestRepliesToANotebookApp:
+    """La risposta scritta su una notifica di un quaderno che un'app conduce va a quel
+    quaderno, non alla chat personale (dove Jenny non ha né la domanda né l'app)."""
+
+    @pytest.fixture
+    def driver(self, monkeypatch, tmp_path):
+        from jenny.apps import voice
+
+        class _Heard:
+            def __init__(self) -> None:
+                self.heard_calls: list = []
+                self.conducted = {"gita"}
+
+            async def heard(self, _workspace, notebook, text, *, origin, thread=None):
+                if notebook not in self.conducted:
+                    return False
+                self.heard_calls.append((notebook, text, origin, thread))
+                return True
+
+        fake = _Heard()
+        monkeypatch.setattr(voice, "heard", lambda *a, **k: fake.heard(*a, **k))
+        monkeypatch.setattr("jenny.config.paths.get_workspace_path", lambda: tmp_path)
+        return fake
+
+    async def test_a_reply_on_a_notebooks_notification_goes_to_its_app(self, driver):
+        bus = await _bound()
+        tag = "project:gita|cron:Check-in"
+        assert ni.on_native_text("fatto, posti 12A e 12B", ni.SOURCE_NOTIFICATION, tag) is True
+        await wait_until(lambda: bool(driver.heard_calls))
+        assert driver.heard_calls == [("gita", "fatto, posti 12A e 12B", NOTIFICATION_CHANNEL, tag)]
+        assert bus.inbound == [], "non anche nella chat personale"
+
+    async def test_without_a_conducting_app_it_goes_where_it_always_went(self, driver):
+        bus = await _bound()
+        assert ni.on_native_text("ciao", ni.SOURCE_NOTIFICATION, "project:ricette|message") is True
+        await asyncio.wait_for(bus.arrived.wait(), 2)
+        assert driver.heard_calls == [] and bus.inbound[0].session_key == UNIFIED_SESSION_KEY
+
+    @pytest.mark.parametrize("tag", ["cron:Acqua", "project:../fuori|message", None])
+    async def test_a_personal_or_forged_thread_stays_personal(self, driver, tag):
+        bus = await _bound()
+        assert ni.on_native_text("ciao", ni.SOURCE_NOTIFICATION, tag) is True
+        await asyncio.wait_for(bus.arrived.wait(), 2)
+        assert driver.heard_calls == []
+
+    async def test_the_mascot_never_takes_that_road(self, driver):
+        bus = await _bound()
+        assert ni.on_native_text("ciao", ni.SOURCE_FLOATING, "project:gita|message") is True
+        await asyncio.wait_for(bus.arrived.wait(), 2)
+        assert driver.heard_calls == []
+
+    async def test_an_app_that_breaks_does_not_lose_the_words(self, driver, monkeypatch):
+        from jenny.apps import voice
+
+        async def boom(*_a, **_k):
+            raise RuntimeError("no")
+
+        monkeypatch.setattr(voice, "heard", boom)
+        bus = await _bound()
+        assert ni.on_native_text("ciao", ni.SOURCE_NOTIFICATION, "project:gita|message") is True
+        await asyncio.wait_for(bus.arrived.wait(), 2)
+        assert bus.inbound[0].content == "ciao"

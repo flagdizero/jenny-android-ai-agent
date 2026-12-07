@@ -150,6 +150,9 @@ _APP_SLUG_RE = re.compile(r"\A[a-z0-9]+(-[a-z0-9]+)*\Z")
 # L'id con cui l'app di una scheda-app conta come una sua sezione (allarme,
 # eventi, contesto): la polaroid *e'* l'app, il suo valore al posto della foto.
 APP_CARD = "@card"
+# Le schedine di un'app (i suoi componenti) che l'utente ha spostato: id → posto.
+_COMPONENT_RE = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
+MAX_COMPONENT_POS = 16
 # Il glifo di una scheda è il nome di un'icona del set della casa (Tabler):
 # validato come forma, non contro l'elenco — un nome che non esiste non disegna
 # niente, e la scheda mostra l'iniziale.
@@ -366,6 +369,15 @@ def _normalize_card(raw: Any) -> dict[str, Any] | None:
         pos = _normalize_pos(raw.get(key), USER)
         if pos:
             known[key] = pos
+    # Le schedine dell'app di una scheda-app, spostate dall'utente: il posto resta anche
+    # quando l'app, per un po', non le mostra.
+    comps = raw.get("componentsPos")
+    if isinstance(comps, Mapping):
+        kept = {str(k): pos for k, v in list(comps.items())[:MAX_COMPONENT_POS]
+                if isinstance(k, str) and _COMPONENT_RE.match(k)
+                and (pos := _normalize_pos(v, USER))}
+        if kept:
+            known["componentsPos"] = kept
     # La taglia della striscia, se la scheda e' un'app che ne ha una.
     if raw.get("size") in SLIP_ROWS:
         known["size"] = raw["size"]
@@ -716,6 +728,10 @@ def _boxes(board: Mapping[str, Any],
         if card["id"] in with_notes:
             put(card.get("postitPos"), POSTIT_BOX)
         put(card.get("autoPos"), AUTO_BOX)
+        # Le schedine dell'app spostate dall'utente: la taglia la sa la vista, qui la
+        # media.
+        for pos in (card.get("componentsPos") or {}).values():
+            put(pos, SLIP_BOX["M"])
         # Il lilla e la galleria, alla stessa maniera: solo se ci sono.
         kinds = {s.get("kind") for s in card.get("userSections") or []}
         for key, kind, box in (("notesPos", "note", NOTES_BOX), ("photosPos", "photo", GALLERY_BOX)):
@@ -737,6 +753,15 @@ def _gap(a: tuple[float, float, float, float], b: tuple[float, float, float, flo
     dx = max(b[0] - a[2], a[0] - b[2], 0.0)
     dy = max(b[1] - a[3], a[1] - b[3], 0.0)
     return dx * dx + dy * dy
+
+
+def is_free(board: Mapping[str, Any], notes: Iterable[Mapping[str, Any]] | None,
+            rect: tuple[float, float, float, float],
+            extra: list[tuple[float, float, float, float]] | None = None) -> bool:
+    """Se *rect* sta sul muro senza coprire niente (schede, oggetti, *extra*)."""
+    if rect[0] < -WALL_MAX or rect[1] < -WALL_MAX or rect[2] > WALL_MAX or rect[3] > WALL_MAX:
+        return False
+    return not any(_overlap(rect, t) for t in _boxes(board, notes) + list(extra or []))
 
 
 def free_slot(
@@ -838,6 +863,7 @@ def _user_view(board: Mapping[str, Any]) -> dict[str, Any]:
             "autoPos": card.get("autoPos"),
             "notesPos": card.get("notesPos"),
             "photosPos": card.get("photosPos"),
+            "componentsPos": card.get("componentsPos"),
         }
     return {
         **{key: board.get(key) for key in NOTEBOOK_POS_KEYS},
@@ -871,7 +897,8 @@ def ownership_violations(
         if other is None:
             continue
         for field_name in ("pos", "pinned", "userSections", "lastOpened", "titleBy", "title",
-                           "app", "size", "postitPos", "autoPos", "notesPos", "photosPos"):
+                           "app", "size", "postitPos", "autoPos", "notesPos", "photosPos",
+                           "componentsPos"):
             if view[field_name] != other[field_name]:
                 problems.append(f"card {card_id}: {field_name} changed")
     old_pages = {c["id"]: c.get("pages") or [] for c in before.get("cards") or []}

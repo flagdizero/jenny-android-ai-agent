@@ -31,8 +31,8 @@ import pytest
 from jenny.agent.tools.context import RequestContext
 from jenny.agent.tools.cron import CronTool
 from jenny.agent.tools.download import DownloadFileTool
-from jenny.apps.manifest import AppAction
-from jenny.apps.storage import StorageError, execute_storage_action
+from jenny.apps.manifest import AppFunction
+from jenny.apps.storage import StorageError, execute_data_function
 from jenny.security.workspace_access import (
     READONLY_TOOL_REFUSAL,
     build_workspace_scope,
@@ -73,12 +73,12 @@ async def test_download_refuses_before_touching_the_network(readonly: Path) -> N
 # ── lo storage delle mini-app ────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("op", ["append", "set", "update", "delete"])
+@pytest.mark.parametrize("op", ["add", "set", "update", "delete"])
 async def test_the_four_app_mutations_are_refused(readonly: Path, op: str) -> None:
     """È la scrittura che il 22/08 è uscita da dentro un progetto: la Todo personale."""
-    action = AppAction(name="add", description="", kind="storage", collection="todos", op=op)
+    action = AppFunction(name="add", description="", kind="data", collection="todos", op=op)
     with pytest.raises(StorageError) as err:
-        await execute_storage_action(readonly, action, {"text": "x", "id": "1"})
+        await execute_data_function(readonly, action, {"text": "x", "id": "1"})
     assert _MARK in str(err.value)
 
 
@@ -88,14 +88,14 @@ async def test_an_app_can_still_show_its_data(readonly: Path) -> None:
     (readonly / "data" / "todos.jsonl").write_text(
         json.dumps({"id": "1", "text": "ciao"}) + "\n", encoding="utf-8"
     )
-    action = AppAction(name="q", description="", kind="storage", collection="todos", op="query")
-    result = await execute_storage_action(readonly, action, {})
+    action = AppFunction(name="q", description="", kind="data", collection="todos", op="query")
+    result = await execute_data_function(readonly, action, {})
     assert result.get("ok") is not False
 
 
 async def test_with_writing_on_the_app_mutation_lands(writable: Path) -> None:
-    action = AppAction(name="add", description="", kind="storage", collection="todos", op="append")
-    result = await execute_storage_action(writable, action, {"text": "x"})
+    action = AppFunction(name="add", description="", kind="data", collection="todos", op="add")
+    result = await execute_data_function(writable, action, {"text": "x"})
     assert result["ok"] is True
 
 

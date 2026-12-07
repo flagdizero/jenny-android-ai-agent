@@ -2,8 +2,8 @@
 
 Si guarda il giro che conta: un'app valida è subito nella pagina App, coi suoi
 tool (niente prova da tenere, tolta il 06/10/2026); una versione nuova che non
-funziona non tocca quella viva; un lettore gira davvero e il riassunto mostra
-la sua lettura; da un quaderno si posa ma non si cancella.
+funziona non tocca quella viva; una funzione a orario gira davvero e il riassunto
+mostra il suo stato; da un quaderno si posa ma non si cancella.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from jenny.agent.tools.app_actions import AppToolsSyncer
 from jenny.agent.tools.app_tool import AppTool
 from jenny.agent.tools.context import RequestContext, bind_request_context, reset_request_context
 from jenny.agent.tools.registry import ToolRegistry
-from jenny.apps.executor import execute_action
+from jenny.apps.executor import call_function
 from jenny.apps.manifest import find_app
 from jenny.apps.summary_view import summary_view
 from jenny.board.placements import placements
@@ -30,24 +30,25 @@ from jenny.security.workspace_access import (
 from jenny.webui.commands import CommandContext
 
 SPESA = {
-    "name": "Spesa", "description": "Shopping list",
-    "actions": [{"name": "add", "description": "Add an item", "kind": "storage",
-                 "op": "append", "collection": "items",
-                 "params": {"what": {"type": "string"}, "done": {"type": "boolean"}}}],
-    "summary": {"collection": "items", "view": "list", "where": {"done": False},
-                "label": "to buy", "columns": {"what": {"label": "What"}}},
+    "format": 3, "name": "Spesa", "description": "Shopping list",
+    "data": {"items": {"fields": {"what": {"type": "string"}, "done": {"type": "boolean"}},
+                       "ops": ["add"]}},
+    "components": [{"id": "main", "name": "Main", "collection": "items", "view": "list", "where": {"done": False},
+                "label": "to buy", "columns": {"what": {"label": "What"}}}],
 }
 WATERBOT = {
-    "name": "WaterBot", "description": "Moisture from the hub",
-    "reader": {"every": 30, "key": "sensor", "fields": {
+    "format": 3, "name": "WaterBot", "description": "Moisture from the hub",
+    "functions": {"leggi": {"description": "Reads the sensors", "every": 30}},
+    "state": {"key": "sensor", "fields": {
         "sensor": {"label": "Sensor", "type": "text"},
         "moisture": {"label": "Moisture", "type": "number", "unit": "%"},
     }},
-    "summary": {"primary": "moisture", "params": {"sensor": {"type": "string"}},
-                "where": {"sensor": "$sensor"}},
+    "components": [{"id": "main", "name": "Main", "primary": "moisture", "params": {"sensor": {"type": "string"}},
+                "where": {"sensor": "$sensor"}}],
 }
-READER = ("def run(ctx):\n"
-          "    return [{'sensor': 'acerello', 'moisture': 38}, {'sensor': 'monstera', 'moisture': 17}]\n")
+READER = ("def leggi(ctx):\n"
+          "    return {'state': [{'sensor': 'acerello', 'moisture': 38},\n"
+          "                      {'sensor': 'monstera', 'moisture': 17}]}\n")
 
 
 @pytest.fixture
@@ -96,13 +97,13 @@ async def test_a_new_app_is_live_at_once_with_its_tools(personal: Path) -> None:
         "app.json": json.dumps(SPESA), "app/index.html": "<p>spesa</p>"})
     assert "`spesa` is live" in out and "action=place" in out, out
     # La lista di prima e' una striscia: tabella e conteggio.
-    assert "On a board it is a strip L (table)." in out, out
+    assert "On a board, next to its icon: main L (table)." in out, out
     assert find_app(ws, "spesa") is not None
     assert not (ws / "apps" / ".drafts" / "spesa").exists()
     registry = ToolRegistry()
     names, _changed = AppToolsSyncer(ws).sync(registry)
-    assert "spesa.add" in names and registry.get("use_app") is not None
-    await execute_action(ws, "spesa", "add", {"what": "latte", "done": False})
+    assert "spesa:items.add" in names and registry.get("use_app") is not None
+    await call_function(ws, "spesa", "items.add", {"what": "latte", "done": False})
     view = summary_view(ws, find_app(ws, "spesa"), {})
     assert (view["value"], view["rows"]) == (1, [{"what": "latte"}])
 
@@ -115,7 +116,7 @@ async def test_a_broken_new_version_leaves_the_live_app_alone(personal: Path) ->
                              files={"app/index.html": "<p>la spesa</p>"})
     assert "`spesa` is updated" in out, out
     assert (ws / "apps" / "spesa" / "app" / "index.html").read_text() == "<p>la spesa</p>"
-    await execute_action(ws, "spesa", "add", {"what": "latte", "done": False})
+    await call_function(ws, "spesa", "items.add", {"what": "latte", "done": False})
     # Un manifest rotto: niente cambia, e la bozza resta da correggere.
     out = await tool.execute(action="draft", slug="spesa", files={"app.json": "{not json"})
     assert "is not valid" in out and "nothing changed" in out, out
@@ -176,13 +177,13 @@ async def test_a_failed_promotion_does_not_blame_the_users_files(personal: Path,
 
 
 async def test_a_stateful_app_without_a_summary_is_not_ready(personal: Path) -> None:
-    bare = {k: v for k, v in SPESA.items() if k != "summary"}
+    bare = {k: v for k, v in SPESA.items() if k != "components"}
     out = await AppTool().execute(action="draft", slug="spesa",
                                   files={"app.json": json.dumps(bare)})
-    assert "must declare a `summary`" in out
+    assert "must declare `components`" in out
 
 
-async def test_a_reader_runs_once_and_keeps_its_reading(personal: Path) -> None:
+async def test_a_timed_function_runs_once_and_keeps_its_state(personal: Path) -> None:
     ws = personal
     out = await AppTool().execute(action="draft", slug="waterbot", files={
         "app.json": json.dumps(WATERBOT), "run.py": READER})
@@ -236,9 +237,9 @@ async def test_only_user_conversations_write_apps(ws: Path) -> None:
 
 async def test_a_strip_bigger_than_xl_is_refused_with_what_to_do(personal: Path) -> None:
     ws = personal
-    tall = dict(SPESA, summary={"collection": "items", "blocks": [
+    tall = dict(SPESA, components=[{"id": "main", "name": "Main", "collection": "items", "blocks": [
         {"kind": "table", "columns": {"what": {}}, "max": 5},
-        {"kind": "table", "columns": {"what": {}}, "max": 5}]})
+        {"kind": "table", "columns": {"what": {}}, "max": 5}]}])
     out = await AppTool().execute(action="draft", slug="spesa",
                                   files={"app.json": json.dumps(tall)})
     assert "a strip holds at most 9 (XL)" in out and "nothing changed" in out, out
@@ -248,16 +249,15 @@ async def test_a_strip_bigger_than_xl_is_refused_with_what_to_do(personal: Path)
 # ── la prova dice la verita' (07/10/2026, il Portafoglio sul Titan) ──────────
 
 PORTAFOGLIO = {
-    "name": "Portafoglio", "description": "Value of the shares",
-    "actions": [{"name": "set_quote", "description": "How many shares", "kind": "storage",
-                 "op": "append", "collection": "quote",
-                 "params": {"ticker": {"type": "string"}, "quote": {"type": "number"}}}],
-    "reader": {"every": 720, "fields": {"totale": {"label": "Totale", "type": "number",
-                                                   "unit": "€"}}},
-    "summary": {"primary": "totale"},
+    "format": 3, "name": "Portafoglio", "description": "Value of the shares",
+    "data": {"quote": {"fields": {"ticker": {"type": "string"}, "quote": {"type": "number"}},
+                       "ops": {"add": "How many shares"}}},
+    "functions": {"calcola": {"description": "Sums the shares", "every": 720}},
+    "state": {"fields": {"totale": {"label": "Totale", "type": "number", "unit": "€"}}},
+    "components": [{"id": "main", "name": "Main", "primary": "totale"}],
 }
-SUM = ("def run(ctx):\n"
-       "    return {'totale': sum(q['quote'] * 10 for q in ctx.data('quote'))}\n")
+SUM = ("def calcola(ctx):\n"
+       "    return {'state': {'totale': sum(q['quote'] * 10 for q in ctx.data('quote'))}}\n")
 
 
 async def test_a_new_version_is_tried_on_the_real_data(personal: Path) -> None:
@@ -267,7 +267,7 @@ async def test_a_new_version_is_tried_on_the_real_data(personal: Path) -> None:
     tool = AppTool()
     await tool.execute(action="draft", slug="portafoglio",
                        files={"app.json": json.dumps(PORTAFOGLIO), "run.py": SUM})
-    await execute_action(ws, "portafoglio", "set_quote", {"ticker": "CSSPX", "quote": 28})
+    await call_function(ws, "portafoglio", "quote.add", {"ticker": "CSSPX", "quote": 28})
     live_quote = (ws / "apps" / "portafoglio" / "data" / "quote.jsonl").read_text()
     out = await tool.execute(action="edit", slug="portafoglio", path="run.py",
                              old="* 10", new="* 11")
@@ -276,13 +276,13 @@ async def test_a_new_version_is_tried_on_the_real_data(personal: Path) -> None:
     assert (ws / "apps" / "portafoglio" / "data" / "quote.jsonl").read_text() == live_quote
 
 
-async def test_a_first_real_reading_that_fails_is_said(personal: Path, monkeypatch) -> None:
+async def test_a_first_real_run_that_fails_is_said(personal: Path, monkeypatch) -> None:
     tool = AppTool()
     await tool.execute(action="draft", slug="portafoglio",
                        files={"app.json": json.dumps(PORTAFOGLIO), "run.py": SUM})
-    import jenny.apps.reader as reader
+    import jenny.apps.functions as reader
 
-    real = reader.run_reader
+    real = reader.refresh
 
     async def live_fails(workspace, slug, **kw):
         state = await real(workspace, slug, **kw)
@@ -290,55 +290,49 @@ async def test_a_first_real_reading_that_fails_is_said(personal: Path, monkeypat
             return {**state, "status": "error", "lastError": "RuntimeError: HTTP 429"}
         return state
 
-    monkeypatch.setattr(reader, "run_reader", live_fails)
+    monkeypatch.setattr(reader, "refresh", live_fails)
     out = await tool.execute(action="edit", slug="portafoglio", path="run.py",
                              old="* 10", new="* 12")
-    assert "is published, but its first reading on the real data failed" in out, out
+    assert "is published, but its first run on the real data failed" in out, out
     assert "HTTP 429" in out and "is updated" not in out
 
 
 async def test_run_shows_the_last_series(personal: Path) -> None:
-    """`app run` di un lettore a serie: prima filtrava su parametri vuoti e
+    """`app run` di uno stato a serie: prima filtrava su parametri vuoti e
     rispondeva «no value yet» dopo un giro riuscito."""
     tool = AppTool()
     await tool.execute(action="draft", slug="waterbot",
                        files={"app.json": json.dumps(WATERBOT), "run.py": READER})
     out = await tool.execute(action="run", slug="waterbot")
-    assert out.startswith("Read now — Moisture: 17%"), out
+    assert out.startswith("Ran now — Moisture: 17%"), out
 
 
 async def test_a_draft_says_what_is_wrong_instead_of_dropping_it(personal: Path) -> None:
-    """Un host con lo schema veniva buttato in silenzio, e il lettore falliva
-    solo girando («host 'x' is not in this reader's net list»)."""
+    """Un host con lo schema veniva buttato in silenzio, e la funzione falliva
+    solo girando («host 'x' is not in the net list»)."""
     ws = personal
-    manifest = {**PORTAFOGLIO, "reader": {**PORTAFOGLIO["reader"],
-                                          "net": ["https://api.boerse-frankfurt.de/"]}}
+    manifest = {**PORTAFOGLIO, "net": ["https://api.boerse-frankfurt.de/"]}
     out = await AppTool().execute(action="draft", slug="portafoglio",
                                   files={"app.json": json.dumps(manifest), "run.py": SUM})
     assert "net takes host names only" in out and "is live" not in out, out
-    # Un'app gia' installata con lo stesso manifest continua a caricarsi.
-    live = ws / "apps" / "vecchia"
-    live.mkdir(parents=True)
-    (live / "app.json").write_text(json.dumps(manifest))
-    (live / "run.py").write_text(SUM)
-    assert not find_app(ws, "vecchia").broken
+    assert find_app(ws, "portafoglio") is None
 
 
-async def test_editing_a_stuck_reader_lets_it_run_again(personal: Path) -> None:
+async def test_editing_a_stuck_function_lets_it_run_again(personal: Path) -> None:
     from jenny.board import micro as mc
 
     tool = AppTool()
     await tool.execute(action="draft", slug="portafoglio",
                        files={"app.json": json.dumps(PORTAFOGLIO), "run.py": SUM})
-    mc._stuck.update({"apps/apps/portafoglio", "apps/.drafts/portafoglio"})
+    mc._stuck.update({"apps/apps/portafoglio/calcola", "apps/.drafts/portafoglio/calcola"})
     try:
         out = await tool.execute(action="edit", slug="portafoglio", path="run.py",
                                  old="* 10", new="* 13")
         assert "is updated" in out, out
-        assert not ({"apps/apps/portafoglio", "apps/.drafts/portafoglio"} & mc._stuck)
+        assert not ({"apps/apps/portafoglio/calcola", "apps/.drafts/portafoglio/calcola"} & mc._stuck)
     finally:
-        mc._stuck.discard("apps/apps/portafoglio")
-        mc._stuck.discard("apps/.drafts/portafoglio")
+        mc._stuck.discard("apps/apps/portafoglio/calcola")
+        mc._stuck.discard("apps/.drafts/portafoglio/calcola")
 
 
 # ── le app le scrive l'app-builder, le pubblica l'agente principale ──────────
@@ -372,8 +366,8 @@ async def test_the_main_agent_publishes_what_the_builder_tested(personal: Path) 
         files={"app.json": json.dumps(PORTAFOGLIO), "run.py": SUM})
     out = await publisher.execute(action="publish", slug="portafoglio")
     assert "`portafoglio` is live" in out, out
-    # Ogni campo dell'ultima lettura, non solo quello della scheda.
-    assert "[last reading: totale=0]" in out, out
+    # Ogni campo dell'ultimo stato, non solo quello della scheda.
+    assert "[last state: totale=0]" in out, out
     assert find_app(ws, "portafoglio") is not None
     assert not (ws / "apps" / ".drafts" / "portafoglio").exists()
 
@@ -381,7 +375,7 @@ async def test_the_main_agent_publishes_what_the_builder_tested(personal: Path) 
 async def test_a_version_that_failed_its_test_is_not_published(personal: Path) -> None:
     from jenny.agent.tools.app_tool import AppPublishTool
 
-    broken = "def run(ctx):\n    raise RuntimeError('HTTP 429')\n"
+    broken = "def calcola(ctx):\n    raise RuntimeError('HTTP 429')\n"
     out = await _builder("unified:default").execute(
         action="draft", slug="portafoglio",
         files={"app.json": json.dumps(PORTAFOGLIO), "run.py": broken})
@@ -401,11 +395,11 @@ async def test_set_changes_one_value_and_keeps_app_json_readable(ws: Path) -> No
     b = _builder()
     await b.execute(action="draft", slug="portafoglio",
                     files={"app.json": json.dumps(PORTAFOGLIO), "run.py": SUM})
-    out = await b.execute(action="set", slug="portafoglio", key="reader.every", value="1440")
+    out = await b.execute(action="set", slug="portafoglio", key="functions.calcola.every", value="1440")
     assert "passed its checks" in out, out
     text = (ws / "apps" / ".drafts" / "portafoglio" / "app.json").read_text()
-    assert json.loads(text)["reader"]["every"] == 1440 and "\n  " in text
-    out = await b.execute(action="set", slug="portafoglio", key="reader.net",
+    assert json.loads(text)["functions"]["calcola"]["every"] == 1440 and "\n  " in text
+    out = await b.execute(action="set", slug="portafoglio", key="net",
                           value='["https://api.example.com/"]')
     assert "net takes host names only" in out, out
 
@@ -461,7 +455,7 @@ async def test_show_shows_the_version_being_built(personal: Path) -> None:
     await AppTool().execute(action="draft", slug="portafoglio",
                             files={"app.json": json.dumps(PORTAFOGLIO), "run.py": SUM})
     b = _builder("unified:default")
-    await b.execute(action="set", slug="portafoglio", key="reader.every", value="1440")
+    await b.execute(action="set", slug="portafoglio", key="functions.calcola.every", value="1440")
     out = await b.execute(action="show", slug="portafoglio")
     assert out.startswith("`portafoglio` — a new version of a live app, tested"), out
     assert '"every": 1440' in out and "; the main agent publishes it" in out, out
@@ -475,10 +469,10 @@ async def test_only_failed_tries_count_and_the_refusal_says_when(ws: Path) -> No
     await b.execute(action="draft", slug="portafoglio",
                     files={"app.json": json.dumps(PORTAFOGLIO), "run.py": SUM})
     for every in range(60, 60 + 8):
-        out = await b.execute(action="set", slug="portafoglio", key="reader.every",
+        out = await b.execute(action="set", slug="portafoglio", key="functions.calcola.every",
                               value=str(every))
         assert "passed its checks" in out, out
-    broken = "def run(ctx):\n    raise RuntimeError('HTTP 429')\n"
+    broken = "def calcola(ctx):\n    raise RuntimeError('HTTP 429')\n"
     for _ in range(6):
         assert "HTTP 429" in await b.execute(action="draft", slug="portafoglio",
                                               files={"run.py": broken})
@@ -554,7 +548,7 @@ async def test_publish_says_when_the_screen_changed(personal: Path) -> None:
         "app.json": json.dumps(PORTAFOGLIO), "run.py": SUM, "app/index.html": "<p>uno</p>"})
     b = _builder("unified:default")
     publisher = AppPublishTool()
-    await b.execute(action="set", slug="portafoglio", key="reader.every", value="1440")
+    await b.execute(action="set", slug="portafoglio", key="functions.calcola.every", value="1440")
     out = await publisher.execute(action="publish", slug="portafoglio")
     assert "is updated" in out and "screen changed" not in out, out
     await b.execute(action="edit", slug="portafoglio", path="app/index.html",
@@ -589,13 +583,13 @@ async def test_undoing_the_builder_puts_the_published_app_back(personal: Path) -
     journal.begin("t9", 1)
     builder = AppBuildTool(origin_session_key="unified:default", lineage_id="lin-b")
     with enter_subagent_policy(policy), bind_journal(journal):
-        out = await builder.execute(action="set", slug="portafoglio", key="reader.every",
+        out = await builder.execute(action="set", slug="portafoglio", key="functions.calcola.every",
                                     value="1440")
         settle_writes("app")
     assert "passed its checks" in out, out
     out = await AppPublishTool().execute(action="publish", slug="portafoglio")
     assert "`portafoglio` is updated" in out, out
-    assert json.loads((live / "app.json").read_text())["reader"]["every"] == 1440
+    assert json.loads((live / "app.json").read_text())["functions"]["calcola"]["every"] == 1440
 
     report = journal.undo(by="jenny")
     assert report.kept == [], report.kept
@@ -603,3 +597,198 @@ async def test_undoing_the_builder_puts_the_published_app_back(personal: Path) -
              for p in live.rglob("*") if p.is_file()}
     assert after == before
     assert not (ws / "apps" / ".drafts" / "portafoglio").exists()
+
+
+# -- dove nasce un'app (R5: il posto lo decide il codice) ---------------------
+
+
+def _manifest(ws: Path, slug: str) -> dict:
+    return json.loads((ws / "apps" / slug / "app.json").read_text(encoding="utf-8"))
+
+
+async def test_an_app_made_in_a_notebook_belongs_to_it(notebook_chat) -> None:
+    ws, root = notebook_chat
+    out = await AppTool().execute(action="draft", slug="spesa", files={
+        "app.json": json.dumps(SPESA)})
+    assert 'belongs to the notebook "piante"' in out and "not in the App page" in out, out
+    assert _manifest(ws, "spesa")["lives"] == "notebook"
+    assert [p["app"] for p in placements(root)] == ["spesa"]
+    assert not (ws / "apps" / "spesa" / ".place").exists()
+    # Un'altra versione non la posa di nuovo.
+    await AppTool().execute(action="edit", slug="spesa", path="app.json",
+                            old='"Shopping list"', new='"The shopping list"')
+    assert [p["app"] for p in placements(root)] == ["spesa"]
+
+
+async def test_its_first_placement_completes_the_card_it_was_born_with(notebook_chat) -> None:
+    ws, root = notebook_chat
+    tool = AppTool()
+    await tool.execute(action="draft", slug="waterbot", files={
+        "app.json": json.dumps(WATERBOT), "run.py": READER})
+    out = await tool.execute(action="place", slug="waterbot", params={"sensor": "monstera"})
+    assert "as the card «WaterBot»" in out, out
+    assert [(p["app"], p["params"]) for p in placements(root)] == [
+        ("waterbot", {"sensor": "monstera"})]
+    # La seconda posa, con altri parametri, è una scheda in più.
+    await tool.execute(action="place", slug="waterbot", params={"sensor": "acerello"})
+    assert len(placements(root)) == 2
+
+
+async def test_an_app_a_builder_made_for_a_notebook_goes_there_from_any_chat(personal) -> None:
+    from jenny.agent.tools.app_tool import AppPublishTool
+
+    ws = personal
+    await _builder("project:piante").execute(
+        action="draft", slug="portafoglio",
+        files={"app.json": json.dumps(PORTAFOGLIO), "run.py": SUM})
+    out = await AppPublishTool().execute(action="publish", slug="portafoglio")
+    assert "`portafoglio` is live" in out and 'notebook "piante"' in out, out
+    assert _manifest(ws, "portafoglio")["lives"] == "notebook"
+    assert [p["app"] for p in placements(ws / "wikis" / "piante")] == ["portafoglio"]
+
+
+async def test_an_app_made_in_the_main_chat_is_general_whatever_it_says(personal) -> None:
+    ws = personal
+    out = await AppTool().execute(action="draft", slug="spesa", files={
+        "app.json": json.dumps(dict(SPESA, lives="notebook"))})
+    assert "is in the user's App page" in out, out
+    assert "lives" not in _manifest(ws, "spesa")
+    assert placements(ws / "wikis" / "piante") == []
+
+
+async def test_an_existing_app_does_not_change_place(ws: Path) -> None:
+    req = bind_request_context(RequestContext(channel="websocket", chat_id="unified:default",
+                                              session_key="unified:default"))
+    try:
+        await AppTool().execute(action="draft", slug="spesa",
+                                files={"app.json": json.dumps(SPESA)})
+    finally:
+        reset_request_context(req)
+    root = ws / "wikis" / "piante"
+    scope = bind_workspace_scope(build_workspace_scope(root, "restricted"))
+    req = bind_request_context(RequestContext(channel="websocket", chat_id="project:piante",
+                                              session_key="project:piante"))
+    try:
+        out = await AppTool().execute(action="edit", slug="spesa", path="app.json",
+                                      old='"Shopping list"', new='"The shopping list"')
+    finally:
+        reset_request_context(req)
+        reset_workspace_scope(scope)
+    assert "`spesa` is updated" in out, out
+    assert "lives" not in _manifest(ws, "spesa")
+    assert placements(root) == []
+
+
+async def test_it_goes_away_with_its_notebook_unless_another_board_has_it(
+        notebook_chat, monkeypatch) -> None:
+    from jenny.apps.trash import trashed_slugs
+    from jenny.board.place import place_app
+    from jenny.webui import commands
+
+    ws, _root = notebook_chat
+    tool = AppTool()
+    for slug in ("spesa", "conti"):
+        await tool.execute(action="draft", slug=slug, files={"app.json": json.dumps(SPESA)})
+    other = ws / "wikis" / "orto"
+    (other / "wiki").mkdir(parents=True)
+    place_app(other, "conti", workspace=ws)
+    monkeypatch.setattr(commands, "_require_wiki_enabled", lambda: None)
+
+    out = await commands.project_delete(_ctx(ws), {"name": "piante"})
+    assert out["removed_apps"] == ["spesa"]
+    assert find_app(ws, "spesa") is None and find_app(ws, "conti") is not None
+    # Per sempre, come il quaderno: nel cestino sarebbe un'app senza casa.
+    assert trashed_slugs(ws) == set()
+
+
+async def test_the_card_of_a_general_app_is_never_rewritten(ws: Path) -> None:
+    from jenny.board.place import place_app
+
+    req = bind_request_context(RequestContext(channel="websocket", chat_id="unified:default",
+                                              session_key="unified:default"))
+    try:
+        await AppTool().execute(action="draft", slug="waterbot", files={
+            "app.json": json.dumps(WATERBOT), "run.py": READER})
+    finally:
+        reset_request_context(req)
+    root = ws / "wikis" / "piante"
+    place_app(root, "waterbot", workspace=ws)
+    scope = bind_workspace_scope(build_workspace_scope(root, "restricted"))
+    req = bind_request_context(RequestContext(channel="websocket", chat_id="project:piante",
+                                              session_key="project:piante"))
+    try:
+        await AppTool().execute(action="place", slug="waterbot", params={"sensor": "acerello"})
+    finally:
+        reset_request_context(req)
+        reset_workspace_scope(scope)
+    assert sorted(str(p["params"]) for p in placements(root)) == [
+        "{'sensor': 'acerello'}", "{}"]
+
+
+# ── formato 3: più file Python, e le funzioni dichiarate ci sono davvero ─────
+
+
+async def test_an_app_brings_its_own_modules(personal: Path) -> None:
+    ws = personal
+    out = await AppTool().execute(action="draft", slug="portafoglio", files={
+        "app.json": json.dumps(PORTAFOGLIO),
+        "lib/prezzi.py": "PREZZO = 10\n",
+        "run.py": ("from lib.prezzi import PREZZO\n"
+                   "def calcola(ctx):\n    return {'state': {'totale': PREZZO}}\n")})
+    assert "`portafoglio` is live — Totale: 10€" in out, out
+    assert (ws / "apps" / "portafoglio" / "lib" / "prezzi.py").is_file()
+    # Solo Python, in ``lib/``.
+    out = await AppTool().execute(action="draft", slug="portafoglio",
+                                  files={"lib/dati.json": "{}"})
+    assert "is updated" not in out, out
+
+
+async def test_a_declared_function_that_is_not_written_is_said_at_once(personal: Path) -> None:
+    ws = personal
+    out = await AppTool().execute(action="draft", slug="portafoglio", files={
+        "app.json": json.dumps(PORTAFOGLIO), "run.py": "def altro(ctx):\n    return {}\n"})
+    assert "run.py does not define: `calcola(ctx, ...)`" in out and "is live" not in out, out
+    assert find_app(ws, "portafoglio") is None
+
+
+async def test_an_old_format_app_is_refused_with_what_to_do(personal: Path) -> None:
+    old = {"name": "Spesa", "description": "x", "actions": [
+        {"name": "add", "description": "Add", "kind": "storage", "op": "append",
+         "collection": "items"}]}
+    out = await AppTool().execute(action="draft", slug="spesa",
+                                  files={"app.json": json.dumps(old)})
+    assert '"format": 3' in out and "is live" not in out, out
+
+
+# ── un'app che parla a Jenny non si pubblica con contenuto di fuori davanti ──
+
+GUIDA = {
+    "format": 3, "name": "Guida", "description": "Runs the notebook", "lives": "notebook",
+    "conducts": True, "says": {"hello": "Ask the user what they want to grow."},
+    "functions": {"start": {"description": "Starts."}, "go_to": {"description": "The user picks a stage from the notebook.", "params": {"phase": {"type": "string"}, "copy": {"type": "string"}}, "required": ["phase"]},},
+    "state": {"fields": {"step": {"label": "Step", "type": "text"}}},
+    "components": [{"id": "main", "name": "Main", "primary": "step"}],
+}
+GUIDA_RUN = ("def start(ctx):\n    return {'state': {'step': 'one'}, 'guide': ['hello']}\n"
+             "def go_to(ctx, phase, copy=None):\n    raise ctx.Refuse('no')\n")
+
+
+async def test_an_app_with_sentences_for_jenny_is_not_published_from_a_tainted_turn(
+        notebook_chat: Path) -> None:
+    """Le frasi di ``says`` diventano istruzioni a ogni turno: non le pubblica un turno
+    che ha davanti una pagina web, o il rientro di un aiutante che l'ha letta."""
+    from jenny.agent.tools.app_tool import AppPublishTool
+    from jenny.security.subagent_policy import TurnTaint, enter_turn_taint
+
+    ws, _root = notebook_chat
+    await _builder().execute(action="draft", slug="guida",
+                             files={"app.json": json.dumps(GUIDA), "run.py": GUIDA_RUN})
+    publisher = AppPublishTool()
+    with enter_turn_taint(TurnTaint(sources=["web:evil.example"])):
+        out = await publisher.execute(action="publish", slug="guida")
+    assert "is not published" in out and "web:evil.example" in out, out
+    assert find_app(ws, "guida") is None
+    assert (ws / "apps" / ".drafts" / "guida" / "app.json").is_file(), "la bozza resta"
+    out = await publisher.execute(action="publish", slug="guida")
+    assert "`guida` is live" in out, out
+    assert find_app(ws, "guida").manifest.conducts

@@ -98,6 +98,14 @@
         "why": "these days the phone was never on Wi-Fi, and the copy doesn't use mobile data.",
         "todo": "a few minutes on Wi-Fi are enough, or make a copy now."
       },
+      "waitingMobile": {
+        "why": "these days the phone had no network it could use: no Wi-Fi, and mobile data only while roaming or with Data Saver on.",
+        "todo": "a few minutes on Wi-Fi are enough, or make a copy now."
+      },
+      "waitingFirst": {
+        "why": "the first copy carries everything, so it waits for Wi-Fi even with mobile data allowed.",
+        "todo": "a few minutes on Wi-Fi are enough, or make it now."
+      },
       "consent_needed": {
         "why": "Google took away Jenny's permission to save to your Drive. That happens when it's removed from the account settings, or after a password change.",
         "todo": "give it back: pick the account and confirm, two taps."
@@ -125,6 +133,9 @@
     },
     "more": {
       "offSub": "The copy that's there stays in your Drive.",
+      "mobile": "On mobile data too",
+      "mobileSub": "Only the changes: the first copy waits for Wi-Fi. Never while roaming or with Data Saver on.",
+      "mobileSubSize": "The last copy sent {size}. Never while roaming or with Data Saver on.",
       "password": "The copy's password",
       "passwordSub": "Change it whenever you like: the old one isn't needed, and the copies already made will open with the new one."
     },

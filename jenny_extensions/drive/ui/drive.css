@@ -96,3 +96,7 @@
 .onboarding-met-file { margin-top: 10px; opacity: 0.85; }
 .onboarding-met-status { font-size: 13px; color: var(--text); margin: 10px 0 0; }
 .onboarding-met-status[hidden] { display: none; }
+
+/* «Anche con i dati mobili»: una riga della pagina con l'interruttore della
+   casa (`.home-switch`, in `home-style.css`) dove le altre hanno la freccia. */
+.home-backup-row.is-switch { grid-template-columns: 24px minmax(0, 1fr) 40px; }

@@ -8,16 +8,18 @@
 import { i18n } from './i18n.js';
 import { renderPlacesIn } from './places.js';
 import { renderRich } from './rich-content.js';
+import { renderStoreCards } from './store-card.js';
 import { copyToClipboard, showToast } from './utils.js';
 import { renderWikiRefsIn } from './wiki-refs.js';
 
 /** Le passate dopo il markdown, nell'ordine: il contenuto ricco
  *  (`renderRich`, asincrono e senza attese: carica quel che serve da se'), i
- *  link `jenny://place` resi schede e i rimandi `[[pagina]]` resi collegamenti
- *  (`wiki-refs.js`). */
+ *  link `jenny://place` e `jenny://store` resi schede e i rimandi `[[pagina]]`
+ *  resi collegamenti (`wiki-refs.js`). */
 export function renderReplyExtras(node) {
   renderRich(node);
   renderPlacesIn(node);
+  renderStoreCards(node);
   renderWikiRefsIn(node);
 }
 

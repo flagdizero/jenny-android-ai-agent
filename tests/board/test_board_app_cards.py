@@ -1,4 +1,4 @@
-"""Le app sulla bacheca: la polaroid che è un'app, col suo valore al posto della foto.
+"""Le app sulla bacheca: l'icona che è l'app, con le schedine dei suoi componenti accanto.
 
 Un'app non entra nel cassetto di un'altra scheda: è una scheda sua, legata con
 un filo alla scheda con cui c'entra. La scheda-soggetto tiene la sua foto.
@@ -18,10 +18,10 @@ from jenny.board.view import build_board_view
 from jenny.webui.commands import CommandError, dispatch_command
 
 WATERBOT = {
-    "name": "WaterBot", "description": "Moisture",
-    "summary": {"collection": "readings", "field": "moisture", "unit": "%",
+    "format": 3, "name": "WaterBot", "description": "Moisture",
+    "components": [{"id": "main", "name": "Main", "collection": "readings", "field": "moisture", "unit": "%",
                 "params": {"sensor": {"type": "string"}}, "where": {"sensor": "$sensor"},
-                "alarm": {"field": "moisture", "op": "<", "value": 20}, "trendDays": 7},
+                "alarm": {"field": "moisture", "op": "<", "value": 20}, "trendDays": 7}],
 }
 
 
@@ -49,7 +49,8 @@ def waterbot(workspace_root: Path) -> Path:
     return workspace_root
 
 
-async def test_a_card_that_is_an_app_is_a_strip_of_its_size(ctx, notebook, waterbot) -> None:
+async def test_a_card_that_is_an_app_is_its_icon_with_its_components(
+        ctx, notebook, waterbot) -> None:
     _seed(notebook)
     out = await dispatch_command(ctx, "board.card.add", {
         "wiki": "piante", "near": {"x": 150, "y": 50},
@@ -57,48 +58,67 @@ async def test_a_card_that_is_an_app_is_a_strip_of_its_size(ctx, notebook, water
     card_id = out["card"]["id"]
     card = model.card_by_id(read_board(notebook), card_id)
     assert card["app"] == {"slug": "waterbot", "params": {"sensor": "acerello"}}
-    # Il riassunto di prima (un valore) e' una striscia S, e la taglia sta sulla scheda.
-    assert card["title"] == "WaterBot" and card["size"] == "S"
+    # La scheda è l'icona: l'ingombro di una polaroid, nessuna taglia.
+    assert card["title"] == "WaterBot" and "size" not in card
     view = build_board_view(notebook, workspace=waterbot,
                             alert_probe=alert_probe(waterbot))
     shown = next(c for c in view["cards"] if c["id"] == card_id)
-    slip = shown["slip"]
-    assert slip["size"] == "S" and slip["state"] == "ok" and shown["box"] == list(
+    assert shown["box"] == list(model.CARD_BOX) and "slip" not in shown
+    assert shown["app"]["iconImage"] is None  # nessuna icona dalla bottega: il glifo
+    (comp,) = shown["components"]
+    slip = comp["slip"]
+    assert (comp["id"], comp["title"], comp["opens"]) == ("main", "Main", None)
+    assert slip["size"] == "S" and slip["state"] == "ok" and comp["box"] == list(
         model.SLIP_BOX["S"])
     assert slip["blocks"][0]["kind"] == "value" and slip["blocks"][0]["value"] == 38
     assert slip["blocks"][0]["unit"] == "%"
+    # Accanto all'icona, a destra, alla sua altezza: il filo va di lato, non attraversa
+    # la polaroid.
+    assert comp["pos"]["x"] == card["pos"]["x"] + model.CARD_BOX[0] + 2
+    assert comp["pos"]["y"] == card["pos"]["y"]
     # Il tocco: senza schermo apre il cassetto, viva.
     assert shown["app"] == {"slug": "waterbot", "params": {"sensor": "acerello"},
-                            "hasScreen": False, "state": "live", "icon": shown["app"]["icon"]}
+                            "hasScreen": False, "state": "live", "icon": shown["app"]["icon"],
+                            "iconImage": None, "conducts": False}
     # La scheda-soggetto tiene la sua foto.
     acero = next(c for c in view["cards"] if c["id"] == "acero")
-    assert "slip" not in acero and acero["box"] == list(model.CARD_BOX)
+    assert "components" not in acero and acero["box"] == list(model.CARD_BOX)
     # Una seconda scheda, sul sensore in allarme: l'angolo rosso.
     out = await dispatch_command(ctx, "board.card.add", {
         "wiki": "piante", "app": {"slug": "waterbot", "params": {"sensor": "monstera"}}})
     view = build_board_view(notebook, workspace=waterbot,
                             alert_probe=alert_probe(waterbot))
     red = next(c for c in view["cards"] if c["id"] == out["card"]["id"])
-    assert red["signal"] == "alert" and red["slip"]["state"] == "alarm"
+    assert red["signal"] == "alert" and red["components"][0]["slip"]["state"] == "alarm"
 
 
-def test_a_new_version_resizes_the_cards_that_show_it(notebook, waterbot) -> None:
+async def test_a_component_moves_but_is_not_removed(ctx, notebook, waterbot) -> None:
+    out = await dispatch_command(ctx, "board.card.add", {
+        "wiki": "piante", "app": {"slug": "waterbot", "params": {"sensor": "acerello"}}})
+    card_id = out["card"]["id"]
+    await dispatch_command(ctx, "board.move", {"wiki": "piante", "kind": "component",
+                                               "id": card_id, "component": "main",
+                                               "x": 70, "y": 12})
+    card = model.card_by_id(read_board(notebook), card_id)
+    assert card["componentsPos"] == {"main": {"x": 70.0, "y": 12.0, "by": "user"}}
+    view = build_board_view(notebook, workspace=waterbot)
+    comp = next(c for c in view["cards"] if c["id"] == card_id)["components"][0]
+    assert comp["pos"] == {"x": 70.0, "y": 12.0, "by": "user"}
+    with pytest.raises(CommandError) as err:
+        await dispatch_command(ctx, "board.move", {"wiki": "piante", "kind": "component",
+                                                   "id": card_id, "component": "Nope!",
+                                                   "x": 1, "y": 1})
+    assert err.value.code == "bad_request"
+
+
+def test_old_app_cards_lose_the_size_of_their_strip(notebook, waterbot) -> None:
     from jenny.board.place import refresh_app_cards
 
     mutate_board(notebook, lambda b: b["cards"].append({
-        "id": "wb", "title": "WaterBot", "pos": {"x": 1, "y": 1},
+        "id": "wb", "title": "WaterBot", "pos": {"x": 1, "y": 1}, "size": "L",
         "app": {"slug": "waterbot", "params": {"sensor": "acerello"}}}))
     assert refresh_app_cards(waterbot) == 1
-    assert read_board(notebook)["cards"][0]["size"] == "S"
-    manifest = waterbot / "apps" / "waterbot" / "app.json"
-    grown = json.loads(manifest.read_text())
-    grown["summary"] = {**WATERBOT["summary"], "blocks": [
-        {"kind": "value", "field": "moisture", "unit": "%"},
-        {"kind": "chart", "field": "moisture", "days": 7},
-        {"kind": "table", "columns": {"moisture": {"label": "%"}}, "max": 2}]}  # 2+2+2: L
-    manifest.write_text(json.dumps(grown))
-    assert refresh_app_cards(waterbot, "waterbot") == 1
-    assert read_board(notebook)["cards"][0]["size"] == "L"
+    assert "size" not in read_board(notebook)["cards"][0]
     assert refresh_app_cards(waterbot) == 0
 
 
@@ -197,3 +217,51 @@ def test_the_drawer_of_an_app_card_starts_from_the_app(notebook, waterbot) -> No
     assert own["slip"]["blocks"][0]["value"] == 38
     # Non e' una sezione dell'utente: la bacheca su disco non la conosce.
     assert read_board(notebook)["cards"][0]["userSections"] == []
+
+
+async def test_an_app_that_runs_the_notebook_starts_when_the_user_places_it(
+        ctx, notebook, workspace_root, monkeypatch) -> None:
+    """Posata dalla casa come da Jenny o dalla bottega: la funzione che ascolta ``start``
+    gira lì, una volta, e una seconda posa non la rifà."""
+    from jenny.apps import functions, tell
+    from jenny.runtime.context import get_runtime_context
+
+    monkeypatch.setattr(get_runtime_context(), "workspace_dir", workspace_root)
+    d = workspace_root / "apps" / "forno"
+    d.mkdir(parents=True)
+    (d / "app.json").write_text(json.dumps({
+        "format": 3, "name": "Forno", "description": "Bread.", "lives": "notebook",
+        "conducts": True, "says": {"flour": "Ask the user how much flour they have."},
+        "functions": {"inizio": {"description": "Just placed.", "on": ["start"]},
+                      "go_to": {"description": "The user picks a stage from the notebook.", "params": {"phase": {"type": "string"}, "copy": {"type": "string"}}, "required": ["phase"]},},
+        "state": {"fields": {"passo": {"label": "Step", "type": "text"}}},
+        "components": [{"id": "main", "name": "Main", "primary": "passo"}]}))
+    (d / "run.py").write_text(
+        'def inizio(ctx):\n    return {"state": {"passo": "inizio"}, "guide": ["flour"]}\n'
+        'def go_to(ctx, phase, copy=None):\n    return {}\n')
+    started: list[tuple[str, str]] = []
+    real = functions.started
+
+    async def spy(workspace, slug, name):
+        started.append((slug, name))
+        await real(workspace, slug, name)
+
+    monkeypatch.setattr(functions, "started", spy)
+    await dispatch_command(ctx, "board.card.add", {"wiki": "piante", "app": {"slug": "forno"}})
+    assert started == [("forno", "piante")]
+    assert tell.tell_lines(workspace_root, "piante")[1] == \
+        "- Ask the user how much flour they have."
+    await dispatch_command(ctx, "board.card.add", {"wiki": "piante", "app": {"slug": "forno"}})
+    assert started == [("forno", "piante")], "già posata: non riparte da capo"
+
+
+async def test_an_app_card_carries_the_icon_that_came_from_the_shop(
+        ctx, notebook, waterbot) -> None:
+    folder = waterbot / "apps" / "waterbot" / ".jenny"
+    folder.mkdir()
+    (folder / "icon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    out = await dispatch_command(ctx, "board.card.add", {
+        "wiki": "piante", "app": {"slug": "waterbot", "params": {"sensor": "acerello"}}})
+    view = build_board_view(notebook, workspace=waterbot, alert_probe=alert_probe(waterbot))
+    shown = next(c for c in view["cards"] if c["id"] == out["card"]["id"])
+    assert shown["app"]["iconImage"].startswith("data:image/svg+xml")

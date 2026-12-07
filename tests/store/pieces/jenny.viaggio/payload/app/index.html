@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Viaggio</title>
+  <link rel="stylesheet" href="/html-mobile/assets/apps/jenny-kit.css">
+  <script src="/html-mobile/assets/apps/jenny-sdk.js"></script>
+  <style>
+    /* Il percorso a puntini: le cose di una giornata, o i giorni del viaggio. */
+    .route { list-style: none; position: relative; padding-left: 24px; }
+    .route::before { content: ''; position: absolute; left: 4.5px; top: 14px; bottom: 14px;
+      border-left: 1.5px dotted var(--accent); opacity: .55; }
+    .route li { position: relative; padding: 5px 0; }
+    .route li::before { content: ''; position: absolute; left: -24px; top: 12px; width: 10px; height: 10px; border-radius: 50%;
+      background: var(--bg-solid); box-shadow: inset 0 0 0 1.5px var(--accent); }
+    .route li.now::before { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-subtle); }
+    .route li.past { opacity: .55; }
+    .route li.past::before { background: var(--accent); }
+    .route b { display: block; font-size: 15px; font-weight: 600; color: var(--heading); overflow-wrap: anywhere; }
+    .route small { display: block; font-size: 13px; line-height: 1.4; }
+    .route .when { font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+    .route.days li { padding: 7px 0; }
+    .route.days li::before { top: 11px; }
+    .quote { margin: 8px 0 2px; font-size: 13.5px; color: var(--text2); }
+
+    /* Un biglietto: gli orari grandi, da leggere al volo in stazione. */
+    .ticket { background: var(--bg2); border: var(--bw) solid var(--border2); border-radius: var(--sheet-radius);
+      box-shadow: var(--sheet-shadow); }
+    .ticket + .ticket, .ticket + .sheet, .sheet + .ticket { margin-top: 8px; }
+    .ticket .t1 { padding: 12px 16px 11px; }
+    .ticket .top { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 650;
+      letter-spacing: .08em; text-transform: uppercase; color: var(--text3); }
+    .ticket .top span:last-child { flex: none; color: var(--accent); }
+    .ticket .legs { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 8px; }
+    .ticket .legs b { display: block; font: var(--num-weight) 20px/1.2 var(--font-num); color: var(--heading); }
+    .ticket .legs small { display: block; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ticket .legs > div:last-child { text-align: right; }
+    .ticket .wire { position: relative; height: 0; border-top: 1.5px dotted var(--accent); }
+    .ticket .wire i { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); padding: 0 6px;
+      background: var(--bg2); color: var(--accent); font-size: 19px; line-height: 1; }
+    .ticket .t2 { display: flex; justify-content: space-between; gap: 10px; padding: 9px 16px 11px;
+      border-top: 1.5px dashed var(--border2); font-size: 12.5px; color: var(--text2); }
+    .done-note { margin-top: 10px; text-align: center; color: var(--text3); font-size: 13px; }
+    .confirm { margin-top: 12px; }
+    .kv { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; font-size: 14px; }
+    .kv + .kv { border-top: 1px solid var(--border); }
+    .kv span:first-child { flex: none; color: var(--text2); }
+    .kv span:last-child { text-align: right; color: var(--heading); overflow-wrap: anywhere; }
+  </style>
+</head>
+<body class="house has-tabbar">
+  <main id="app"><div class="empty" id="loading"></div></main>
+  <nav class="tabbar" id="tabs" hidden></nav>
+  <script>
+    const STAGES = ['planning', 'itinerary', 'bookings', 'ready', 'checkin', 'eve', 'leaving',
+                    'arrived', 'day', 'return'];
+    const STRINGS = {
+      it: { loading: 'Carico…', failed: 'Non ci sono riuscita.', none: 'Ancora niente.',
+            stages: { planning: 'Chi parte', itinerary: 'Itinerario', bookings: 'Prenotazioni',
+                      ready: 'Tutto pronto', checkin: 'Check-in', eve: 'La vigilia',
+                      leaving: 'Si parte', arrived: 'Appena arrivati', day: 'In viaggio',
+                      return: 'Il rientro', done: 'Viaggio finito' },
+            tabs: { now: 'Adesso', days: 'Giorni', tickets: 'Biglietti', todo: 'Da fare' },
+            trip: 'Il viaggio', inDays: 'Tra %d giorni', tomorrow: 'Domani', leavingToday: 'Oggi si parte',
+            dayOf: 'giorno %d di %d', people: 'in %d',
+            who: 'Chi parte', today: 'Oggi', tonight: 'Stanotte', lastDay: 'Si riparte',
+            next: 'Il prossimo biglietto', missing: 'Manca ancora', toBook: 'da prenotare',
+            costs: 'I conti', total: 'in tutto', each: 'a testa', left: 'restano',
+            itinerary: 'L\'itinerario', nDays: '%d giorni', oneDay: 'Un giorno', sleep: 'si dorme a',
+            leavingDay: 'giorno della partenza', todayTag: 'oggi',
+            confirm: 'Conferma l\'itinerario', confirmed: 'Itinerario confermato',
+            tickets: 'Biglietti e alberghi', travel: 'Gli spostamenti', stays: 'Dove si dorme',
+            outbound: 'Andata', ret: 'Ritorno', hotel: 'Albergo', transfer: 'Spostamento',
+            skipped: 'non serve', nights: '%d notti', oneNight: 'una notte',
+            todoHead: 'Da fare', nothing: 'Tutto a posto', nThings: '%d cose', oneThing: 'Una cosa',
+            todo: 'Da sistemare', decide: 'Da decidere', by: 'entro il', allDone: 'Niente da sistemare.',
+            seats: 'Posti',
+            labels: { where: 'Dove', people: 'Quanti', who: 'Chi', nights: 'Notti', when: 'Quando',
+                      likes: 'Vi piace', budget: 'Budget a testa' },
+            means: { plane: 'aereo', train: 'treno', car: 'auto', bus: 'pullman', ferry: 'traghetto' } },
+      en: { loading: 'Loading…', failed: 'That did not work.', none: 'Nothing yet.',
+            stages: { planning: 'Who travels', itinerary: 'Itinerary', bookings: 'Bookings',
+                      ready: 'All set', checkin: 'Check-in', eve: 'The day before',
+                      leaving: 'Leaving', arrived: 'Just arrived', day: 'On the trip',
+                      return: 'The way back', done: 'Trip over' },
+            tabs: { now: 'Now', days: 'Days', tickets: 'Tickets', todo: 'To do' },
+            trip: 'The trip', inDays: 'In %d days', tomorrow: 'Tomorrow', leavingToday: 'Leaving today',
+            dayOf: 'day %d of %d', people: '%d people',
+            who: 'Who travels', today: 'Today', tonight: 'Tonight', lastDay: 'Heading back',
+            next: 'The next ticket', missing: 'Still missing', toBook: 'to book',
+            costs: 'Costs', total: 'in all', each: 'each', left: 'left',
+            itinerary: 'The itinerary', nDays: '%d days', oneDay: 'One day', sleep: 'sleep in',
+            leavingDay: 'the day you leave', todayTag: 'today',
+            confirm: 'Confirm the itinerary', confirmed: 'Itinerary confirmed',
+            tickets: 'Tickets and hotels', travel: 'Getting around', stays: 'Where you sleep',
+            outbound: 'Outbound', ret: 'Return', hotel: 'Hotel', transfer: 'Transfer',
+            skipped: 'not needed', nights: '%d nights', oneNight: 'one night',
+            todoHead: 'To do', nothing: 'All sorted', nThings: '%d things', oneThing: 'One thing',
+            todo: 'To sort out', decide: 'To decide', by: 'by', allDone: 'Nothing to sort out.',
+            seats: 'Seats',
+            labels: { where: 'Where', people: 'How many', who: 'Who', nights: 'Nights', when: 'When',
+                      likes: 'You like', budget: 'Budget each' },
+            means: {} },
+    };
+    const LANG = STRINGS[jenny.lang] ? jenny.lang : 'en';
+    const T = STRINGS[LANG];
+    document.documentElement.lang = LANG;
+    document.getElementById('loading').textContent = T.loading;
+    const app = document.getElementById('app');
+    const tabs = document.getElementById('tabs');
+
+    function el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text != null) node.textContent = text;
+      return node;
+    }
+    function icon(name) { return el('i', 'ti ti-' + name); }
+    function has(value) {
+      return !(value == null || value === '' || (Array.isArray(value) && !value.length));
+    }
+    function show(value) {
+      return Array.isArray(value) ? value.join(', ') : String(value);
+    }
+    const fill = (text, ...values) => values.reduce((s, v) => s.replace('%d', v), text);
+    function money(value) {
+      return new Intl.NumberFormat(LANG, { maximumFractionDigits: 2 }).format(value) + ' €';
+    }
+    // Le date sono scritte senza fuso, nell'ora del posto: si mostrano come sono scritte.
+    function dateOf(text) {
+      const d = new Date(String(text).slice(0, 10) + 'T12:00:00');
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    function day(text, long) {
+      const d = dateOf(text);
+      if (!d) return String(text);
+      return new Intl.DateTimeFormat(LANG, long ? { weekday: 'long', day: 'numeric', month: 'long' }
+        : { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+    }
+    const clock = (text) => (String(text).length > 10 ? String(text).slice(11, 16) : '');
+    function daysTo(text) {
+      const d = dateOf(text);
+      if (!d) return null;
+      const now = new Date(); now.setHours(12, 0, 0, 0);
+      return Math.round((d - now) / 86400000);
+    }
+
+    function head(eyebrow, title, sub) {
+      const box = el('div', 'head');
+      box.append(el('div', 'eyebrow', eyebrow), el('h1', null, title));
+      if (has(sub)) box.append(el('div', 'sub', sub));
+      return box;
+    }
+    function sheet(children, id) {
+      const box = el('div', 'sheet');
+      if (id) box.id = id;
+      box.append(...children);
+      return box;
+    }
+    const lab = (text) => el('div', 'lab', text);
+    function irow(glyph, title, small, tail, cls) {
+      const row = el('div', 'irow' + (cls ? ' ' + cls : ''));
+      const mid = el('div');
+      mid.append(el('b', null, title));
+      if (has(small)) mid.append(el('small', null, small));
+      row.append(icon(glyph), mid);
+      if (has(tail)) row.append(el('span', cls === 'off' ? 'tag' : 'at', tail));
+      return row;
+    }
+
+    /* Le pagine. Una schedina della bacheca apre l'app su una di queste (`jenny.page`,
+       l'`opens` del componente in app.json). */
+    const PAGES = [['now', 'sun'], ['days', 'route'], ['tickets', 'ticket'], ['todo', 'checklist']];
+    const OPENS = { oggi: 'now', chi: 'now', giorni: 'days', prenotazioni: 'tickets', preparativi: 'todo' };
+    let page = OPENS[jenny.page] || 'now';
+    let trip = null;
+    let painted = false;
+
+    function paintTabs() {
+      tabs.replaceChildren(...PAGES.map(([id, glyph]) => {
+        const b = el('button', id === page ? 'on' : '');
+        b.type = 'button';
+        b.append(icon(glyph), el('span', null, T.tabs[id]));
+        b.addEventListener('click', () => { page = id; paint(); window.scrollTo(0, 0); });
+        return b;
+      }));
+      tabs.hidden = false;
+    }
+
+    async function load() {
+      let got;
+      try {
+        got = await Promise.all(['trip', 'days', 'hotels', 'transfers', 'todo', 'decide']
+          .map((name) => jenny.call(name + '.query')));
+      } catch (err) {
+        app.replaceChildren(el('div', 'empty', T.failed));
+        return;
+      }
+      const [records, ...lists] = got.map((r) => r.records || []);
+      for (const list of lists) list.sort((a, b) => (a.n || 0) - (b.n || 0));
+      const forms = {};
+      for (const record of records) forms[record.id] = record;
+      const [days, hotels, transfers, todo, decide] = lists;
+      const run = forms.run || { stage: 'planning', status: 'active' };
+      const over = run.status !== 'active';
+      trip = { forms, days, hotels, transfers, todo, decide, run, over,
+               today: !over && run.stage === 'day' ? days[run.copy || 0] || null : null };
+      paint();
+    }
+
+    const MEANS = { plane: 'plane', train: 'train', car: 'car', bus: 'bus', ferry: 'ship' };
+
+    function ticket(title, f) {
+      const box = el('div', 'ticket');
+      const t1 = el('div', 't1');
+      const top = el('div', 'top');
+      const means = T.means[f.by] || f.by || '';
+      top.append(el('span', null, [title, [means, f.number].filter(has).join(' ')].filter(has).join(' · ')),
+                 el('span', null, day(f.departure)));
+      const legs = el('div', 'legs');
+      const from = el('div'); from.append(el('b', null, clock(f.departure) || '·'), el('small', null, f.from_place || ''));
+      const wire = el('div', 'wire'); wire.append(icon(MEANS[f.by] || 'arrow-right'));
+      const to = el('div'); to.append(el('b', null, has(f.arrival) ? clock(f.arrival) || '·' : '·'),
+                                      el('small', null, f.to_place || ''));
+      legs.append(from, wire, to);
+      t1.append(top, legs);
+      box.append(t1);
+      if (has(f.seats) || has(f.price)) {
+        const t2 = el('div', 't2');
+        t2.append(el('span', null, has(f.seats) ? `${T.seats} ${f.seats}` : ''),
+                  el('span', null, has(f.price) ? money(f.price) : ''));
+        box.append(t2);
+      }
+      return box;
+    }
+
+    // Tutti gli spostamenti in ordine: andata, quelli in mezzo, ritorno.
+    function legs() {
+      const { forms, transfers } = trip;
+      const out = [];
+      if (forms.outbound) out.push([T.outbound, forms.outbound]);
+      for (const m of transfers) if (m.state !== 'skipped') out.push([T.transfer, m]);
+      if (forms.return) out.push([T.ret, forms.return]);
+      return out;
+    }
+    const booked = (f) => has(f.departure);
+
+    function place() {
+      const t = trip.forms.travellers || {};
+      if (has(t.where)) return show(t.where);
+      const towns = [...new Set(trip.days.map((d) => d.town).filter(has))];
+      return towns.length ? towns.slice(0, 2).join(', ') : T.trip;
+    }
+    function span() {
+      const dated = trip.days.filter((d) => has(d.date));
+      const t = trip.forms.travellers || {};
+      const bits = [];
+      if (dated.length) {
+        const a = day(dated[0].date);
+        const b = day(dated[dated.length - 1].date);
+        bits.push(a === b ? a : `${a} – ${b}`);
+      } else if (has(t.when)) bits.push(t.when);
+      if (has(t.people)) bits.push(fill(T.people, t.people));
+      return bits.join(' · ');
+    }
+
+    function nowHead() {
+      const { run, over, today, days, forms } = trip;
+      if (over) return head(T.stages.done, place(), span());
+      if (today) {
+        return head(`${T.stages.day} · ${fill(T.dayOf, (run.copy || 0) + 1, days.length)}`,
+                    today.town || place(), has(today.date) ? day(today.date, true) : '');
+      }
+      const first = (forms.outbound && forms.outbound.departure) || (days[0] && days[0].date);
+      const left = has(first) ? daysTo(first) : null;
+      const stage = T.stages[run.stage] || run.stage;
+      const eyebrow = left == null || left < 0 ? stage
+        : left === 0 ? T.leavingToday : left === 1 ? T.tomorrow : fill(T.inDays, left);
+      return head(eyebrow, place(), span());
+    }
+
+    function nowPage() {
+      const { forms, today, hotels, over } = trip;
+      const parts = [nowHead()];
+
+      if (today) {
+        const list = el('ol', 'route');
+        for (const thing of today.see || []) { const li = el('li'); li.append(el('b', null, thing)); list.append(li); }
+        const kids = [];
+        if (list.children.length) kids.push(list);
+        if (has(today.note)) kids.push(el('p', 'quote', `«${today.note}»`));
+        if (kids.length) parts.push(lab(T.today), sheet(kids, 'oggi'));
+        parts.push(sheet([has(today.sleep_in)
+          ? irow('moon', today.sleep_in, null, T.tonight)
+          : irow('arrow-back-up', T.lastDay)]));
+      }
+
+      // Il prossimo biglietto: il primo che parte da adesso in poi.
+      const stamp = new Date(); stamp.setMinutes(stamp.getMinutes() - stamp.getTimezoneOffset());
+      const since = stamp.toISOString().slice(0, 16);
+      const next = over ? null : legs().filter(([, f]) => booked(f))
+        .sort((a, b) => String(a[1].departure).localeCompare(String(b[1].departure)))
+        .find(([, f]) => String(f.departure).length <= 10
+          ? String(f.departure) >= since.slice(0, 10) : String(f.departure) >= since);
+      if (next) parts.push(lab(T.next), ticket(...next));
+
+      if (!over) {
+        const missing = [];
+        for (const [title, f] of legs()) {
+          if (booked(f)) continue;
+          const where = [f.from_place, f.to_place].filter(has).join(' → ');
+          missing.push(irow('circle-dashed', where ? `${title} · ${where}` : title, null, T.toBook, 'off'));
+        }
+        for (const h of hotels) {
+          if (h.state === 'skipped' || has(h.address)) continue;
+          missing.push(irow('circle-dashed', `${T.hotel} · ${h.town || ''}`,
+            has(h.from_day) ? `${day(h.from_day)} → ${day(h.to_day)}` : null, T.toBook, 'off'));
+        }
+        if (missing.length && trip.days.length) parts.push(lab(T.missing), sheet(missing));
+      }
+
+      const t = forms.travellers || {};
+      const who = [];
+      for (const key of Object.keys(T.labels)) {
+        if (!has(t[key])) continue;
+        const row = el('div', 'kv');
+        row.append(el('span', null, T.labels[key]),
+                   el('span', null, key === 'budget' ? money(t[key]) : show(t[key])));
+        who.push(row);
+      }
+      parts.push(lab(T.who), sheet(who.length ? who : [el('div', 'done-note', T.none)], 'chi'));
+
+      const c = forms.costs || {};
+      const cells = [[c.total, T.total], [c.per_person, T.each], [c.left, T.left]].filter(([v]) => has(v));
+      if (cells.length) {
+        const trio = el('div', 'sheet trio');
+        for (const [value, label] of cells) {
+          const cell = el('div'); cell.append(el('b', null, money(value)), el('small', null, label));
+          trio.append(cell);
+        }
+        parts.push(lab(T.costs), trio);
+      }
+      return parts;
+    }
+
+    function daysPage() {
+      const { days, run, today, forms } = trip;
+      const towns = [...new Set(days.map((d) => d.town).filter(has))];
+      const parts = [head(T.itinerary, !days.length ? T.none : days.length === 1 ? T.oneDay : fill(T.nDays, days.length),
+                          towns.slice(0, 4).join(', '))];
+      if (!days.length) return parts;
+      const list = el('ol', 'route days');
+      const at = today ? (run.copy || 0) : -1;
+      days.forEach((d, i) => {
+        const li = el('li', i === at ? 'now' : (at >= 0 && i < at ? 'past' : ''));
+        const when = [has(d.date) ? day(d.date) : String(d.n), i === at ? T.todayTag : null].filter(has).join(' · ');
+        li.append(el('span', 'when', when), el('b', null, d.town || '…'));
+        if (has(d.see)) li.append(el('small', null, d.see.join(', ')));
+        if (has(d.note)) li.append(el('small', null, d.note));
+        const sleep = has(d.sleep_in) ? `${T.sleep} ${d.sleep_in}` : (d.closing ? T.leavingDay : null);
+        if (sleep) li.append(el('small', null, sleep));
+        list.append(li);
+      });
+      parts.push(sheet([list], 'giorni'));
+      if ((forms.days || {}).confirmed === true) {
+        parts.push(el('div', 'done-note', T.confirmed));
+      } else if (run.stage === 'itinerary' && !run.step && !trip.over
+                 && days.every((d) => has(d.town) && (has(d.sleep_in) || d.closing))) {
+        const button = el('button', 'cta confirm', T.confirm);
+        button.type = 'button';
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try { await jenny.call('confirm_days', {}); } catch (err) { button.disabled = false; return; }
+          load();
+        });
+        parts.push(button);
+      }
+      return parts;
+    }
+
+    function ticketsPage() {
+      const { hotels } = trip;
+      const parts = [head(T.stages.bookings, T.tickets, span())];
+      const moves = legs();
+      if (moves.length) {
+        parts.push(lab(T.travel));
+        const open = [];
+        for (const [title, f] of moves) {
+          if (booked(f)) { parts.push(ticket(title, f)); continue; }
+          const where = [f.from_place, f.to_place].filter(has).join(' → ');
+          open.push(irow('circle-dashed', where ? `${title} · ${where}` : title, null, T.toBook, 'off'));
+        }
+        if (open.length) parts.push(sheet(open));
+      }
+      if (hotels.length) {
+        const rows = hotels.map((h) => {
+          const skipped = h.state === 'skipped';
+          const nights = has(h.from_day) && has(h.to_day) && dateOf(h.from_day) && dateOf(h.to_day)
+            ? Math.round((dateOf(h.to_day) - dateOf(h.from_day)) / 86400000) : null;
+          const small = [has(h.from_day) ? `${day(h.from_day)} → ${day(h.to_day)}` : null,
+                         nights ? (nights === 1 ? T.oneNight : fill(T.nights, nights)) : null,
+                         has(h.price) ? money(h.price) : null].filter(has).join(' · ');
+          if (skipped) return irow('bed-off', h.town || T.hotel, small, T.skipped);
+          if (!has(h.address)) return irow('circle-dashed', `${T.hotel} · ${h.town || ''}`, small, T.toBook, 'off');
+          return irow('bed', h.address, [h.town, small].filter(has).join(' · '));
+        });
+        parts.push(lab(T.stays), sheet(rows));
+      }
+      if (parts.length === 1) parts.push(el('div', 'empty', T.none));
+      return parts;
+    }
+
+    function todoPage() {
+      const open = (list) => list.filter((d) => (d.state || 'open') === 'open');
+      const todo = open(trip.todo);
+      const decide = open(trip.decide);
+      const n = todo.length + decide.length;
+      const parts = [head(T.todoHead, !n ? T.nothing : n === 1 ? T.oneThing : fill(T.nThings, n))];
+      if (!n) { parts.push(el('div', 'empty', T.allDone)); return parts; }
+      if (todo.length) {
+        parts.push(lab(T.todo), sheet(todo.map((d) => irow('circle', d.what || '', d.note)), 'preparativi'));
+      }
+      if (decide.length) {
+        parts.push(lab(T.decide), sheet(decide.map((d) => irow('help-circle', d.what || '',
+          has(d.by) ? `${T.by} ${day(d.by)}` : null))));
+      }
+      return parts;
+    }
+
+    function paint() {
+      paintTabs();
+      const parts = page === 'days' ? daysPage() : page === 'tickets' ? ticketsPage()
+        : page === 'todo' ? todoPage() : nowPage();
+      app.replaceChildren(...parts);
+      // La prima volta, il punto che la bacheca ha chiesto.
+      if (!painted && jenny.page) document.getElementById(jenny.page)?.scrollIntoView();
+      painted = true;
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'jenny:data-changed') load();
+    });
+    load();
+  </script>
+</body>
+</html>

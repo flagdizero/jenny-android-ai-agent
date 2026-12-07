@@ -76,8 +76,8 @@ from jenny.agent.tools.cron import CronTool
 from jenny.agent.tools.download import DownloadFileTool
 from jenny.agent.tools.python_exec import PythonNamespace
 from jenny.agent.tools.skill_switch import SkillSwitchTool
-from jenny.apps.manifest import STORAGE_OPS, AppAction
-from jenny.apps.storage import _MUTATING_OPS, execute_storage_action
+from jenny.apps.manifest import DATA_OPS, AppFunction
+from jenny.apps.storage import _MUTATING_OPS, execute_data_function
 from jenny.security.workspace_access import (
     READONLY_TOOL_REFUSAL,
     build_workspace_scope,
@@ -93,6 +93,7 @@ TOOLS_DIR = ROOT / "agent" / "tools"
 # una dimenticanza.
 _EXTRA_SCANNED = (
     "apps/executor.py",
+    "apps/functions.py",
     "apps/storage.py",
     "config/store.py",
 )
@@ -154,8 +155,8 @@ _ASKS_FOR_ITSELF = {
     "agent/tools/download.py": "destinazione fissa: <installazione>/downloads/",
     "apps/storage.py": "app_dir viene dalla radice dell'installazione, non dal turno",
     "apps/executor.py": (
-        "un'azione http che non e' GET cambia lo stato di un'app dell'utente fuori dai file "
-        "(annaffia, accendi): non e' ssh_exec, e in sola lettura si rifiuta"
+        "una funzione che scrive o manda fuori cambia lo stato di un'app dell'utente, anche "
+        "fuori dai file (annaffia, accendi): non e' ssh_exec, e in sola lettura si rifiuta"
     ),
     "agent/tools/cron.py": "scrive i job in state.sqlite, che non è un file dell'utente",
     "agent/tools/app_update.py": "installa un APK: non è una scrittura, è una sostituzione",
@@ -221,6 +222,11 @@ _OUT_OF_SCOPE = {
     "agent/tools/memory_entries.py": (
         "non è registrato fra i tool (nessun TOOLS): ci scrive solo Dream, "
         "che è una sessione interna e non ha un messaggio da cui leggere il flag"
+    ),
+    "apps/functions.py": (
+        "salva quel che una funzione ha lasciato (scritture, stato, riga per Jenny): chi "
+        "l'ha fatta partire da un turno, `apps/executor.py`, ha già chiesto; un giro a "
+        "orario non è di nessun turno"
     ),
     "agent/tools/ssh_jobs.py": "stato locale di un job ssh, non un file dell'utente",
     "agent/tools/ssh_transport.py": "stato locale del trasporto",
@@ -430,31 +436,27 @@ async def _probe_download(root: Path, readonly: bool) -> str:
 
 
 async def _probe_app_storage(root: Path, readonly: bool) -> str:
-    action = AppAction(name="add", description="", kind="storage", collection="todos", op="append")
+    action = AppFunction(name="add", description="", kind="data", collection="todos", op="add")
     with _turn(root, readonly):
-        result = await execute_storage_action(root, action, {"text": "x"})
+        result = await execute_data_function(root, action, {"text": "x"})
     return repr(result)
 
 
-async def _probe_app_http(root: Path, readonly: bool) -> str:
-    from unittest.mock import patch
-
-    from jenny.apps.executor import execute_action
+async def _probe_app_function(root: Path, readonly: bool) -> str:
+    """Una funzione Python che manda fuori: in sola lettura non parte nemmeno."""
+    from jenny.apps.executor import call_function
 
     app_dir = root / "apps" / "orto"
     app_dir.mkdir(parents=True)
     (app_dir / "app.json").write_text(json.dumps({
-        "name": "Orto", "description": "Irrigazione",
-        "server": {"baseUrl": "http://192.168.1.50:8080"},
-        "actions": [{"name": "annaffia", "description": "Apre l'acqua", "kind": "http",
-                     "method": "POST", "path": "/water"}],
+        "format": 3, "name": "Orto", "description": "Irrigazione",
+        "net": ["hub.example.com"],
+        "functions": {"annaffia": {"description": "Apre l'acqua", "net": "send"}},
     }), encoding="utf-8")
-
-    async def _no_network(*_a: Any, **_k: Any) -> dict:
-        return {"ok": True}
-
-    with _turn(root, readonly), patch("jenny.apps.executor.execute_http_action", _no_network):
-        result = await execute_action(root, "orto", "annaffia", {})
+    (app_dir / "run.py").write_text(
+        "def annaffia(ctx):\n    return {'aperta': True}\n", encoding="utf-8")
+    with _turn(root, readonly):
+        result = await call_function(root, "orto", "annaffia", {})
     return repr(result)
 
 
@@ -557,7 +559,7 @@ async def _probe_app_tool(root: Path, readonly: bool) -> str:
         with _turn(root, readonly), patch("jenny.config.paths.get_workspace_path",
                                           lambda: root):
             out = await AppTool().execute(action="draft", slug="conta", files={
-                "app.json": json.dumps({"name": "Conta", "description": "x"})})
+                "app.json": json.dumps({"format": 3, "name": "Conta", "description": "x"})})
     finally:
         reset_request_context(token)
     if readonly:
@@ -641,7 +643,7 @@ async def _probe_ssh(root: Path, readonly: bool) -> str:
 _PROBES: dict[str, Probe] = {
     "agent/tools/download.py": _probe_download,
     "apps/storage.py": _probe_app_storage,
-    "apps/executor.py": _probe_app_http,
+    "apps/executor.py": _probe_app_function,
     "agent/tools/cron.py": _probe_cron,
     "agent/tools/app_update.py": _probe_app_update,
     "agent/tools/skill_switch.py": _probe_skill_switch,
@@ -757,8 +759,8 @@ def test_the_two_sets_do_not_overlap() -> None:
 
 def test_storage_ops_are_partitioned_and_query_stays_open() -> None:
     """In sola lettura una mini-app deve poter ancora *mostrare* i suoi dati."""
-    assert _MUTATING_OPS | {"query"} == STORAGE_OPS, (
+    assert _MUTATING_OPS | {"query"} == set(DATA_OPS), (
         "ogni op deve essere o mutante o la lettura: un'op nuova non classificata "
-        f"passerebbe in sola lettura (mutanti={sorted(_MUTATING_OPS)}, tutte={sorted(STORAGE_OPS)})"
+        f"passerebbe in sola lettura (mutanti={sorted(_MUTATING_OPS)}, tutte={sorted(DATA_OPS)})"
     )
     assert "query" not in _MUTATING_OPS

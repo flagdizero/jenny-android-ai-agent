@@ -22,7 +22,8 @@ EVERY_MS = 3600 * 1000
 ALERT_SESSION_KEY = "cron:cloud_backup"
 PURPOSE = (
     "Drive copy: checks every hour and, about once a day while the phone is on Wi-Fi "
-    "(and charging when it can), saves an encrypted copy of Jenny to your Google Drive."
+    "(or on mobile data, if you allowed it; and charging when it can), saves an "
+    "encrypted copy of Jenny to your Google Drive."
 )
 
 _ALERT_PREAMBLE = (
@@ -36,8 +37,12 @@ _ALERT_PREAMBLE = (
     "using the reason code below:\n"
     "- consent_needed: Google access was removed; they can give it back in "
     "Settings → Backup.\n"
-    "- no_wifi: the phone has not been on Wi-Fi, and the copy never uses mobile "
-    "data; a few minutes on Wi-Fi are enough.\n"
+    "- no_wifi: the phone has not been on Wi-Fi, and the copy does not use mobile "
+    "data (or, the very first copy, it waits for Wi-Fi); a few minutes on Wi-Fi are "
+    "enough.\n"
+    "- no_network: the copy may use mobile data, but the phone has had no usable "
+    "connection: no Wi-Fi, and mobile data only while roaming or with Data Saver "
+    "on; a few minutes on Wi-Fi are enough.\n"
     "- missing_key or wrong_key: this phone can no longer open the copy; they "
     "should open Settings → Backup and type the copy's password.\n"
     "- anything else: the copy keeps failing; Settings → Backup has a button to "

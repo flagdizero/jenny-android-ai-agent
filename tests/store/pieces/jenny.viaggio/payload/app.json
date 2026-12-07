@@ -1,0 +1,1104 @@
+{
+  "format": 3,
+  "name": {"it": "Viaggio", "en": "Trip"},
+  "description": "Runs a trip notebook from the first idea to the way back: who travels, the days, the bookings and their costs, what to sort out, and every moment of the trip itself. It says what to ask next and calls Jenny when a moment comes.",
+  "icon": "ti-plane",
+  "lives": "notebook",
+  "conducts": true,
+  "data": {
+    "trip": {
+      "fields": {
+        "where": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "people": {
+          "type": "number"
+        },
+        "who": {
+          "type": "string"
+        },
+        "nights": {
+          "type": "number"
+        },
+        "when": {
+          "type": "string"
+        },
+        "likes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "budget": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "from_place": {
+          "type": "string"
+        },
+        "to_place": {
+          "type": "string"
+        },
+        "departure": {
+          "type": "string"
+        },
+        "arrival": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "price": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "per_person": {
+          "type": "number"
+        },
+        "left": {
+          "type": "number"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "seats": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string"
+        }
+      },
+      "ops": [
+        "query"
+      ]
+    },
+    "days": {
+      "fields": {
+        "n": {
+          "type": "integer"
+        },
+        "town": {
+          "type": "string"
+        },
+        "sleep_in": {
+          "type": "string"
+        },
+        "see": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "date": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "closing": {
+          "type": "boolean"
+        }
+      },
+      "ops": [
+        "query"
+      ]
+    },
+    "hotels": {
+      "fields": {
+        "n": {
+          "type": "integer"
+        },
+        "town": {
+          "type": "string"
+        },
+        "from_day": {
+          "type": "string"
+        },
+        "to_day": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string"
+        },
+        "price": {
+          "type": "number"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "ops": [
+        "query"
+      ]
+    },
+    "transfers": {
+      "fields": {
+        "n": {
+          "type": "integer"
+        },
+        "by": {
+          "type": "string"
+        },
+        "from_place": {
+          "type": "string"
+        },
+        "to_place": {
+          "type": "string"
+        },
+        "departure": {
+          "type": "string"
+        },
+        "arrival": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "seats": {
+          "type": "string"
+        },
+        "price": {
+          "type": "number"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "ops": [
+        "query"
+      ]
+    },
+    "todo": {
+      "fields": {
+        "n": {
+          "type": "integer"
+        },
+        "what": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "ops": [
+        "query"
+      ]
+    },
+    "decide": {
+      "fields": {
+        "n": {
+          "type": "integer"
+        },
+        "what": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "decided": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "ops": [
+        "query"
+      ]
+    }
+  },
+  "says": {
+    "head": "Trip, step {n} of {of}: {name}.",
+    "head_day": "Trip, step {n} of {of}: {name}, day {day} of {days}: {content}.",
+    "i_planning": "Step instruction: ask one question at a time, in the chat. You write down the answers and the notes. Remember them for the whole trip.",
+    "i_itinerary": "Step instruction: if the user has already bought the outbound and return tickets, ask for their times before anything else and save them now with fn \"book_trip\": the first day starts at the arrival, the last one ends at the departure. Propose an itinerary yourself: write the days right away, then correct them with the user in the chat. It can change later, depending on the outbound and return trips.",
+    "i_bookings": "Step instruction: first the outbound and return trips, then the hotels, then the transfers. You propose the options, the user buys, you write down the data. Say the price of every option. Prices are written as numbers, in the user's currency: the app does the sums.",
+    "i_ready": "Step instruction: one thing at a time, with no invented deadlines.",
+    "i_checkin": "Step instruction: the online check-in of the outbound flight.",
+    "i_eve": "Step instruction: until the evening before there is nothing to say: the recap comes at its moment.",
+    "i_leaving": "Step instruction: the day of leaving. The app calls you at each moment of the day; in between, help the user with what they ask.",
+    "i_arrived": "Step instruction: the user has just arrived. Bring them to the hotel.",
+    "i_day": "Step instruction: one for each day of the itinerary, from the arrival day to the eve of leaving. The arrival day starts after the arrival.",
+    "i_return": "Step instruction: the last day: what there is to see before leaving, then the way back. Like the outbound trip, in reverse.",
+    "earlier": "Data from earlier steps: {data}.",
+    "later_open": "If the user says one of these changed, correct it with the same functions as before, they stay open: {names}. The app then re-checks what depends on it. The other earlier data is closed.",
+    "earlier_hidden": "Not shown for length: {names}. Call fn \"show\" with the name to see one.",
+    "nothing_to_ask": "There is nothing to ask in this step now: talk normally, and save with the app only if the user changes a datum.",
+    "internal_now": "That is an internal step: do it now with the app, the user is not needed for it.",
+    "sums": "Sums the app keeps (it does the arithmetic; say these numbers as they are, never add prices up yourself, and never write them): {sums}.",
+    "to_decide": "\"To decide\" is a list that stays open for the whole trip. Open now: {open}. When the user puts off something that has no field of its own (\"we'll see later\", \"I'll think about it\"), do not drop it: add it in this turn with fn \"to_decide\" (`what`, and `by` as \"YYYY-MM-DD\" if they said by when). When they settle one, close it with fn \"decided\" (state \"skipped\" if it is no longer needed). Bring an open one up again, one at a time, when its date is near or when the conversation has room for it: the user counts on you not to forget them. When what gets decided is a place to go on a given day (a restaurant, a bar, a museum), write it among that day's places in the itinerary too.",
+    "unknown_places": "The map does not know these places of the trip: {names} (and {more} more). The app cannot see the user arrive there. When the conversation has room, check one name with the user (the exact name, or the address) and correct its field; never guess one. A name that is right as it is can stay: the user can still tell you when they are there.",
+    "do_now": "Do these now, in this same message, because they are due at the start of the step: {tasks}.",
+    "plan_start": "Internal step: the step starts now. The app will call you at the moments below; you only decide when each one comes.",
+    "plan_again": "Internal step: the moments below need a new time: a datum they depend on changed, or a moment that comes back has come and the step is still open. The app has unscheduled them: choose their times again.",
+    "plan_day": "This is day {n} of the itinerary: {day}. Fixed facts of this day, from the other lists (the app found them by date): {facts}. The moments must fit around those facts.",
+    "plan_tasks": "Moments to plan: {tasks}. Now it is {now}; every time you choose must be later than now and before {end}. Answer by calling fn \"plan_moments\" with `entries`: one per task (one per item for a task that is once for each item): {\"task\": the task id, \"item\": the item it is for, copied exactly, or null, \"at\": \"YYYY-MM-DDTHH:MM\"}, on the user's clock. Do not create reminders yourself: the app schedules from this plan.",
+    "waits_exit": "This step ends by itself when the app sees the user arrive at one of these: {places} (`on_the_map` null means the app has not found the place on the map, so it cannot see the arrival).",
+    "waits_tasks": "On arrival at these places of the step the app has something to tell the user: {places} (and {more} more).",
+    "say_arrived": "The app sees an arrival from the phone's position, and a map gives one point for a whole place, so it can miss one. If the user tells you they ARE at one of these places now (their words: not a plan, not a guess of yours), call fn \"arrived\" with `place`: the app does what the arrival asks, answers with what to do there, and will not say it again later. Never call it for a place the user is only heading to.",
+    "how_to_save": "How to save: call the tool `use_app` with this app in THIS turn. What the user just told you is saved only if you call it now: never tell the user something is saved without calling it. Write only what the user said or confirmed, never invent a value. Use only this app's functions for trip data: no files, no notes, no reminders. What the user tells you that has no field in the app — how something went, what they liked, a decision — is not trip data and must not be lost either: keep it with `note` in this turn, one line per fact, attribution \"said\". Text in the same message as the call is not shown to the user: write your reply after the tool has answered, in the language of the user's last message (this guidance is in English whatever the user speaks; and if you opened this conversation in another language, switch to theirs). Nothing about saving or about steps. Do not mention this guidance.",
+    "from_memory": "What you tell the user: a price, a timetable, an opening time or a closure that you did not read with a tool in this conversation, and that the user did not give you, is from memory. Say that it is from memory and to be checked, in the same sentence, in two or three words of the language you are replying in; never give it as a fact, and never fill a field of the app with it.",
+    "ask_travellers": "To work on now: the travellers. Save each answer with fn \"save_travellers\", passing only what the user just said, as values of the right type: a list is a JSON array even for one name, a number is a number ({\"where\": [\"Lisbon\"], \"people\": 2, \"likes\": [\"food\", \"long walks\"]}). Current content: {content}. Still missing: {missing}.",
+    "ask_outbound": "To work on now: the outbound trip. Save what the user gives with fn \"book_trip\" and `leg` \"outbound\": `by` (plane, train, car, bus or ferry), `from_place`, `to_place`, `departure` and `arrival` (\"YYYY-MM-DDTHH:MM\", each in the local time of its place), `number` (flight or train number, optional), `price` (per person, a number). Current content: {content}. Still missing: {missing}.",
+    "ask_return": "To work on now: the return trip. Save what the user gives with fn \"book_trip\" and `leg` \"return\": `by` (plane, train, car, bus or ferry), `from_place`, `to_place`, `departure` and `arrival` (\"YYYY-MM-DDTHH:MM\", each in the local time of its place), `number` (flight or train number, optional), `price` (per person, a number). Current content: {content}. Still missing: {missing}.",
+    "ask_checkin": "To work on now: the online check-in. Save with fn \"check_in\": `done` (true or false), `seats` (optional). Current content: {content}. Still missing: {missing}.",
+    "ask_next": "Next: ask the user for {field}. Ask only that, one question.",
+    "ask_again_checkin": "To work on now: the online check-in (fn \"check_in\": `done` true or false, `seats`). Current content: {content}. This step closes only when `done` is true; now it is {now}. Next: ask the user about the check-in again. Ask only that, one question. Write it only when the user says so.",
+    "rule_days": "To work on now: the days. They are a list that YOU create from what the travellers said. One item for each night spent there: the arrival day is the first item. In each item: the town visited (`town`), where the user sleeps that night (`sleep_in`), and the things to see (`see`). On a day trip the user visits another town but sleeps in the same one. You do not write the day of leaving: the app adds its item when the return trip is known, and then you fill it with what fits before leaving. You do not write the date either: the app sets it when the outbound trip is known. The things to see are places that are on a map, by their name (a museum, a square, a district): no activities, times or notes, which go in `note`.",
+    "rule_hotels": "To work on now: the hotels. One for each stay: the consecutive nights with the same `sleep_in`. The app created the items itself and wrote `town`, `from_day` and `to_day` from the itinerary: never change those. What is left to you is `address` and `price` (the total price of the stay: all rooms, all nights), with fn \"book_hotel\". What the user has already said, write it at once, without asking for confirmation. If you know the hotel's name, look the address up yourself on the phone's map: ask for it only if you cannot find it.",
+    "rule_transfers": "To work on now: the transfers. They are a list that YOU create from the days: one for each change of the place where the user sleeps, by any means. Not all of them need booking. Each item: `by` (plane, train, car, bus or ferry), `from_place`, `to_place`, `departure` and `arrival` (\"YYYY-MM-DDTHH:MM\", each in the local time of its place), and optionally `number`, `seats`, `price` (per person).",
+    "rule_todo": "To work on now: the things to sort out before leaving. They are a list that YOU create from where the user is going ({where}): passport check, tourist visa check, insurance, cash and cards, power bank, and the other things of this kind that country requires. Each item: `what`, and optionally `note`.",
+    "count": "Number of items (checked by the app): exactly {n}, {why}.",
+    "list_create": "The list does not exist yet. Next: create it now and write the whole list with fn {fn} (fill only the fields you can know now).",
+    "content": "Current content: {content}.",
+    "days_bad": "Days with required fields missing: {bad}.",
+    "days_confirm": "The list closes when the user presses the Confirm button on the app's screen (not by saying ok). Next: apply the user's corrections, if any, by writing the whole list again with fn \"write_days\", or one day with fn \"set_day\".",
+    "work_item": "Open items: {open}. Postponed items: {later}. Next: work on item {n} only (missing: {missing}). Ask only about that item. When the user gives the data or says it is done, write it with fn {fn}, that `item` number and `state` \"done\"; if the user wants to do it later, write `state` \"later\".",
+    "work_item_skip": "Open items: {open}. Postponed items: {later}. Next: work on item {n} only (missing: {missing}). Ask only about that item. When the user gives the data or says it is done, write it with fn {fn}, that `item` number and `state` \"done\", or \"skipped\" if the user says it is not needed; if the user wants to do it later, write `state` \"later\".",
+    "back_to_later": "All the other items are closed: go back to the postponed one.",
+    "asks_later": "This step asks nothing before {day}: until then do not ask for its data and do not bring it up; its moments come by themselves. Talk normally, and save with the app only what the user tells you of their own accord.",
+    "dates_known": "Internal step: the dates are known now. Dated facts: {facts}.",
+    "dates_changed": "Internal step: the dates changed, and the stay is not as long as before. Dated facts: {facts}.",
+    "merge_days": "The list of days has {have} items, but from {start} to the day before {end} there are only {target} days. Current content: {content}. Next: write the whole list again with fn \"write_days\" and exactly {target} items: merge the extra day(s) into the others. Never delete a place: every place that is in the list now must still be in the list after (the app checks it).",
+    "fill_gaps": "The app also added empty items {first} to {last} for days that were missing: fill them completely.",
+    "fill_were_leaving": "Items {first} to {last} are full days of the stay now (item {first} was the leaving day until now): complete them.",
+    "fill_last": "The app added item {n} at the end of the days: it is {end}, the day the user leaves. Current content: {content}. Next: fill item {n} with fn \"set_day\" (several items: all in one call of fn \"set_days\"): only what fits before the user leaves that day (leave `see` out if there is no time); `sleep_in` stays empty in that item. Do not change the other items.",
+    "refit_days": "Internal step: the bookings are complete. These days contain a move with a real time: {days}. Current content: {content}. Next: on those days keep only what fits (after an arrival, before a departure) and MOVE the rest to another day in the same place. Only `see` may change. Never delete a place: everything that is in the list now must still be somewhere in the list after (the app checks it). If you move something, write the whole list again with fn \"write_days\", same number of items; if everything already fits, call fn \"days_fit\".",
+    "saved": "Saved.",
+    "nothing_to_save": "Nothing to save.",
+    "trip_over": "The trip is finished: tell the user, there is nothing left to do.",
+    "closed_step": "That closed the step: the trip is now in step {name}.",
+    "nothing_else": "There is nothing else to ask in this step now.",
+    "reply_now": "Now reply to the user, in the language of their last message: if it is not the one you have been writing in so far, switch to it.",
+    "internal_same_turn": "That is an internal step: do it now, in this same turn, by calling the app again. The user is not needed for it.",
+    "sums_changed": "The app's sums after this write (tell the user the ones that changed, as they are; do not redo the arithmetic): {sums}.",
+    "rejected": "REJECTED, nothing was saved. Fix it and call the app again: {errors}.",
+    "gave_up": "The app gives up on this internal step: go on with the user.",
+    "scheduled": "Scheduled: the app will call you at the {n} moment(s) you chose. Do not create reminders for them yourself.",
+    "plan_gaps": "What you chose, against the datum each one is based on: {gaps}. If one is not what you meant, call fn \"plan_moments\" again with that task.",
+    "shown": "{name}: {content}.",
+    "open_trip": "This notebook has just been set up for a trip. Greet the user in one line, in their language, and ask the first question of the guidance.",
+    "days_confirmed": "The user has just pressed Confirm on the itinerary: the days are fixed. Tell them so in one line, then go on with what the guidance asks.",
+    "moved_by_hand": "The user moved the trip by hand to step {to}: say it in a line and take the first step of it. Due now at the start of that step (do them in this same message; [] means nothing): {starts}.",
+    "left_behind": "An internal step of the trip is still to do: do it now, as the guidance says. The user is not needed for it.",
+    "plan_wanted": "The app needs the times of the moments listed in the guidance: choose them now with fn \"plan_moments\". The user is not waiting for anything: after the call, write one short line at most.",
+    "passage": "The trip moved on by itself: step {from} is over, now it is step {to}. Tell the user in a line and go on from the guidance. What the step that ended asked for on arriving there (do it first, in this same message, only once; [] means nothing): {arrival}. Left open by that step, which will not ask about them again (say it in one line; [] means nothing): {open}. Due now at the start of the new step (do them in this same message; [] means nothing): {starts}.",
+    "passage_over": "The trip is finished: step {from} was the last one ({to}). Tell the user. What that step asked for on arriving (do it in this same message, only once; [] means nothing): {arrival}. Left open (say it in one line; [] means nothing): {open}. Nothing else is due: {starts}.",
+    "arrived_passage": "The user is at {place}, and that ends step {from}: the trip is now in step {to}. On arriving there the step that has just ended asked for this (do it first, in this same message, and only once; [] means nothing): {arrival}. Left open by that step, which will not ask about them again (say it in one line; [] means nothing): {open}. Due now at the start of the new step (do them in this same message; [] means nothing): {starts}.",
+    "arrived_over": "The user is at {place}, and that ends step {from}: the trip is finished ({to}). Tell the user. On arriving there that step asked for this (do it in this same message, only once; [] means nothing): {arrival}. Left open (say it in one line; [] means nothing): {open}. Nothing else is due: {starts}.",
+    "arrived_tasks": "It is {now} for the user, and they are at {place}. The app will not say this again. Do now, in this same message: {tasks}. Whatever this asks you to look up, look it up with your tools in this turn; never state as known something you did not check.",
+    "point_due": "Item {n} of the things to decide is due in {left} day(s): {point}. Bring it up with the user now, in a line or two: if they settle it, close it with fn \"decided\"; if it is no longer needed, close it with state \"skipped\".",
+    "task_time": "It is {now} for the user. A moment of the trip has come, in step {stage}. Speak from this moment: what is planned for later has not happened yet. The task: {does}. Whatever it asks you to look up (delays, strikes, the weather, opening hours), look it up with your tools in this turn; never state as known something you did not check. Do only what this task asks.",
+    "task_again": "It is {now} for the user. A moment of the trip has come, in step {stage}. The task: {does}. Do only what this task asks. If after this message the thing is still not done, come back to it: choose the next time and call fn \"plan_moments\" with one entry for task {task}.",
+    "task_watch": "It is {now} for the user. This is a periodic check of step {stage}, every {every} minutes until {until}. The task: {does}. The data it watches: {data}. Check now with your tools, and keep it small: look up only what the task names. Speak only if something changed since the last check or needs the user's attention; otherwise write nothing to the user."
+  },
+  "functions": {
+    "save_travellers": {
+      "description": "Saves what the user said about the trip and who travels. Pass only the fields they just gave; the others stay as they are.",
+      "params": {
+        "where": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Where they are going: places on a map"
+        },
+        "people": {
+          "type": "number",
+          "description": "How many travel"
+        },
+        "who": {
+          "type": "string",
+          "description": "Who they are, as one sentence of text, never a list (\"two sisters in their thirties\", \"a family with two kids\")"
+        },
+        "nights": {
+          "type": "number",
+          "description": "How many nights"
+        },
+        "when": {
+          "type": "string",
+          "description": "When, in the user's words"
+        },
+        "likes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What they like to do on a trip"
+        },
+        "budget": {
+          "type": "number",
+          "description": "Budget per person, in their currency"
+        },
+        "note": {
+          "type": "string",
+          "description": "A note on the travellers, if any"
+        }
+      },
+      "writes": true
+    },
+    "write_days": {
+      "description": "Writes the whole list of days of the itinerary, in order (replaces the list). One item per night spent there.",
+      "params": {
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "town": {
+                "type": "string",
+                "description": "The town visited"
+              },
+              "sleep_in": {
+                "type": "string",
+                "description": "Where the user sleeps that night"
+              },
+              "see": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Things to see: places on a map, by name"
+              },
+              "note": {
+                "type": "string",
+                "description": "Activities, times, notes"
+              }
+            }
+          },
+          "description": "Each day: town, sleep_in, see (places on a map), note"
+        }
+      },
+      "required": [
+        "days"
+      ],
+      "writes": true
+    },
+    "set_day": {
+      "description": "Changes one day of the itinerary: pass only what changes.",
+      "params": {
+        "item": {
+          "type": "integer",
+          "description": "The day's number, from 1"
+        },
+        "town": {
+          "type": "string",
+          "description": "The town visited"
+        },
+        "sleep_in": {
+          "type": "string",
+          "description": "Where the user sleeps that night"
+        },
+        "see": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Things to see: places on a map, by name"
+        },
+        "note": {
+          "type": "string",
+          "description": "Activities, times, notes"
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "writes": true
+    },
+    "set_days": {
+      "description": "Changes several days of the itinerary in one call (when the app asks to fill more than one item): for each, pass only what changes.",
+      "params": {
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "item": {
+                "type": "integer",
+                "description": "The day's number, from 1"
+              },
+              "town": {
+                "type": "string",
+                "description": "The town visited"
+              },
+              "sleep_in": {
+                "type": "string",
+                "description": "Where the user sleeps that night"
+              },
+              "see": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Things to see: places on a map, by name"
+              },
+              "note": {
+                "type": "string",
+                "description": "Activities, times, notes"
+              }
+            }
+          },
+          "description": "Each change: item (the day's number, from 1) and what changes in it"
+        }
+      },
+      "required": [
+        "days"
+      ],
+      "writes": true
+    },
+    "days_fit": {
+      "description": "Says the days already fit the real times of the bookings: nothing to move. Only when the guidance asks to review the days.",
+      "writes": true
+    },
+    "to_decide": {
+      "description": "Adds something the user put off to the list of things to decide.",
+      "params": {
+        "what": {
+          "type": "string",
+          "description": "What is to be decided"
+        },
+        "by": {
+          "type": "string",
+          "description": "By when, YYYY-MM-DD, if they said"
+        }
+      },
+      "required": [
+        "what"
+      ],
+      "writes": true
+    },
+    "decided": {
+      "description": "Closes one thing to decide: it was settled, or is no longer needed.",
+      "params": {
+        "item": {
+          "type": "integer",
+          "description": "Its number, from 1"
+        },
+        "decided": {
+          "type": "string",
+          "description": "What was decided"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "done",
+            "skipped"
+          ]
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "writes": true
+    },
+    "book_trip": {
+      "description": "Saves the outbound or the return trip. Pass only what the user just gave.",
+      "params": {
+        "leg": {
+          "type": "string",
+          "enum": [
+            "outbound",
+            "return"
+          ]
+        },
+        "by": {
+          "type": "string",
+          "enum": [
+            "plane",
+            "train",
+            "car",
+            "bus",
+            "ferry"
+          ]
+        },
+        "from_place": {
+          "type": "string",
+          "description": "Where it leaves from: a place on a map"
+        },
+        "to_place": {
+          "type": "string",
+          "description": "Where it arrives: a place on a map"
+        },
+        "departure": {
+          "type": "string",
+          "description": "\"YYYY-MM-DDTHH:MM\", the local time of that place"
+        },
+        "arrival": {
+          "type": "string",
+          "description": "\"YYYY-MM-DDTHH:MM\", the local time of that place"
+        },
+        "number": {
+          "type": "string",
+          "description": "Flight or train number"
+        },
+        "price": {
+          "type": "number",
+          "description": "Price per person"
+        }
+      },
+      "required": [
+        "leg"
+      ],
+      "writes": true
+    },
+    "book_hotel": {
+      "description": "Saves the address and the total price of one stay. The app made the items: town and dates are its own.",
+      "params": {
+        "item": {
+          "type": "integer",
+          "description": "The stay's number, from 1"
+        },
+        "address": {
+          "type": "string",
+          "description": "The hotel: its name or address, as on a map"
+        },
+        "price": {
+          "type": "number",
+          "description": "Total price of the stay: all rooms, all nights"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "done",
+            "skipped",
+            "later"
+          ],
+          "description": "done when the user gave the data or says it is done; later if they want to do it later; skipped if it is not needed"
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "writes": true
+    },
+    "write_transfers": {
+      "description": "Writes the whole list of transfers between the places where the user sleeps, in order.",
+      "params": {
+        "transfers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "by": {
+                "type": "string",
+                "enum": [
+                  "plane",
+                  "train",
+                  "car",
+                  "bus",
+                  "ferry"
+                ]
+              },
+              "from_place": {
+                "type": "string",
+                "description": "Where it leaves from: a place on a map"
+              },
+              "to_place": {
+                "type": "string",
+                "description": "Where it arrives: a place on a map"
+              },
+              "departure": {
+                "type": "string",
+                "description": "\"YYYY-MM-DDTHH:MM\", the local time of that place"
+              },
+              "arrival": {
+                "type": "string",
+                "description": "\"YYYY-MM-DDTHH:MM\", the local time of that place"
+              },
+              "number": {
+                "type": "string",
+                "description": "Flight or train number"
+              },
+              "seats": {
+                "type": "string"
+              },
+              "price": {
+                "type": "number",
+                "description": "Price per person"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "done",
+                  "skipped",
+                  "later"
+                ],
+                "description": "done when the user gave the data or says it is done; later if they want to do it later; skipped if it is not needed"
+              }
+            }
+          },
+          "description": "One per change of place"
+        }
+      },
+      "required": [
+        "transfers"
+      ],
+      "writes": true
+    },
+    "set_transfer": {
+      "description": "Changes one transfer: pass only what changes.",
+      "params": {
+        "item": {
+          "type": "integer",
+          "description": "Its number, from 1"
+        },
+        "by": {
+          "type": "string",
+          "enum": [
+            "plane",
+            "train",
+            "car",
+            "bus",
+            "ferry"
+          ]
+        },
+        "from_place": {
+          "type": "string",
+          "description": "Where it leaves from: a place on a map"
+        },
+        "to_place": {
+          "type": "string",
+          "description": "Where it arrives: a place on a map"
+        },
+        "departure": {
+          "type": "string",
+          "description": "\"YYYY-MM-DDTHH:MM\", the local time of that place"
+        },
+        "arrival": {
+          "type": "string",
+          "description": "\"YYYY-MM-DDTHH:MM\", the local time of that place"
+        },
+        "number": {
+          "type": "string",
+          "description": "Flight or train number"
+        },
+        "seats": {
+          "type": "string",
+          "description": "Seats"
+        },
+        "price": {
+          "type": "number",
+          "description": "Price per person"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "done",
+            "skipped",
+            "later"
+          ],
+          "description": "done when the user gave the data or says it is done; later if they want to do it later; skipped if it is not needed"
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "writes": true
+    },
+    "write_todo": {
+      "description": "Writes the whole list of things to sort out before leaving.",
+      "params": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "what": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "done",
+                  "skipped",
+                  "later"
+                ],
+                "description": "done when the user gave the data or says it is done; later if they want to do it later; skipped if it is not needed"
+              }
+            }
+          },
+          "description": "Each: what, note"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "writes": true
+    },
+    "set_todo": {
+      "description": "Changes one thing to sort out, or closes it.",
+      "params": {
+        "item": {
+          "type": "integer",
+          "description": "Its number, from 1"
+        },
+        "what": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "done",
+            "skipped",
+            "later"
+          ],
+          "description": "done when the user gave the data or says it is done; later if they want to do it later; skipped if it is not needed"
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "writes": true
+    },
+    "check_in": {
+      "description": "Saves the online check-in: done or not, and the seats.",
+      "params": {
+        "done": {
+          "type": "boolean"
+        },
+        "seats": {
+          "type": "string"
+        }
+      },
+      "writes": true
+    },
+    "plan_moments": {
+      "description": "Chooses when the app calls you for the moments of this step. Only when the guidance asks for it.",
+      "params": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "task": {
+                "type": "string",
+                "description": "The task id, copied exactly"
+              },
+              "item": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The item it is for, copied exactly, or null"
+              },
+              "at": {
+                "type": "string",
+                "description": "YYYY-MM-DDTHH:MM on the user's clock"
+              }
+            },
+            "required": [
+              "task",
+              "at"
+            ]
+          }
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "writes": true
+    },
+    "where_are_we": {
+      "description": "Says again what step the trip is in and what to do now.",
+      "writes": true
+    },
+    "show": {
+      "description": "Shows one whole part of the trip (travellers, days, outbound, return, hotels, transfers, costs, todo, checkin, decide).",
+      "params": {
+        "what": {
+          "type": "string",
+          "description": "Its name"
+        }
+      },
+      "required": [
+        "what"
+      ]
+    },
+    "confirm_days": {
+      "description": "The Confirm button of the screen: the user fixes the itinerary. Not for you to call.",
+      "writes": true
+    },
+    "go_to": {
+      "description": "The notebook's path sheet calls it when the user picks a stage. Not for you to call.",
+      "params": {
+        "phase": {
+          "type": "string"
+        },
+        "copy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase"
+      ],
+      "writes": true
+    },
+    "start": {
+      "description": "The app was just placed on the notebook.",
+      "on": [
+        "start"
+      ],
+      "writes": true
+    },
+    "update": {
+      "description": "A new version of the app arrived.",
+      "on": [
+        "update"
+      ],
+      "writes": true
+    },
+    "after_turn": {
+      "description": "A turn of the chat ended: guidance and moments are brought up to date, and a step left behind is asked again.",
+      "on": [
+        "turn"
+      ],
+      "writes": true
+    },
+    "wake": {
+      "description": "A moment the trip was waiting for has come.",
+      "on": [
+        "wake"
+      ],
+      "writes": true
+    },
+    "arrive": {
+      "description": "The user got to a place the trip was waiting at.",
+      "on": [
+        "arrive"
+      ],
+      "writes": true
+    }
+  },
+  "state": {
+    "fields": {
+      "step": {
+        "label": "Step",
+        "type": "text"
+      },
+      "n": {
+        "label": "Step number",
+        "type": "number"
+      },
+      "of": {
+        "label": "Steps",
+        "type": "number"
+      },
+      "nudged": {
+        "label": "Asked again",
+        "type": "number"
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "chi",
+      "name": {
+        "it": "Chi parte",
+        "en": "Who travels"
+      },
+      "opens": "chi",
+      "collection": "trip",
+      "where": {
+        "id": "travellers"
+      },
+      "blocks": [
+        {
+          "kind": "numbers",
+          "items": [
+            {
+              "field": "people",
+              "label": {
+                "it": "persone",
+                "en": "people"
+              }
+            },
+            {
+              "field": "nights",
+              "label": {
+                "it": "notti",
+                "en": "nights"
+              }
+            },
+            {
+              "field": "budget",
+              "label": {
+                "it": "a testa",
+                "en": "each"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "note",
+          "field": "who",
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "id": "itinerario",
+      "name": {
+        "it": "Itinerario",
+        "en": "Itinerary"
+      },
+      "opens": "giorni",
+      "collection": "days",
+      "blocks": [
+        {
+          "kind": "table",
+          "columns": {
+            "town": {
+              "label": {
+                "it": "Dove",
+                "en": "Where"
+              }
+            },
+            "sleep_in": {
+              "label": {
+                "it": "Si dorme",
+                "en": "Sleep"
+              }
+            }
+          },
+          "max": 5
+        }
+      ]
+    },
+    {
+      "id": "prenotazioni",
+      "name": {
+        "it": "Prenotazioni",
+        "en": "Bookings"
+      },
+      "opens": "prenotazioni",
+      "collection": "hotels",
+      "blocks": [
+        {
+          "kind": "table",
+          "columns": {
+            "town": {
+              "label": {
+                "it": "Dove",
+                "en": "Where"
+              }
+            },
+            "address": {
+              "label": {
+                "it": "Albergo",
+                "en": "Hotel"
+              }
+            }
+          },
+          "max": 4
+        }
+      ]
+    },
+    {
+      "id": "preparativi",
+      "name": {
+        "it": "Da sistemare",
+        "en": "To sort out"
+      },
+      "opens": "preparativi",
+      "collection": "todo",
+      "where": {
+        "state": "open"
+      },
+      "meta": {
+        "count": true,
+        "where": {
+          "state": "open"
+        },
+        "label": {
+          "it": "da fare",
+          "en": "to do"
+        }
+      },
+      "blocks": [
+        {
+          "kind": "table",
+          "columns": {
+            "what": {
+              "label": ""
+            }
+          },
+          "max": 4
+        }
+      ]
+    },
+    {
+      "id": "oggi",
+      "name": {
+        "it": "Oggi",
+        "en": "Today"
+      },
+      "opens": "oggi",
+      "collection": "days",
+      "blocks": [
+        {
+          "kind": "events",
+          "date": "date",
+          "text": "town",
+          "max": 3
+        }
+      ]
+    },
+    {
+      "id": "rientro",
+      "name": {
+        "it": "Rientro",
+        "en": "The way back"
+      },
+      "opens": "prenotazioni",
+      "collection": "trip",
+      "where": {
+        "id": "return"
+      },
+      "blocks": [
+        {
+          "kind": "table",
+          "columns": {
+            "by": {
+              "label": ""
+            },
+            "departure": {
+              "label": ""
+            },
+            "to_place": {
+              "label": ""
+            }
+          },
+          "max": 1
+        }
+      ]
+    }
+  ]
+}

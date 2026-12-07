@@ -1,5 +1,5 @@
 {# The turn of a zone job (jenny/cron/zones.py): the phone has just arrived at a place. Chosen by bound_runner instead of cron_reminder.md, which says "the scheduled time has arrived". #}
-The user has just arrived at {{ place }}: the phone's position was detected {{ distance }} from it{% if accuracy %} (accurate to about {{ accuracy }}){% endif %}{% if minutes_late %}, {{ minutes_late }} minutes ago — the message could not go out before, so they may have moved on: say it briefly if it matters{% endif %}. Do what this job asks now and tell the user, in the same session.
+The user has just arrived at {{ place }}: the phone's position was detected {% if on_it %}on it{% else %}{{ distance }} from it{% endif %}{% if accuracy %} (accurate to about {{ accuracy }}){% endif %}{% if minutes_late %}, {{ minutes_late }} minutes ago — the message could not go out before, so they may have moved on: say it briefly if it matters{% endif %}. Do what this job asks now and tell the user, in the same session.
 
 Rules:
 - Speak directly to the user in their language.

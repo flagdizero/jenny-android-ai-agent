@@ -1,6 +1,6 @@
 """I nomi delle Jenny App non accettano un "a capo" finale.
 
-``SLUG_RE``, ``ACTION_NAME_RE`` e ``COLLECTION_RE`` erano ancorate con
+``SLUG_RE``, ``FUNCTION_NAME_RE`` e ``COLLECTION_RE`` erano ancorate con
 ``^…$`` e usate con ``.match``: in Python ``$`` accetta anche un ``\\n`` in
 fondo, quindi ``"todo\\n"`` passava. Per slug e azioni l'effetto era solo un
 «non trovato» più in là; per una collezione ``storage._collection_path``
@@ -18,10 +18,10 @@ from jenny.apps import manifest
 from jenny.apps.storage import StorageError, _collection_path
 
 
-@pytest.mark.parametrize("regex", ["SLUG_RE", "ACTION_NAME_RE", "COLLECTION_RE"])
+@pytest.mark.parametrize("regex", ["SLUG_RE", "FUNCTION_NAME_RE", "COLLECTION_RE"])
 def test_a_trailing_newline_is_refused(regex: str) -> None:
     pattern = getattr(manifest, regex)
-    good = "todo" if regex != "ACTION_NAME_RE" else "add_todo"
+    good = "todo" if regex != "FUNCTION_NAME_RE" else "add_todo"
     assert pattern.match(good)
     assert pattern.match(good + "\n") is None
 

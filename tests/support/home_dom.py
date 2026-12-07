@@ -185,6 +185,12 @@ export const rpcAnswers = {
      bollino dei quaderni) e a ogni cambio di conversazione. Una casa senza piani. */
   'plan.list': () => ({ ok: true, plans: [] }),
   'plan.get': () => ({ ok: true, plan: null }),
+  /* Il percorso del quaderno: la bacheca lo chiede ogni volta che si apre. Un
+     quaderno che nessuna app conduce. */
+  'path.get': (p) => ({ ok: true, notebook: p.notebook, path: null }),
+  /* I luoghi del quaderno: la bacheca li chiede ogni volta che si apre. Nessuna
+     app che aspetta l'utente in un posto. */
+  'places.list': () => ({ ok: true, places: [] }),
   /* I conti di un piano finito o fermato: la scheda li chiede appena lo vede
      chiuso. Senza risposta erano venti secondi in piu' per ogni prova che ne
      chiude uno. Un piano che non ha cambiato niente. */

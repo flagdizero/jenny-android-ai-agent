@@ -1565,9 +1565,14 @@ dialog.image-lightbox::backdrop { background: transparent; }
    davanti. Sopra un altro modale si apre ancora con `showModal()`; il velo
    resta lo stesso, e lo `::backdrop` del browser si spegne per non farne due.
 
-   Si apre senza uscita animata: lo stesso elemento serve due domande di
-   seguito (il nome, poi la riga di un quaderno), e una chiusura che dura
-   300 ms se la troverebbe davanti. */
+   Il moto e' quello di `.oc-sheet` (i token `--sheet-*`, piu' in basso): sfuma
+   il colore del velo, il foglio sale pieno. Fino al 03/12/2026 sfumava
+   l'opacita' del `<dialog>` intero — velo *e* foglio, che saliva da fantasma —
+   e la chiusura era istantanea. Ora scende: lo stesso elemento serve due
+   domande di seguito (il nome, poi la riga di un quaderno), e riaprirlo mentre
+   scende inverte la transizione, quindi il foglio resta su e cambia solo il
+   contenuto. Mentre scende non prende tocchi.
+   `formDialog` toglie il suo `<dialog>` appena chiuso: quello esce di colpo. */
 .oc-dialog {
   position: fixed;
   inset: 0;
@@ -1585,18 +1590,39 @@ dialog.image-lightbox::backdrop { background: transparent; }
      dentro. Il velo e' piu' fitto per non farla leggere sotto il foglio. */
   background: color-mix(in oklab, var(--bg) 72%, transparent);
   color: var(--text);
-  overflow: hidden;
-  opacity: 1;
-  transition: opacity 0.24s ease;
-}
-.oc-dialog[open] {
-  display: flex;
+  /* `clip` e non `hidden`: un contenitore `hidden` si puo' scorrere da codice,
+     e il foglio, spostato in basso da `translateY(100%)`, ne allargava l'area.
+     Un `focus()` nel campo mentre il foglio saliva lo scorreva di 200 px: il
+     foglio balzava in cima allo schermo e poi ricadeva (misurato il 03/12/2026
+     su jenny_square, «nome del quaderno»). */
+  overflow: clip;
+  /* Qui e non sotto `[open]`: mentre esce il dialog non e' piu' `[open]` ma e'
+     ancora un flex (`display` aspetta la fine), e senza queste il foglio
+     salterebbe in cima allo schermo prima di scendere. */
   flex-direction: column;
   justify-content: flex-end;
 }
+.oc-dialog[open] {
+  display: flex;
+  transition:
+    background-color var(--sheet-veil-in) linear,
+    overlay var(--sheet-in) allow-discrete,
+    display var(--sheet-in) allow-discrete;
+}
+.oc-dialog:not([open]) {
+  background-color: transparent;
+  pointer-events: none;
+  transition:
+    background-color var(--sheet-veil-out) linear,
+    overlay var(--sheet-out) allow-discrete,
+    display var(--sheet-out) allow-discrete;
+}
 .oc-dialog::backdrop { background: transparent; }
+/* Mentre il foglio sale il fuoco sta sul dialog (`focusWhenSettled`): non e'
+   una scelta dell'utente, nessun anello. */
+.oc-dialog:focus { outline: none; }
 @starting-style {
-  .oc-dialog[open] { opacity: 0; }
+  .oc-dialog[open] { background-color: transparent; }
 }
 .oc-dialog-inner {
   display: flex;
@@ -1613,8 +1639,12 @@ dialog.image-lightbox::backdrop { background: transparent; }
     radial-gradient(ellipse 80% 60% at 50% 0%, rgba(var(--accent-rgb), 0.05), transparent 60%),
     var(--surface-2);
   box-shadow: 0 -18px 50px rgba(0,0,0,0.45);
+  transform: translateY(100%);
+  transition: transform var(--sheet-out) var(--sheet-ease);
+}
+.oc-dialog[open] .oc-dialog-inner {
   transform: translateY(0);
-  transition: transform 0.42s cubic-bezier(0.32, 1.28, 0.5, 1);  /* la molla di `.oc-sheet` */
+  transition: transform var(--sheet-in) var(--sheet-ease);
 }
 @starting-style {
   .oc-dialog[open] .oc-dialog-inner { transform: translateY(100%); }
@@ -1874,6 +1904,8 @@ dialog.image-lightbox::backdrop { background: transparent; }
 }
 .oc-detail-actions { margin-top: 14px; }
 .oc-detail-actions:empty { margin-top: 0; }
+.oc-detail-actions.is-stacked { flex-direction: column; align-items: stretch; gap: 8px; }
+.oc-detail-actions.is-stacked .oc-btn { width: 100%; min-height: 48px; }
 
 
 @keyframes sa-dot-pulse {
@@ -1883,6 +1915,21 @@ dialog.image-lightbox::backdrop { background: transparent; }
 
 
 /* ══ Bottom Sheet ══ */
+/* Il moto di ogni foglio dal basso (`.oc-sheet`, `.oc-dialog`): un pezzo solo,
+   pieno, che sale dal bordo e ci torna. Niente dissolvenza del pannello (saliva
+   da fantasma: per meta' corsa si leggeva la pagina attraverso), niente molla
+   (`cubic-bezier(0.32, 1.28, …)` lo spingeva oltre l'arrivo, staccava il bordo
+   inferiore dallo schermo e poi lo faceva ricadere: l'ultimo moto visibile era
+   verso il basso). La curva e' quella dei fogli di iOS: parte decisa e si posa
+   senza tornare indietro. Entra in 500 ms, esce in 300: chi chiude ha gia'
+   deciso. Sfuma solo il velo. */
+:root {
+  --sheet-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --sheet-in: 0.5s;
+  --sheet-out: 0.3s;
+  --sheet-veil-in: 0.4s;
+  --sheet-veil-out: 0.3s;
+}
 .oc-sheet {
   border: 0.5px solid var(--border-strong);
   border-radius: 16px 16px 0 0;
@@ -1898,41 +1945,59 @@ dialog.image-lightbox::backdrop { background: transparent; }
     0 -16px 48px rgba(0,0,0,0.40),
     0 -2px 8px rgba(0,0,0,0.2),
     inset 0 0.5px 0 rgba(255,255,255,0.08);
-  overflow: hidden;
-  transition:
-    transform 0.42s cubic-bezier(0.32, 1.28, 0.5, 1),  /* spring: lieve overshoot */
-    opacity 0.28s ease,
-    overlay 0.42s allow-discrete,
-    display 0.42s allow-discrete;
+  /* `clip`, non `hidden`: v. `.oc-dialog` — un foglio che si puo' scorrere da
+     codice salta quando un campo dentro prende il fuoco. Le liste scorrono nei
+     loro contenitori (`.oc-sheet-inner > .oc-sheet-actions`, …). */
+  overflow: clip;
 }
+/* Una transizione la decide lo stato d'arrivo: la regola di `[open]` e' quella
+   dell'entrata, quella di `:not([open])` quella dell'uscita. `overlay` e
+   `display` tengono il foglio nel top layer finche' non e' sceso. */
 .oc-sheet[open] {
   transform: translateY(0);
-  opacity: 1;
+  transition:
+    transform var(--sheet-in) var(--sheet-ease),
+    overlay var(--sheet-in) allow-discrete,
+    display var(--sheet-in) allow-discrete;
 }
 /* stato di partenza all'apertura (entrata dal basso) */
 @starting-style {
-  .oc-sheet[open] {
-    transform: translateY(100%);
-    opacity: 0;
-  }
+  .oc-sheet[open] { transform: translateY(100%); }
 }
-/* stato finale alla chiusura (il dialog non ha più [open]) */
+/* stato finale alla chiusura (il dialog non ha più [open]); mentre scende non
+   prende tocchi, che vanno gia' alla pagina */
 .oc-sheet:not([open]) {
   transform: translateY(100%);
-  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--sheet-out) var(--sheet-ease),
+    overlay var(--sheet-out) allow-discrete,
+    display var(--sheet-out) allow-discrete;
 }
-.oc-sheet::backdrop {
-  background: rgba(0,0,0,0.50);
+/* I fogli con un campo (la bacheca, Segnala) tengono il fuoco sul `<dialog>`
+   (`tabindex="-1"`) mentre salgono, e il campo lo prende a foglio arrivato
+   (`focusWhenSettled`), non a meta' salita con la tastiera. Quel fuoco
+   d'apertura non vuole anello. */
+.oc-sheet:focus { outline: none; }
+.oc-sheet::backdrop { background: rgba(0,0,0,0.50); }
+.oc-sheet[open]::backdrop {
   opacity: 1;
   transition:
-    opacity 0.32s ease,
-    overlay 0.32s allow-discrete,
-    display 0.32s allow-discrete;
+    opacity var(--sheet-veil-in) linear,
+    overlay var(--sheet-in) allow-discrete,
+    display var(--sheet-in) allow-discrete;
 }
 @starting-style {
   .oc-sheet[open]::backdrop { opacity: 0; }
 }
-.oc-sheet:not([open])::backdrop { opacity: 0; }
+.oc-sheet:not([open])::backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--sheet-veil-out) linear,
+    overlay var(--sheet-out) allow-discrete,
+    display var(--sheet-out) allow-discrete;
+}
 .oc-sheet-inner {
   display: flex;
   flex-direction: column;
@@ -2044,24 +2109,11 @@ dialog.image-lightbox::backdrop { background: transparent; }
 .oc-sheet-cancel:active {
   background: var(--surface-2);
 }
-/* Cascata delle voci all'apertura del foglio */
-@keyframes ocSheetItemIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.oc-sheet[open] .oc-sheet-title,
-.oc-sheet[open] .oc-sheet-action,
-.oc-sheet[open] .oc-sheet-cancel {
-  animation: ocSheetItemIn 0.30s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-.oc-sheet[open] .oc-sheet-title               { animation-delay: 0.04s; }
-.oc-sheet[open] .oc-sheet-action:nth-child(1) { animation-delay: 0.07s; }
-.oc-sheet[open] .oc-sheet-action:nth-child(2) { animation-delay: 0.10s; }
-.oc-sheet[open] .oc-sheet-action:nth-child(3) { animation-delay: 0.13s; }
-.oc-sheet[open] .oc-sheet-action:nth-child(4) { animation-delay: 0.16s; }
-.oc-sheet[open] .oc-sheet-action:nth-child(5) { animation-delay: 0.19s; }
-.oc-sheet[open] .oc-sheet-action:nth-child(6) { animation-delay: 0.22s; }
-.oc-sheet[open] .oc-sheet-cancel              { animation-delay: 0.25s; }
+/* Le voci salgono col foglio, ferme dentro di lui. Fino al 03/12/2026 c'era una
+   cascata (`ocSheetItemIn`) che le faceva entrare una per una: i ritardi
+   arrivavano solo alla sesta voce, quindi dalla settima in poi entravano
+   *prima* delle altre, e l'ultima finiva 130 ms dopo che il foglio si era gia'
+   fermato — un foglio che arriva vuoto e si riempie a scatti. */
 
 
 /* Avviso di config recuperata: compare solo dopo un avvio in cui config.json

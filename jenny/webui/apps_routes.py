@@ -19,7 +19,7 @@ from websockets.http11 import Request as WsRequest
 from websockets.http11 import Response
 
 from jenny.apps.drafts import app_dir
-from jenny.apps.manifest import ACTION_NAME_RE
+from jenny.apps.manifest import FUNCTION_REF_RE
 from jenny.apps.manifest import SLUG_RE as APP_SLUG_RE
 from jenny.channels.http_utils import (
     http_error,
@@ -195,7 +195,7 @@ class AppsRoutes:
         disabled = self._check_apps_enabled()
         if disabled is not None:
             return disabled
-        from jenny.apps.slip_view import MAX_MEDIA_BYTES, MEDIA_DIR, MEDIA_MIMES
+        from jenny.apps.slip_view import MAX_MEDIA_BYTES, MEDIA_MIMES
         from jenny.security.workspace_policy import is_path_within
 
         slug, name = unquote(raw_slug), unquote(raw_name)
@@ -204,9 +204,9 @@ class AppsRoutes:
         mime = MEDIA_MIMES.get(Path(name).suffix.lower())
         if mime is None or _MEDIA_NAME_RE.match(name) is None:
             return http_error(400, "invalid media name")
-        media = app_dir(self._get_workspace_root(), slug) / "data" / MEDIA_DIR
-        candidate = media / name
-        if not is_path_within(candidate, media) or not candidate.is_file():
+        media = self._media_root(request, slug)
+        candidate = media / name if media is not None else None
+        if candidate is None or not is_path_within(candidate, media) or not candidate.is_file():
             return http_error(404, "not found")
         if candidate.stat().st_size > MAX_MEDIA_BYTES:
             return http_error(413, "image too large")
@@ -341,7 +341,7 @@ class AppsRoutes:
         action = unquote(raw_action)
         if not slug or APP_SLUG_RE.match(slug) is None:
             return respond({"ok": False, "error": "invalid app slug"}, 400)
-        if not action or ACTION_NAME_RE.match(action) is None:
+        if not action or FUNCTION_REF_RE.match(action) is None:
             return respond({"ok": False, "error": "invalid action name"}, 400)
 
         raw_params = query_first(parse_query(request.path), "params") or ""
@@ -350,9 +350,13 @@ class AppsRoutes:
                 {"ok": False, "error": f"params exceed {APP_PARAMS_MAX_CHARS} chars"}, 413
             )
 
-        from jenny.webui.apps_api import execute_app_action_payload
+        from jenny.webui.apps_api import execute_app_action_payload, placed_notebook
 
         http_timeout_s, max_collection_bytes = self._apps_config_values()
+        # Il quaderno da cui lo schermo (o un bottone della bacheca) chiama: vale solo se
+        # l'app è posata lì. Serve alle azioni che tengono i dati per quaderno.
+        notebook = placed_notebook(self._get_workspace_root(), slug,
+                                   query_first(parse_query(request.path), "notebook"))
         try:
             payload, status = await execute_app_action_payload(
                 self._get_workspace_root(),
@@ -361,20 +365,40 @@ class AppsRoutes:
                 raw_params,
                 http_timeout_s=http_timeout_s,
                 max_collection_bytes=max_collection_bytes,
+                notebook=notebook,
             )
         except Exception as e:
             self._log.warning("app action {}/{} failed: {}", slug, action, e)
             return respond({"ok": False, "error": "internal error"}, 500)
         return respond(payload, status)
 
-    def _app_media(self, slug: str, name: str) -> Response:
-        from jenny.apps.slip_view import MAX_MEDIA_BYTES, MEDIA_DIR, MEDIA_MIMES
+    def _media_root(self, request: WsRequest, slug: str) -> Path | None:
+        """La cartella delle foto di *slug* per questa richiesta.
+
+        Un'app di quaderno le tiene nel quaderno: quello di ``?notebook=``, valido solo
+        dove l'app è posata (``placed_notebook``). Senza, nessuna foto.
+        """
+        from jenny.apps.data_home import media_dir
+        from jenny.apps.manifest import LoadedApp, load_app
+        from jenny.webui.apps_api import placed_notebook
+
+        workspace = self._get_workspace_root()
+        folder = app_dir(workspace, slug)
+        app = load_app(folder) if (folder / "app.json").is_file() else LoadedApp(slug, folder)
+        notebook = placed_notebook(workspace, slug,
+                                   query_first(parse_query(request.path), "notebook"))
+        return media_dir(workspace, app, notebook)
+
+    def _app_media(self, request: WsRequest, slug: str, name: str) -> Response:
+        from jenny.apps.slip_view import MAX_MEDIA_BYTES, MEDIA_MIMES
         from jenny.security.workspace_policy import is_path_within
 
         mime = MEDIA_MIMES.get(Path(name).suffix.lower())
         if mime is None or _MEDIA_NAME_RE.match(name) is None:
             return http_error(400, "invalid media name")
-        media = app_dir(self._get_workspace_root(), slug) / "data" / MEDIA_DIR
+        media = self._media_root(request, slug)
+        if media is None:
+            return http_error(404, "Not Found")
         candidate = media / name
         if candidate.is_symlink() or not is_path_within(candidate, media) or not candidate.is_file():
             return http_error(404, "Not Found")
@@ -412,7 +436,7 @@ class AppsRoutes:
         # (``download_file`` con ``app``) e si legge da qui. Solo immagini,
         # solo file diretti, con lo stesso tetto della casa.
         if rel.startswith(f"{APP_MEDIA_PREFIX}/"):
-            return self._app_media(slug, rel[len(APP_MEDIA_PREFIX) + 1:])
+            return self._app_media(request, slug, rel[len(APP_MEDIA_PREFIX) + 1:])
 
         # Only the app/ subfolder is web-reachable: manifest, AGENT.md and
         # data/ stay off the wire — data is only accessible through actions.

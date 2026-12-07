@@ -1,0 +1,80 @@
+{
+  "id": "jenny.corso-tedesco",
+  "kind": "app",
+  "version": "2.2",
+  "includes": [
+    "jenny.conversazione"
+  ],
+  "languages": [
+    {
+      "code": "it",
+      "name": "Italiano"
+    },
+    {
+      "code": "id",
+      "name": "Bahasa Indonesia"
+    },
+    {
+      "code": "en",
+      "name": "English"
+    },
+    {
+      "code": "fr",
+      "name": "Français"
+    },
+    {
+      "code": "es",
+      "name": "Español"
+    }
+  ],
+  "notebook": {
+    "it": "Tedesco",
+    "en": "German",
+    "id": "Jerman",
+    "fr": "Allemand",
+    "es": "Deutsch"
+  },
+  "group": {
+    "it": "Per imparare",
+    "en": "To learn"
+  },
+  "title": {
+    "it": "Corso di tedesco",
+    "en": "German course"
+  },
+  "summary": {
+    "it": "Jenny ti porta dall'inizio all'A1: un ripasso al giorno, le lezioni quando vuoi.",
+    "en": "Jenny takes you from zero to A1: a review a day, lessons when you want."
+  },
+  "description": {
+    "it": "Nasce un quaderno tutto per il tedesco. Ogni giorno c'è un ripasso breve, e quando è finito hai fatto. Le lezioni le fai quando vuoi, in quattro passi: Jenny te la presenta, studi le parole nuove, leggi, e recitate insieme la scena. Ogni sera un promemoria ti ricorda il ripasso. I tuoi progressi stanno nel quaderno. Lo segui in italiano, in inglese, in francese, in spagnolo o in indonesiano: lo scegli quando cominci.",
+    "en": "A notebook just for German is born. Every day there is a short review, and when it is over you are done. Lessons come whenever you want, in four steps: Jenny presents it, you study the new words, you read, and you play the scene together. Every evening a reminder calls you to the review. Your progress stays in the notebook. You learn in English, French, Indonesian, Italian or Spanish, chosen when you start."
+  },
+  "say": {
+    "it": "cominciamo il corso di tedesco",
+    "en": "let's start the German course"
+  },
+  "preview": [
+    {
+      "who": "jenny",
+      "text": {
+        "it": "Lezione 2: «Wie geht's?». Ti leggo il dialogo, poi la regola in tre righe.",
+        "en": "Lesson 2: “Wie geht's?”. I'll read you the dialogue, then the rule in three lines."
+      }
+    },
+    {
+      "who": "user",
+      "text": {
+        "it": "Mir geht's gut, danke!",
+        "en": "Mir geht's gut, danke!"
+      }
+    },
+    {
+      "who": "jenny",
+      "text": {
+        "it": "Perfetto, scena riuscita: lezione 2 fatta. La prossima è al bar.",
+        "en": "Perfect, scene done: lesson 2 complete. The next one is at the café."
+      }
+    }
+  ]
+}

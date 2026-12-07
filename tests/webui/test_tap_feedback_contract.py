@@ -30,7 +30,6 @@ STATE_IS_THE_FEEDBACK = {
     ".toggle-slider": "l'interruttore scatta",
     ".home-seg-btn": "il segmento scelto si accende",
     ".home-theme": "il tema scelto prende l'anello",
-    ".home-board-block-row.is-check": "la casella si spunta",
     ".format-card": "la scelta si accende",
     ".onboarding-model-item": "la scelta si accende",
     ".home-notes-deck": "la carta davanti sfila via",

@@ -121,8 +121,8 @@ async def test_a_builder_leaves_its_lineage_on_the_app_it_changes(tmp_path: Path
                 "actions": [{"name": "add", "description": "Add", "kind": "storage",
                              "op": "append", "collection": "items",
                              "params": {"what": {"type": "string"}}}],
-                "summary": {"collection": "items", "view": "list",
-                            "columns": {"what": {"label": "What"}}}}
+                "components": [{"id": "main", "name": "Main", "collection": "items", "view": "list",
+                            "columns": {"what": {"label": "What"}}}]}
     tool = AppBuildTool(origin_session_key=KEY, lineage_id="lin42")
     await tool.execute(action="draft", slug="spesa", files={"app.json": json.dumps(manifest)})
     assert builder_for(KEY, "spesa") == "lin42"

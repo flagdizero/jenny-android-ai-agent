@@ -165,6 +165,22 @@
           <span><b id="home-ask-app-title"></b><small id="home-ask-app-example"></small></span>
           <i class="ti ti-chevron-right" aria-hidden="true"></i>
         </button>
+        <!-- La porta della bottega: app, skill e quaderni pronti. La sua icona e'
+             fissa — le icone di How I feel, Trip e Note, scritte qui dentro — e
+             non segue il catalogo: le novita' le dicono la riga sotto e il
+             contatore (`home-app.js::_paintStoreDoor`). -->
+        <button class="home-store-door" id="home-store-door" type="button">
+          <span class="home-store-door-top">
+            <span class="home-store-door-covers" aria-hidden="true">
+              <span class="home-store-door-art"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTcwJSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjEyIiBzdGREZXZpYXRpb249IjE0IiBmbG9vZC1jb2xvcj0iIzAwMCIgZmxvb2Qtb3BhY2l0eT0iLjI4Ii8+PC9maWx0ZXI+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzdmNmZjNCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Y2YTk4YSIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJoZCIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZkZThkZSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiBmaWxsPSJ1cmwoI2JnKSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0xNCAxNikiPjxwYXRoIGQ9Ik0xOTAgNDMwVjM2OGMtNDAtMzAtNjItNzYtNjItMTI4IDAtODYgNjgtMTUwIDE1MC0xNTAgNzggMCAxMzIgNTQgMTM4IDEyMmwyOCA0OGM2IDEwIDAgMjAtMTAgMjJsLTE4IDR2MzZjMCAyMi0xOCAzOC00MCAzOGgtNDB2NzB6IiBmaWxsPSJ1cmwoI2hkKSIgZmlsdGVyPSJ1cmwoI3NoKSIvPjxwYXRoIGQ9Ik0yNzIgMjkwYy03NC00Ni02Ni0xMTItMjQtMTEyIDE0IDAgMjIgOCAyNCAxOCAyLTEwIDEwLTE4IDI0LTE4IDQyIDAgNTAgNjYtMjQgMTEyeiIgZmlsbD0iI2VmNjQ2MSIvPjwvZz48L3N2Zz4=" alt="" draggable="false"></span>
+              <span class="home-store-door-art"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTcwJSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjEyIiBzdGREZXZpYXRpb249IjE0IiBmbG9vZC1jb2xvcj0iIzAwMCIgZmxvb2Qtb3BhY2l0eT0iLjI4Ii8+PC9maWx0ZXI+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzNiMWY3OCIvPjxzdG9wIG9mZnNldD0iLjYiIHN0b3AtY29sb3I9IiNlMjQ3OGYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZmIzNWMiLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0ic2MiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmU5YTgiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZmM5NGQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0idXJsKCNiZykiLz48cGF0aCBkPSJNNzAgMTUwQzE1MCA3MCAyNzAgNzAgMzQwIDEyMCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjgiIHN0cm9rZS1kYXNoYXJyYXk9IjQgMTgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSIgb3BhY2l0eT0iLjg1Ii8+PHBhdGggZD0iTTQwMCA5NmwtODQgMjYgMzAgMTQgNiAzNCAxNi0yNCAzMCAxMnoiIGZpbGw9IiNmZmYiLz48ZyBmaWx0ZXI9InVybCgjc2gpIj48cGF0aCBkPSJNMjE2IDE4NnYtMzBhMjAgMjAgMCAwIDEgMjAtMjBoNDBhMjAgMjAgMCAwIDEgMjAgMjB2MzAiIHN0cm9rZT0iIzNiMWY3OCIgc3Ryb2tlLXdpZHRoPSIxNiIgZmlsbD0ibm9uZSIvPjxyZWN0IHg9IjEzNiIgeT0iMTgwIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjIzMCIgcng9IjM0IiBmaWxsPSJ1cmwoI3NjKSIvPjwvZz48cmVjdCB4PSIxODgiIHk9IjE4MCIgd2lkdGg9IjIyIiBoZWlnaHQ9IjIzMCIgZmlsbD0iI2UyNDc4ZiIgb3BhY2l0eT0iLjg1Ii8+PHJlY3QgeD0iMzAyIiB5PSIxODAiIHdpZHRoPSIyMiIgaGVpZ2h0PSIyMzAiIGZpbGw9IiNlMjQ3OGYiIG9wYWNpdHk9Ii44NSIvPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjMwMCIgcj0iMzQiIGZpbGw9IiMzYjFmNzgiLz48cGF0aCBkPSJNMjU2IDI3OHYyMmwxNCAxMCIgc3Ryb2tlPSIjZmZlOWE4IiBzdHJva2Utd2lkdGg9IjYiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxyZWN0IHg9IjE2NiIgeT0iNDA2IiB3aWR0aD0iMjIiIGhlaWdodD0iMTYiIHJ4PSI1IiBmaWxsPSIjM2IxZjc4Ii8+PHJlY3QgeD0iMzI0IiB5PSI0MDYiIHdpZHRoPSIyMiIgaGVpZ2h0PSIxNiIgcng9IjUiIGZpbGw9IiMzYjFmNzgiLz48L3N2Zz4=" alt="" draggable="false"></span>
+              <span class="home-store-door-art"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48ZGVmcz48ZmlsdGVyIGlkPSJzaCIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTcwJSI+PGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjEyIiBzdGREZXZpYXRpb249IjE0IiBmbG9vZC1jb2xvcj0iIzAwMCIgZmxvb2Qtb3BhY2l0eT0iLjI4Ii8+PC9maWx0ZXI+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZDc2YSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Y1OWUwYiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiBmaWxsPSJ1cmwoI2JnKSIvPjxnIGZpbHRlcj0idXJsKCNzaCkiPjxyZWN0IHg9IjE1MCIgeT0iMTA0IiB3aWR0aD0iMjUwIiBoZWlnaHQ9IjMxMCIgcng9IjMwIiBmaWxsPSIjYTc4YmZhIiB0cmFuc2Zvcm09InJvdGF0ZSg4IDI3NSAyNjApIi8+PC9nPjxnIGZpbHRlcj0idXJsKCNzaCkiPjxyZWN0IHg9IjExOCIgeT0iMTAwIiB3aWR0aD0iMjYwIiBoZWlnaHQ9IjMyMCIgcng9IjMwIiBmaWxsPSIjZmZmIi8+PC9nPjxyZWN0IHg9IjExOCIgeT0iMTAwIiB3aWR0aD0iMjYwIiBoZWlnaHQ9IjYyIiByeD0iMzAiIGZpbGw9IiMxZjJhMjQiLz48cmVjdCB4PSIxMTgiIHk9IjEzMiIgd2lkdGg9IjI2MCIgaGVpZ2h0PSIzMCIgZmlsbD0iIzFmMmEyNCIvPjxnPjxyZWN0IHg9IjE1MiIgeT0iMTk2IiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHJ4PSIxMCIgZmlsbD0iIzIyYzU1ZSIvPjxwYXRoIGQ9Ik0xNjIgMjE2bDggOCAxNC0xNiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxyZWN0IHg9IjIwOCIgeT0iMjA4IiB3aWR0aD0iMTMwIiBoZWlnaHQ9IjE2IiByeD0iOCIgZmlsbD0iI2Q2ZDNkMSIvPjxyZWN0IHg9IjE1MiIgeT0iMjYyIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHJ4PSIxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMWYyYTI0IiBzdHJva2Utd2lkdGg9IjYiLz48cmVjdCB4PSIyMDgiIHk9IjI3NCIgd2lkdGg9IjExMCIgaGVpZ2h0PSIxNiIgcng9IjgiIGZpbGw9IiMxZjJhMjQiLz48cmVjdCB4PSIxNTIiIHk9IjMyOCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFmMmEyNCIgc3Ryb2tlLXdpZHRoPSI2Ii8+PHJlY3QgeD0iMjA4IiB5PSIzNDAiIHdpZHRoPSI5MCIgaGVpZ2h0PSIxNiIgcng9IjgiIGZpbGw9IiMxZjJhMjQiLz48L2c+PHBhdGggZD0iTTM2MiA3NGwxNCAzMCAzMiA0LTI0IDIyIDYgMzItMjgtMTYtMjggMTYgNi0zMi0yNC0yMiAzMi00eiIgZmlsbD0iI2VmNDQ0NCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=" alt="" draggable="false"></span>
+            </span>
+            <span><b id="home-store-door-title"></b><small id="home-store-door-sub"></small></span>
+            <span class="home-store-door-new" id="home-store-door-new" hidden></span>
+            <i class="ti ti-chevron-right" aria-hidden="true"></i>
+          </span>
+        </button>
         <div class="launcher-head">
           <span class="launcher-title" id="launcher-title" data-i18n="launcher.recent">Più usate</span>
         </div>
@@ -192,6 +208,8 @@
            solo: una rilettura della storia verrebbe letta per intero, e le bolle
            degli aiutanti dentro il filo si annunciano gia' da sole
            (`home-work.js`). Le risposte nuove le dice `#home-announce`. -->
+      <!-- La stessa riga del percorso, in cima alla chat del quaderno. -->
+      <button class="home-journey-strip is-chat" id="home-journey-strip-chat" type="button" hidden></button>
       <div class="home-thread" id="home-thread" role="log" aria-live="off"></div>
 
       <!-- Per chi usa TalkBack: il testo di una risposta appena finita. Non si
@@ -400,12 +418,19 @@
   <section class="home-board" id="home-board">
     <!-- Un piano aperto chiude il quaderno all'utente (v. `home-plan.js`). -->
     <div class="home-plan-lock" id="home-board-lock" hidden></div>
+    <!-- Il percorso del quaderno (`home-journey.js`): la tappa di adesso dell'app
+         che lo conduce. Solo se un'app lo conduce; si tocca e si apre il foglio. -->
+    <button class="home-journey-strip" id="home-journey-strip-board" type="button" hidden></button>
+    <!-- I luoghi del quaderno (`home-places.js`): dove le app aspettano l'utente,
+         quanti sono visti e se la mappa li ha trovati. Solo se ce n'e' almeno uno. -->
+    <button class="home-places-strip" id="home-places-strip" type="button" hidden></button>
     <button class="home-board-since" id="home-board-since" type="button" hidden></button>
     <div class="home-board-canvas" id="home-board-canvas">
       <!-- Il muro: la tela e' la finestra (la busta resta ferma nel suo angolo),
            il muro dentro si sposta e si ingrandisce. Lo schermo dell'origine e'
            quello di sempre; si va in tutte le direzioni. -->
       <div class="home-board-wall" id="home-board-wall">
+        <svg class="home-board-threads" id="home-board-component-threads" aria-hidden="true"></svg>
         <svg class="home-board-threads" id="home-board-threads" aria-hidden="true"></svg>
       </div>
     </div>
@@ -455,7 +480,7 @@
   <!-- Il foglio della bacheca, uno per tutto quel che sale dal basso:
        «dall'ultima volta», la busta, la ricerca, l'anteprima di una pagina fuori
        bacheca, «aggiungi sezione». -->
-  <dialog class="oc-sheet home-board-sheet" id="home-board-sheet">
+  <dialog class="oc-sheet home-board-sheet" id="home-board-sheet" tabindex="-1">
     <div class="oc-sheet-inner home-board-sheet-inner">
       <span class="home-board-grip" aria-hidden="true"></span>
       <h2 class="home-board-sheet-title" id="home-board-sheet-title"></h2>
@@ -466,7 +491,7 @@
   <!-- Il foglio di «Segnala». `<dialog>` e non un pannello: `showModal()` lo
        mette nel top layer, cioe' sopra la mascotte — che in casa e' l'unico
        z-index che esista. -->
-  <dialog class="oc-sheet home-audit" id="home-audit-dialog">
+  <dialog class="oc-sheet home-audit" id="home-audit-dialog" tabindex="-1">
     <div class="oc-sheet-inner home-audit-inner">
       <h2 class="home-audit-title" id="home-audit-title"></h2>
       <!-- Il testo scelto, come citazione: e' quel che l'ancora legherà, e
@@ -726,6 +751,11 @@
     <div class="home-you-scroll" id="home-reminders-body"></div>
   </section>
 
+  <!-- «Bottega»: la vetrina e «Già tue». La riempie `home-store.js`. -->
+  <section class="home-store-room" id="home-store-room">
+    <div class="home-you-scroll" id="home-store-body"></div>
+  </section>
+
   <section class="home-peers-room" id="home-peers-room">
     <div class="home-you-scroll" id="home-peers-body"></div>
   </section>
@@ -853,6 +883,11 @@
 
 <!-- Correggere una voce di «Cosa ricorda di te» (`home-memory.js`). -->
 <dialog class="oc-sheet home-plan-sheet home-memory-sheet" id="home-memory-sheet">
+  <div class="oc-sheet-inner home-plan-sheet-inner"></div>
+</dialog>
+
+<!-- La scheda di un pezzo della bottega (`home-store.js`): la forma dei fogli del piano. -->
+<dialog class="oc-sheet home-plan-sheet home-store-sheet" id="home-store-sheet">
   <div class="oc-sheet-inner home-plan-sheet-inner"></div>
 </dialog>
 

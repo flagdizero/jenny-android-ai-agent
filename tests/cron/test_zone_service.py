@@ -60,6 +60,25 @@ def test_a_zone_round_trips_through_the_store(tmp_path) -> None:
     assert loaded.delete_after_run is True
 
 
+def test_a_guessed_zone_keeps_its_core_and_narrows_once(tmp_path) -> None:
+    service = _service(tmp_path)
+    job = service.add_job(
+        name="parco", message="spiega", delete_after_run=True, **_bound_chat(),
+        schedule=CronSchedule(kind="zone", lat=45.0, lng=9.0, radius_m=800, zone_name="Parco",
+                              core_m=400))
+    assert CronService(tmp_path / "workspace").get_job(job.id).schedule.core_m == 400
+
+    assert service.narrow_zone(job.id) is True
+    loaded = CronService(tmp_path / "workspace").get_job(job.id)
+    assert (loaded.schedule.radius_m, loaded.schedule.core_m) == (400, None)
+    assert loaded.state.zone_inside is False
+    assert service.narrow_zone(job.id) is False, "non c'è più un nucleo a cui stringere"
+    # Una zona qualunque non ha nucleo, e nello store non ne porta la chiave.
+    plain = _add(service)
+    assert service.narrow_zone(plain.id) is False
+    assert "coreM" not in CronService._job_to_dict(plain)["schedule"]
+
+
 def test_other_jobs_keep_their_exact_shape(tmp_path) -> None:
     service = _service(tmp_path)
     job = service.add_job(name="ogni ora", schedule=CronSchedule(kind="every", every_ms=3600_000),
@@ -84,6 +103,10 @@ def test_a_zone_without_its_circle_is_not_loaded(tmp_path) -> None:
         (CronSchedule(kind="zone", lat=95.0, lng=9.0, radius_m=200, zone_name="x"), "latitude"),
         (CronSchedule(kind="zone", lat=45.0, lng=9.0, radius_m=20, zone_name="x"), "radius"),
         (CronSchedule(kind="zone", lat=45.0, lng=9.0, radius_m=200, zone_name=" "), "name"),
+        (CronSchedule(kind="zone", lat=45.0, lng=9.0, radius_m=200, zone_name="x",
+                      core_m=200), "core"),
+        (CronSchedule(kind="zone", lat=45.0, lng=9.0, radius_m=200, zone_name="x",
+                      core_m=50), "core"),
         (CronSchedule(kind="zone", lat=45.0, lng=9.0, radius_m=200, zone_name="x",
                       until_ms=1), "already past"),
         (CronSchedule(kind="at", at_ms=_now_ms() + 5_000, until_ms=_now_ms() + 10_000),
@@ -251,3 +274,32 @@ def test_zone_payload_on_the_wire() -> None:
     assert wire["zone"] == {"name": "Stazione", "lat": 45.0, "lng": 9.0, "radiusM": 200}
     assert wire["until_ms"] == 5
     assert "zone" not in schedule_payload(CronSchedule(kind="every", every_ms=1000))
+
+
+_LINE = {"kind": "line", "rings": [[[45.0, 9.0], [45.02, 9.0]]]}
+
+
+def test_a_zone_keeps_the_street_and_the_shape_of_its_place(tmp_path) -> None:
+    service = _service(tmp_path)
+    job = service.add_job(
+        name="viale", message="racconta", delete_after_run=True, **_bound_chat(),
+        schedule=CronSchedule(kind="zone", lat=45.0, lng=9.0, radius_m=2400, zone_name="Viale",
+                              street='bulevard "Vitosha"', shape=_LINE))
+    loaded = CronService(tmp_path / "workspace").get_job(job.id)
+    assert (loaded.schedule.street, loaded.schedule.shape) == ('bulevard "Vitosha"', _LINE)
+    # Una zona qualunque non le porta, e nello store non ne ha le chiavi.
+    row = CronService._job_to_dict(_add(service))["schedule"]
+    assert "street" not in row and "shape" not in row
+
+
+def test_a_shape_that_is_not_one_is_refused_and_a_broken_one_is_dropped(tmp_path) -> None:
+    service = _service(tmp_path)
+    with pytest.raises(ValueError, match="shape"):
+        service.add_job(
+            name="z", message="x", delete_after_run=True, **_bound_chat(),
+            schedule=CronSchedule(kind="zone", lat=45.0, lng=9.0, radius_m=200, zone_name="x",
+                                  shape={"kind": "circle", "rings": []}))
+    # Uno store con una forma rotta carica la zona col suo cerchio.
+    row = CronService._job_to_dict(_add(service))
+    row["schedule"]["shape"] = {"kind": "area", "rings": "?"}
+    assert CronService._parse_job(row).schedule.shape is None

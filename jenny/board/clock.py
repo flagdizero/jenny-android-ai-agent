@@ -2,7 +2,7 @@
 
 Gira ogni quarto d'ora e fa tre cose, nessuna delle quali è un promemoria:
 
-- fa girare i **lettori delle app** generali (una volta per giro, per tutti i
+- fa girare le **funzioni a orario delle app** generali (una volta per giro, per tutti i
   quaderni insieme), così i dati che le schede-app mostrano restano freschi;
 - guarda le **sezioni mini app** dei cassetti: quando lo stato di una cambia (va
   in allarme, si ferma, torna a posto), il codice scrive **una** riga di diario
@@ -33,7 +33,7 @@ from jenny.board.store import mutate_board, read_board
 from jenny.config.paths import DEFAULT_WIKIS_DIR
 
 # Il passo dell'orologio: un quarto d'ora (decisione del 05/10/2026). E' anche
-# l'intervallo minimo di un lettore (``micro.MIN_EVERY_MINUTES``).
+# l'intervallo minimo di una funzione a orario (``micro.MIN_EVERY_MINUTES``).
 CLOCK_EVERY_MS = 15 * 60 * 1000
 
 
@@ -104,7 +104,7 @@ async def run_reminders(
 ) -> str | None:
     """Un giro dell'orologio su tutti i quaderni. Torna una riga per il log del cron.
 
-    I lettori delle app, gli eventi delle sezioni mini app, e le schede tolte da
+    Le funzioni a orario delle app, gli eventi delle sezioni mini app, e le schede tolte da
     più di una settimana. *agent* non serve più (nessun annuncio parte da qui) e
     resta nella firma per chi chiama. *cron* è il servizio dei job: serve a
     buttare i job delle schede tolte (:func:`jenny.board.removed.purge_removed_cards`).
@@ -121,13 +121,13 @@ async def run_reminders(
     events = 0
     produced = 0
     migrated = 0
-    # **Prima chi produce, poi chi giudica**: i lettori delle app generali girano
+    # **Prima chi produce, poi chi giudica**: le funzioni a orario delle app generali girano
     # una volta per giro, per tutti i quaderni insieme.
     try:
-        from jenny.apps.reader import run_due_readers
+        from jenny.apps.functions import run_due
 
-        produced += await run_due_readers(workspace, now=current)
-    except Exception:  # noqa: BLE001 — un lettore rotto non ferma l'orologio
+        produced += await run_due(workspace, now=current)
+    except Exception:  # noqa: BLE001 — una funzione rotta non ferma l'orologio
         logger.exception("reminders: app readers not run")
     for name, root in sorted(discover_wiki_roots(workspace / wikis_dir_name).items()):
         if read_board(root) is None:

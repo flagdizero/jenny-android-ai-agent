@@ -46,6 +46,10 @@ UNBRIDGED = {
     "--error-bg", "--warning-bg",
     # Strutturali: non dipendono dal tema.
     "--radius", "--radius-sm", "--radius-pill", "--font-sans", "--font-mono",
+    # Lo strato «casa»: carattere dei titoli e forma dei bordi. Non viaggiano come
+    # valori: passa l'id del tema (`house`) e il kit ha un blocco per tema.
+    "--font-display", "--display-weight", "--display-size", "--display-track",
+    "--font-num", "--num-weight", "--sheet-radius", "--btn-radius", "--bw", "--sheet-shadow",
 }
 
 
@@ -162,3 +166,31 @@ def test_the_background_veil_and_pressed_follow_the_accent():
     assert "--accent-hover" in _token_map(), (
         "il pressed di .btn-primary/.fab non segue il tema"
     )
+
+
+def test_the_theme_id_travels_too_and_only_as_a_plain_name():
+    """Carattere dei titoli e forma dei bordi dipendono da quale tema è, non da un colore.
+
+    L'id passa sui due canali della palette e finisce in un attributo: l'SDK lo
+    ammette solo se è un nome di lettere e cifre.
+    """
+    apps = _read(APPS_JS)
+    src = re.search(r"const src = (.*?);\n", apps, re.S)
+    assert src and "house=" in src.group(1), "l'id del tema manca dalla query string dell'iframe"
+    post = re.search(r"type: 'jenny:theme'.*?\}", apps, re.S)
+    assert post and "house:" in post.group(0), "l'id del tema manca dal messaggio jenny:theme"
+
+    sdk = _read(SDK_JS)
+    assert "applyHouse(qs.get('house'))" in sdk
+    assert re.search(r"jenny:theme'.*?applyHouse\(msg\.house\)", sdk, re.S)
+    body = re.search(r"function applyHouse\(id\) \{(.*?)\n  \}", sdk, re.S)
+    assert body and "HOUSE.test(id)" in body.group(1), "applyHouse non controlla il nome"
+    assert re.search(r"const HOUSE = /\^\[a-z0-9\]\{1,24\}\$/;", sdk)
+
+
+def test_the_kit_has_a_shape_for_every_theme_of_the_house():
+    """Un tema nuovo senza il suo blocco nel kit resterebbe con la forma di riserva."""
+    ids = set(re.findall(r"\{ id: '([a-z0-9]+)'", _read(THEME_JS)))
+    assert len(ids) >= 7
+    shaped = set(re.findall(r'\[data-house="([a-z0-9]+)"\]\s*\{', _read(KIT_CSS)))
+    assert shaped == ids, f"temi senza forma nel kit: {sorted(ids - shaped)}; di troppo: {sorted(shaped - ids)}"

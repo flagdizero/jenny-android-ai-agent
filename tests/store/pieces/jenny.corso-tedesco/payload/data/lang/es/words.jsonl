@@ -1,0 +1,58 @@
+{"ex_tr": "Hola, soy Tom.", "id": "w-hallo", "tr": "hola"}
+{"ex_tr": "¡Buenos días, señora Müller!", "id": "w-gutentag", "tr": "buenos días, buenas tardes"}
+{"ex_tr": "¡Buenos días, Anna!", "id": "w-gutenmorgen", "tr": "buenos días (por la mañana)"}
+{"ex_tr": "¡Buenas noches, señor Schmidt!", "id": "w-gutenabend", "tr": "buenas tardes, buenas noches (al llegar)"}
+{"ex_tr": "¡Adiós, Tom!", "id": "w-tschuess", "tr": "adiós, chao (al irte)"}
+{"ex_tr": "¡Adiós, señora Weber!", "id": "w-aufwiedersehen", "tr": "adiós, hasta la vista"}
+{"ex_tr": "Soy Marco.", "id": "w-ich", "tr": "yo"}
+{"ex_tr": "¿Eres Lisa?", "id": "w-du", "tr": "tú"}
+{"ex_tr": "Yo soy Anna y tú eres Tom.", "id": "w-sein", "tr": "ser, estar"}
+{"ex_tr": "Me llamo Giulia.", "id": "w-heissen", "tr": "llamarse"}
+{"ex_tr": "Me llamo Paul.", "id": "w-name-der", "tr": "el nombre"}
+{"ex_tr": "Mi nombre es Lisa.", "id": "w-mein", "tr": "mi"}
+{"ex_tr": "¿Cuál es tu nombre?", "id": "w-dein", "tr": "tu"}
+{"ex_tr": "¿Cómo te llamas?", "id": "w-wie", "tr": "cómo"}
+{"ex_tr": "¿De dónde eres?", "id": "w-woher", "tr": "de dónde"}
+{"ex_tr": "Soy de Bolonia.", "id": "w-kommen", "tr": "venir; ser de"}
+{"ex_tr": "Tom es de Hamburgo.", "id": "w-aus", "tr": "de (procedencia); fuera de"}
+{"ex_tr": "Marco es de Italia.", "id": "w-italien-c", "tr": "Italia"}
+{"ex_tr": "Anna es de Alemania.", "id": "w-deutschland-c", "tr": "Alemania"}
+{"ex_tr": "Sí, soy Anna.", "id": "w-ja", "tr": "sí"}
+{"ex_tr": "No, soy Lisa.", "id": "w-nein", "tr": "no"}
+{"ex_tr": "Yo soy Tom. ¿Y tú?", "id": "w-und", "tr": "y"}
+{"ex_tr": "Este es el señor Müller.", "id": "w-herr-der", "tr": "el señor"}
+{"ex_tr": "Esta es la señora Rossi.", "id": "w-frau-die", "tr": "la señora; la mujer"}
+{"ex_tr": "Anna y Tom son alemanes.", "id": "w-deutsche-der", "tr": "el alemán, la alemana (persona)"}
+{"ex_tr": "¿Cómo se llama la señora?", "id": "w-dame-die", "tr": "la señora"}
+{"ex_tr": "¡Bienvenido, Marco!", "id": "w-herzlichwillkommen", "tr": "bienvenido"}
+{"ex_tr": "¿De dónde eres? – De Europa, de Italia.", "id": "w-europa-c", "tr": "Europa"}
+{"ex_tr": "¿Qué tal estás, Anna?", "id": "w-gehen", "tr": "ir"}
+{"ex_tr": "Regular, gracias.", "id": "w-es", "tr": "ello; (sujeto impersonal)"}
+{"ex_tr": "Este es Tom. Es de Hamburgo.", "id": "w-er", "tr": "él"}
+{"ex_tr": "Esta es Lisa. Vive en Colonia.", "id": "w-sie", "tr": "ella; ellos, ellas"}
+{"ex_tr": "Estoy bien.", "id": "w-gut", "tr": "bueno, bien"}
+{"ex_tr": "Estoy mal.", "id": "w-schlecht", "tr": "malo, mal"}
+{"ex_tr": "Estoy muy cansada.", "id": "w-sehr", "tr": "muy, mucho"}
+{"ex_tr": "Bien, gracias. ¿Y tú?", "id": "w-danke", "tr": "gracias"}
+{"ex_tr": "¿Perdona? ¿Dónde vives?", "id": "w-bitte", "tr": "por favor; de nada"}
+{"ex_tr": "Yo también soy de Italia.", "id": "w-auch", "tr": "también"}
+{"ex_tr": "Tom no vive en Berlín.", "id": "w-nicht", "tr": "no"}
+{"ex_tr": "Luca está cansado, pero no mucho.", "id": "w-aber", "tr": "pero"}
+{"ex_tr": "¿Estás cansada, Sara?", "id": "w-muede", "tr": "cansado"}
+{"ex_tr": "Vivo en Múnich.", "id": "w-wohnen", "tr": "vivir (en un sitio)"}
+{"ex_tr": "¿Dónde vives?", "id": "w-wo", "tr": "dónde"}
+{"ex_tr": "Paul vive en Hamburgo.", "id": "w-in", "tr": "en"}
+{"ex_tr": "Colonia es una ciudad de Alemania.", "id": "w-stadt-die", "tr": "la ciudad"}
+{"ex_tr": "Cero más cero, cero.", "id": "w-null", "tr": "cero"}
+{"ex_tr": "Dos más uno, tres.", "id": "w-eins", "tr": "uno (al contar)"}
+{"ex_tr": "Uno más uno, dos.", "id": "w-zwei", "tr": "dos"}
+{"ex_tr": "Tres más tres, seis.", "id": "w-drei", "tr": "tres"}
+{"ex_tr": "Dos más dos, cuatro.", "id": "w-vier", "tr": "cuatro"}
+{"ex_tr": "Cuatro más uno, cinco.", "id": "w-fuenf", "tr": "cinco"}
+{"ex_tr": "Seis más uno, siete.", "id": "w-sechs", "tr": "seis"}
+{"ex_tr": "Siete más uno, ocho.", "id": "w-sieben", "tr": "siete"}
+{"ex_tr": "Cinco más tres, ocho.", "id": "w-acht", "tr": "ocho"}
+{"ex_tr": "Nueve, ocho, siete… ¡cero!", "id": "w-neun", "tr": "nueve"}
+{"ex_tr": "Cinco más cinco, diez.", "id": "w-zehn", "tr": "diez"}
+{"ex_tr": "Entonces, ¿dónde vives?", "id": "w-also", "tr": "entonces, pues"}
+{"ex_tr": "Tom viene enseguida.", "id": "w-gleich", "tr": "enseguida; igual"}

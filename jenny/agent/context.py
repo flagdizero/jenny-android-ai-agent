@@ -547,9 +547,11 @@ class ContextBuilder:
         if memory_sections:
             parts.append("# Memory\n\n" + "\n\n".join(memory_sections))
 
-        always_skills = self.skills.get_always_skills()
+        # Le capacità del quaderno si aggiungono alle generali solo nei suoi turni.
+        skills = self.skills.at(place.root if in_project and place is not None else None)
+        always_skills = skills.get_always_skills()
         if always_skills:
-            always_content = self.skills.load_skills_for_context(always_skills)
+            always_content = skills.load_skills_for_context(always_skills)
             if always_content:
                 parts.append(f"# Active Skills\n\n{always_content}")
 
@@ -557,10 +559,15 @@ class ContextBuilder:
         if orchestrating and has("spawn"):
             # Chi delega non legge la guida del subagent che fa il lavoro: la
             # seguirebbe al suo posto (v. ``SkillsLoader.get_helper_skills``).
-            hidden_skills |= self.skills.get_helper_skills()
-        skills_summary = self.skills.build_skills_summary(exclude=hidden_skills)
+            hidden_skills |= skills.get_helper_skills()
+        skills_summary = skills.build_skills_summary(exclude=hidden_skills)
         if skills_summary:
-            parts.append(render_template("agent/skills_section.md", skills_summary=skills_summary))
+            # Dove nasce una capacità chiesta qui: nel quaderno, la sua cartella.
+            skills_dir = (place.root if in_project and place is not None
+                          else self.workspace) / "skills"
+            parts.append(render_template("agent/skills_section.md", skills_summary=skills_summary,
+                                         skills_dir=str(_absolute_workspace(skills_dir)),
+                                         in_notebook=bool(in_project and place is not None)))
 
         from jenny.apps.summary import build_apps_summary
 

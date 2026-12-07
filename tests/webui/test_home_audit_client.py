@@ -274,6 +274,8 @@ import assert from 'node:assert/strict';
 
 const notices = [];
 function showToast(t, type) { notices.push([t, type]); }
+// `shared/sheet.js`: qui il foglio non sale, il fuoco arriva subito.
+const focusWhenSettled = (field) => field?.focus();
 const i18n = { t: (k) => k };
 let chosen = '';
 const document = {

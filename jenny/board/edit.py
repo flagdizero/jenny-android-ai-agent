@@ -659,7 +659,7 @@ async def remove_section(root: Path, ref: str, sid: str, *, cron: Any = None) ->
 # promemoria è quello del suo job.
 
 # La cadenza più fitta di un promemoria a condizione: il passo dell'orologio dei
-# quaderni, che fa girare i lettori delle app.
+# quaderni, che fa girare le funzioni a orario delle app.
 MIN_CONDITION_EVERY_MS = CLOCK_EVERY_MS
 
 

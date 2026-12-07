@@ -1019,18 +1019,15 @@ class TestAppsSummarySection:
         app_dir = tmp_path / "apps" / "note"
         app_dir.mkdir(parents=True)
         (app_dir / "app.json").write_text(json.dumps({
-            "name": "Note", "description": "Note veloci",
-            "actions": [
-                {"name": "add_note", "description": "Aggiunge", "kind": "storage",
-                 "op": "append", "collection": "notes",
-                 "params": {"testo": {"type": "string"}}, "required": ["testo"]},
-            ],
+            "format": 3, "name": "Note", "description": "Note veloci",
+            "data": {"notes": {"fields": {"testo": {"type": "string"}},
+                               "required": ["testo"], "ops": ["add"]}},
         }), encoding="utf-8")
         (app_dir / "AGENT.md").write_text("# Note\ncontesto", encoding="utf-8")
 
         prompt = _builder(tmp_path).build_system_prompt()
         assert "# Jenny Apps" in prompt
-        assert "`add_note(testo)`" in prompt
+        assert "`notes.add(testo)`" in prompt
         assert "apps/note/AGENT.md" in prompt
 
     def test_apps_section_absent_without_apps(self, tmp_path):

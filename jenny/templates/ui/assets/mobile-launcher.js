@@ -820,6 +820,9 @@ export class LauncherController {
          la cella. */
       img.draggable = false;
       iconWrap.appendChild(img);
+      /* Una Jenny App con la sua icona: piena nella tessera arrotondata, come il
+         glifo; l'icona Android ha gia' la sua forma e resta com'e'. */
+      if (entry.kind === 'jenny') iconWrap.classList.add('is-art');
     } else {
       const glyph = document.createElement('i');
       glyph.className = `ti ${entry.glyph || 'ti-apps'}`;

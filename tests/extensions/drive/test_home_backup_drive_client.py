@@ -342,6 +342,45 @@ def test_the_password_lives_in_more_options_and_changes_without_the_old_one() ->
     """)
 
 
+def test_mobile_data_is_a_switch_in_more_options() -> None:
+    _run("""
+      const { drive } = await room(on({ last_success_ms: NOW, has_key: true }));
+      assert.ok(rows().includes('id="home-cloud-mobile"'));
+      assert.ok(rows().includes('role="switch" aria-checked="false"'));
+      assert.ok(rows().includes(T('cloudBackup.more.mobile')));
+      assert.ok(rows().includes(T('cloudBackup.more.mobileSub')), 'senza una copia, la frase senza peso');
+      assert.ok(!rows().includes('home-switch is-on'));
+      /* Viene prima della password e dello spegnimento. */
+      assert.ok(rows().indexOf('home-cloud-mobile') < rows().indexOf('home-cloud-off'));
+
+      await act(drive, 'mobileData');
+      assert.ok(flows.includes('api:mobile-data/on'), flows.join());
+
+      await room(on({ last_success_ms: NOW, mobile_data: true, last_bytes_uploaded: 2 * 1024 * 1024 }));
+      assert.ok(rows().includes('aria-checked="true"'));
+      assert.ok(rows().includes('home-switch is-on'));
+      assert.ok(rows().includes(T('cloudBackup.more.mobileSubSize', { size: sizeText(2 * 1024 * 1024, 'it') })));
+      const { drive: again } = await room(on({ last_success_ms: NOW, mobile_data: true }));
+      await act(again, 'mobileData');
+      assert.ok(flows.includes('api:mobile-data/off'), flows.join());
+
+      await room({ available: true, provider: '' });
+      assert.ok(!rows().includes('home-cloud-mobile'), 'interruttore di una copia spenta');
+    """)
+
+
+def test_late_with_mobile_data_says_which_network_was_missing() -> None:
+    _run("""
+      await room(on({ last_success_ms: daysAgo(4), mobile_data: true }));
+      assert.ok(card().includes(T('cloudBackup.reasons.waitingMobile.why')), card().slice(0, 400));
+      assert.ok(!card().includes(T('cloudBackup.reasons.waiting.why')));
+
+      /* Mai una copia: la prima aspetta il Wi-Fi apposta, e lo dice. */
+      await room(on({ enabled_at_ms: daysAgo(4), mobile_data: true }));
+      assert.ok(card().includes(T('cloudBackup.reasons.waitingFirst.why')), card().slice(0, 400));
+    """)
+
+
 def test_a_damaged_copy_is_not_safe() -> None:
     _run("""
       const { page } = await room(on({ last_success_ms: NOW - 2 * H, last_failure_ms: NOW - H,

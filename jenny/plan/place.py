@@ -142,9 +142,9 @@ class PlanPlace:
     def never(self, rel: str) -> bool:
         """Il diario di un quaderno non torna mai indietro.
 
-        È append-only, e Dream lo legge come immobile: riscriverlo
-        all'indietro ne romperebbe il contratto. Quel che Jenny ha annotato
-        durante il piano resta annotato.
+        Il diario è append-only, e Dream lo legge come immobile:
+        riscriverlo all'indietro ne romperebbe il contratto. Quel che Jenny ha
+        annotato durante il piano resta annotato.
         """
         return fnmatch(rel, f"{DEFAULT_WIKIS_DIR}/*/{_JOURNAL_PREFIX}*")
 

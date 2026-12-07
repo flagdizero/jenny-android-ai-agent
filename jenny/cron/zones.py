@@ -6,19 +6,32 @@ Un job ``schedule.kind == "zone"`` è un promemoria il cui «quando» è un cerc
 si provano senza telefono:
 
 * :func:`judge` — dentro, fuori, appena entrato, o non si può dire;
+* :func:`wants_street` — se per deciderlo serve chiedere alla mappa «che via è qui»;
 * :func:`needs_precise` — la posizione da rete basta, o serve il GPS;
 * :func:`next_check_s` — fra quanto guardare di nuovo.
 
 Il modello non controlla niente: la sentinella confronta a zero token e sveglia
 Jenny solo all'arrivo, rendendo dovuto il job (``CronService.fire_zone``).
+
+Un posto grande non è un cerchio. Una zona può portare la **forma** del posto (``shape``:
+il contorno di un parco, la linea di un viale — :mod:`jenny.utils.geo_shape`), e allora
+«lì» è dentro il contorno o sulla linea; e può portare il **nome della via**
+(``street``), e allora «lì» è dovunque la mappa del telefono dica quella via: la stessa
+mappa che ha dato il nome al posto, così i due nomi si confrontano così come sono. Il
+cerchio resta per i posti piccoli (un indirizzo, un edificio) e per quelli di cui non si
+è trovato né l'uno né l'altro.
 """
 
 from __future__ import annotations
 
+import re
+import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from jenny.runtime.location import distance_m
+from jenny.utils import geo_shape
 
 # ── costanti: un posto solo ─────────────────────────────────────────────────
 
@@ -27,6 +40,22 @@ from jenny.runtime.location import distance_m
 MIN_RADIUS_M = 100
 DEFAULT_RADIUS_M = 200
 MAX_RADIUS_M = 50_000
+
+# Sulla linea di una via si è «sulla via» entro tanto: la linea è la mezzeria, e un viale
+# coi suoi marciapiedi è largo qualche decina di metri.
+LINE_M = 40
+# Dentro un contorno si è lì; appena fuori, entro tanto, anche: il bordo di un parco
+# disegnato sulla mappa non è il suo cancello.
+EDGE_M = 30
+# Vicino alla linea di una via, entro tanto, vale chiedere alla mappa «che via è qui»: la
+# linea della mappa può finire prima della via (un tratto con un altro nome).
+NEAR_LINE_M = 150
+# Una posizione più vaga di così non dice in che via si è: il nome che la mappa darebbe
+# sarebbe quello di una via accanto.
+NAME_ACC_M = 150
+# Una zona «via» senza la sua linea: solo entro tanto dal suo punto si accende il GPS per
+# chiedere il nome. Più in là si chiede con la posizione che c'è, se basta.
+STREET_CLOSE_M = 800
 
 # Per dire «uscito» non basta un passo oltre il bordo: un fix che balla sul
 # confine farebbe entrare e uscire a ogni lettura, e una zona «ogni arrivo»
@@ -91,9 +120,16 @@ class Zone:
     # ``None`` = non si sa ancora (appena armata o ripresa); poi dentro o fuori.
     inside: bool | None
     every_arrival: bool
+    # Il nucleo di una zona dal raggio stimato (``CronSchedule.core_m``), o ``None``.
+    core_m: float | None = None
+    # La via del posto, col nome che le dà la mappa del telefono: «lì» è dovunque la
+    # mappa dica quella via. Il cerchio allora è solo la parte dove vale chiederlo.
+    street: str | None = None
+    # La forma del posto (``geo_shape``): il contorno di un'area, o la linea di una via.
+    shape: Mapping[str, Any] | None = None
 
 
-Verdict = Literal["enter", "inside", "outside", "unsure"]
+Verdict = Literal["enter", "inside", "outside", "narrow", "unsure"]
 
 
 def accuracy_of(fix: Fix) -> float:
@@ -103,6 +139,73 @@ def accuracy_of(fix: Fix) -> float:
 
 def distance_to(zone: Zone, fix: Fix) -> float:
     return distance_m(fix.latitude, fix.longitude, zone.lat, zone.lng)
+
+
+def street_key(name: Any) -> str:
+    """Il nome di una via ridotto a quel che si confronta: senza maiuscole, virgolette,
+    segni e spazi doppi. Due nomi dalla stessa mappa cambiano al più in questo."""
+    text = unicodedata.normalize("NFKC", str(name or "")).casefold()
+    return " ".join(re.sub(r"[^\w\s]", " ", text, flags=re.UNICODE).split())
+
+
+def same_street(a: Any, b: Any) -> bool:
+    """I due nomi sono la stessa via. Un nome vuoto non è uguale a niente."""
+    ka, kb = street_key(a), street_key(b)
+    return bool(ka) and ka == kb
+
+
+def reach(zone: Zone, fix: Fix) -> tuple[float, float]:
+    """``(distanza dal posto, raggio entro cui si è lì)``, per un cerchio o per una forma.
+
+    Per un cerchio: la distanza dal centro e il raggio. Per una linea: la distanza dalla
+    linea e :data:`LINE_M`. Per un contorno: zero se si è dentro, e allora il «raggio» è
+    quanto si è addentro (una posizione vaga di 200 m, a 300 m dal bordo, è dentro di
+    sicuro); fuori, la distanza dal bordo e :data:`EDGE_M`.
+    """
+    if zone.shape is None:
+        return distance_to(zone, fix), zone.radius_m
+    out, depth = geo_shape.away_m(zone.shape, fix.latitude, fix.longitude)
+    if zone.shape.get("kind") == geo_shape.LINE:
+        return out, float(LINE_M)
+    return out, max(float(EDGE_M), depth)
+
+
+def _street_gap(zone: Zone, fix: Fix) -> float:
+    """Quanto manca alla parte dove vale chiedere «che via è qui»; zero se ci si è.
+
+    Con la linea della via: entro :data:`NEAR_LINE_M` dalla linea. Senza: dentro il
+    cerchio della zona, che per una via è largo apposta (non si sa quant'è lunga).
+    """
+    acc = accuracy_of(fix)
+    if zone.shape is not None:
+        return max(0.0, reach(zone, fix)[0] - NEAR_LINE_M - acc)
+    return max(0.0, distance_to(zone, fix) - zone.radius_m - acc)
+
+
+def _on_line(zone: Zone, fix: Fix) -> bool:
+    """Sulla via di sicuro, senza chiedere il nome: sulla sua linea, o accanto al punto
+    che la mappa le dà.
+
+    Il punto conta sempre (``core_m``, per una zona «via»): in mezzo a una piazza la
+    mappa del telefono dice il nome di una via che la costeggia, non quello della piazza —
+    a venti metri dal punto di piazza Nezavisimost l'arrivo non scattava (visto sul
+    telefono il 14/11/2026).
+    """
+    acc = accuracy_of(fix)
+    if zone.core_m is not None and _surely_inside(distance_to(zone, fix), acc, zone.core_m):
+        return True
+    if zone.shape is None:
+        return False
+    d, r = reach(zone, fix)
+    return _surely_inside(d, acc, r)
+
+
+def wants_street(zone: Zone, fix: Fix) -> bool:
+    """Per questa zona serve sapere «che via è qui»: è una zona «via», si è nella parte
+    dove vale chiederlo, la posizione è abbastanza precisa e la linea non lo dice già."""
+    if not zone.street or _street_gap(zone, fix) > 0:
+        return False
+    return accuracy_of(fix) <= NAME_ACC_M and not _on_line(zone, fix)
 
 
 def is_fresh(fix: Fix, now_ms: int) -> bool:
@@ -118,20 +221,51 @@ def _surely_outside(d: float, acc: float, radius: float) -> bool:
     return d - acc > radius + EXIT_MARGIN_M
 
 
-def judge(zone: Zone, fix: Fix) -> Verdict:
+def _judge_street(zone: Zone, fix: Fix, street_here: str | None) -> Verdict:
+    """Una zona «via»: lì è dove la mappa dice quella via (o sulla sua linea).
+
+    Fuori dalla parte dove vale chiederlo si è fuori. Dentro: sulla linea, accanto al suo
+    punto, o con la mappa che dice lo stesso nome, si è lì; con la mappa che dice un'altra via (o nessuna) si è
+    fuori; senza una risposta (*street_here* ``None``: niente rete, o una posizione
+    troppo vaga per chiederlo) non si sa, e lo stato non cambia.
+    """
+    gap = _street_gap(zone, fix)
+    if gap > EXIT_MARGIN_M:
+        return "outside"
+    if gap > 0:
+        return "unsure"
+    named = street_here is not None and accuracy_of(fix) <= NAME_ACC_M
+    if _on_line(zone, fix) or (named and same_street(street_here, zone.street)):
+        return "enter" if zone.inside is False else "inside"
+    return "outside" if named else "unsure"
+
+
+def judge(zone: Zone, fix: Fix, street_here: str | None = None) -> Verdict:
     """Cosa dice *fix* di *zone*, dato lo stato che la zona aveva.
+
+    *street_here*: il nome della via in quel punto secondo la mappa del telefono, per le
+    zone che lo chiedono (:func:`wants_street`); ``None`` se non lo si sa.
 
     * ``enter`` — era fuori ed è dentro: si scatta. Solo da ``inside is False``:
       una zona armata (o ripresa) stando già lì non scatta finché non si esce e
       si rientra, altrimenti «quando arrivo al supermercato» detto *al*
       supermercato suonerebbe subito.
     * ``inside`` / ``outside`` — lo stato nuovo, senza scatto.
+    * ``narrow`` — una zona dal raggio stimato (``core_m``), vista per la prima volta
+      con l'utente nella parte incerta: non è «già lì», è vicino. La zona si stringe al
+      nucleo e da lì si è fuori, così l'arrivo vero si vede ancora.
     * ``unsure`` — la precisione non basta per dirlo: lo stato non cambia.
     """
-    d, acc = distance_to(zone, fix), accuracy_of(fix)
-    if _surely_inside(d, acc, zone.radius_m):
+    if zone.street:
+        return _judge_street(zone, fix, street_here)
+    (d, radius), acc = reach(zone, fix), accuracy_of(fix)
+    if _surely_inside(d, acc, radius):
+        if zone.inside is None and zone.core_m is not None and zone.shape is None:
+            if _surely_inside(d, acc, zone.core_m):
+                return "inside"
+            return "narrow" if d - acc > zone.core_m else "unsure"
         return "enter" if zone.inside is False else "inside"
-    if _surely_outside(d, acc, zone.radius_m):
+    if _surely_outside(d, acc, radius):
         return "outside"
     return "unsure"
 
@@ -145,8 +279,26 @@ def needs_precise(zones: list[Zone], fix: Fix) -> bool:
     for zone in zones:
         if zone.inside is True:
             continue
-        d, acc = distance_to(zone, fix), accuracy_of(fix)
-        if d - acc <= zone.radius_m and not _surely_inside(d, acc, zone.radius_m):
+        acc = accuracy_of(fix)
+        if zone.street:
+            # Una zona «via»: il GPS serve dove si sta per chiedere il nome e la
+            # posizione è troppo vaga per chiederlo — vicino alla linea, o senza linea
+            # vicino al punto. Più in là non si accende: sarebbe a ogni giro, in città.
+            if _street_gap(zone, fix) > 0 or _on_line(zone, fix):
+                continue
+            if zone.core_m is not None and distance_to(zone, fix) - acc <= zone.core_m:
+                return True     # tocca il punto della via: dentro o no?
+            if zone.shape is not None and acc > LINE_M:
+                return True
+            if (zone.shape is None and acc > NAME_ACC_M
+                    and distance_to(zone, fix) - acc <= STREET_CLOSE_M):
+                return True
+            continue
+        d, radius = reach(zone, fix)
+        if d - acc <= radius and not _surely_inside(d, acc, radius):
+            return True
+        # Una zona dal raggio stimato, alla prima vista: nel nucleo o solo vicino?
+        if zone.inside is None and zone.core_m is not None and judge(zone, fix) == "unsure":
             return True
     return False
 
@@ -170,7 +322,11 @@ def next_check_s(zones: list[Zone], fix: Fix | None, *, failures: int = 0) -> fl
         if zone.inside is True:
             waits.append(INSIDE_CHECK_S)
             continue
-        gap = max(0.0, distance_to(zone, fix) - zone.radius_m - accuracy_of(fix))
+        if zone.street:
+            gap = _street_gap(zone, fix)
+        else:
+            d, radius = reach(zone, fix)
+            gap = max(0.0, d - radius - accuracy_of(fix))
         waits.append(gap / SPEED_MPS)
     return float(min(MAX_CHECK_S, max(MIN_CHECK_S, min(waits))))
 

@@ -6,7 +6,7 @@ la cadenza la decide l'utente (decisione del 31/10/2026). Fino ad allora la
 condizione era un'attesa in ``board/reminders.json`` che l'orologio dei quaderni
 guardava ogni quarto d'ora per conto suo.
 
-A ogni scadenza del job: si fa girare il lettore dell'app (il dato è di adesso),
+A ogni scadenza del job: si fanno girare le funzioni a orario dell'app (il dato è di adesso),
 si legge l'ultimo valore del campo e lo si confronta. Falsa: il giro finisce
 qui, zero token. Vera: il turno parte col valore osservato nel prompt. Un turno
 solo finché resta vera (``CronJobState.condition_notified``); una lettura falsa
@@ -39,8 +39,8 @@ def describe(condition: dict[str, Any]) -> str:
 async def read_condition(
     condition: dict[str, Any], *, workspace: Path | None = None,
 ) -> ConditionReading:
-    """Fa girare il lettore dell'app e confronta l'ultimo valore. Non solleva."""
-    from jenny.apps.reader import run_reader
+    """Fa girare le funzioni a orario dell'app e confronta l'ultimo valore. Non solleva."""
+    from jenny.apps.functions import refresh
     from jenny.board.model import compare
     from jenny.board.sections import app_field_value
     from jenny.config.paths import get_workspace_path
@@ -49,9 +49,12 @@ async def read_condition(
     slug = str(condition.get("app") or "")
     try:
         # ``force``: la cadenza è quella del job, non quella del manifest. Un'app
-        # senza lettore (dati scritti a mano) torna ``None`` e si legge com'è.
-        await run_reader(root, slug, force=True)
-    except Exception as exc:  # noqa: BLE001 — un lettore rotto è un controllo mancato
+        # senza funzioni a orario (dati scritti a mano) torna ``None`` e si legge com'è.
+        # Un'app di quaderno gira per il quaderno della condizione, se lo dice.
+        where = (condition.get("params") or {}).get("notebook")
+        await refresh(root, slug, force=True,
+                      notebook=where if isinstance(where, str) and where else None)
+    except Exception as exc:  # noqa: BLE001 — una funzione rotta è un controllo mancato
         logger.warning("cron: reader of {} failed before a condition: {}", slug, exc)
         return ConditionReading(False, error=f"the app {slug} could not be read: {exc}")
     value, fresh = app_field_value(root, slug, condition.get("params") or {},

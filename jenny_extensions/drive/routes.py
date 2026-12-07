@@ -22,7 +22,8 @@ PREFIX = "/api/backup/cloud"
 
 class CloudRoutes:
     """La copia esterna: stato, accendi, spegni, un giro, una prova, la password,
-    e sul telefono nuovo sblocco, elenco delle copie e ripristino.
+    «anche con i dati mobili», e sul telefono nuovo sblocco, elenco delle copie
+    e ripristino.
 
     Payload (nell'header come le altre route) per la password e per il
     ripristino; il resto agisce sulla sola copia che esiste, con la chiave che
@@ -56,6 +57,11 @@ class CloudRoutes:
         }
         if path == PREFIX:
             return http_json_response(cloud.status())
+        # «Anche con i dati mobili»: una scelta senza segreti, quindi due
+        # indirizzi invece di un payload.
+        mobile = {f"{PREFIX}/mobile-data/on": True, f"{PREFIX}/mobile-data/off": False}
+        if path in mobile:
+            actions[path] = partial(cloud.set_mobile_data, mobile[path])
         if path in with_password or path == f"{PREFIX}/restore":
             # «Accendi» senza payload vale «senza password»: riaccendere una
             # copia che ce l'ha già, o sapere se ne serve una.

@@ -48,6 +48,19 @@ first start after the update tells you what changed.
   notes — a name you gave something three weeks ago, a number, a link — she searches your
   earlier conversations and says where it came from. From the personal chat she searches
   every chat; from a notebook's chat, only that notebook's.
+- **Notebook flows.** A notebook can follow a row of phases that the app walks one at a
+  time — for a trip: planning, itinerary, bookings, the days before, each day on the road,
+  the way back. In each phase Jenny asks you what is missing, keeps it in forms and lists you
+  can read on the board, and does the phase's tasks at their time or when you arrive
+  somewhere — anywhere along a boulevard, anywhere inside a park or an airport, not only
+  near the one point a map gives for it. The flow's sheet shows where the map put every
+  place, and a tap says *I'm here* or brings *It's not there* to Jenny. The app checks what gets written and moves on when a phase is done; you confirm
+  an itinerary with a button, move by hand, and undo a change of phase. The app also does the
+  sums — a total, a share per person, what is left of a budget — keeps what you put off
+  (*we'll see later*) in a list Jenny comes back to, and lets a phase ask nothing before its
+  date. One ready flow,
+  Trip, comes with Jenny in Italian and English, and you can build your own from the phone,
+  picking every reference from a list that offers only what fits.
 - **A step-by-step plan in the personal chat too**, for a job that spans several notebooks and
   apps. Messages you send while a step runs wait for that step's turn and get their own answer
   right after it.

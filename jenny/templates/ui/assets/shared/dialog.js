@@ -1,6 +1,7 @@
 /** Confirm Dialog — reusable modal with backdrop. */
 
 import { i18n } from './i18n.js';
+import { focusWhenSettled } from './sheet.js';
 
 /** Chiude *dialog* e risolve **quando il suo evento `close` e' stato consegnato**.
  *
@@ -158,6 +159,11 @@ function splitQuestion(message) {
  *  pagina lasciata `inert` è una casa morta. */
 function openQuestion(dialog) {
   document.body.appendChild(dialog);
+  /* Il dialog deve poter tenere il fuoco mentre il foglio sale: `show()` lo da'
+     al primo campo, e su un telefono la tastiera si apriva a meta' salita,
+     rimpicciolendo la finestra di colpo. `focusWhenSettled` lo tiene qui e lo
+     passa al campo quando il foglio e' arrivato. */
+  dialog.tabIndex = -1;
   let modalOpen = false;
   try { modalOpen = Boolean(document.querySelector('dialog:modal')); } catch { /* :modal ignoto */ }
   if (modalOpen) {
@@ -277,7 +283,7 @@ export function confirmDialog(message, okText, cancelText, { danger = false } = 
  * il backdrop no — un click sull'elemento dialog che non passa da .oc-dialog-inner
  * è per definizione fuori dal riquadro.
  */
-export function detailDialog({ title = '', bodyHtml = '', actions = [] } = {}) {
+export function detailDialog({ title = '', bodyHtml = '', actions = [], stacked = false } = {}) {
   const dialog = document.getElementById('oc-detail-dialog');
   if (!dialog) return Promise.resolve(null);
   if (dialog.open) return Promise.resolve(null);
@@ -292,6 +298,9 @@ export function detailDialog({ title = '', bodyHtml = '', actions = [] } = {}) {
   bodyEl.innerHTML = bodyHtml;
   bodyEl.scrollTop = 0;
   actionsEl.innerHTML = '';
+  /* `stacked`: i tasti uno sotto l'altro a tutta larghezza — un menu di gesti, non
+     la coppia Annulla/Conferma. */
+  actionsEl.classList.toggle('is-stacked', Boolean(stacked));
   for (const action of actions) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -414,7 +423,9 @@ export function promptDialog(message, {
     dialog.addEventListener('cancel', onCancel);
 
     release = openQuestion(dialog);
-    setTimeout(() => inputEl.focus(), 30);
+    // Il fuoco quando il foglio e' arrivato (v. `focusWhenSettled`): prima
+    // lo faceva saltare.
+    focusWhenSettled(inputEl, dialog.querySelector('.oc-dialog-inner'));
   });
 }
 
@@ -511,6 +522,9 @@ export function formDialog({
     dialog.addEventListener('close', () => done(null));
     setup?.(dialog);
     release = openQuestion(dialog);
+    // Il primo campo, a foglio arrivato (v. `openQuestion`).
+    focusWhenSettled(dialog.querySelector('input, select, textarea'),
+      dialog.querySelector('.oc-dialog-inner'));
   });
 }
 

@@ -31,7 +31,7 @@ Back from the board returns to the notebook's chat. Back from a drawer returns t
 | **Threads** | Thin red lines between two cards that a page ties together. See Threads (page using/board#threads). |
 | **Since you last looked · N new** | A row at the top, shown only when something changed since you last opened the board. See Since you last looked (page using/board#since-you-last-looked). |
 
-The board is a **wall** you move around in every direction, with its origin in the middle: the screen you see when you open it is the origin, and there is room to the left, right, above and below. One finger on the background moves the wall, two fingers zoom and move it like a map — a pinch can start with a finger on a card, which then stays where it was — a double tap on the background goes back to the origin at normal size; on a computer the wheel moves it and Ctrl + wheel zooms. Drag a card near the edge of the screen and the wall moves with it. A new card is placed in the free spot nearest to the middle of what you are looking at, and a card's sticky note next to it, wherever that card is. It holds at most **40 items**, cards and yellow sticky notes together — one note per card, however many reminders it holds, plus the free note of the whole notebook — and up to 16 threads. Lilac notes, galleries and labels do not count: they come from a card's drawer or from something you asked Jenny, and a photo or a cron should never be what fills the board. Positions are stored as percentages of the screen, from −1,000 to 1,000 (the screen to the right starts at 100, the one to the left at −100), so the same board fits a square screen and a tall one.
+The board is a **wall** you move around in every direction, with its origin in the middle: the screen you see when you open it is the origin, and there is room to the left, right, above and below. One finger on the background moves the wall, two fingers zoom and move it like a map — a pinch can start with a finger on a card, which then stays where it was. Opening a notebook from outside frames everything on its board, the slips of its apps included, and a double tap on the background frames it all again; on a computer the wheel moves it and Ctrl + wheel zooms. Drag a card near the edge of the screen and the wall moves with it. A new card is placed in the free spot nearest to the middle of what you are looking at, and a card's sticky note next to it, wherever that card is. It holds at most **40 items**, cards and yellow sticky notes together — one note per card, however many reminders it holds, plus the free note of the whole notebook — and up to 16 threads. Lilac notes, galleries and labels do not count: they come from a card's drawer or from something you asked Jenny, and a photo or a cron should never be what fills the board. Positions are stored as percentages of the screen, from −1,000 to 1,000 (the screen to the right starts at 100, the one to the left at −100), so the same board fits a square screen and a tall one.
 
 Three buttons in the header work on the board: **+** asks what to add — a new card (see Your cards (page using/board#your-cards)), a reminder for the whole notebook, or an automation, which opens the notebook's chat with the request started for Jenny — the **lens** opens search (page using/board#search), and the **list** icon swaps the board for a plain list of the same cards — name, next reminder, how many notes and photos, signal — for anyone who prefers a list, and for screen readers.
 
@@ -114,7 +114,7 @@ A correction does not take you to the chat, and there is no report file: it take
 
 The yellow **+** at the bottom right — the same corner as the + of the Notebooks page — stays on screen while the drawer scrolls. It opens a fan of six kinds: reminder, note, app, cron, photo and other; tap outside it, the **×** or Back to close it. They are yours: Jenny does not add, change or remove them on her own — only when you ask her in the chat. Apps are sections that can be moved up or removed; removing one never changes the wiki. A card's crons are not sections: they are listed under **Automations**, from the jobs themselves. Notes and photos are not sections: they are the two decks under the brief. An app or a cron always comes that way: Jenny makes it **because you asked for it**.
 
-The rule behind apps and crons: **everything a notebook does by itself is on its board, where you can see it.** An app's reader reads a value for free; a cron is a job Jenny does on a schedule. Both carry the same signature — how often, the last run, the next one, and whether it uses the model.
+The rule behind apps and crons: **everything a notebook does by itself is on its board, where you can see it.** An app's timed function reads a value for free; a cron is a job Jenny does on a schedule. Both carry the same signature — how often, the last run, the next one, and whether it uses the model.
 
 #### Note
 
@@ -146,14 +146,14 @@ The drawer draws the app's **summary** in one of five shapes, always the same wa
 
 For a list or a table the drawer also counts the rows: that count is what the trend, **Remind me when…** and the journal events work on.
 
-An app with a reader is read every *N* minutes (at least 15) with **no model turn**, so a reading costs nothing, and right after every change you make (a purchase recorded on its screen, or said to Jenny), so its value always matches its data. The section shows the value big, up to two more values as chips, a trend, the signature *every 30 min · from waterbot-imh*, up to two of the app's actions as buttons (*Water now*), **Open the app** when it has a screen, and **Remind me when…**, **Change** (asks Jenny in the chat) and **Remove** (the placement only: the app stays in the App page).
+An app with a timed function is read every *N* minutes (at least 15) with **no model turn**, so a reading costs nothing, and right after every change you make (a purchase recorded on its screen, or said to Jenny), so its value always matches its data. The section shows the value big, up to two more values as chips, a trend, the signature *every 30 min · from waterbot-imh*, up to two of the app's functions as buttons (*Water now*), **Open the app** when it has a screen, and **Remind me when…**, **Change** (asks Jenny in the chat) and **Remove** (the placement only: the app stays in the App page).
 
 When something goes wrong the last good value stays, greyed, with its age, and the section says who fixes it:
 
 | What happened | What you see |
 |---|---|
 | the device or the network did not answer | a note under the value; it tries again by itself, and this never counts as broken |
-| the reader failed three times in a row | **It broke**, the card's red corner, and **Ask Jenny to fix it** |
+| the function failed three times in a row | **It broke**, the card's red corner, and **Ask Jenny to fix it** |
 | a reading never stopped | it is put on hold until it is fixed |
 | the app is in the trash | **Put the app back** |
 
@@ -237,7 +237,7 @@ A notebook's reminders are jobs of the scheduler (page using/scheduling), like e
 
 A reminder can also wait on an app's value instead of a date — *when moisture is below 20*. That is a job that **repeats**, at the pace you choose: **Remind me when…**, on an app section in a drawer, asks what to do, whether the value should drop below or rise above a threshold, and **Check every** — 1 hour, 6 hours or 1 day. At each check the code runs the app's reader and compares the fresh value: while the condition is false nothing else happens, and the model is not involved, so a check costs nothing. When it becomes true Jenny tells you, once; it is armed again only after a check finds it false. It stays on the sticky note, with its pace, until you mark it **Done** or **Remove** it.
 
-The system job **`reminders`** — the notebook clock — no longer looks at reminders: every **15 minutes** it runs the app readers that are due, notices when an app section changes state, and clears the cards removed more than a week ago. It is registered when the wiki is enabled (`wiki.enabled`), is listed among the protected system jobs (page using/scheduling#protected-system-jobs), and costs nothing: an app's reading never involves the model.
+The system job **`reminders`** — the notebook clock — no longer looks at reminders: every **15 minutes** it runs the app functions that are due, notices when an app section changes state, and clears the cards removed more than a week ago. It is registered when the wiki is enabled (`wiki.enabled`), is listed among the protected system jobs (page using/scheduling#protected-system-jobs), and costs nothing: an app's reading never involves the model.
 
 ## What Jenny sees in a notebook with a board
 

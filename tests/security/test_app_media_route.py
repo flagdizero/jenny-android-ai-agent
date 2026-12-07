@@ -19,7 +19,7 @@ def _workspace(tmp_path: Path) -> Path:
     ws = tmp_path / "workspace"
     app = ws / "apps" / "diario"
     (app / "data" / "media").mkdir(parents=True, exist_ok=True)
-    (app / "app.json").write_text(json.dumps({"name": "Diario", "description": "x"}))
+    (app / "app.json").write_text(json.dumps({"format": 3, "name": "Diario", "description": "x"}))
     (app / "data" / "media" / "acero.png").write_bytes(PNG)
     (app / "data" / "media" / "note.txt").write_text("segreto")
     (app / "data" / "notes.jsonl").write_text('{"id": "x", "testo": "segreta"}\n')
@@ -83,10 +83,9 @@ def test_the_photos_block_lists_the_newest_images(tmp_path: Path) -> None:
     ws = _workspace(tmp_path)
     app_dir = ws / "apps" / "diario"
     (app_dir / "app.json").write_text(json.dumps({
-        "name": "Diario", "description": "x",
-        "actions": [{"name": "add", "description": "Add", "kind": "storage", "op": "append",
-                     "collection": "notes"}],
-        "summary": {"collection": "notes", "blocks": [{"kind": "photos", "max": 2}]}}))
+        "format": 3, "name": "Diario", "description": "x",
+        "data": {"notes": {"ops": ["add"]}},
+        "components": [{"id": "main", "name": "Main", "collection": "notes", "blocks": [{"kind": "photos", "max": 2}]}]}))
     media = app_dir / "data" / "media"
     for n, name in enumerate(["a.jpg", "b.webp", "c.png"]):
         (media / name).write_bytes(PNG)

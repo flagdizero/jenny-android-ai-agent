@@ -35,10 +35,18 @@ NOTEBOOK_CARD = "@notebook"
 NO_SECTION = "@auto"
 
 
-def make_link(notebook: str, scope: str) -> dict[str, str]:
-    """Il ``payload.board`` di un cron nuovo del quaderno *notebook*, con ambito *scope*."""
+def make_link(notebook: str, scope: str,
+              app: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Il ``payload.board`` di un cron nuovo del quaderno *notebook*, con ambito *scope*.
+
+    *app* lega il job a quel che un'app del quaderno aspetta (``jenny/apps/wants.py``):
+    ``{key, slug, id}``. Quando scatta chiama il codice dell'app, non il modello.
+    """
     card = NOTEBOOK_CARD if scope == model.NOTEBOOK else scope
-    return {"notebook": notebook, "card": card, "section": NO_SECTION}
+    link: dict[str, Any] = {"notebook": notebook, "card": card, "section": NO_SECTION}
+    if app:
+        link["app"] = dict(app)
+    return link
 
 
 def notebook_delivery(notebook: str) -> dict[str, str]:
@@ -65,6 +73,7 @@ def add_notebook_job(
     why: str | None = None,
     condition: dict[str, Any] | None = None,
     origin_metadata: dict[str, Any] | None = None,
+    app: dict[str, Any] | None = None,
     delete_after_run: bool = False,
     autonomous: bool = False,
 ) -> Any:
@@ -79,7 +88,7 @@ def add_notebook_job(
         schedule=schedule,
         message=message,
         mode=mode,
-        board=make_link(notebook, scope),
+        board=make_link(notebook, scope, app),
         why=why,
         condition=condition,
         origin_metadata=origin_metadata or {},
@@ -148,10 +157,14 @@ def record_result(
     Scritto come Jenny, fuori dalle cose dell'utente (come ``appStates``): non
     tocca né le sezioni né le posizioni, solo lo stato che le accompagna.
     """
-    from jenny.board.store import mutate_board
+    from jenny.board.store import board_path, mutate_board
 
     root = notebook_root(link.get("notebook"))
     if root is None:
+        return
+    if not board_path(root).exists():
+        # Un quaderno senza bacheca (una riga del flusso di un quaderno appena
+        # nato): l'esito non è un buon motivo per crearne una.
         return
     clean = " ".join((text or "").split())[:MAX_RESULT]
     scope = scope_of(link)
@@ -396,6 +409,8 @@ def job_snapshot(job: Any) -> dict[str, Any]:
         "scope": scope_of(job.payload.board) if job.payload.board else None,
         "why": job.payload.why,
         "condition": job.payload.condition,
+        # Quel che un'app del quaderno aspetta: non è un promemoria dell'utente.
+        "app": (job.payload.board or {}).get("app") or None,
         # Solo per una zona: «una volta» (un post-it) o «ogni arrivo» (un'etichetta),
         # dove si è, e se la sentinella ci vede (``zone_watch.STATES``).
         **(zone_snapshot(job) if job.schedule.kind == "zone" else {}),
@@ -520,6 +535,9 @@ def notes_from_jobs(cron_jobs: Any, tz_name: str | None = None) -> list[dict[str
     out = []
     for job_id, snap in pairs:
         if not (snap.get("enabled") or snap.get("paused")):
+            continue
+        if snap.get("app"):
+            # Quel che aspetta un'app non è un post-it giallo: lo mostra lei.
             continue
         sched = snap.get("schedule") or {}
         note = note_of(job_id=job_id, scope=snap.get("scope") or model.NOTEBOOK,

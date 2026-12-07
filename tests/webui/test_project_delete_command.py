@@ -101,7 +101,7 @@ async def test_another_notebook_busy_does_not_stop_the_delete(
         busy_session_keys=lambda: ("project:orto",),
     )
     assert await commands.project_delete(ctx, {"name": "piante"}) == {
-        "name": "piante", "removed_crons": [],
+        "name": "piante", "removed_crons": [], "removed_pieces": [], "removed_apps": [],
     }
 
 
@@ -124,7 +124,7 @@ async def test_a_page_that_cannot_be_taken_does_not_undo_the_notebook_delete(
         busy_session_keys=lambda: (),
     )
     assert await commands.project_delete(ctx, {"name": "piante"}) == {
-        "name": "piante", "removed_crons": [],
+        "name": "piante", "removed_crons": [], "removed_pieces": [], "removed_apps": [],
     }
 
 
@@ -222,3 +222,32 @@ async def test_the_delete_removes_the_cron_jobs_of_its_cards(
 
 def test_without_a_cron_service_nothing_is_removed() -> None:
     assert remove_notebook_crons(None, "piante") == []
+
+
+async def test_the_alerts_of_a_deleted_notebook_go_with_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Restavano in tendina: un tocco portava a un quaderno che non c'era più."""
+    from jenny.runtime import notifier
+    from jenny.webui import home_pages
+
+    async def _no_page(kind, ref):
+        return 0
+
+    cleared: list[str] = []
+    monkeypatch.setattr(notifier, "forget_conversation", cleared.append)
+    monkeypatch.setattr(module, "delete_project", lambda **kw: {"name": kw["name"]})
+    monkeypatch.setattr(commands, "_require_wiki_enabled", lambda: None)
+    monkeypatch.setattr(home_pages, "detach_pages_of", _no_page)
+    ctx = SimpleNamespace(get_workspace_root=lambda: tmp_path, invalidate_session=lambda k: None,
+                          busy_session_keys=lambda: ())
+    await commands.project_delete(ctx, {"name": "piante"})
+    assert cleared == ["project:piante"]
+
+
+async def test_clearing_alerts_off_the_phone_does_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    from jenny.runtime import notifier
+
+    monkeypatch.setattr(notifier, "get_android_context", lambda: None)
+    notifier.forget_conversation("project:piante")       # nessun errore, nessun task
+    assert not notifier._TASKS

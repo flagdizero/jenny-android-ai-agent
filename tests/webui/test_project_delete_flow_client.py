@@ -78,3 +78,41 @@ _EXPECTED = {
 ])
 def test_the_refusal_says_what_happened(code, words) -> None:
     _run(code, words)
+
+
+_ASKED = """
+import assert from 'node:assert/strict';
+const { deleteProjectFlow } = await import('./project-delete.js');
+const { asked } = await import('./dialog.js');
+for (const described of [
+  { conversation: { messages: 0 }, app_data: 0, skills: 0 },
+  { conversation: { messages: 0 }, app_data: 4, skills: 0 },
+  { conversation: { messages: 0 }, app_data: 4, skills: 1 },
+]) {
+  globalThis.__described = described;
+  await deleteProjectFlow('viaggio');
+}
+assert.deepEqual(asked, [
+  'workspace.deleteProjectConfirm:viaggio',
+  'workspace.deleteProjectConfirm:viaggio workspace.deleteProjectAlsoApps:undefined',
+  'workspace.deleteProjectConfirm:viaggio workspace.deleteProjectAlsoBoth:undefined',
+]);
+"""
+
+
+def test_the_question_says_what_goes_with_the_notebook() -> None:
+    """Quel che è del quaderno va via con lui, e la domanda lo dice: i progressi delle
+    sue app e le capacità di Jenny che vivono lì (``describe_project``)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        shutil.copy(SHARED / "project-delete.js", root / "project-delete.js")
+        neighbors = {**_NEIGHBORS,
+                     "api-client.js": "export const api = { describeProject: async () =>"
+                                      " globalThis.__described };\n",
+                     "dialog.js": "export const asked = [];"
+                                  " export async function confirmDialog(q) { asked.push(q); return false; }\n",
+                     "rpc-client.js": "export const rpc = {};\n"}
+        for name, text in neighbors.items():
+            (root / name).write_text(text, encoding="utf-8")
+        (root / "prova.mjs").write_text(_ASKED, encoding="utf-8")
+        run_module(root / "prova.mjs")

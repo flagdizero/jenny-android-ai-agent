@@ -1,16 +1,20 @@
-"""Jenny App manifest loading and validation.
+"""Jenny App manifest loading and validation (format 3).
 
-An app is a folder in ``<workspace>/apps/<slug>/`` with an ``app.json``
-manifest optionally declaring typed actions (see ``docs/contribute/write-a-mini-app.md``
-and the ``app-creator`` skill reference). Loading never raises: malformed apps come
-back as ``LoadedApp(broken=True, error=...)`` so the grid can show them as
-broken without ever crashing the gateway.
+An app is a folder in ``<workspace>/apps/<slug>/`` with an ``app.json``: **data**
+(JSONL collections), **functions** (what Jenny, a button of the screen, the clock,
+or an event can call), a **screen** (``app/index.html``) and, when a function
+is Python, ``run.py`` with its own ``lib/``. See ``docs/contribute/write-a-mini-app.md``
+and the ``app-creator`` skill. Loading never raises: a malformed app comes back as
+``LoadedApp(broken=True, error=...)`` so the grid can show it as broken without ever
+crashing the gateway.
 
-``actions`` is optional: an app whose only job is to draw a screen has nothing
-agent-facing to declare, and requiring a non-empty list made that app
-impossible to write — the observed result was an *invented* action added only to
-satisfy the schema. The design always described the agent-facing
-side as something an app "can" carry; the code disagreed until Sept 2026.
+Fino alla 2.1 il manifest aveva ``actions`` (storage o http dichiarato) e un
+``reader`` (l'unico Python, girato dall'orologio). Dal formato 3 c'è una cosa
+sola, la **funzione**: quelle sui dati si generano da ``data.<collezione>.ops``,
+le altre sono ``def nome(ctx, **params)`` in ``run.py``. Un manifest senza
+``"format": 3`` è un'app rotta con un errore che dice di riscriverla: non c'è
+traduzione dal formato di prima (i file dei dati non cambiano, quindi
+riscrivere ``app.json``/``run.py`` li ritrova).
 """
 
 from __future__ import annotations
@@ -19,69 +23,208 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from jenny.board.model import CONDITION_OPS
 
-# I nomi validi di app, azioni e collezioni: una sola copia, qui (il validatore
-# della skill che li duplicava e' uno stub dal 07/10/2026).
+FORMAT = 3
+OLD_FORMAT_ERROR = (
+    'app.json: old format — rewrite it with the app tool as "format": 3 '
+    "(data + functions; the data files stay as they are)"
+)
+
+# I nomi validi di app, funzioni e collezioni: una sola copia, qui.
 SLUG_RE = re.compile(r"\A[a-z0-9]+(-[a-z0-9]+)*\Z")
-ACTION_NAME_RE = re.compile(r"\A[a-z][a-z0-9_]*\Z")
+FUNCTION_NAME_RE = re.compile(r"\A[a-z][a-z0-9_]*\Z")
 COLLECTION_RE = re.compile(r"\A[a-z0-9]+(-[a-z0-9]+)*\Z")
-PLACEHOLDER_RE = re.compile(r"\{([^}]+)\}")
-STORAGE_OPS = {"append", "set", "update", "delete", "query"}
-HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
+# Il nome con cui si chiama una funzione: ``cerca_voli``, o ``voli.add`` per una sui dati.
+FUNCTION_REF_RE = re.compile(r"\A[a-z0-9][a-z0-9_-]*(\.[a-z]+)?\Z")
+SECRET_NAME_RE = re.compile(r"\A[A-Z][A-Z0-9_]{0,39}\Z")
+_HEADER_RE = re.compile(r"\A[A-Za-z][A-Za-z0-9-]{0,63}\Z")
+_QUERY_PARAM_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_.-]{0,63}\Z")
+_HOST_RE = re.compile(r"\A[a-z0-9.-]{1,253}\Z")
+# Quel che ``data.<collezione>.ops`` può generare: una funzione pronta per voce,
+# chiamata ``<collezione>.<op>``.
+DATA_OPS = ("add", "set", "update", "delete", "query")
+WRITE_OPS = frozenset({"add", "set", "update", "delete"})
+# Le letture dello stato (``state``) stanno in una collezione riservata.
+STATE_COLLECTION = "readings"
 MAX_SLUG_LEN = 32
+MAX_NET_HOSTS = 4
+MAX_SECRETS = 4
+# Quanto può durare una funzione: il default è quello di un giro dell'orologio,
+# il tetto quello di ``python_exec``. Una funzione che l'orologio o un evento
+# fanno girare da soli resta corta: gira in un gruppo di due thread, per tutte.
+DEFAULT_TIMEOUT_S = 20.0
+MAX_TIMEOUT_S = 600.0
+MAX_UNATTENDED_TIMEOUT_S = 60.0
+MIN_EVERY_MINUTES = 15
+MAX_EVERY_MINUTES = 24 * 60
+# Su cosa una funzione può girare da sola oltre che all'ora: ``write`` (i dati
+# dell'app sono cambiati) più gli eventi del quaderno (``jenny/apps/events.py``).
+ON_WRITE = "write"
+# Le chiamate del nocciolo a un'app (``jenny/apps/wants.py``, ``functions.started``):
+# ``wake`` (il momento che aspettava è arrivato), ``arrive`` (l'utente è nel posto che
+# aspettava), ``update`` (è arrivata una versione nuova dell'app: i dati vecchi sono
+# ancora lì). Non stanno nel registro degli eventi del quaderno: sono chiamate, non fatti
+# da contare.
+ON_WAKE = "wake"
+ON_ARRIVE = "arrive"
+ON_UPDATE = "update"
+# ``start``: l'app è appena stata posata sulla bacheca di un quaderno. È da lì che
+# un'app che conduce apre la conversazione (``say``) e dice cosa fare per primo.
+ON_START = "start"
+CALL_EVENTS = (ON_WAKE, ON_ARRIVE, ON_UPDATE, ON_START)
+# La funzione che il nocciolo aggiunge a un'app che ascolta ``arrive``: «sono qui».
+HERE_FN = "arrived"
+KIND_HERE = "here"
+# Le frasi per Jenny (``says``): quante, e quanto lunghe. Sono testo del pezzo, in
+# inglese; il codice sceglie quale e ci mette i valori (``jenny/apps/says.py``).
+SAY_ID_RE = re.compile(r"\A[a-z][a-z0-9_]{0,47}\Z")
+MAX_SAYS = 300
+MAX_SAY_CHARS = 3000
 # Kind ammessi per il blocco ``view``. "external" vuol dire: lo schermo dell'app
 # e' la UI del suo ``server.baseUrl``, servita attraverso il proxy su loopback
 # (``apps/proxy.py``) invece di ``app/index.html``. Esiste perche' la policy
-# cleartext dell'APK rifiuta un iframe verso un ``http://`` non-loopback, quindi
-# "incornicia il mio server" non era esprimibile in nessun modo.
+# cleartext dell'APK rifiuta un iframe verso un ``http://`` non-loopback.
 VIEW_KINDS = {"external"}
-# Gli operatori di un allarme della sezione compatta: quelli delle attese a
-# condizione della bacheca, la stessa tupla.
+# Gli operatori di un allarme del riassunto: quelli delle attese a condizione
+# della bacheca, la stessa tupla.
 SECTION_OPS = CONDITION_OPS
 SECTION_PARAM_RE = re.compile(r"\A[a-z][a-zA-Z0-9_]*\Z")
 MAX_SECTION_TREND_DAYS = 31
+# Il parametro che la piattaforma mette fra quelli di una posa: il quaderno
+# della bacheca (``$notebook`` nei filtri di un riassunto).
+NOTEBOOK_PARAM = "notebook"
+# Dove vive un'app (la chiave ``lives`` del manifest).
+LIVES = ("general", "notebook")
+# I componenti: le pagine dell'app che la bacheca mostra da leggere, legate all'icona.
+COMPONENT_ID_RE = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
+# Una pagina dell'app: la casa la apre con ``?page=<nome>#<nome>`` (``jenny.page``).
+PAGE_RE = re.compile(r"\A[a-z0-9][a-z0-9_-]{0,31}\Z")
+MAX_COMPONENTS = 8
+# La funzione con cui il quaderno chiede a un'app che conduce di passare a una tappa.
+GO_TO_FN = "go_to"
 
 
 @dataclass
-class AppAction:
+class AppFunction:
+    """Una funzione dell'app: quel che si può chiamare.
+
+    ``kind`` è ``data`` (generata da ``data.<collezione>.ops``: ``op`` e
+    ``collection``), ``py`` (``def name(ctx, **params)`` in ``run.py``) o ``here`` (la
+    porta «sono qui» che il nocciolo dà a chi ascolta ``arrive``: :data:`HERE_FN`).
+    """
+
     name: str
     description: str
-    kind: str  # "storage" | "http"
+    kind: str  # "data" | "py" | "here"
     params: dict = field(default_factory=dict)
     required: list = field(default_factory=list)
-    # storage
+    # data
     op: str | None = None
     collection: str | None = None
-    # http
-    method: str | None = None
-    path: str | None = None
+    # py: le collezioni che può scrivere, se va in rete, quanto può durare
+    writes: tuple[str, ...] = ()
+    net: bool = False
+    # py: in rete può anche cambiare qualcosa (un dispositivo, un server), non solo leggere
+    sends: bool = False
+    timeout_s: float = DEFAULT_TIMEOUT_S
+    # py: torna subito e finisce da sola; alla fine può svegliare Jenny
+    background: bool = False
+    wake: bool = False
+    # py: gira da sola ogni ``every`` minuti e/o quando succede ``on``
+    every: int | None = None
+    on: tuple[str, ...] = ()
+
+    @property
+    def changes_data(self) -> bool:
+        if self.kind == KIND_HERE:
+            return True  # un posto risulta visto, e la zona se ne va
+        return self.op in WRITE_OPS if self.kind == "data" else bool(self.writes)
+
+    @property
+    def acts(self) -> bool:
+        """Cambia qualcosa: i dati dell'app, o qualcosa là fuori."""
+        return self.changes_data or self.sends
+
+    @property
+    def unattended(self) -> bool:
+        return self.every is not None or bool(self.on)
+
+
+@dataclass
+class AppSecret:
+    """Una chiave del portachiavi: a quale host va, e come (``jenny/apps/keyring.py``)."""
+
+    name: str
+    host: str
+    header: str | None = None
+    query: str | None = None
+    prefix: str = ""
+    label: str = ""
 
 
 @dataclass
 class AppManifest:
+    # ``name`` è il nome che legge Jenny (inglese, se l'app ne dà uno per lingua);
+    # ``names`` quelli che legge l'utente: vedi :meth:`name_for`.
     name: str
     description: str
     icon: str = "ti-apps"
+    names: dict[str, str] = field(default_factory=dict)
+    # Solo per ``view.kind == "external"``: lo schermo dell'app è quel server.
     server_base_url: str | None = None
-    server_auth: dict | None = None
-    actions: list[AppAction] = field(default_factory=list)
-    # "external" quando lo schermo dell'app *e'* il suo server, non
-    # ``app/index.html``. None per un'app normale. V. VIEW_KINDS.
     view_kind: str | None = None
-    # Il riassunto: la vista compatta con cui l'app sta in un cassetto o sulla
-    # copertina di una scheda. Nel manifest si chiama ``summary``; ``section`` e'
-    # il suo nome di prima, e si legge ancora. None per un'app senza stato da
-    # riassumere (una calcolatrice): si apre e basta.
+    # Le collezioni dichiarate: ``{nome: {"fields": {...}, "required": [...]}}``.
+    data: dict[str, dict] = field(default_factory=dict)
+    functions: list[AppFunction] = field(default_factory=list)
+    # Lo stato: quel che una funzione torna in ``state`` e che bacheca, attese e
+    # flussi leggono. La spec normalizzata (``jenny/board/micro.py::normalize_spec``:
+    # campi, forma, principale, allarme, ``staleAfter``), o None.
+    state: dict | None = None
+    # Il campo testo che distingue le serie di uno stato che ne ha piu' d'una
+    # (un hub con tre sensori: ``sensor``). None per una serie unica.
+    state_key: str | None = None
+    # Gli host che le funzioni con ``net`` possono chiamare, e le chiavi che Jenny
+    # aggiunge alle richieste verso di loro.
+    net: tuple[str, ...] = ()
+    secrets: dict[str, AppSecret] = field(default_factory=dict)
+    # I componenti (``components`` nel manifest): le pagine dell'app che la bacheca
+    # mostra da leggere accanto alla sua icona. Vuoto per un'app che si apre e basta.
+    components: "list[AppComponent]" = field(default_factory=list)
+    # Il riassunto: il primo componente, che fa anche da vista compatta nel cassetto,
+    # in copertina e per Jenny. None per un'app senza componenti.
     section: "AppSection | None" = None
-    # Il lettore: ``run.py`` accanto al manifest, che l'orologio gira ogni
-    # ``every`` minuti senza modello. La spec normalizzata come quella di una
-    # micro app (``jenny/board/micro.py::normalize_spec``), o None.
-    reader: dict | None = None
-    # Il campo testo che distingue le serie di un lettore che ne legge piu' d'una
-    # (un hub con tre sensori: ``sensor``). None per un lettore a serie unica.
-    reader_key: str | None = None
+    # Dove vive: ``general`` (uno strumento, i dati nella sua cartella) o
+    # ``notebook`` (i dati di ogni quaderno nel quaderno, ``jenny/apps/data_home.py``).
+    lives: str = "general"
+    # Le frasi che l'app può dire a Jenny: ``{id: testo con {segnaposto}}``.
+    says: dict[str, str] = field(default_factory=dict)
+    # L'app conduce il quaderno dove è posata: è lei che dice a Jenny cosa fare adesso
+    # (``guide``). Una per quaderno (``jenny/apps/conduct.py``).
+    conducts: bool = False
+
+    def name_for(self, language: str | None) -> str:
+        """Il nome dell'app nella lingua dell'utente; senza quella lingua, ``name``."""
+        return self.names.get(language or "") or self.name
+
+    def function(self, name: str) -> AppFunction | None:
+        return next((f for f in self.functions if f.name == name), None)
+
+    def component(self, component_id: str | None) -> "AppComponent | None":
+        """Il componente *component_id*; il primo con ``None``."""
+        if component_id is None:
+            return self.components[0] if self.components else None
+        return next((c for c in self.components if c.id == component_id), None)
+
+    @property
+    def has_python(self) -> bool:
+        return any(f.kind == "py" for f in self.functions)
+
+    def listening(self, event: str) -> list[AppFunction]:
+        return [f for f in self.functions if event in f.on]
+
 
 
 @dataclass
@@ -108,7 +251,6 @@ class AppSection:
     stale_after_minutes: int | None = None
     alarm: dict | None = None
     trend_days: int = 0
-    verbs: list[str] = field(default_factory=list)
     # ── dal 06/10/2026: il riassunto ha una forma, come le micro app ──
     # value | chips | progress | list | table (``jenny/board/micro.py::VIEWS``).
     view: str = "value"
@@ -121,9 +263,9 @@ class AppSection:
     columns: dict = field(default_factory=dict)
     # La meta di ``progress``.
     max: float | None = None
-    # Il tipo del campo principale, quando il lettore lo dichiara.
+    # Il tipo del campo principale, quando lo stato lo dichiara.
     type: str = ""
-    # Le etichette e le unita' dei campi del lettore, per i chip.
+    # Le etichette e le unita' dei campi dello stato, per i chip.
     fields: dict = field(default_factory=dict)
     # ── dal 06/10/2026: la striscia sulla bacheca (``jenny/apps/slip_spec.py``) ──
     # I blocchi convalidati, il dato in alto, la taglia (S/M/L/XL). Le forme di
@@ -131,6 +273,22 @@ class AppSection:
     blocks: list = field(default_factory=list)
     meta: dict | None = None
     size: str = ""
+
+
+
+
+@dataclass
+class AppComponent:
+    """Una pagina dell'app come la bacheca la mostra: da leggere, coi blocchi della casa.
+
+    *name* è una scritta o una scritta per lingua (``slip_spec.LangText``); *opens* la
+    pagina dell'app che il tocco apre (``None``: la home).
+    """
+
+    id: str
+    name: Any
+    opens: str | None
+    section: AppSection
 
 
 @dataclass
@@ -142,161 +300,364 @@ class LoadedApp:
     error: str = ""
 
 
-def action_param_schema(action: AppAction) -> dict:
-    """Root JSON Schema for an action's parameters (provider/tool compatible).
+def per_notebook(app: LoadedApp) -> bool:
+    """L'app vive in un quaderno (``"lives": "notebook"``)."""
+    return app.manifest is not None and app.manifest.lives == "notebook"
 
-    Storage ops get their reserved params injected when the manifest doesn't
-    declare them, so the LLM and the UI see the full contract: ``id`` for
-    set/update/delete (required at runtime), ``limit`` for query (page size,
-    not a filter). Undeclared params are rejected at validation time.
-    """
-    properties = dict(action.params)
-    required = list(action.required)
-    if action.kind == "storage":
-        if action.op in ("set", "update", "delete") and "id" not in properties:
-            properties["id"] = {
-                "type": "string",
-                "description": "Record id (auto-assigned on append)",
-            }
-            required.append("id")
-        elif action.op == "query" and "limit" not in properties:
-            properties["limit"] = {
-                "type": "integer",
-                "description": "Max records returned (default 200); not a filter",
-            }
+
+def function_param_schema(fn: AppFunction) -> dict:
+    """Root JSON Schema for a function's parameters (provider/tool compatible)."""
     return {
         "type": "object",
-        "properties": properties,
-        "required": required,
+        "properties": dict(fn.params),
+        "required": list(fn.required),
         "additionalProperties": False,
     }
 
 
-def action_signature(action: AppAction) -> str:
-    """``add_todo(text, due?)``: the action as the prompt lists it.
-
-    The parameters are those of the full schema (``action_param_schema``), so
-    the ``id`` a storage write needs is there too; optional ones end in ``?``.
-    """
-    schema = action_param_schema(action)
-    required = list(schema["required"])
-    optional = [name for name in schema["properties"] if name not in required]
-    return f"{action.name}({', '.join(required + [f'{name}?' for name in optional])})"
+def function_signature(fn: AppFunction) -> str:
+    """``add_todo(text, due?)``: the function as the prompt lists it; optional
+    parameters end in ``?``."""
+    required = list(fn.required)
+    optional = [name for name in fn.params if name not in required]
+    return f"{fn.name}({', '.join(required + [f'{name}?' for name in optional])})"
 
 
-def _parse_action(raw: object, index: int, has_server: bool) -> AppAction:
-    """Parse one action entry; raises ValueError with a readable message."""
-    where = f"actions[{index}]"
-    if not isinstance(raw, dict):
-        raise ValueError(f"{where}: must be an object")
-
-    name = raw.get("name")
-    if not isinstance(name, str) or not ACTION_NAME_RE.match(name):
-        raise ValueError(f"{where}: 'name' must be snake_case (got {name!r})")
-    where = f"actions[{index}] ({name})"
-
-    description = raw.get("description")
-    if not isinstance(description, str) or not description.strip():
-        raise ValueError(f"{where}: 'description' is required")
-
+def _params(raw: dict, where: str) -> tuple[dict, list]:
     params = raw.get("params", {})
     if not isinstance(params, dict):
         raise ValueError(f"{where}: 'params' must be an object mapping name -> JSON Schema")
     for pname, schema in params.items():
+        if not isinstance(pname, str) or not pname.isidentifier():
+            raise ValueError(f"{where}: param {pname!r} must be a valid identifier")
         if not isinstance(schema, dict) or "type" not in schema:
             raise ValueError(f"{where}: param '{pname}' must be a JSON Schema object with 'type'")
     required = raw.get("required", [])
     # ``isinstance`` prima dell'``in``: un elemento lista o dict non e' hashable,
-    # e il ``TypeError`` che ne usciva non lo raccoglie nessuno fino ad
-    # ``AgentLoop`` — il gateway non partiva. Stesso motivo per op/method/kind.
+    # e il ``TypeError`` che ne usciva non lo raccoglieva nessuno.
     if not isinstance(required, list) or any(
         not isinstance(r, str) or r not in params for r in required
     ):
         raise ValueError(f"{where}: 'required' must list a subset of params {sorted(params)}")
+    return params, required
 
-    kind = raw.get("kind")
-    action = AppAction(
-        name=name,
-        description=description.strip(),
-        kind=str(kind),
-        params=params,
-        required=required,
+
+_OP_TEXT = {
+    "add": "Add a record to `{c}`.",
+    "set": "Write the whole record `id` of `{c}` (created if missing).",
+    "update": "Change some fields of the record `id` of `{c}`.",
+    "delete": "Delete the record `id` of `{c}`.",
+    "query": "Read the records of `{c}`, filtered by the fields you pass.",
+}
+_ID_PARAM = {"type": "string", "description": "Record id (assigned when the record is added)"}
+_LIMIT_PARAM = {"type": "integer",
+                "description": "Max records returned (default 200); not a filter"}
+
+
+def _parse_data(raw: object) -> tuple[dict[str, dict], list[AppFunction]]:
+    """Il blocco ``data``: le collezioni, i loro campi e le funzioni pronte.
+
+    ``{"todos": {"fields": {"text": {"type": "string"}}, "required": ["text"],
+    "ops": ["add", "update", "delete", "query"]}}``. Ogni voce di ``ops`` genera
+    la funzione ``todos.<op>`` coi parametri giusti: i campi per ``add``, ``id``
+    più i campi per ``set``/``update``, ``id`` per ``delete``, i campi come filtro
+    (e ``limit``) per ``query``. ``ops`` può essere un oggetto ``{op: descrizione}``
+    quando la descrizione generata non basta a Jenny.
+    """
+    if raw is None:
+        return {}, []
+    if not isinstance(raw, dict):
+        raise ValueError("app.json: 'data' must map collection names to {fields, ops}")
+    data: dict[str, dict] = {}
+    functions: list[AppFunction] = []
+    for name, spec in raw.items():
+        where = f"data.{name}"
+        if not isinstance(name, str) or not COLLECTION_RE.match(name):
+            raise ValueError(f"{where}: a collection name is lowercase alphanumeric/hyphens")
+        if name == STATE_COLLECTION:
+            raise ValueError(f"{where}: `{STATE_COLLECTION}` is where the state is kept; "
+                             "pick another name")
+        if not isinstance(spec, dict):
+            raise ValueError(f"{where}: must be an object with 'fields' and 'ops'")
+        fields = spec.get("fields") or {}
+        if not isinstance(fields, dict):
+            raise ValueError(f"{where}: 'fields' must map field names to JSON Schema")
+        for fname, schema in fields.items():
+            if not isinstance(fname, str) or not fname or fname in ("id", "limit"):
+                raise ValueError(f"{where}: field name {fname!r} is not usable")
+            if not isinstance(schema, dict) or "type" not in schema:
+                raise ValueError(f"{where}: field '{fname}' must be a JSON Schema "
+                                 "object with 'type'")
+        required = spec.get("required", [])
+        if not isinstance(required, list) or any(
+            not isinstance(r, str) or r not in fields for r in required
+        ):
+            raise ValueError(f"{where}: 'required' must list a subset of fields "
+                             f"{sorted(fields)}")
+        ops = spec.get("ops") or []
+        texts: dict[str, str] = {}
+        if isinstance(ops, dict):
+            texts = {k: v for k, v in ops.items() if isinstance(v, str) and v.strip()}
+            ops = list(ops)
+        if not isinstance(ops, list) or any(
+            not isinstance(op, str) or op not in DATA_OPS for op in ops
+        ):
+            raise ValueError(f"{where}: 'ops' must list some of {list(DATA_OPS)}")
+        data[name] = {"fields": dict(fields), "required": list(required),
+                      "ops": tuple(dict.fromkeys(ops))}
+        for op in data[name]["ops"]:
+            if op == "add":
+                params, req = dict(fields), list(required)
+            elif op == "set":
+                params, req = {"id": _ID_PARAM, **fields}, ["id", *required]
+            elif op == "update":
+                params, req = {"id": _ID_PARAM, **fields}, ["id"]
+            elif op == "delete":
+                params, req = {"id": _ID_PARAM}, ["id"]
+            else:
+                params, req = {**fields, "limit": _LIMIT_PARAM}, []
+            functions.append(AppFunction(
+                name=f"{name}.{op}", kind="data", op=op, collection=name,
+                description=(texts.get(op) or _OP_TEXT[op].format(c=name)).strip(),
+                params=params, required=req,
+            ))
+    return data, functions
+
+
+def _parse_net(raw: object) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise ValueError("app.json: 'net' must list host names")
+    hosts = []
+    for host in raw:
+        if not isinstance(host, str) or not _HOST_RE.match(host.strip().lower()):
+            raise ValueError(f"app.json: net takes host names only: {host!r} is not one "
+                             "(write api.example.com, not https://api.example.com:443/path)")
+        hosts.append(host.strip().lower())
+    if len(set(hosts)) > MAX_NET_HOSTS:
+        raise ValueError(f"app.json: at most {MAX_NET_HOSTS} hosts in net")
+    return tuple(sorted(set(hosts)))
+
+
+def _parse_secrets(raw: object, net: tuple[str, ...]) -> dict[str, AppSecret]:
+    """Il blocco ``secrets``: quali chiavi l'app chiede all'utente, e dove vanno.
+
+    ``{"API_KEY": {"host": "api.example.com", "header": "Authorization",
+    "prefix": "Bearer "}}`` (o ``"query": "key"`` al posto di ``header``). Il valore
+    non sta mai qui: lo scrive l'utente nelle impostazioni dell'app e lo tiene il
+    portachiavi (``jenny/apps/keyring.py``), che lo aggiunge alle richieste verso
+    quell'host. Il Python dell'app e il modello non lo vedono.
+    """
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("app.json: 'secrets' must map NAME to {host, header|query}")
+    if len(raw) > MAX_SECRETS:
+        raise ValueError(f"app.json: at most {MAX_SECRETS} secrets")
+    out: dict[str, AppSecret] = {}
+    for name, spec in raw.items():
+        where = f"app.json: secrets.{name}"
+        if not isinstance(name, str) or not SECRET_NAME_RE.match(name):
+            raise ValueError(f"{where}: the name must be UPPER_CASE")
+        if not isinstance(spec, dict):
+            raise ValueError(f"{where}: must be an object {{host, header|query}}")
+        host = spec.get("host")
+        if not isinstance(host, str) or host.strip().lower() not in net:
+            raise ValueError(f"{where}: 'host' must be one of the hosts in net {list(net)}")
+        header, query = spec.get("header"), spec.get("query")
+        if (header is None) == (query is None):
+            raise ValueError(f"{where}: give exactly one of 'header' or 'query'")
+        if header is not None and (not isinstance(header, str) or not _HEADER_RE.match(header)):
+            raise ValueError(f"{where}: 'header' must be a header name")
+        if query is not None and (not isinstance(query, str)
+                                  or not _QUERY_PARAM_RE.match(query)):
+            raise ValueError(f"{where}: 'query' must be a query parameter name")
+        prefix = spec.get("prefix", "")
+        if not isinstance(prefix, str) or len(prefix) > 32 or "\n" in prefix or "\r" in prefix:
+            raise ValueError(f"{where}: 'prefix' must be a short text")
+        label = spec.get("label")
+        out[name] = AppSecret(name=name, host=host.strip().lower(), header=header, query=query,
+                              prefix=prefix, label=label.strip() if isinstance(label, str) else "")
+    return out
+
+
+def _parse_function(name: object, raw: object, *, data: dict[str, dict],
+                    net: tuple[str, ...], strict: bool) -> AppFunction:
+    """Una voce di ``functions``: una funzione Python di ``run.py``."""
+    where = f"functions.{name}"
+    if not isinstance(name, str) or not FUNCTION_NAME_RE.match(name):
+        raise ValueError(f"{where}: a function name is snake_case")
+    if not isinstance(raw, dict):
+        raise ValueError(f"{where}: must be an object")
+    description = raw.get("description")
+    if not isinstance(description, str) or not description.strip():
+        raise ValueError(f"{where}: 'description' is required")
+    params, required = _params(raw, where)
+    if "ctx" in params:
+        raise ValueError(f"{where}: `ctx` is what the function receives, not a param")
+
+    writes_raw = raw.get("writes", [])
+    if writes_raw is True:
+        writes = tuple(data)
+    elif isinstance(writes_raw, list) and all(isinstance(c, str) for c in writes_raw):
+        unknown = [c for c in writes_raw if c not in data]
+        if unknown:
+            raise ValueError(f"{where}: writes {unknown[0]!r}, which is not a collection "
+                             f"in data ({', '.join(data) or 'none declared'})")
+        writes = tuple(dict.fromkeys(writes_raw))
+    elif writes_raw in (False, None):
+        writes = ()
+    else:
+        raise ValueError(f"{where}: 'writes' must be true or a list of collections")
+
+    # ``net``: false, "read" (chiede e basta: un prezzo, il meteo) o "send"/true (può
+    # cambiare qualcosa là fuori: accendere, prenotare, mandare). Chi non lo sa dire
+    # scrive true, e la funzione è trattata come una che agisce.
+    net_raw = raw.get("net", False)
+    if net_raw not in (True, False, "read", "send") or isinstance(net_raw, int) \
+            and not isinstance(net_raw, bool):
+        raise ValueError(f"{where}: 'net' must be false, \"read\" or \"send\" (true means "
+                         "\"send\"; the hosts are in the top-level 'net')")
+    goes_out = bool(net_raw)
+    sends = net_raw in (True, "send")
+    if goes_out and not net:
+        raise ValueError(f"{where}: net is true but the app declares no hosts in 'net'")
+
+    every = raw.get("every")
+    if every is not None:
+        if isinstance(every, bool) or not isinstance(every, int):
+            raise ValueError(f"{where}: 'every' must be a whole number of minutes")
+        if not MIN_EVERY_MINUTES <= every <= MAX_EVERY_MINUTES:
+            if strict:
+                raise ValueError(f"{where}: every is in minutes, from {MIN_EVERY_MINUTES} to "
+                                 f"{MAX_EVERY_MINUTES} (once a day): {every} is out of range")
+            every = max(MIN_EVERY_MINUTES, min(MAX_EVERY_MINUTES, every))
+    on_raw = raw.get("on") or []
+    from jenny.apps.events import EVENT_KINDS
+
+    known = (ON_WRITE, *EVENT_KINDS, *CALL_EVENTS)
+    if not isinstance(on_raw, list) or not all(isinstance(k, str) for k in on_raw):
+        raise ValueError(f"{where}: 'on' must be a list of event names: {list(known)}")
+    unknown = [k for k in on_raw if k not in known]
+    if unknown:
+        raise ValueError(f"{where}: unknown event {unknown[0]!r}; known: {list(known)}")
+    on = tuple(dict.fromkeys(on_raw))
+    unattended = every is not None or bool(on)
+    if unattended and required:
+        raise ValueError(f"{where}: a function that runs by itself (every/on) cannot "
+                         f"require params ({', '.join(required)})")
+
+    timeout = raw.get("timeout", DEFAULT_TIMEOUT_S)
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+        raise ValueError(f"{where}: 'timeout' is in seconds")
+    ceiling = MAX_UNATTENDED_TIMEOUT_S if unattended else MAX_TIMEOUT_S
+    if timeout > ceiling:
+        raise ValueError(f"{where}: timeout {timeout:g} s is over the limit of {ceiling:g} s"
+                         + (" for a function that runs by itself" if unattended else ""))
+
+    background = raw.get("background", False)
+    wake = raw.get("wake", False)
+    if not isinstance(background, bool) or not isinstance(wake, bool):
+        raise ValueError(f"{where}: 'background' and 'wake' are true or false")
+    if wake and not background:
+        raise ValueError(f"{where}: 'wake' is for a background function (it wakes Jenny "
+                         "when the function ends)")
+    if wake and goes_out:
+        raise ValueError(f"{where}: a function that goes on the network cannot wake Jenny "
+                         "by itself")
+    return AppFunction(
+        name=name, description=description.strip(), kind="py", params=params,
+        required=required, writes=writes, net=goes_out, sends=sends,
+        timeout_s=float(timeout),
+        background=background, wake=wake, every=every, on=on,
     )
 
-    if kind == "storage":
-        op = raw.get("op")
-        if not isinstance(op, str) or op not in STORAGE_OPS:
-            raise ValueError(f"{where}: 'op' must be one of {sorted(STORAGE_OPS)}")
-        collection = raw.get("collection")
-        if not isinstance(collection, str) or not COLLECTION_RE.match(collection):
-            raise ValueError(f"{where}: 'collection' must be lowercase alphanumeric/hyphens")
-        action.op = op
-        action.collection = collection
-    elif kind == "http":
-        method = raw.get("method")
-        if not isinstance(method, str) or method not in HTTP_METHODS:
-            raise ValueError(f"{where}: 'method' must be one of {sorted(HTTP_METHODS)}")
-        path = raw.get("path")
-        if not isinstance(path, str) or not path.startswith("/"):
-            raise ValueError(f"{where}: 'path' must start with '/'")
-        missing = [p for p in PLACEHOLDER_RE.findall(path) if p not in params]
-        if missing:
-            raise ValueError(f"{where}: path placeholders not declared in params: {missing}")
-        if not has_server:
-            raise ValueError(f"{where}: kind 'http' requires a top-level 'server.baseUrl'")
-        action.method = method
-        action.path = path
-    else:
-        raise ValueError(f"{where}: 'kind' must be 'storage' or 'http' (got {kind!r})")
 
-    return action
+def _parse_says(raw: object) -> dict[str, str]:
+    """Il blocco ``says``: le frasi che l'app può dire a Jenny, per id."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("app.json: 'says' must map an id to a sentence for Jenny")
+    if len(raw) > MAX_SAYS:
+        raise ValueError(f"app.json: at most {MAX_SAYS} entries in 'says'")
+    out: dict[str, str] = {}
+    for key, text in raw.items():
+        if not isinstance(key, str) or not SAY_ID_RE.match(key):
+            raise ValueError(f"says.{key}: an id is snake_case, at most 48 characters")
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"says.{key}: must be a sentence")
+        if len(text) > MAX_SAY_CHARS:
+            raise ValueError(f"says.{key}: over {MAX_SAY_CHARS} characters")
+        out[key] = text.strip()
+    return out
+
+
+def _parse_state(raw: object, summary: object, name: str, every: int | None, *,
+                 strict: bool = False) -> tuple[dict | None, str | None]:
+    """Il blocco ``state``: i campi di quel che una funzione torna in ``state``.
+
+    Si valida con le regole di sempre (``board.micro.normalize_spec``: campi,
+    forma, principale, allarme). Forma e principale stanno nel ``summary``,
+    perche' sono di cio' che si mostra.
+    """
+    if raw is None:
+        return None, None
+    from jenny.board.micro import DEFAULT_EVERY_MINUTES, MicroError, normalize_spec
+
+    where_ = "app.json: state"
+    if not isinstance(raw, dict):
+        raise ValueError(f"{where_} must be an object")
+    summ = summary if isinstance(summary, dict) else {}
+    spec_raw = {
+        "title": name,
+        "fields": raw.get("fields"),
+        "every": every or DEFAULT_EVERY_MINUTES,
+        "view": summ.get("view"),
+        "primary": summ.get("primary") or summ.get("field"),
+        "alarm": summ.get("alarm"),
+        "staleAfter": _int(summ, "staleAfterMinutes", "stale_after_minutes"),
+    }
+    try:
+        spec = normalize_spec(spec_raw, micro_id="state", strict=strict)
+    except MicroError as exc:
+        raise ValueError(f"{where_}: {exc}") from exc
+    if every is None and spec_raw["staleAfter"] is None:
+        # Nessuna funzione a orario: lo stato lo aggiorna chi chiama, e non
+        # diventa «fermo» da solo.
+        spec["staleAfter"] = None
+    key = raw.get("key")
+    if key is not None:
+        if not isinstance(key, str) or spec["fields"].get(key, {}).get("type") != "text":
+            raise ValueError(f"{where_}.key must name a text field: the series it holds")
+    return spec, key
 
 
 def _parse_manifest(data: object, *, strict: bool = False) -> AppManifest:
     """Parse a decoded app.json; raises ValueError with a readable message."""
     if not isinstance(data, dict):
         raise ValueError("app.json: top level must be an object")
+    if data.get("format") != FORMAT:
+        raise ValueError(OLD_FORMAT_ERROR)
 
-    for fname in ("name", "description"):
-        if not isinstance(data.get(fname), str) or not data[fname].strip():
-            raise ValueError(f"app.json: '{fname}' is required")
+    if not isinstance(data.get("description"), str) or not data["description"].strip():
+        raise ValueError("app.json: 'description' is required")
+    names = _parse_names(data.get("name"))
+    # Da qui in giù il nome è una scritta sola: quella che legge Jenny.
+    data = {**data, "name": names.get("en") or next(iter(names.values()))}
+    for gone in ("actions", "reader", "section"):
+        if gone in data:
+            raise ValueError(f"app.json: '{gone}' is from the old format — in format 3 "
+                             "use 'data', 'functions' and 'state'")
+
+    lives = data.get("lives", "general")
+    if lives not in LIVES:
+        raise ValueError(f"app.json: 'lives' must be one of {list(LIVES)} (got {lives!r})")
 
     server = data.get("server")
-    base_url: str | None = None
-    server_auth: dict | None = None
-    if server is not None:
-        if not isinstance(server, dict) or not isinstance(server.get("baseUrl"), str):
-            raise ValueError("app.json: 'server' must be an object with a 'baseUrl' string")
-        base_url = server["baseUrl"]
-        if not base_url.startswith(("http://", "https://")):
-            raise ValueError("app.json: server.baseUrl must start with http:// or https://")
-        if server.get("auth") is not None:
-            # Rifiutato in fase di caricamento, non solo di esecuzione. Il
-            # credential store non esiste (roadmap) e ``execute_http_action`` e'
-            # fail-closed, quindi un manifest con ``auth`` produceva un'app che
-            # passava la validazione, si apriva, e aveva *tutte* le azioni http
-            # morte con un 501 — visibile solo a chi tentava un'azione. Un
-            # contratto irrealizzabile e' un'app rotta, e va detto qui, dove
-            # l'errore finisce sotto gli occhi di chi ha scritto il manifest.
-            raise ValueError(
-                "app.json: server.auth is declared but app-server credentials are not "
-                "supported yet — remove the 'auth' block (every http action would be "
-                "refused with 501)"
-            )
-
-    raw_actions = data.get("actions") or []
-    if not isinstance(raw_actions, list):
-        raise ValueError("app.json: 'actions' must be an array")
-    actions = [
-        _parse_action(raw, i, has_server=base_url is not None)
-        for i, raw in enumerate(raw_actions)
-    ]
-    names = [a.name for a in actions]
-    dupes = sorted({n for n in names if names.count(n) > 1})
-    if dupes:
-        raise ValueError(f"app.json: duplicate action names: {dupes}")
-
     view = data.get("view")
+    base_url: str | None = None
     view_kind: str | None = None
     if view is not None:
         if not isinstance(view, dict):
@@ -306,114 +667,112 @@ def _parse_manifest(data: object, *, strict: bool = False) -> AppManifest:
             raise ValueError(
                 f"app.json: view.kind must be one of {sorted(VIEW_KINDS)} (got {view_kind!r})"
             )
-        if view_kind == "external" and base_url is None:
-            raise ValueError("app.json: view.kind 'external' requires a 'server.baseUrl'")
+    if server is not None:
+        if view_kind != "external":
+            raise ValueError("app.json: 'server' is only for view.kind 'external' (the "
+                             "screen is that server); a function reaches a server with "
+                             "ctx.http and the hosts in 'net'")
+        if not isinstance(server, dict) or not isinstance(server.get("baseUrl"), str):
+            raise ValueError("app.json: 'server' must be an object with a 'baseUrl' string")
+        base_url = server["baseUrl"]
+        if not base_url.startswith(("http://", "https://")):
+            raise ValueError("app.json: server.baseUrl must start with http:// or https://")
+    if view_kind == "external" and base_url is None:
+        raise ValueError("app.json: view.kind 'external' requires a 'server.baseUrl'")
 
-    summary = _summary_with_blocks(data.get("summary"))
-    reader, reader_key = _parse_reader(data.get("reader"), summary, data["name"], strict=strict)
-    if summary is not None:
-        section = _parse_summary(summary, actions, reader)
-    else:
-        section = _parse_section(data.get("section"), [a.name for a in actions])
-    if section is not None and not section.blocks:
-        from jenny.apps.slip_spec import legacy_blocks
+    net = _parse_net(data.get("net"))
+    secrets = _parse_secrets(data.get("secrets"), net)
+    collections, functions = _parse_data(data.get("data"))
+    raw_functions = data.get("functions") or {}
+    if not isinstance(raw_functions, dict):
+        raise ValueError("app.json: 'functions' must map function names to their spec")
+    for fname, raw in raw_functions.items():
+        functions.append(_parse_function(fname, raw, data=collections, net=net, strict=strict))
 
-        slip = legacy_blocks(section, actions)
-        section.blocks, section.meta, section.size = slip.blocks, slip.meta, slip.size
+    if "summary" in data:
+        raise ValueError("app.json: 'summary' is from before components — list what the "
+                         "board shows in 'components' ([{id, name, opens, blocks}]); the "
+                         "first one is also the app's summary")
+    raw_components = _raw_components(data.get("components"))
+    summary = _summary_with_blocks(raw_components[0]) if raw_components else None
+    everies = [f.every for f in functions if f.every is not None]
+    state, state_key = _parse_state(data.get("state"), summary, data["name"],
+                                    min(everies) if everies else None, strict=strict)
+    if state is not None:
+        # Lo stato salvato si legge come una collezione: ``state.query`` (lo schermo
+        # che disegna l'andamento, Jenny che chiede «com'era ieri»).
+        filters = {name: {"type": {"number": "number", "bool": "boolean"}.get(f["type"], "string")}
+                   for name, f in state["fields"].items() if f["type"] != "rows"}
+        functions.append(AppFunction(
+            name="state.query", kind="data", op="query", collection=STATE_COLLECTION,
+            description="The app's saved state, oldest first (the last record is now).",
+            params={**filters, "limit": _LIMIT_PARAM}, required=[],
+        ))
+    components = [_parse_component(raw, functions, state) for raw in raw_components]
+    section = components[0].section if components else None
+
+    says = _parse_says(data.get("says"))
+    conducts = data.get("conducts", False)
+    if not isinstance(conducts, bool):
+        raise ValueError("app.json: 'conducts' is true or false")
+    if (says or conducts) and net:
+        # Quel che arriva dalla rete non diventa un'istruzione per Jenny: un'app che
+        # ci va non ha frasi sue, e non conduce.
+        raise ValueError("app.json: an app that goes on the network ('net') cannot have "
+                         "'says' or 'conducts'")
+    if (says or conducts) and lives != "notebook":
+        raise ValueError("app.json: 'says' and 'conducts' are for an app that lives in a "
+                         "notebook (\"lives\": \"notebook\")")
+    for fn in functions:
+        waits = [k for k in fn.on if k in (ON_WAKE, ON_ARRIVE, ON_START)]
+        if waits and lives != "notebook":
+            raise ValueError(f"functions.{fn.name}: '{waits[0]}' is for an app that lives "
+                             "in a notebook")
+    if conducts:
+        go_to = next((f for f in functions if f.name == GO_TO_FN), None)
+        if go_to is None or go_to.kind != "py" or "phase" not in go_to.params:
+            raise ValueError("app.json: an app that conducts declares 'go_to' (params "
+                             "'phase', and 'copy' if a stage repeats): the notebook calls it "
+                             "when the user picks a stage")
+    for kind in CALL_EVENTS:
+        if len([f for f in functions if kind in f.on]) > 1:
+            raise ValueError(f"app.json: only one function can listen to '{kind}'")
+    hears = next((f for f in functions if ON_ARRIVE in f.on), None)
+    if hears is not None and not any(f.name == HERE_FN for f in functions):
+        # «Sono qui» detto a voce: la porta la dà il nocciolo a ogni app che aspetta
+        # l'utente in un posto (``jenny/apps/executor.py``). Scrive quel che scrive la
+        # funzione che ascolta gli arrivi.
+        functions.append(AppFunction(
+            name=HERE_FN, kind=KIND_HERE, writes=hears.writes,
+            description="The user says they are at one of the places the app waits for "
+                        "them at: the app does what it would have done on seeing them "
+                        "arrive.",
+            params={"place": {"type": "string",
+                              "description": "The place, by the name the app uses"},
+                    "notebook": {"type": "string",
+                                 "description": "Only outside a notebook's chat: the "
+                                                "notebook where the app waits there"}},
+            required=["place"]))
 
     icon = data.get("icon")
     return AppManifest(
-        name=data["name"].strip(),
+        name=data["name"],
+        names=names,
         description=data["description"].strip(),
         icon=icon if isinstance(icon, str) and icon else "ti-apps",
         server_base_url=base_url,
-        server_auth=server_auth,
-        actions=actions,
         view_kind=view_kind,
+        data=collections,
+        functions=functions,
+        state=state,
+        state_key=state_key,
+        net=net,
+        secrets=secrets,
+        components=components,
         section=section,
-        reader=reader,
-        reader_key=reader_key,
-    )
-
-
-def _parse_section(raw: object, action_names: list[str]) -> AppSection | None:
-    """Il blocco ``section`` del manifest; solleva ``ValueError`` leggibile.
-
-    Una sezione dichiarata male rende l'app rotta con un errore che si legge,
-    come ogni altro difetto del manifest: non fa cadere il gateway, e non fa
-    comparire nel cassetto una sezione che non sa disegnarsi.
-    """
-    if raw is None:
-        return None
-    where_ = "app.json: section"
-    if not isinstance(raw, dict):
-        raise ValueError(f"{where_} must be an object")
-    params = raw.get("params") or {}
-    if not isinstance(params, dict) or not all(
-        isinstance(k, str) and SECTION_PARAM_RE.match(k) and isinstance(v, dict)
-        for k, v in params.items()
-    ):
-        raise ValueError(f"{where_}.params must map parameter names to objects")
-    value = raw.get("value")
-    if not isinstance(value, dict):
-        raise ValueError(f"{where_}.value is required (collection and field)")
-    collection = value.get("collection")
-    if not isinstance(collection, str) or not COLLECTION_RE.match(collection):
-        raise ValueError(f"{where_}.value.collection must be a collection name")
-    fld = value.get("field")
-    if not isinstance(fld, str) or not fld:
-        raise ValueError(f"{where_}.value.field is required")
-    filters = value.get("where") or {}
-    if not isinstance(filters, dict):
-        raise ValueError(f"{where_}.value.where must be an object")
-    for key, val in filters.items():
-        if isinstance(val, str) and val.startswith("$") and val[1:] not in params:
-            raise ValueError(f"{where_}.value.where.{key}: {val} is not a declared param")
-    latest = value.get("latest", "ts")
-    if not isinstance(latest, str) or not latest:
-        raise ValueError(f"{where_}.value.latest must be a field name")
-    status = raw.get("status") or {}
-    if not isinstance(status, dict):
-        raise ValueError(f"{where_}.status must be an object")
-    stale = status.get("stale_after_minutes")
-    if stale is not None and (isinstance(stale, bool) or not isinstance(stale, int) or stale < 1):
-        raise ValueError(f"{where_}.status.stale_after_minutes must be a positive integer")
-    alarm = status.get("alarm")
-    if alarm is not None:
-        if (
-            not isinstance(alarm, dict)
-            or not isinstance(alarm.get("field"), str)
-            or alarm.get("op") not in SECTION_OPS
-            or isinstance(alarm.get("value"), bool)
-            or not isinstance(alarm.get("value"), (int, float, str))
-        ):
-            raise ValueError(
-                f"{where_}.status.alarm must be {{field, op, value}} with op in {sorted(SECTION_OPS)}"
-            )
-    trend = raw.get("trend") or {}
-    if not isinstance(trend, dict):
-        raise ValueError(f"{where_}.trend must be an object")
-    days = trend.get("days", 0)
-    if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= MAX_SECTION_TREND_DAYS:
-        raise ValueError(f"{where_}.trend.days must be between 0 and {MAX_SECTION_TREND_DAYS}")
-    verbs = raw.get("verbs") or []
-    if not isinstance(verbs, list) or len(verbs) > 2:
-        raise ValueError(f"{where_}.verbs must be a list of at most two action names")
-    for verb in verbs:
-        if verb not in action_names:
-            raise ValueError(f"{where_}.verbs: {verb!r} is not an action of this app")
-    return AppSection(
-        collection=collection,
-        field=fld,
-        params=params,
-        where=filters,
-        latest=latest,
-        unit=value.get("unit") if isinstance(value.get("unit"), str) else "",
-        label=value.get("label") if isinstance(value.get("label"), str) else "",
-        stale_after_minutes=stale,
-        alarm=alarm,
-        trend_days=days,
-        verbs=list(verbs),
+        lives=lives,
+        says=says,
+        conducts=conducts,
     )
 
 
@@ -423,44 +782,6 @@ def _int(raw: dict, *names: str) -> object:
             return raw[name]
     return None
 
-
-def _parse_reader(raw: object, summary: object, name: str, *,
-                  strict: bool = False) -> tuple[dict | None, str | None]:
-    """Il blocco ``reader``: ``run.py`` che l'orologio gira, senza modello.
-
-    Si valida con le stesse regole di una micro app (campi, forma, principale,
-    host, skill): sono la stessa cosa, e una sola regola non diverge. Forma e
-    principale stanno nel ``summary``, perche' sono di cio' che si mostra.
-    """
-    if raw is None:
-        return None, None
-    from jenny.board.micro import MicroError, normalize_spec
-
-    where_ = "app.json: reader"
-    if not isinstance(raw, dict):
-        raise ValueError(f"{where_} must be an object")
-    summ = summary if isinstance(summary, dict) else {}
-    uses = raw.get("uses")
-    spec_raw = {
-        "title": name,
-        "fields": raw.get("fields"),
-        "every": raw.get("every"),
-        "net": raw.get("net"),
-        "uses": [uses] if isinstance(uses, str) else uses,
-        "view": summ.get("view"),
-        "primary": summ.get("primary") or summ.get("field"),
-        "alarm": summ.get("alarm"),
-        "staleAfter": _int(summ, "staleAfterMinutes", "stale_after_minutes"),
-    }
-    try:
-        spec = normalize_spec(spec_raw, micro_id="reader", strict=strict)
-    except MicroError as exc:
-        raise ValueError(f"{where_}: {exc}") from exc
-    key = raw.get("key")
-    if key is not None:
-        if not isinstance(key, str) or spec["fields"].get(key, {}).get("type") != "text":
-            raise ValueError(f"{where_}.key must name a text field: the series it reads")
-    return spec, key
 
 
 def _clean_columns(raw: object, where_: str) -> dict:
@@ -482,6 +803,68 @@ def _clean_columns(raw: object, where_: str) -> dict:
 SUMMARY_VIEWS = ("value", "chips", "progress", "list", "table")
 
 
+def _raw_components(raw: object) -> list[dict]:
+    """``components`` com'è nel file: una lista di oggetti con id unici."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_COMPONENTS:
+        raise ValueError(f"app.json: 'components' must list 1 to {MAX_COMPONENTS} components")
+    seen: set[str] = set()
+    for i, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise ValueError(f"components[{i}] must be an object")
+        cid = item.get("id")
+        if not isinstance(cid, str) or not COMPONENT_ID_RE.match(cid):
+            raise ValueError(f"components[{i}].id must be snake_case, at most 32 characters")
+        if cid in seen:
+            raise ValueError(f"components: two components are called {cid!r}")
+        seen.add(cid)
+    return raw
+
+
+def _parse_names(raw: Any) -> dict[str, str]:
+    """``name`` di ``app.json``: una scritta, o una per lingua (codice → testo)."""
+    from jenny.apps.slip_spec import LANG_CODE_RE
+
+    if isinstance(raw, str) and raw.strip():
+        return {"en": raw.strip()}
+    if isinstance(raw, dict) and raw and all(
+            isinstance(k, str) and LANG_CODE_RE.match(k) and isinstance(v, str) and v.strip()
+            for k, v in raw.items()):
+        return {k: v.strip() for k, v in raw.items()}
+    raise ValueError("app.json: 'name' is required: text, or one text per language code")
+
+
+def _parse_component(raw: dict, functions: list[AppFunction], state: dict | None) -> AppComponent:
+    """Un componente: nome, pagina che apre, e il riassunto a blocchi che lo disegna."""
+    from jenny.apps.slip_spec import LANG_CODE_RE, LangText
+
+    cid = raw["id"]
+    where_ = f"components.{cid}"
+    name = raw.get("name")
+    if isinstance(name, dict) and name and all(
+            isinstance(k, str) and LANG_CODE_RE.match(k) and isinstance(v, str) and v.strip()
+            for k, v in name.items()):
+        name = LangText({k: v.strip()[:32] for k, v in name.items()})
+    elif isinstance(name, str) and name.strip():
+        name = name.strip()[:32]
+    else:
+        raise ValueError(f"{where_}.name must be text, or one text per language code")
+    opens = raw.get("opens")
+    if opens is not None and (not isinstance(opens, str) or not PAGE_RE.match(opens)):
+        raise ValueError(f"{where_}.opens must be the name of a page of the app "
+                         "(lowercase, digits, - and _)")
+    body = {k: v for k, v in raw.items() if k not in ("id", "name", "opens")}
+    # Un componente che nomina una sua collezione legge quella, anche in un'app con uno
+    # stato: il viaggio ha lo stato della tappa, e una schedina per ogni scheda.
+    reader = None if "collection" in body else state
+    try:
+        section = _parse_summary(_summary_with_blocks(body), functions, reader, where_=where_)
+    except ValueError as exc:
+        raise ValueError(str(exc).replace("app.json: summary", where_)) from exc
+    return AppComponent(id=cid, name=name, opens=opens, section=section)
+
+
 def _summary_with_blocks(raw: object) -> object:
     """Un riassunto a blocchi non deve dichiarare la forma di prima: il campo
     principale (per la chat, l'orologio, le attese) e' quello del primo blocco
@@ -501,21 +884,26 @@ def _summary_with_blocks(raw: object) -> object:
     return out
 
 
-def _parse_summary(raw: object, actions: list[AppAction], reader: dict | None) -> AppSection:
-    section = _parse_summary_shape(raw, [a.name for a in actions], reader)
-    if isinstance(raw, dict) and "blocks" in raw:
-        from jenny.apps.slip_spec import parse_slip
+def _parse_summary(raw: object, actions: list[AppFunction], reader: dict | None, *,
+                   where_: str = "app.json: summary") -> AppSection:
+    from jenny.apps.slip_spec import parse_slip, shape_blocks
 
-        slip = parse_slip(raw, actions=actions, reader=reader,
-                          collection=section.collection, params=section.params)
-        section.blocks, section.meta, section.size = slip.blocks, slip.meta, slip.size
+    section = _parse_summary_shape(raw, reader)
+    assert isinstance(raw, dict)
+    if "blocks" in raw:
+        slip = parse_slip(raw, reader=reader, collection=section.collection,
+                          params=section.params, where_=where_)
+    else:
+        # La forma corta (``view``): gli stessi blocchi, scritti dal codice.
+        slip = shape_blocks(section)
+    section.blocks, section.meta, section.size = slip.blocks, slip.meta, slip.size
     return section
 
 
-def _parse_summary_shape(raw: object, action_names: list[str], reader: dict | None) -> AppSection:
+def _parse_summary_shape(raw: object, reader: dict | None) -> AppSection:
     """Il blocco ``summary``: come l'app si riassume in un cassetto o in copertina.
 
-    Con un lettore, il riassunto e' quello che il lettore legge: la forma, il
+    Con uno stato, il riassunto e' quello che le funzioni tornano: la forma, il
     principale, l'allarme e i campi vengono dalla sua spec. Senza, il riassunto
     legge una collezione: l'ultimo record (``aggregate: last``) o quanti record
     passano il filtro (``count``), e una lista o una tabella ne mostra le righe.
@@ -533,14 +921,14 @@ def _parse_summary_shape(raw: object, action_names: list[str], reader: dict | No
     if not isinstance(filters, dict):
         raise ValueError(f"{where_}.where must be an object")
     for key, val in filters.items():
-        if isinstance(val, str) and val.startswith("$") and val[1:] not in params:
+        # ``$notebook`` non si dichiara e non si chiede: è il quaderno della bacheca, che la
+        # piattaforma mette sempre fra i parametri della posa (``board/view.py``).
+        if isinstance(val, str) and val.startswith("$") and val[1:] not in params \
+                and val[1:] != NOTEBOOK_PARAM:
             raise ValueError(f"{where_}.where.{key}: {val} is not a declared param")
-    verbs = raw.get("verbs") or []
-    if not isinstance(verbs, list) or len(verbs) > 2:
-        raise ValueError(f"{where_}.verbs must be a list of at most two action names")
-    for verb in verbs:
-        if verb not in action_names:
-            raise ValueError(f"{where_}.verbs: {verb!r} is not an action of this app")
+    if "verbs" in raw:
+        raise ValueError(f"{where_}.verbs: the board only reads — a button lives in the "
+                         "app's screen")
     trend = _int(raw, "trendDays", "trend_days")
     trend = 7 if trend is None and reader is not None else (trend or 0)
     if isinstance(trend, bool) or not isinstance(trend, int) or not 0 <= trend <= MAX_SECTION_TREND_DAYS:
@@ -560,7 +948,7 @@ def _parse_summary_shape(raw: object, action_names: list[str], reader: dict | No
             unit=str(raw.get("unit") or fspec.get("unit", "")),
             label=str(raw.get("label") or fspec.get("label") or primary),
             stale_after_minutes=reader["staleAfter"], alarm=reader["alarm"],
-            trend_days=trend, verbs=list(verbs), view=reader["view"], aggregate="last",
+            trend_days=trend, view=reader["view"], aggregate="last",
             chips=[c for c in chips if c in fields and fields[c]["type"] != "rows"],
             columns=columns, max=fspec.get("max"), type=fspec["type"],
             fields={k: {"label": v["label"], "unit": v.get("unit", ""), "type": v["type"]}
@@ -568,8 +956,14 @@ def _parse_summary_shape(raw: object, action_names: list[str], reader: dict | No
         )
 
     collection = raw.get("collection")
+    if collection is None:
+        # Senza una collezione sua, il componente legge quella del primo blocco che ne
+        # nomina una.
+        collection = next((b.get("collection") for b in raw.get("blocks") or []
+                           if isinstance(b, dict) and isinstance(b.get("collection"), str)),
+                          None)
     if not isinstance(collection, str) or not COLLECTION_RE.match(collection):
-        raise ValueError(f"{where_}.collection must be a collection name (or declare a reader)")
+        raise ValueError(f"{where_}.collection must be a collection name (or declare a state)")
     view = raw.get("view", "value")
     if view not in SUMMARY_VIEWS:
         raise ValueError(f"{where_}.view must be one of {list(SUMMARY_VIEWS)}")
@@ -601,11 +995,12 @@ def _parse_summary_shape(raw: object, action_names: list[str], reader: dict | No
     return AppSection(
         collection=collection, field=fld, params=params, where=filters, latest=latest,
         unit=str(raw.get("unit") or ""), label=str(raw.get("label") or ""),
-        stale_after_minutes=stale, alarm=alarm, trend_days=trend, verbs=list(verbs),
+        stale_after_minutes=stale, alarm=alarm, trend_days=trend,
         view=view, aggregate=aggregate, chips=list(chips), columns=columns,
         max=float(maximum) if isinstance(maximum, (int, float)) and not isinstance(maximum, bool)
         else None,
     )
+
 
 
 def load_app(app_dir: Path, *, strict: bool = False) -> LoadedApp:
@@ -638,9 +1033,9 @@ def load_app(app_dir: Path, *, strict: bool = False) -> LoadedApp:
 
     try:
         app.manifest = _parse_manifest(data, strict=strict)
-        if app.manifest.reader is not None and not (app_dir / "run.py").is_file():
+        if app.manifest.has_python and not (app_dir / "run.py").is_file():
             app.manifest = None
-            raise ValueError("app.json: reader is declared but run.py is missing")
+            raise ValueError("app.json: functions are declared but run.py is missing")
     except ValueError as exc:
         app.broken = True
         app.error = str(exc)

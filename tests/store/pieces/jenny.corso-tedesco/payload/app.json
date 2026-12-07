@@ -1,0 +1,508 @@
+{
+  "format": 3,
+  "name": "Deutsch",
+  "description": "German course from zero to A1: lessons in four steps, daily spaced review, readings. It runs the notebook of the course: it says what to do now and reminds the daily review.",
+  "icon": "ti-language",
+  "lives": "notebook",
+  "conducts": true,
+  "data": {
+    "units": {
+      "fields": {
+        "n": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "ops": {
+        "query": "(screen) The lessons of the course."
+      }
+    },
+    "words": {
+      "fields": {
+        "u": {
+          "type": "integer"
+        },
+        "de": {
+          "type": "string"
+        },
+        "tr": {
+          "type": "string"
+        }
+      },
+      "ops": {
+        "query": "The words of unit u: German `de`, its translation `tr`, an example `ex` and its translation `ex_tr`. Without u, all words."
+      }
+    },
+    "texts": {
+      "fields": {
+        "u": {
+          "type": "integer"
+        }
+      },
+      "ops": {
+        "query": "The readings of unit u, in German, with their questions in the user's language and `glosses` (word → translation) for the few words explained in place. Without u, all readings."
+      }
+    },
+    "goal": {
+      "fields": {
+        "why": {
+          "type": "string"
+        },
+        "minutes": {
+          "type": "number"
+        }
+      },
+      "ops": {
+        "query": "Why the user learns German and how many minutes a day."
+      }
+    },
+    "placement": {
+      "fields": {
+        "upto": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "upto"
+      ],
+      "ops": {
+        "add": "(screen) Start the course after unit upto (0 = from zero).",
+        "query": "(screen) Where the user started the course."
+      }
+    },
+    "progress": {
+      "fields": {
+        "rb": {
+          "type": "integer"
+        },
+        "rd": {
+          "type": "string"
+        },
+        "pb": {
+          "type": "integer"
+        },
+        "pd": {
+          "type": "string"
+        },
+        "lapses": {
+          "type": "integer"
+        },
+        "seen": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        }
+      },
+      "ops": {
+        "set": "(screen) Save one word's review state",
+        "query": "(screen) The state of every studied word."
+      }
+    },
+    "opened": {
+      "fields": {
+        "n": {
+          "type": "integer"
+        }
+      },
+      "ops": {
+        "query": "(screen) The units opened so far."
+      }
+    },
+    "reads": {
+      "fields": {
+        "text": {
+          "type": "string"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "text",
+        "score",
+        "total"
+      ],
+      "ops": {
+        "add": "(screen) A reading finished with its score.",
+        "query": "(screen) The readings done, with their score."
+      }
+    },
+    "trials": {
+      "fields": {
+        "n": {
+          "type": "integer"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "ops": {
+        "query": "The scenes recorded so far."
+      }
+    },
+    "mine": {
+      "fields": {
+        "de": {
+          "type": "string"
+        },
+        "tr": {
+          "type": "string"
+        },
+        "ex": {
+          "type": "string"
+        }
+      },
+      "ops": {
+        "query": "The user's own words added outside the programme."
+      }
+    },
+    "errors": {
+      "fields": {
+        "de": {
+          "type": "string"
+        },
+        "tr": {
+          "type": "string"
+        },
+        "wrong": {
+          "type": "string"
+        }
+      },
+      "ops": {
+        "query": "The user's mistakes turned into cards."
+      }
+    },
+    "prefs": {
+      "fields": {
+        "newPerDay": {
+          "type": "integer"
+        },
+        "reviewsPerDay": {
+          "type": "integer"
+        }
+      },
+      "ops": {
+        "set": "(screen) Save the daily amounts",
+        "query": "(screen) Daily amounts."
+      }
+    },
+    "language": {
+      "fields": {
+        "code": {
+          "type": "string"
+        }
+      },
+      "ops": {
+        "query": "(screen) The language this notebook learns German in, chosen when the course was taken: one record {id: language, code}; none means the starting language of the course."
+      }
+    }
+  },
+  "functions": {
+    "unit": {
+      "description": "One lesson (unit) of the course by its number n: situation, goal, rule, its dialogue and examples (German `de`, and `tr` in the user's language), its new words (`new`) and the words known before it (`known`).",
+      "params": {
+        "n": {
+          "type": "integer",
+          "description": "Lesson number, from 1"
+        }
+      },
+      "required": [
+        "n"
+      ]
+    },
+    "set_goal": {
+      "description": "Saves why the user wants to learn German and how many minutes a day they give it: pass what the user just said.",
+      "params": {
+        "why": {
+          "type": "string",
+          "description": "Why, in the user's words"
+        },
+        "minutes": {
+          "type": "number",
+          "description": "Minutes a day"
+        }
+      },
+      "writes": [
+        "goal"
+      ]
+    },
+    "open_unit": {
+      "description": "Step 1 of a lesson, after presenting its dialogue and rule: open unit n, so its new words can be studied on the screen.",
+      "params": {
+        "n": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "n"
+      ],
+      "writes": [
+        "opened"
+      ]
+    },
+    "trial": {
+      "description": "Step 4 of a lesson, the scene: the user handled the unit's situation in German without help (ok true) or not yet (ok false).",
+      "params": {
+        "n": {
+          "type": "integer"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "description": "One line: what went well or what to practise"
+        }
+      },
+      "required": [
+        "n",
+        "ok"
+      ],
+      "writes": [
+        "trials"
+      ]
+    },
+    "add_word": {
+      "description": "A word the user asked for or needed, outside the programme: it becomes a card.",
+      "params": {
+        "de": {
+          "type": "string",
+          "description": "German, nouns with article: der Löffel"
+        },
+        "tr": {
+          "type": "string",
+          "description": "Its meaning in the user's language"
+        },
+        "ex": {
+          "type": "string",
+          "description": "A short German example sentence containing it"
+        }
+      },
+      "required": [
+        "de",
+        "tr"
+      ],
+      "writes": [
+        "mine"
+      ]
+    },
+    "add_error": {
+      "description": "A mistake the user made, as the correct German sentence: it becomes a card to rebuild.",
+      "params": {
+        "de": {
+          "type": "string",
+          "description": "The correct German sentence"
+        },
+        "tr": {
+          "type": "string",
+          "description": "Its meaning in the user's language"
+        },
+        "wrong": {
+          "type": "string",
+          "description": "What the user wrote"
+        }
+      },
+      "required": [
+        "de",
+        "tr"
+      ],
+      "writes": [
+        "errors"
+      ]
+    },
+    "where_are_we": {
+      "description": "Says again where the course is and what to do now."
+    },
+    "start": {
+      "description": "The course was just placed on the notebook.",
+      "on": [
+        "start"
+      ]
+    },
+    "update": {
+      "description": "A new version of the course was installed.",
+      "on": [
+        "update"
+      ]
+    },
+    "changed": {
+      "description": "The data changed: counts again where the course is.",
+      "on": [
+        "write"
+      ]
+    },
+    "remind": {
+      "description": "The moment of the daily reminder.",
+      "on": [
+        "wake"
+      ]
+    },
+    "go_to": {
+      "description": "The notebook's path sheet calls it when the user picks a lesson. Not for you to call.",
+      "params": {
+        "phase": {
+          "type": "string"
+        },
+        "copy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase"
+      ],
+      "writes": [
+        "placement",
+        "opened"
+      ]
+    }
+  },
+  "state": {
+    "fields": {
+      "due": {
+        "label": "Cards due today",
+        "type": "number",
+        "min": 0
+      },
+      "known": {
+        "label": "Words recognised",
+        "type": "number",
+        "min": 0
+      },
+      "unit_n": {
+        "label": "Current unit (0 = not started)",
+        "type": "number",
+        "min": 0
+      },
+      "step": {
+        "label": "Step of the unit still to do, named in the language chosen for the notebook (or the start, the end)",
+        "type": "text"
+      },
+      "unit_learned": {
+        "label": "Unit words studied at least once",
+        "type": "number",
+        "unit": "%",
+        "min": 0,
+        "max": 100
+      },
+      "passed_through": {
+        "label": "Units passed in a row",
+        "type": "number",
+        "min": 0
+      }
+    }
+  },
+  "says": {
+    "hello": "This notebook has just been set up for a German course, from zero to the full A1. Greet the user in one line, in {language}, and ask the first thing the course needs.",
+    "start": "The German course begins: from the start to the full A1, one lesson after another. Ask the user, one thing at a time, why they want to learn German and how many minutes a day they want to give it. Save each answer with fn \"set_goal\", in the same turn. Talk to the user in {language}.",
+    "start_missing": "Still to ask: {missing}.",
+    "where": "The user opens the German app and chooses where to start: from zero, or with a quick test that skips the lessons they know. The course moves on by itself once the app knows. Tell them so in one line, in {language}; do not run the test yourself.",
+    "lesson": "You are the German teacher for lesson {n}; the user's language is {language}. Every day the user does the review in the app; the lesson they do whenever they want, even more than one a day. It has four steps, and the app says which one is missing (see the progress line below); read the whole lesson with fn \"unit\" and n = {n}: situation, goal, dialogue, rule, new words (new) and words already known (known).\n- {step1}: present the lesson: the dialogue line by line (German, then its translation), the rule in three lines with its examples. Then open_unit(n), and send the user to the app to study the new words.\n- {step2}, {step3}: the work happens in the app; in the chat answer their questions and, if they feel like it, exchange a few lines about the situation.\n- {step4}: when the user asks for it, play the lesson's situation: you are the other person, the user goes without help, one short line at a time. At the end trial(n, ok) with a note on what to practise. The scene may come before the other steps; the lesson is done when all four are.\nThe German you write uses the known words and the lesson's; at most one or two more words per message, explained. In the first lessons {language} carries the talk, and German comes in short whole sentences. Correct at once, during the scene too, but only real mistakes: any correct German counts, not only the dialogue's words (\"Ich bin Anna\" answers \"Wie heißt du?\" well), and capitals, \"ss\" for \"ß\", \"ue\" for \"ü\" are typing, not mistakes. On a mistake, say where, ask the user to try again and stop there: the next line comes once they have redone it. One message, one thing. A mistake worth practising goes in add_error, a word they ask for (\"how do you say…?\") in add_word: both come back in their review.",
+    "progress": "Lesson {n} of {of}, {title}. The step missing now: {step}. Words of the lesson studied: {learned} %. Cards to review today: {due}.",
+    "done": "The user has finished every A1 lesson. Tell them so, in {language}, with what they can now do. The review in the app goes on by itself: words come back when they are about to be forgotten. If they like, chat in German with everything they know.",
+    "saved": "Saved.",
+    "opened": "Lesson {n} is open: its new words can be studied on the app's screen. Send the user there.",
+    "passed": "With this scene lesson {n} is complete: tell the user, in {language}, and stop there. Do not present the next lesson in this message: it starts when the user asks for it.",
+    "placed": "The user has just chosen where to start, on the app's screen: the course is at lesson {n}, {title}. Tell them in one line, in {language}, that you present it whenever they want; do not present it in this message.",
+    "passed_next": "The user has just completed lesson {n}, on the app's screen. Tell them in one line, in {language}; the next is lesson {next}, {title}: you present it whenever they want.",
+    "reminder": "Remind the user, in one line, of today's German: how many cards they have to review and the step missing from the lesson. With no cards to review, suggest the lesson's scene or a few lines in German about their situation. Cards to review: {due}. Lesson {n}, step missing: {step}. In {language}."
+  },
+  "components": [
+    {
+      "id": "oggi",
+      "name": {
+        "it": "Oggi",
+        "id": "Hari ini",
+        "en": "Today",
+        "fr": "Aujourd'hui",
+        "es": "Hoy"
+      },
+      "blocks": [
+        {
+          "kind": "numbers",
+          "items": [
+            {
+              "field": "due",
+              "label": {
+                "it": "da ripassare",
+                "id": "perlu diulang",
+                "en": "to review",
+                "fr": "à réviser",
+                "es": "por repasar"
+              }
+            },
+            {
+              "field": "known",
+              "label": {
+                "it": "parole",
+                "id": "kata",
+                "en": "words",
+                "fr": "mots",
+                "es": "palabras"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lezione",
+      "name": {
+        "it": "Lezione",
+        "id": "Pelajaran",
+        "en": "Lesson",
+        "fr": "Leçon",
+        "es": "Lección"
+      },
+      "opens": "lezione",
+      "meta": {
+        "field": "step",
+        "label": {
+          "it": "oggi",
+          "id": "hari ini",
+          "en": "today",
+          "fr": "aujourd'hui",
+          "es": "hoy"
+        }
+      },
+      "blocks": [
+        {
+          "kind": "numbers",
+          "items": [
+            {
+              "field": "unit_n",
+              "label": {
+                "it": "lezione",
+                "id": "pelajaran",
+                "en": "lesson",
+                "fr": "leçon",
+                "es": "lección"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "progress",
+          "field": "unit_learned",
+          "max": 100,
+          "unit": "%",
+          "label": {
+            "it": "parole della lezione studiate",
+            "id": "kosakata pelajaran yang sudah dipelajari",
+            "en": "lesson words studied",
+            "fr": "mots de la leçon étudiés",
+            "es": "palabras de la lección estudiadas"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -121,6 +122,7 @@ _ATTACHED_POS = {"postit": "postitPos", "auto": "autoPos", "notes": "notesPos",
 # Quelli che esistono anche per tutto il quaderno (``id`` vuoto), e il campo della
 # bacheca che ne tiene il posto.
 _NOTEBOOK_POS = {"postit": "notebookPostitPos", "auto": "notebookAutoPos"}
+_COMPONENT_RE = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
 
 
 async def board_move(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
@@ -142,6 +144,21 @@ async def board_move(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str
             board[_NOTEBOOK_POS[kind]] = pos
 
         await asyncio.to_thread(mutate_board, root, apply_notebook)
+    elif kind == "component":
+        # Una schedina dell'app di una scheda-app: si sposta, non si toglie (la toglie solo
+        # chi toglie l'icona, cioè l'app).
+        card_id = _card_id(params, "id")
+        comp = params.get("component")
+        if not isinstance(comp, str) or not _COMPONENT_RE.match(comp):
+            raise CommandError("bad_request", "component must be the id of a component")
+
+        def apply_component(board: dict[str, Any]) -> None:
+            card = _need_card(board, card_id)
+            if not isinstance(card.get("app"), dict):
+                raise CommandError("bad_request", "only an app's card has components")
+            card["componentsPos"] = {**(card.get("componentsPos") or {}), comp: pos}
+
+        await asyncio.to_thread(mutate_board, root, apply_component)
     elif kind in _ATTACHED_POS:
         # Il post-it delle attese, l'etichetta dei cron, quello lilla delle note, la
         # galleria: l'id e' quello della scheda, il posto e' un campo suo.
@@ -152,7 +169,8 @@ async def board_move(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str
 
         await asyncio.to_thread(mutate_board, root, apply_attached)
     else:
-        raise CommandError("bad_request", "kind must be card, postit, auto, notes or photos")
+        raise CommandError("bad_request",
+                           "kind must be card, postit, auto, notes, photos or component")
     return {"ok": True}
 
 
@@ -208,11 +226,20 @@ async def _card_from_app(ctx: CommandContext, root: Path, app: Mapping[str, Any]
     workspace = ctx.get_workspace_root()
     slug, app_params = _app_params(workspace, app.get("slug"), app.get("params"))
     title = model.clean_text(params.get("title"), model.MAX_TITLE) or None
+    from jenny.board.placements import placed_slugs
+
+    fresh = slug not in await asyncio.to_thread(placed_slugs, root)
     try:
         where = await asyncio.to_thread(place_app, root, slug, params=app_params, near=_near(params),
                            title=title, workspace=workspace, link=params.get("link") or None)
     except ValueError as exc:
         raise CommandError("conflict", str(exc)) from exc
+    if fresh:
+        # Posata adesso dall'utente: un'app che conduce dice a Jenny da dove si parte,
+        # come quando la posa lei o arriva dalla bottega.
+        from jenny.apps import functions
+
+        await functions.started(workspace, slug, root.name)
     board = await asyncio.to_thread(read_board, root)
     card = next((c for c in reversed((board or {}).get("cards") or [])
                  if (c.get("app") or {}).get("slug") == slug), None)

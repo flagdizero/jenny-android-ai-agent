@@ -43,11 +43,15 @@ def _link_text(text: str) -> str:
     return " ".join(text.replace("[", "(").replace("]", ")").split())
 
 
+def map_url(latitude: float, longitude: float) -> str:
+    """L'indirizzo che apre quel punto sulla mappa: lo stesso del link in chat."""
+    return f"{_MAPS_SEARCH}{latitude:.6f}%2C{longitude:.6f}"
+
+
 def chat_link(name: str, address: str, latitude: float, longitude: float) -> str:
     """``[nome — indirizzo](https://www.google.com/maps/search/?api=1&query=lat%2Clng)``."""
     label = " — ".join(part for part in (_link_text(name), _link_text(address)) if part)
-    query = f"{latitude:.6f}%2C{longitude:.6f}"
-    return f"[{label or f'{latitude:.6f}, {longitude:.6f}'}]({_MAPS_SEARCH}{query})"
+    return f"[{label or f'{latitude:.6f}, {longitude:.6f}'}]({map_url(latitude, longitude)})"
 
 
 def _split_place(place: str | None) -> tuple[str, str]:

@@ -27,4 +27,4 @@ python_exec(function="http_post", kwargs={"url": "https://api.example.com/data",
 - Default timeout is 30 s; pass `timeout` for a slow API.
 - A web page meant for people (cookies, JavaScript) is a job for `web_fetch` or the browser
   tools, not for these builtins.
-- An app's reader is different: it uses `ctx.http` from `run.py`, not these builtins.
+- An app's function is different: it uses `ctx.http` from `run.py`, not these builtins.

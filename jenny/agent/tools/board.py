@@ -150,6 +150,9 @@ class BoardTool(Tool):
     def enabled(cls, ctx: Any) -> bool:
         return True
 
+    def follow_timezone(self, name: str | None) -> None:
+        self._timezone = name
+
     @classmethod
     def create(cls, ctx: Any) -> Tool:
         return cls(origin_session_key=getattr(ctx, "origin_session_key", None),

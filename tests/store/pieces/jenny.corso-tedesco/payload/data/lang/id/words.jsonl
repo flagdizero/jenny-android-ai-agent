@@ -1,0 +1,58 @@
+{"ex_tr": "Halo, aku Tom.", "id": "w-hallo", "tr": "halo"}
+{"ex_tr": "Selamat siang, Bu Müller!", "id": "w-gutentag", "tr": "selamat siang (salam umum)"}
+{"ex_tr": "Selamat pagi, Anna!", "id": "w-gutenmorgen", "tr": "selamat pagi"}
+{"ex_tr": "Selamat malam, Pak Schmidt!", "id": "w-gutenabend", "tr": "selamat malam"}
+{"ex_tr": "Dah, Tom!", "id": "w-tschuess", "tr": "dah (santai, saat berpisah)"}
+{"ex_tr": "Sampai jumpa lagi, Bu Weber!", "id": "w-aufwiedersehen", "tr": "sampai jumpa lagi"}
+{"ex_tr": "Aku Marco.", "id": "w-ich", "tr": "aku, saya"}
+{"ex_tr": "Kamu Lisa, ya?", "id": "w-du", "tr": "kamu"}
+{"ex_tr": "Aku Anna, dan kamu Tom.", "id": "w-sein", "tr": "adalah (sering tidak diterjemahkan)"}
+{"ex_tr": "Namaku Giulia.", "id": "w-heissen", "tr": "bernama"}
+{"ex_tr": "Namaku Paul.", "id": "w-name-der", "tr": "nama"}
+{"ex_tr": "Namaku Lisa.", "id": "w-mein", "tr": "-ku, milikku"}
+{"ex_tr": "Siapa namamu?", "id": "w-dein", "tr": "-mu, milikmu"}
+{"ex_tr": "Siapa namamu?", "id": "w-wie", "tr": "bagaimana"}
+{"ex_tr": "Kamu dari mana?", "id": "w-woher", "tr": "dari mana"}
+{"ex_tr": "Aku berasal dari Bologna.", "id": "w-kommen", "tr": "datang, berasal"}
+{"ex_tr": "Tom berasal dari Hamburg.", "id": "w-aus", "tr": "dari (asal); keluar"}
+{"ex_tr": "Marco berasal dari Italia.", "id": "w-italien-c", "tr": "Italia"}
+{"ex_tr": "Anna berasal dari Jerman.", "id": "w-deutschland-c", "tr": "Jerman"}
+{"ex_tr": "Ya, aku Anna.", "id": "w-ja", "tr": "ya"}
+{"ex_tr": "Bukan, aku Lisa.", "id": "w-nein", "tr": "tidak, bukan"}
+{"ex_tr": "Aku Tom. Kalau kamu?", "id": "w-und", "tr": "dan"}
+{"ex_tr": "Ini Pak Müller.", "id": "w-herr-der", "tr": "bapak, tuan"}
+{"ex_tr": "Ini Bu Rossi.", "id": "w-frau-die", "tr": "ibu; perempuan, istri"}
+{"ex_tr": "Anna dan Tom orang Jerman.", "id": "w-deutsche-der", "tr": "orang Jerman"}
+{"ex_tr": "Siapa nama ibu itu?", "id": "w-dame-die", "tr": "ibu, nyonya (sopan)"}
+{"ex_tr": "Selamat datang, Marco!", "id": "w-herzlichwillkommen", "tr": "selamat datang"}
+{"ex_tr": "Kamu dari mana? – Dari Eropa, dari Italia.", "id": "w-europa-c", "tr": "Eropa"}
+{"ex_tr": "Apa kabar, Anna?", "id": "w-gehen", "tr": "pergi, berjalan"}
+{"ex_tr": "Lumayan, terima kasih.", "id": "w-es", "tr": "itu (benda); subjek tanpa arti"}
+{"ex_tr": "Ini Tom. Dia dari Hamburg.", "id": "w-er", "tr": "dia (laki-laki)"}
+{"ex_tr": "Ini Lisa. Dia tinggal di Köln.", "id": "w-sie", "tr": "dia (perempuan); mereka"}
+{"ex_tr": "Kabarku baik.", "id": "w-gut", "tr": "baik, bagus"}
+{"ex_tr": "Kabarku kurang baik.", "id": "w-schlecht", "tr": "buruk, jelek"}
+{"ex_tr": "Aku capek sekali.", "id": "w-sehr", "tr": "sangat, sekali"}
+{"ex_tr": "Baik, terima kasih. Kamu?", "id": "w-danke", "tr": "terima kasih"}
+{"ex_tr": "Maaf, apa? Kamu tinggal di mana?", "id": "w-bitte", "tr": "tolong; silakan, sama-sama"}
+{"ex_tr": "Aku juga dari Italia.", "id": "w-auch", "tr": "juga"}
+{"ex_tr": "Tom tidak tinggal di Berlin.", "id": "w-nicht", "tr": "tidak"}
+{"ex_tr": "Luca capek, tapi tidak terlalu.", "id": "w-aber", "tr": "tetapi"}
+{"ex_tr": "Kamu capek, Sara?", "id": "w-muede", "tr": "capek, lelah"}
+{"ex_tr": "Aku tinggal di München.", "id": "w-wohnen", "tr": "tinggal"}
+{"ex_tr": "Kamu tinggal di mana?", "id": "w-wo", "tr": "di mana"}
+{"ex_tr": "Paul tinggal di Hamburg.", "id": "w-in", "tr": "di, dalam"}
+{"ex_tr": "Köln adalah sebuah kota di Jerman.", "id": "w-stadt-die", "tr": "kota"}
+{"ex_tr": "Nol tambah nol sama dengan nol.", "id": "w-null", "tr": "nol"}
+{"ex_tr": "Dua tambah satu sama dengan tiga.", "id": "w-eins", "tr": "satu (saat menghitung)"}
+{"ex_tr": "Satu tambah satu sama dengan dua.", "id": "w-zwei", "tr": "dua"}
+{"ex_tr": "Tiga tambah tiga sama dengan enam.", "id": "w-drei", "tr": "tiga"}
+{"ex_tr": "Dua tambah dua sama dengan empat.", "id": "w-vier", "tr": "empat"}
+{"ex_tr": "Empat tambah satu sama dengan lima.", "id": "w-fuenf", "tr": "lima"}
+{"ex_tr": "Enam tambah satu sama dengan tujuh.", "id": "w-sechs", "tr": "enam"}
+{"ex_tr": "Tujuh tambah satu sama dengan delapan.", "id": "w-sieben", "tr": "tujuh"}
+{"ex_tr": "Lima tambah tiga sama dengan delapan.", "id": "w-acht", "tr": "delapan"}
+{"ex_tr": "Sembilan, delapan, tujuh … nol!", "id": "w-neun", "tr": "sembilan"}
+{"ex_tr": "Lima tambah lima sama dengan sepuluh.", "id": "w-zehn", "tr": "sepuluh"}
+{"ex_tr": "Nah, kamu tinggal di mana?", "id": "w-also", "tr": "jadi, nah"}
+{"ex_tr": "Tom sebentar lagi datang.", "id": "w-gleich", "tr": "sebentar lagi; sama"}

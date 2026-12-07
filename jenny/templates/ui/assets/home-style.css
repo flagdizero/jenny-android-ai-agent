@@ -415,6 +415,8 @@ body.home {
 /* Come `.home-back[hidden]` qui sotto: il `display` dell'autore scavalca il
    `[hidden]` del browser, e il pallino resterebbe fuori dai quaderni. */
 .home-path-dot[hidden] { display: none; }
+/* L'icona di un quaderno nato da un quaderno pronto della bottega, al posto del pallino. */
+.home-path-dot.is-art { width: 22px; height: 22px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
 
 /* ── Il filo ── */
 
@@ -3102,6 +3104,22 @@ button.home-wakes-act:active { background: var(--active); }
 /* L'iniziale: un segno, sotto le parole, che esce in basso a destra. Sta
    sotto senza `z-index`: e' il primo figlio, e le parole, posizionate anche
    loro, vengono dopo. */
+/* Un quaderno nato da un quaderno pronto della bottega: la copertina su misura del pezzo
+   (`--cover-art`, da `home-who.js`) al posto della tela e dell'iniziale. Il
+   soggetto sta in basso e al centro; in alto a sinistra la copertina e' calma,
+   ci scrive il nome. Niente bagliore della tela: quel colore e' del nome. */
+.home-who-cover.has-art {
+  background-image: var(--cover-art);
+  background-size: cover;
+  background-position: 50% 60%;
+  background-repeat: no-repeat;
+  box-shadow: var(--spine-shadow);
+}
+.home-who-cover.has-art.is-tall { background-position: 50% 50%; }
+.home-who-cover.has-art .home-who-cover-name,
+.home-who-cover.has-art .home-who-cover-meta { text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+.home-who-cover.has-art.is-ink-dark .home-who-cover-name,
+.home-who-cover.has-art.is-ink-dark .home-who-cover-meta { text-shadow: 0 1px 2px rgba(255, 255, 255, .6); }
 .home-who-cover-glyph {
   position: absolute;
   right: -8px;
@@ -3391,6 +3409,7 @@ button.home-wakes-act:active { background: var(--active); }
 .home-workshop-room,
 .home-reminders-room,
 .home-memory-room,
+.home-store-room,
 .home-backup-room {
   display: none;
   flex: 1;
@@ -3406,6 +3425,7 @@ button.home-wakes-act:active { background: var(--active); }
 .home-shell[data-view='workshop'] .home-workshop-room,
 .home-shell[data-view='reminders'] .home-reminders-room,
 .home-shell[data-view='memory'] .home-memory-room,
+.home-shell[data-view='store'] .home-store-room,
 .home-shell[data-view='backup'] .home-backup-room { display: flex; }
 
 /* Sei righe diventate una: da quando la chat sta dentro un pannello della
@@ -3867,6 +3887,10 @@ button.home-wakes-act:active { background: var(--active); }
 /* Il filo di un post-it: del colore del foglietto, per non confondersi coi fili
    fra le schede. */
 .home-board-threads line.is-postit { stroke: var(--board-postit-thread, var(--board-postit)); }
+/* Il filo di una schedina verso la sua app: del colore dei fili del muro (l'inchiostro
+   dei foglietti sul muro scuro non si vedeva), tratteggiato per dire «è un suo pezzo». */
+.home-board-threads line.is-component { stroke: var(--board-thread); stroke-dasharray: 7 6; }
+.home-board-threads line.is-component.is-rest { stroke-width: 2.2; opacity: 0.95; }
 
 .home-board-thread-label {
   position: absolute;
@@ -3931,7 +3955,7 @@ button.home-wakes-act:active { background: var(--active); }
   font-size: 9cqw;
 }
 .home-board-initial { font-family: var(--font-display); font-size: 8cqw; }
-/* ── La striscia: la forma compatta di un'app (home-board-blocks.js) ──
+/* ── La schedina: un componente di un'app, da leggere (home-board-blocks.js) ──
    Larga due polaroid, alta una di quattro taglie contate in righe (SLIP_ROWS in
    jenny/board/model.py: S 2, M 4, L 6, XL 9). Tutto in cqw come la polaroid. Una
    riga e' il 28 px del mockup sulla polaroid da 150: 3,55cqw. */
@@ -4000,6 +4024,17 @@ button.home-wakes-act:active { background: var(--active); }
   text-overflow: ellipsis;
 }
 .home-board-slip-body { display: flex; flex-direction: column; gap: var(--slip-gap); min-height: 0; overflow: hidden; }
+/* La schedina di un componente: si legge, e toccata apre l'app su quella pagina — lo
+   dice la freccia in testa. Il filo che la lega all'icona e' tratteggiato. */
+.home-board-component .home-board-slip-head::after {
+  content: '›';
+  font-size: 2.4cqw;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--slip-muted);
+  flex: none;
+}
+.home-board-component .home-board-slip-meta { margin-left: auto; }
 .home-board-slip .home-board-sig-corner { top: 0; right: 0; }
 .home-board-slip .home-board-sig-dot { top: 1cqw; right: 1cqw; }
 
@@ -4044,6 +4079,7 @@ button.home-wakes-act:active { background: var(--active); }
 .home-board-block-chart { width: 100%; height: 100%; overflow: visible; color: color-mix(in srgb, var(--board-new) 70%, var(--board-ink)); }
 .home-board-block-chart .is-band { fill: color-mix(in srgb, var(--board-alert) 18%, transparent); }
 .home-board-block-flat { height: 50%; border-bottom: 0.25cqw dashed var(--slip-line); }
+.home-board-block-flat.has-word { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 0.6cqw; font-size: 2.6cqw; color: var(--slip-muted); }
 .home-board-block.is-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8cqw; position: relative; }
 .home-board-block-photo { border-radius: 0.8cqw; overflow: hidden; background: var(--slip-line); }
 .home-board-block-photo img,
@@ -4084,45 +4120,6 @@ button.home-wakes-act:active { background: var(--active); }
   height: 1.7cqw;
   background: var(--board-new);
 }
-
-.home-board-block-row.is-check { cursor: pointer; }
-.home-board-block-row.is-check input,
-.home-board-block-row.is-switch input { margin: 0; width: 2.1cqw; height: 2.1cqw; accent-color: var(--board-ink); flex: none; }
-.home-board-block-row.is-done .home-board-block-cell { text-decoration: line-through; color: var(--slip-muted); }
-.home-board-block-row.is-switch input { margin-left: auto; }
-
-.home-board-block.is-buttons {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: var(--slip-row);
-  gap: 0 0.8cqw;
-  align-items: center;
-}
-.home-board-block-btn,
-.home-board-block-round {
-  font: inherit;
-  font-size: 1.5cqw;
-  font-weight: 700;
-  color: var(--board-ink);
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--board-ink) 30%, transparent);
-  border-radius: 999px;
-  height: calc(var(--slip-row) - 0.5cqw);
-  padding: 0 1cqw;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-.home-board-block-btn:active, .home-board-block-round:active { background: color-mix(in srgb, var(--board-ink) 12%, transparent); }
-.home-board-block-btn.is-primary { background: var(--board-ink); color: var(--board-paper); border-color: var(--board-ink); }
-.home-board-block-btn.is-primary:active { opacity: .8; }
-.home-board-block-round { width: calc(var(--slip-row) - 0.3cqw); padding: 0; flex: none; }
-
-.home-board-block.is-counter { display: flex; gap: 1.5cqw; align-items: center; }
-.home-board-block-counter { display: flex; align-items: center; gap: 1cqw; flex: 1; min-width: 0; }
-.home-board-block-counter-mid { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; }
-.home-board-block-counter .home-board-block-big { font-size: 3.6cqw; }
 
 .home-board-block.is-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: center; }
 .home-board-block-day { display: flex; flex-direction: column; align-items: center; gap: 0.3cqw; }
@@ -4190,18 +4187,9 @@ button.home-wakes-act:active { background: var(--active); }
 .home-drawer-slip .home-board-block-bar { height: 7px; border-radius: 4px; }
 .home-drawer-slip .home-board-block-target { top: -3px; width: 2px; height: 13px; }
 .home-drawer-slip .home-board-block .is-key { min-width: 44px; }
-.home-drawer-slip .home-board-block-row.is-check input,
-.home-drawer-slip .home-board-block-row.is-switch input { width: 18px; height: 18px; }
-.home-drawer-slip .home-board-block-btn,
-.home-drawer-slip .home-board-block-round { font-size: 12px; height: 26px; padding: 0 10px; }
-.home-drawer-slip .home-board-block-round { width: 30px; padding: 0; }
-.home-drawer-slip .home-board-block-counter .home-board-block-big { font-size: 28px; }
 .home-drawer-slip .home-board-block-dot { width: 26px; height: 26px; font-size: 12px; border-width: 2px; }
 .home-drawer-slip .home-board-block-mday { height: 20px; font-size: 11px; border-radius: 5px; }
 .home-drawer-slip .home-board-block-day.is-today .home-board-block-dot { border-color: var(--board-ink); }
-
-/* Da lontano i controlli dormono: il tocco va alla striscia, che apre l'app. */
-.home-board-wall:not(.is-near) .home-board-control { pointer-events: none; }
 
 .home-board-label {
   padding: 0.9cqw 0.2cqw 1.3cqw;
@@ -4977,11 +4965,12 @@ button.home-wakes-act:active { background: var(--active); }
   color: var(--board-ink);
   text-align: left;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-  transform: rotate(-1.3deg);
+  --note-tilt: -1.3deg;
+  transform: rotate(var(--note-tilt));
   cursor: pointer;
   animation: home-notes-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.home-photos-tile:nth-child(even) { transform: rotate(1.4deg); }
+.home-photos-tile:nth-child(even) { --note-tilt: 1.4deg; }
 .home-photos-tile:active { filter: brightness(0.92); }
 .home-photos-tile-text {
   display: -webkit-box;
@@ -5054,7 +5043,8 @@ button.home-wakes-act:active { background: var(--active); }
   background: var(--board-paper);
   color: var(--board-ink);
   box-shadow: 0 18px 34px rgba(0, 0, 0, 0.55), 0 2px 5px rgba(0, 0, 0, 0.35);
-  transform: rotate(-1.6deg);
+  --note-tilt: -1.6deg;
+  transform: rotate(var(--note-tilt));
   animation: home-notes-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .home-photos-pol .home-photos-tape { top: -10px; width: 66px; height: 20px; margin-left: -33px; }
@@ -5255,12 +5245,13 @@ dialog.home-photo-viewer[open] { display: flex; }
   font-family: var(--font-hand);
   text-align: left;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-  transform: rotate(-1.4deg);
+  --note-tilt: -1.4deg;
+  transform: rotate(var(--note-tilt));
   cursor: pointer;
   animation: home-notes-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .home-notes-tile:active { filter: brightness(0.92); }
-.home-notes-tile:nth-child(even) { transform: rotate(1.2deg); }
+.home-notes-tile:nth-child(even) { --note-tilt: 1.2deg; }
 .home-notes-tile-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -5332,8 +5323,14 @@ dialog.home-photo-viewer[open] { display: flex; }
 .home-notes-btn:not(.is-primary):active { background: color-mix(in srgb, var(--board-note-ink) 12%, transparent); }
 .home-notes-btn.is-primary:active { opacity: .8; }
 .home-notes-btn.is-danger { color: #8a2d3b; }
+/* Foglietti, foto e nota aperta entrano salendo, come il foglio che li porta, e
+   con la loro inclinazione (`--note-tilt`) gia' addosso. Fino al 03/12/2026
+   cadevano dall'alto (−14 px) dentro un foglio che saliva, e la cornice di
+   partenza non aveva la rotazione: si raddrizzavano e poi si storcevano. Le
+   due cornici hanno le stesse tre funzioni, cosi' si interpolano una per una. */
 @keyframes home-notes-in {
-  from { opacity: 0; transform: translateY(-14px) scale(0.94); }
+  from { opacity: 0; transform: translateY(10px) rotate(var(--note-tilt, 0deg)) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) rotate(var(--note-tilt, 0deg)) scale(1); }
 }
 .home-drawer-alert {
   padding: 6px 10px;
@@ -6212,6 +6209,8 @@ dialog.home-photo-viewer[open] { display: flex; }
   border-radius: 0;
 }
 #launcher-sheet .is-glyph { background: var(--cover); color: var(--cover-ink); }
+#launcher-sheet .is-art { overflow: hidden; }
+#launcher-sheet .is-art img { object-fit: cover; border-radius: inherit; }
 #launcher-sheet .is-glyph i { font-size: 26px; }
 
 /* Un'app da riparare: un puntino, e basta. Il guasto per intero sta nella
@@ -7255,6 +7254,352 @@ div.home-memory-text { cursor: default; }
 .home-history-snap.is-more { display: block; color: var(--accent); font-weight: 500; }
 .home-history-empty { padding: 10px 16px 10px 50px; font-size: 13px; color: var(--text-muted); }
 
+/* ── Il percorso del quaderno (`home-journey.js`) ─────────────────────────
+   La riga sta in cima alla bacheca e in cima alla chat del quaderno: la tappa
+   di adesso fra i pallini delle altre; verde a percorso finito, gialla se l'app
+   che conduce non risponde. Il foglio è quello della bacheca, tutto da leggere:
+   i riquadri sono i componenti dell'app e aprono l'app sulla loro pagina. Erano
+   le regole di `home-flow-*` fino al 03/12/2026. I colori sono i token del tema. */
+.home-journey-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 8px 12px 4px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill, 20px);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.home-journey-strip[hidden] { display: none; }
+.home-journey-strip:active { background: var(--active); }
+.home-journey-strip .ti { color: var(--text-accent, var(--accent)); font-size: 16px; }
+.home-journey-strip.is-done .ti { color: var(--ok); }
+.home-journey-strip.is-broken { border-color: var(--warning); }
+.home-journey-strip.is-broken .ti { color: var(--warning); }
+.home-journey-strip-text { min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-journey-strip-sub { flex: none; color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.home-journey-strip-more { margin-left: auto; color: var(--text-faint); font-size: 18px; }
+.home-journey-dots { flex: none; display: flex; align-items: center; gap: 4px; }
+.home-journey-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-faint);
+}
+.home-journey-dot.is-done { border-color: transparent; background: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+.home-journey-now {
+  min-width: 0;
+  padding: 5px 11px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-journey-days { flex: none; color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+
+.home-journey { display: flex; flex-direction: column; gap: 10px; }
+.home-journey-status { margin: 0; color: var(--text-muted); font-size: 13px; }
+.home-journey-status.is-warn { color: var(--warning); }
+.home-journey-error { margin: 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.home-journey-fix { align-self: flex-start; }
+.home-journey-k {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.home-journey-count {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+}
+.home-journey-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.home-journey-phase,
+.home-journey-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.home-journey-list > :first-child { border-top: none; }
+button.home-journey-phase,
+button.home-journey-row { cursor: pointer; }
+button.home-journey-phase:active,
+button.home-journey-row:active { background: var(--active); }
+.home-journey-phase[aria-current] { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+/* Una tappa dove l'app dice che ora non si va: si legge, non si tocca. */
+.home-journey-phase.is-off { opacity: .45; }
+.home-journey-row > .ti { color: var(--text-muted); font-size: 18px; }
+.home-journey-n {
+  flex: none;
+  width: 22px; height: 22px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-faint);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.home-journey-n.is-now { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.home-journey-n.is-done { color: var(--ok); border-color: var(--ok); }
+.home-journey-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-journey-row-name { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.home-journey-row-sub { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.home-journey-row-sub.is-warn { color: var(--warning); }
+.home-journey-chev { color: var(--text-faint); font-size: 18px; }
+.home-journey-repeat { flex: none; color: var(--text-muted); font-size: 15px; }
+.home-journey-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.home-journey-actions:empty { display: none; }
+
+/* Adesso: la tappa, e la riga che l'app scrive su dove si è. */
+.home-journey-step {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  font-size: 13px;
+}
+.home-journey-step .home-journey-k { margin: 0 0 4px; color: var(--text-accent, var(--accent)); }
+.home-journey-now-text { margin: 0; font-weight: 600; font-size: 14px; }
+
+/* Un componente dell'app: la testa col suo nome e la freccia che dice «si apre»,
+   sotto i suoi blocchi, gli stessi della bacheca. Tutto il riquadro è il tasto. */
+.home-journey-component {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.home-journey-component:active { background: var(--active); }
+.home-journey-component-head { display: flex; align-items: center; gap: 8px; }
+.home-journey-component-name { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; }
+.home-journey-component-meta { flex: none; color: var(--text-muted); font-size: 12px; }
+.home-journey-component-meta:empty { display: none; }
+
+/* I posti di oggi: una riga è un tasto, che apre il foglio dei luoghi. */
+.home-journey-place { min-height: 48px; }
+.home-journey-pin {
+  flex: none;
+  width: 24px; height: 24px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-faint);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.home-journey-pin.is-done { border-color: var(--ok); color: var(--ok); }
+.home-journey-pin.is-warn { border-color: var(--warning); color: var(--warning); }
+.home-journey-place.is-done .home-journey-row-name { color: var(--text-muted); font-weight: 500; }
+
+.home-journey-earlier { display: flex; flex-direction: column; }
+/* `list-item` e non il `flex` di `.home-journey-k`: il triangolino dice che si apre. */
+.home-journey-earlier > summary { display: list-item; cursor: pointer; padding: 6px 0; }
+.home-journey-earlier > summary:active { opacity: .6; }
+.home-journey-earlier > .home-journey-component { margin-top: 8px; }
+
+/* Il segno di un passaggio di tappa (`HomeJourney.renderMarks`): una riga che
+   sfuma ai lati col nome della tappa nuova al centro e, sotto, «da … · annulla».
+   Niente scatola: è un momento del filo, non un messaggio. «annulla» è piccolo da
+   vedere ma il tocco è di 44 px. */
+.home-journey-mark {
+  align-self: stretch;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  margin: 6px 0 14px;
+  min-width: 0;
+}
+.home-journey-mark-line {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-accent, var(--accent));
+}
+.home-journey-mark-line::before,
+.home-journey-mark-line::after {
+  content: '';
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent) 55%, transparent));
+}
+.home-journey-mark-line::after {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 55%, transparent), transparent);
+}
+.home-journey-mark-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 70%;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.home-journey-mark-name > span { overflow: hidden; text-overflow: ellipsis; }
+.home-journey-mark-name > .ti { flex: none; font-size: 15px; }
+.home-journey-mark-sub {
+  max-width: 90%;
+  color: var(--text-faint);
+  font-size: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.home-journey-mark-undo {
+  margin: -14px -6px;
+  padding: 14px 6px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.home-journey-mark-undo:active { color: var(--text); }
+
+/* ── I luoghi del quaderno (`home-places.js`) ────────────────────────────
+   La striscia in cima alla bacheca dice quanti posti aspetta l'app e quanti
+   sono visti; gialla se la mappa non ne ha trovato qualcuno. Il foglio è
+   quello della bacheca: per app, una riga-tasto per posto. I colori sono i
+   token del tema. */
+.home-places-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 8px 12px 4px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill, 20px);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.home-places-strip[hidden] { display: none; }
+.home-places-strip:active { background: var(--active); }
+.home-places-strip .ti { color: var(--text-accent, var(--accent)); font-size: 16px; }
+.home-places-strip.is-warn { border-color: var(--warning); }
+.home-places-strip.is-warn .ti,
+.home-places-strip.is-warn .home-places-strip-sub { color: var(--warning); }
+.home-places-strip-text { min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-places-strip-sub { flex: none; color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.home-places-strip-more { margin-left: auto; color: var(--text-faint); font-size: 18px; }
+
+.home-places { display: flex; flex-direction: column; gap: 10px; }
+.home-places-k {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.home-places-count {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+}
+.home-places-count.is-warn { color: var(--warning); }
+.home-places-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.home-places-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.home-places-list > :first-child { border-top: none; }
+.home-places-row:active { background: var(--active); }
+.home-places-pin {
+  flex: none;
+  width: 24px; height: 24px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-faint);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.home-places-pin.is-done { border-color: var(--ok); color: var(--ok); }
+.home-places-pin.is-warn { border-color: var(--warning); color: var(--warning); }
+.home-places-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-places-name { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.home-places-sub { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.home-places-sub.is-warn { color: var(--warning); }
+.home-places-row.is-done .home-places-name { color: var(--text-muted); font-weight: 500; }
+.home-places-chev { color: var(--text-faint); font-size: 18px; }
+
 /* «Usa il telefono» (`home-phone.js`): il tasto che toglie un'app da «Sempre». */
 .home-phone-forget {
   flex: none;
@@ -7742,6 +8087,311 @@ div.home-memory-text { cursor: default; }
 .home-ask-app small { color: var(--text-muted); font-size: 12px; line-height: 1.35; }
 .home-ask-app:active { background: var(--hover); }
 
+
+/* ── «Bottega» (`home-store.js`) ──────────────────────────────────────────
+   Tre forme per tre tipi, nelle tavole del 24-27/11/2026: l'app e' una
+   tessera quadrata, la skill ha la costa a sinistra come un manuale. I colori
+   dei tipi sono gli unici nuovi: l'accento del tema per le app, un giallo per
+   le skill, un turchese per le cose di quaderno. Niente z-index: quello resta
+   di Jenny. */
+:root {
+  --store-app: var(--accent);
+  --store-skill: #ffd166;
+  --store-notebook: #3ddbd9;
+}
+.home-store { display: flex; flex-direction: column; gap: 14px; padding-bottom: 96px; }
+.home-store-search {
+  display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px;
+  border: 1px solid var(--border-strong); border-radius: 14px; color: var(--text-muted);
+}
+.home-store-search input {
+  flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px;
+}
+.home-store-search input:focus { outline: none; }
+.home-store-again {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-right: -10px;
+  border: 0; border-radius: 12px; background: none; color: var(--text-muted); font-size: 20px;
+}
+.home-store-again.is-busy .ti { animation: home-plan-spin 0.9s linear infinite; }
+.home-store-sides {
+  display: grid; grid-template-columns: 1fr 1fr; padding: 3px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
+}
+.home-store-side {
+  min-height: 38px; border: 0; border-radius: 999px; background: none;
+  color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 600;
+}
+.home-store-side.is-on { background: color-mix(in oklab, var(--accent) 20%, transparent); color: var(--text); }
+.home-store-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.home-store-chip {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px;
+  border: 1px solid var(--border-strong); border-radius: 999px; background: none;
+  color: var(--text-muted); font: inherit; font-size: 13.5px; font-weight: 600;
+}
+.home-store-chip.is-on { color: var(--text); border-color: var(--k, var(--accent));
+  background: color-mix(in oklab, var(--k, var(--accent)) 16%, transparent); }
+.home-store-chip.is-app, .home-store-head.is-app, .home-store-kind.is-app { --k: var(--store-app); }
+.home-store-chip.is-skill, .home-store-head.is-skill, .home-store-kind.is-skill { --k: var(--store-skill); }
+/* Gli scaffali per esito prendono il colore della forma che ci sta sopra; quello
+   delle cose di quaderno, che sono app o skill, il colore dei quaderni pronti. */
+.home-store-chip.is-tools, .home-store-head.is-tools, .home-store-kind.is-tools { --k: var(--store-app); }
+.home-store-chip.is-learn, .home-store-head.is-learn, .home-store-kind.is-learn { --k: var(--store-skill); }
+.home-store-chip.is-ready, .home-store-head.is-ready, .home-store-kind.is-ready,
+.home-store-chip.is-notebook, .home-store-head.is-notebook, .home-store-kind.is-notebook { --k: var(--store-notebook); }
+.home-store-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--k); flex: none; }
+.home-store-head {
+  display: flex; align-items: center; gap: 8px; margin: 4px 2px -4px;
+  font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted);
+}
+.home-store-head small { margin-left: auto; font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.home-store-shelf { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin-right: -18px; padding-right: 18px; }
+.home-store-shelf::-webkit-scrollbar { display: none; }
+.home-store-tile {
+  flex: none; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; text-align: left;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit;
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--text) 6%, transparent) inset, 0 6px 18px -10px rgba(0, 0, 0, .55);
+}
+/* Il tocco scurisce, non rimpicciolisce: a movimento ridotto niente si muove. */
+.home-store-tile:active, .home-store-wide:active, .home-store-hero:active { filter: brightness(.88); }
+.home-store-tile.is-app { width: 112px; border: 0; background: none; box-shadow: none; gap: 8px; }
+.home-store-tile.is-skill { width: 204px; border-radius: 6px 18px 18px 6px; border-left: 4px solid var(--store-skill); }
+.home-store-art { display: grid; place-items: center; overflow: hidden; color: #fff; background: var(--overlay-strong, #333); }
+.home-store-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-store-art .ti { font-size: 28px; }
+.home-store-art.is-tile { width: 100%; height: 108px; }
+.home-store-shelf { align-items: stretch; padding-bottom: 14px; margin-bottom: -10px; }
+.home-store-tile.is-app .home-store-art { width: 112px; height: 112px; border-radius: 24px; box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .6); }
+.home-store-tile-text { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px 12px; }
+.home-store-tile.is-app .home-store-tile-text { padding: 0; gap: 2px; }
+.home-store-tile-text { flex: 1; }
+.home-store-tile-text b { font-size: 14.5px; color: var(--heading); font-weight: 650; line-height: 1.25; }
+.home-store-tile-text > .home-store-pill { margin-top: auto; align-self: flex-start; }
+.home-store-tile-text > span { font-size: 12.5px; line-height: 1.35; color: var(--text-muted); }
+/* Il bollino dello stato: il prezzo, «Installata», «Aggiornamento». */
+.home-store-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px;
+  border-radius: 999px; border: 1px solid var(--border-strong); white-space: nowrap;
+  font-size: 12px; font-weight: 650; color: var(--text); background: var(--surface-2);
+}
+.home-store-pill .ti { font-size: 13px; }
+.home-store-pill.is-installed, .home-store-pill.is-builtin {
+  color: var(--ok); border-color: color-mix(in oklab, var(--ok) 35%, transparent);
+  background: color-mix(in oklab, var(--ok) 12%, transparent);
+}
+.home-store-pill.is-update { color: var(--on-accent); border-color: transparent; background: var(--accent); }
+
+/* Il pezzo in vetrina, in cima a «Tutto». */
+.home-store-hero {
+  position: relative; display: block; width: 100%; padding: 0; overflow: hidden; text-align: left;
+  aspect-ratio: 16 / 10; max-height: 260px; border: 0; border-radius: 22px; color: #fff; font: inherit;
+  box-shadow: 0 14px 30px -16px rgba(0, 0, 0, .8);
+}
+.home-store-hero .home-store-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.home-store-hero-text {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 12px;
+  padding: 56px 16px 14px; background: linear-gradient(transparent, rgba(8, 8, 12, .78) 45%, rgba(8, 8, 12, .94));
+}
+.home-store-hero-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.home-store-hero-words b { font-size: 21px; line-height: 1.15; font-weight: 700; color: #fff; }
+.home-store-hero-words small { font-size: 13px; line-height: 1.35; color: rgba(255, 255, 255, .82);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.home-store-hero .home-store-kind { color: rgba(255, 255, 255, .78); font-size: 11px; font-weight: 700; }
+.home-store-hero .home-store-pill { color: #15121c; background: #fff; border-color: transparent; height: 32px; padding: 0 14px; font-size: 13px; }
+.home-store-hero .home-store-pill.is-installed { color: #0d3b24; background: #b9f5d0; }
+
+/* Uno o due pezzi di un tipo: a tutta larghezza. */
+.home-store-wides { display: flex; flex-direction: column; gap: 12px; }
+.home-store-wide {
+  display: flex; flex-direction: column; width: 100%; padding: 0; overflow: hidden; text-align: left;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); font: inherit;
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--text) 6%, transparent) inset, 0 8px 22px -14px rgba(0, 0, 0, .6);
+}
+.home-store-wide.is-app { flex-direction: row; align-items: center; gap: 14px; padding: 12px; }
+.home-store-wide.is-skill { border-radius: 6px 18px 18px 6px; border-left: 4px solid var(--store-skill); }
+.home-store-art.is-wide { width: 100%; aspect-ratio: 16 / 7; }
+/* Le copertine larghe hanno il soggetto nella meta' bassa (case, persone al tavolo). */
+.home-store-art.is-wide img, .store-card-art img { object-position: 50% 62%; }
+.home-store-art.is-icon { flex: none; width: 76px; height: 76px; border-radius: 20px; box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .6); }
+.home-store-wide-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; }
+.home-store-wide.is-app .home-store-wide-text { padding: 0; }
+.home-store-wide-top { display: flex; align-items: center; gap: 10px; }
+.home-store-wide-top b { flex: 1; min-width: 0; font-size: 16px; font-weight: 650; color: var(--heading); line-height: 1.25; }
+.home-store-wide-sum { font-size: 13px; line-height: 1.4; color: var(--text-muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.home-store-groups { display: flex; flex-direction: column; gap: 10px; }
+.home-store-group { font-size: 13px; font-weight: 600; color: var(--text); margin: 4px 2px 0; }
+.home-store-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.home-store-grid .home-store-tile { width: auto; }
+.home-store-grid .home-store-tile.is-app .home-store-art { width: 100%; height: auto; aspect-ratio: 1; }
+.home-store-list { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); overflow: hidden; }
+.home-store-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--border); }
+.home-store-row:first-child { border-top: 0; }
+.home-store-art.is-thumb { flex: none; width: 54px; height: 54px; border-radius: 15px; position: relative; }
+.home-store-row.is-skill .home-store-art.is-thumb { border-radius: 4px 14px 14px 4px; border-left: 4px solid var(--store-skill); box-sizing: border-box; }
+.home-store-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 15px; }
+.home-store-row-text b { font-weight: 650; color: var(--heading); }
+.home-store-row-text small { font-size: 12.5px; color: var(--text-muted); }
+.home-store-update {
+  flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--accent);
+  background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 700;
+}
+.home-store-more { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text-muted); font-size: 18px; }
+.home-store-ask {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left;
+  border: 1px dashed var(--border-strong); border-radius: 14px; background: none; color: var(--text); font: inherit; font-size: 14px;
+}
+.home-store-ask > .ti { font-size: 22px; color: var(--accent); }
+.home-store-ask span { display: flex; flex-direction: column; gap: 2px; }
+.home-store-ask small { color: var(--text-muted); font-size: 12.5px; }
+/* La bottega in rete: la riga in cima quando c'e' qualcosa da dire. */
+.home-store-status {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); font-size: 13px;
+}
+.home-store-status > .ti { flex: none; font-size: 18px; color: var(--text-faint); }
+.home-store-status > span { flex: 1; min-width: 0; }
+
+/* La scheda di un pezzo. Il contenuto scorre (le descrizioni lunghe), la X e la
+   maniglia no: l'interno non e' posizionato, cosi' le due, assolute, si ancorano
+   al `<dialog>` (fisso, nel top layer) e non al contenitore che scorre. */
+.home-store-sheet .home-plan-sheet-inner { position: static; }
+/* Il testo ci scorre sotto: un fondo, o le lettere le passerebbero attraverso.
+   Nessun livello: la X e' posizionata e il testo no, quindi gli sta gia' sopra
+   (e la casa non dichiara livelli, v. il banco di «Jenny sempre sopra»). */
+.home-store-sheet .home-plan-sheet-close { background: var(--surface-2); }
+.home-store-sheet .home-plan-sheet-inner:has(.home-store-sheet-top) { padding-bottom: 0; gap: 10px; }
+.home-store-sheet .home-plan-sheet-inner:has(.home-store-sheet-top) .home-plan-sheet-grab { position: absolute; left: 50%; top: 8px; margin: 0 0 0 -20px;
+  background: rgba(255, 255, 255, .55); }
+.home-store-sheet .home-plan-sheet-inner:has(.home-store-sheet-top) .home-plan-sheet-close { top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%;
+  color: #fff; background: rgba(10, 10, 14, .5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+/* La copertina arriva al bordo del foglio: il filo di `.oc-sheet` le correva
+   intorno, e i suoi angoli (22 px) non erano quelli del foglio (16 px), che
+   lasciava una mezzaluna scura in cima. Senza filo, è il foglio a tagliarla. */
+.home-store-sheet:has(.home-store-sheet-top) { border-width: 0; }
+/* Non posizionata: la maniglia e la X, assolute, le restano sopra senza z-index. */
+.home-store-sheet-top { margin: -10px -16px 4px; overflow: hidden; }
+.home-store-art.is-hero { width: 100%; aspect-ratio: 5 / 3; max-height: 270px; }
+/* L'app, quadrata: al centro, con il suo stesso disegno sfocato come alone. */
+.home-store-sheet-top.is-app { display: grid; place-items: center; height: 214px;
+  background: radial-gradient(ellipse 70% 80% at 50% 45%, color-mix(in oklab, var(--text) 7%, transparent), transparent 70%), var(--surface); }
+.home-store-sheet-top.is-app .home-store-sheet-blur { position: static; grid-area: 1 / 1; width: 132px; height: 132px; border-radius: 34px; filter: blur(30px) saturate(1.6); opacity: .9; transform: translateY(10px) scale(1.15); }
+/* Anche l'icona ha un transform: cosi' si dipinge dopo l'alone, che la precede, senza z-index. */
+.home-store-art.is-sheet-icon { grid-area: 1 / 1; transform: translateZ(0); width: 120px; height: 120px; border-radius: 28px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 18px 34px -12px rgba(0, 0, 0, .7); }
+.home-store-sheet-title { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 0; }
+.home-store-sheet-meta { display: flex; align-items: center; gap: 10px; }
+.home-store-sheet-title h2 { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 700; color: var(--heading); }
+.home-store-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-muted); }
+.home-store-kind::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+.home-store-desc { margin: 0 2px; font-size: 15px; line-height: 1.55; color: var(--text); }
+.home-store-try {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px;
+  border: 1px solid var(--border); background: var(--surface);
+}
+.home-store-try-head { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+.home-store-try-user {
+  align-self: flex-end; max-width: 82%; padding: 7px 11px; border-radius: 14px 14px 4px 14px;
+  background: var(--accent); color: var(--on-accent); font-size: 13px; line-height: 1.35;
+}
+.home-store-try-jenny { align-self: flex-start; max-width: 88%; padding: 7px 11px; border-radius: 14px 14px 14px 4px;
+  background: var(--surface-2); font-size: 13px; line-height: 1.4; color: var(--text); }
+.home-store-facts { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.home-store-fact { display: flex; gap: 12px; align-items: flex-start; padding: 11px 13px; font-size: 13.5px; line-height: 1.4; }
+.home-store-fact + .home-store-fact { border-top: 1px solid var(--border); }
+.home-store-fact .ti { flex: none; font-size: 18px; color: var(--text-muted); margin-top: 1px; }
+.home-store-fact span { display: flex; flex-direction: column; gap: 2px; }
+.home-store-fact small { color: var(--text-muted); font-size: 12.5px; }
+.home-store-foot {
+  position: sticky; bottom: 0; margin: 4px -16px 0; padding: 18px 16px 14px;
+  background: linear-gradient(transparent, var(--surface-2) 22px);
+}
+.home-store-big {
+  width: 100%; min-height: 52px; border: 0; border-radius: 999px; background: var(--accent);
+  color: var(--on-accent); font: inherit; font-size: 16px; font-weight: 700;
+  box-shadow: 0 10px 24px -12px color-mix(in oklab, var(--accent) 80%, transparent);
+}
+.home-store-big:active { filter: brightness(.9); }
+/* A pagamento finche' il pagamento non c'e': il prezzo si legge, il tasto non si tocca. */
+.home-store-big.is-off {
+  background: var(--surface); color: var(--text-muted); box-shadow: none; border: 1px dashed var(--border-strong);
+}
+.home-store-big.is-off:active { filter: none; }
+.home-store-second {
+  width: 100%; min-height: 44px; margin-top: 8px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: none; color: var(--text-muted); font: inherit; font-size: 14.5px; font-weight: 600;
+}
+.home-store-under { margin: 8px 0 0; text-align: center; font-size: 12.5px; color: var(--text-muted); }
+/* Il tocco su «Quaderno nuovo»: il foglio dice cosa sta facendo, poi si chiude
+   da solo sul quaderno aperto. */
+.home-store-busy { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 8px 36px; }
+.home-store-busy p { margin: 0; font-size: 15px; color: var(--text); text-align: center; }
+.home-store-spinner {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 3px solid color-mix(in oklab, var(--accent) 22%, transparent); border-top-color: var(--accent);
+  animation: home-plan-spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .home-store-spinner { animation: none; } }
+
+/* La porta nella pagina App, sotto «Chiedi a Jenny un'app»: una riga sola.
+   L'icona e' un mazzetto fisso di tre icone (How I feel, Trip, Note), scritte
+   nel markup: non segue il catalogo. */
+.home-store-door {
+  display: block; margin: 0 18px 10px; padding: 12px 14px; text-align: left;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+  color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--text) 6%, transparent) inset;
+}
+.home-store-door:active { background: var(--hover); }
+/* Bottega spenta: il `display` qui sopra scavalcherebbe `[hidden]`. */
+.home-store-door[hidden] { display: none; }
+.home-store-door-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 16px; gap: 12px; align-items: center; }
+.home-store-door-top > .ti:last-child { color: var(--text-faint); font-size: 16px; }
+.home-store-door-top > span:not([class]) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.home-store-door-top b { font-size: 15px; font-weight: 650; color: var(--heading); }
+.home-store-door-top small { color: var(--text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-store-door-new { padding: 3px 9px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11.5px; font-weight: 700; }
+.home-store-door-new[hidden] { display: none; }
+.home-store-door-covers { display: flex; padding-right: 4px; }
+.home-store-door-art {
+  flex: none; width: 44px; height: 44px; border-radius: 13px; overflow: hidden; background: var(--surface-2);
+  box-shadow: 0 0 0 2.5px var(--surface), 0 4px 10px -4px rgba(0, 0, 0, .6);
+}
+.home-store-door-art + .home-store-door-art { margin-left: -16px; }
+.home-store-door-art:nth-child(1) { transform: rotate(-6deg); }
+.home-store-door-art:nth-child(2) { transform: rotate(4deg) translateY(-2px); }
+.home-store-door-art:nth-child(3) { transform: rotate(-2deg); }
+.home-store-door-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* La scheda che Jenny mostra in chat (`shared/store-card.js`): la stessa forma
+   dello scaffale, con «Installa» e «Guarda». */
+.store-card {
+  display: flex; flex-direction: column; margin-top: 10px; max-width: 420px; overflow: hidden;
+  border-radius: 18px; border: 1px solid var(--border); background: var(--surface);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--text) 6%, transparent) inset, 0 10px 26px -16px rgba(0, 0, 0, .7);
+}
+.store-card.is-skill { border-radius: 6px 18px 18px 6px; border-left: 4px solid var(--store-skill); }
+.store-card-art { aspect-ratio: 16 / 7; overflow: hidden; background: var(--surface-2); }
+.store-card.is-app .store-card-art { aspect-ratio: auto; height: 150px; display: grid; place-items: center;
+  background: radial-gradient(ellipse 70% 80% at 50% 45%, color-mix(in oklab, var(--text) 7%, transparent), transparent 70%), var(--surface-2); }
+.store-card.is-app .store-card-art img.is-blur { grid-area: 1 / 1; width: 100px; height: 100px; border-radius: 26px; filter: blur(24px) saturate(1.6); opacity: .9; transform: translateY(8px) scale(1.15); }
+.store-card.is-app .store-card-art img.is-icon { grid-area: 1 / 1; transform: translateZ(0); width: 92px; height: 92px; border-radius: 22px; box-shadow: 0 12px 26px -10px rgba(0, 0, 0, .7); }
+.store-card-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.store-card-text { display: flex; flex-direction: column; gap: 8px; padding: 11px 13px 13px; }
+.store-card-head { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 650; color: var(--heading); }
+.store-card-head small { margin-left: auto; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.store-card-sum { font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+.store-card-ok { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px;
+  border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--ok);
+  border: 1px solid color-mix(in oklab, var(--ok) 35%, transparent); background: color-mix(in oklab, var(--ok) 12%, transparent); }
+/* Dopo «Aggiorna» la scheda lascia il posto alla sola conferma. */
+.store-card-done { display: flex; margin-top: 10px; }
+.store-card-keys { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.store-card-keys .store-card-ok { margin-right: auto; }
+.store-card-keys button {
+  min-height: 42px; padding: 0 18px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700;
+  border: 1px solid var(--border-strong); background: none; color: var(--text);
+}
+.store-card-keys button.is-main { border: 0; background: var(--accent); color: var(--on-accent); }
 /* Un rimando `[[pagina]]` in una risposta (`shared/wiki-refs.js`): un tasto che
    si legge come un collegamento, dentro la frase. */
 .home-block .wiki-ref {

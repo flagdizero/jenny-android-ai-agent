@@ -1,7 +1,9 @@
 """Una frase gia' pronta nel campo non butta via ne' il posto ne' la bozza.
 
 «Modifica questa app», «parlane in chat» di un'app e l'app rotta portano una
-richiesta scritta nella conversazione personale. Prima passavano da Home: l'app
+richiesta scritta in chat: nella conversazione personale, o — dal 29/11/2026 — in
+quella del quaderno dalla cui bacheca l'app è aperta, dove Jenny ha il flusso e le
+note di quel quaderno (un corso aperto dalla sua bacheca parlava senza programma). Prima passavano da Home: l'app
 si chiudeva, si usciva dal quaderno e la mezza frase che avevi nel campo veniva
 sovrascritta. Ora la chat sale sopra la pagina (il velo) e la bozza si mette da
 parte finche' la frase non parte.
@@ -62,3 +64,21 @@ app._send();
 await tick(10);
 assert.equal(app.input.value, '', 'una frase pronta e\\u2019 diventata la bozza di se stessa');
 """)
+
+
+def test_from_a_notebook_board_the_request_goes_to_that_notebooks_chat() -> None:
+    run_home(_HEAD + """
+const app = await boot();
+await app.openNotebook('orto');
+await tick(20);
+app._sendInChat('parliamo dell\\u2019app', { notebook: 'orto' });
+await tick(20);
+assert.equal(app.chatOver, true, 'la chat non e\\u2019 salita');
+assert.equal(app.currentKey(), 'project:orto', 'la frase e\\u2019 finita fuori dal quaderno');
+assert.equal(app.input.value, 'parliamo dell\\u2019app');
+assert.equal(app.view, 'board');
+app.closeChatOver();
+await tick(20);
+assert.equal(app.currentKey(), 'project:orto');
+""")
+

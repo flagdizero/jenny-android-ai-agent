@@ -54,7 +54,8 @@ export const rpc = {
   },
 };
 """,
-    "dialog.js": "export async function confirmDialog() { return true; }\n",
+    "dialog.js": ("export async function confirmDialog() { return true; }\n"
+                  "export async function promptDialog() { return null; }\n"),
     "i18n.js": "export const i18n = { t: (k) => k };\n",
     "ws-manager.js": "export const wsManager = { on() {}, off() {}, request() {} };\n",
     "theme.js": """
@@ -133,6 +134,9 @@ def _run(body: str, *, app: dict, pages: str | None) -> None:
         root = Path(tmp)
         (root / "shared").mkdir()
         shutil.copy(ASSETS / "shared" / "apps-actions.js", root / "shared" / "apps-actions.js")
+        # `apps-actions.js` cambia altezza ai fogli con `shared/sheet.js`: vero, coi suoi vicini.
+        for name in ("sheet.js", "dom.js"):
+            shutil.copy(ASSETS / "shared" / name, root / "shared" / name)
         for name, text in _NEIGHBORS.items():
             (root / "shared" / name).write_text(text, encoding="utf-8")
         entry = root / "prova.mjs"

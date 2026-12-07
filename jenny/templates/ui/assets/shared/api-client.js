@@ -343,8 +343,10 @@ class ApiClient {
 
   /** Un'immagine di una Jenny App (il blocco Foto della sua striscia), come
    *  `blob:`: la rotta vuole il segreto, che un `<img src>` non porterebbe. */
-  async getAppMediaUrl(slug, name) {
-    const res = await this._fetch(`/api/webui/apps/${encodeURIComponent(slug)}/media/${encodeURIComponent(name)}`);
+  async getAppMediaUrl(slug, name, { notebook = '' } = {}) {
+    // Un'app di quaderno tiene le foto nel quaderno: si dice quale.
+    const where = notebook ? `?notebook=${encodeURIComponent(notebook)}` : '';
+    const res = await this._fetch(`/api/webui/apps/${encodeURIComponent(slug)}/media/${encodeURIComponent(name)}${where}`);
     if (!res.ok) throw new Error(`App media failed: ${res.status}`);
     return URL.createObjectURL(await res.blob());
   }
@@ -393,9 +395,12 @@ class ApiClient {
   /** Esegue un'azione di una Jenny App da fuori della sua cornice: i verbi di
    *  una sezione mini app nel cassetto. Il segreto della SPA vale anche sulle
    *  rotte delle app (`check_app_secret`). */
-  async runAppAction(slug, name, params = {}) {
+  async runAppAction(slug, name, params = {}, { notebook = '' } = {}) {
+    /* *notebook*: la bacheca da cui parte il tocco. Un'app che tiene i dati per quaderno
+       legge e scrive quelli di quel quaderno (`jenny/apps/executor.py`). */
     const url = `/api/apps/${encodeURIComponent(slug)}/actions/${encodeURIComponent(name)}`
-      + `?params=${encodeURIComponent(JSON.stringify(params))}`;
+      + `?params=${encodeURIComponent(JSON.stringify(params))}`
+      + (notebook ? `&notebook=${encodeURIComponent(notebook)}` : '');
     const res = await this._fetch(url);
     let data = null;
     try { data = await res.json(); } catch (_) { /* corpo non JSON */ }

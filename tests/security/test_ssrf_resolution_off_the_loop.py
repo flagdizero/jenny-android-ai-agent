@@ -122,21 +122,27 @@ async def test_browser_open(slow_dns, monkeypatch) -> None:
         browser.reset_browser_state()
 
 
-async def test_an_app_http_action(slow_dns, monkeypatch) -> None:
-    import jenny.apps.http as apps_http
-    from jenny.apps.manifest import AppAction, AppManifest
+async def test_an_app_function_on_the_network(slow_dns, monkeypatch, tmp_path) -> None:
+    """Una funzione d'app va in rete dal suo thread: il nome si risolve lì."""
+    from jenny.apps.executor import call_function
 
-    real_client = httpx.AsyncClient
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"ok": True}))
-    monkeypatch.setattr(
-        apps_http.httpx, "AsyncClient", lambda **kw: real_client(transport=transport, **kw),
-    )
-    manifest = AppManifest(name="Piante", description="x", server_base_url="http://box.example:8080")
-    action = AppAction(name="a", description="t", kind="http", method="GET", path="/plants")
+    app = tmp_path / "apps" / "piante"
+    app.mkdir(parents=True)
+    (app / "app.json").write_text(json.dumps({
+        "format": 3, "name": "Piante", "description": "x", "net": ["box.example"],
+        "functions": {"stato": {"description": "Reads the plants", "net": "read"}}}))
+    (app / "run.py").write_text(
+        "def stato(ctx):\n    return {'piante': ctx.http.get_json('https://box.example/plants')}\n")
 
-    ticks, out = await _ticks_during(apps_http.execute_http_action("piante", manifest, action, {}))
-    assert out, out
-    assert ticks >= _MIN_TICKS, ticks
+    def request(method, url, *, timeout, follow_redirects, **kw):
+        transport = httpx.MockTransport(lambda r: httpx.Response(200, json={"ok": True}))
+        with httpx.Client(transport=transport) as client:
+            return client.request(method, url, **kw)
+
+    monkeypatch.setattr(httpx, "request", request)
+    ticks, out = await _ticks_during(call_function(tmp_path, "piante", "stato", {}))
+    assert out["result"] == {"piante": {"ok": True}}, out
+    assert slow_dns and ticks >= _MIN_TICKS, (ticks, slow_dns)
 
 
 async def test_the_app_view_proxy(slow_dns) -> None:

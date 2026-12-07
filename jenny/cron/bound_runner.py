@@ -277,17 +277,26 @@ def _fresh_start(job: CronJob) -> bool:
     """Il promemoria di un quaderno si scrive senza la chat recente (``CRON_FRESH_START_META``).
 
     Uno della chat personale no: può riprendere il discorso da cui è nato. Un
-    monitor ha già una sessione sua.
+    monitor ha già una sessione sua. Un job di un'app nemmeno: il suo messaggio
+    lo compone l'app (``apps.hooks.before_turn``) e può contare su quel che
+    l'utente ha appena detto nella chat.
     """
-    return job.payload.mode != "monitor" and job.payload.board is not None
+    board = job.payload.board
+    return (job.payload.mode != "monitor" and board is not None
+            and not board.get("app"))
 
 
-def _timed_prompt(job: CronJob, *, monitor: bool, escalate: bool, observed: Any) -> str:
-    """Il prompt di un job a orario: promemoria o controllo."""
+def _timed_prompt(job: CronJob, *, message: str, monitor: bool, escalate: bool,
+                  observed: Any) -> str:
+    """Il prompt di un job a orario: promemoria o controllo.
+
+    *message* è il ``payload.message`` del job, o quello composto adesso per una
+    attesa di un'app (``apps.hooks.before_turn``).
+    """
     return render_template(
         "agent/cron_monitor.md" if monitor else "agent/cron_reminder.md",
         strip=True,
-        message=job.payload.message,
+        message=message,
         fresh_start=_fresh_start(job),
         # Assenti per un job senza filtro e senza perché: il prompt resta quello.
         condition=describe_condition(job.payload.condition) if job.payload.condition else "",
@@ -313,7 +322,10 @@ def _zone_vars(job: CronJob) -> dict[str, Any]:
     s, state = job.schedule, job.state
     fix = state.zone_fix or {}
     distance = "close"
-    if s.lat is not None and s.lng is not None and "lat" in fix and "lng" in fix:
+    # Una via o un contorno: il centro è un punto qualunque del posto, e la distanza da
+    # lì («a 2 km») direbbe al modello che l'utente non è ancora arrivato.
+    on_it = bool(s.street or s.shape)
+    if not on_it and s.lat is not None and s.lng is not None and "lat" in fix and "lng" in fix:
         metres = distance_m(float(fix["lat"]), float(fix["lng"]), s.lat, s.lng)
         distance = f"about {int(round(metres, -1))} m"
     accuracy = fix.get("accuracy")
@@ -321,6 +333,7 @@ def _zone_vars(job: CronJob) -> dict[str, Any]:
     return {
         "place": s.zone_name or "the place",
         "distance": distance,
+        "on_it": on_it,
         "accuracy": f"{int(accuracy)} m" if isinstance(accuracy, (int, float)) else "",
         # Sotto i 5 minuti è il giro normale del timer, non un ritardo da dire.
         "minutes_late": late_ms // 60_000 if late_ms >= 5 * 60_000 else 0,
@@ -360,7 +373,19 @@ async def _run_bound_cron_job(
 
     monitor = job.payload.mode == "monitor"
     board_link = job.payload.board
-    if board_link is not None and not link_alive(board_link):
+    app_turn = None
+    if board_link is not None and board_link.get("app"):
+        # Quel che un'app del quaderno aspettava (``jenny/apps/wants.py``): gira il suo
+        # codice, e il turno nasce solo se lo chiede (altrimenti il job tace qui):
+        # messaggio, nome per l'utente, metadati.
+        from jenny.apps.hooks import before_turn as app_before_turn
+
+        app_turn = await app_before_turn(job)
+    message = app_turn.message if app_turn is not None else job.payload.message
+    # La casa di un job di un'app la controlla l'app (``before_turn`` tace se il
+    # quaderno non c'è più): un quaderno appena nato non ha ancora una bacheca, e
+    # ``link_alive`` lo darebbe per sparito (visto su jenny_s22 il 02/11/2026).
+    if board_link is not None and app_turn is None and not link_alive(board_link):
         # Il quaderno o la sua scheda non ci sono piu': il cron non ha piu' casa.
         where = scope_of(board_link) or "whole notebook"
         raise ValueError(f"notebook gone: {board_link.get('notebook')}/{where}")
@@ -396,27 +421,35 @@ async def _run_bound_cron_job(
     # il modello, dentro il turno, sa se il controllo è riuscito adesso, ed è
     # anche l'unico che possa consegnare (tool ``message``).
     escalate = monitor and should_escalate_could_not_check(job.state)
-    if job.schedule.kind == "zone":
+    if job.schedule.kind == "zone" and app_turn is None:
         # Non è un'ora che arriva, è un posto: il turno lo deve sapere, e deve
-        # sapere se la consegna è in ritardo (rete assente all'arrivo).
+        # sapere se la consegna è in ritardo (rete assente all'arrivo). Una zona
+        # di un'app porta il suo messaggio, che lo dice già.
         prompt = render_template(
             "agent/cron_zone.md", strip=True, why_page=_why_page(job),
             fresh_start=_fresh_start(job), **_zone_vars(job),
         )
     else:
-        prompt = _timed_prompt(job, monitor=monitor, escalate=escalate, observed=observed)
+        prompt = _timed_prompt(job, message=message, monitor=monitor, escalate=escalate,
+                               observed=observed)
     prompt_ref = _cron_prompt_ref(prompt, monitor=monitor)
     run_id = f"{job.id}:{_now_ms()}:{uuid.uuid4().hex[:8]}"
     channel, chat_id, metadata = _bound_session_delivery_context(
         job,
         turn_seed=f"cron:{job.id}",
-        # Il titolo della notifica: solo un nome vero, mai l'istruzione del job.
-        source_label=job_user_label(job),
+        # Il titolo della notifica: solo un nome vero, mai l'istruzione del job. Il nome
+        # per l'utente di un job di un'app lo dà l'app.
+        source_label=(app_turn.label if app_turn is not None and app_turn.label
+                      else job_user_label(job)),
         monitor=monitor,
     )
+    if app_turn is not None:
+        metadata.update(app_turn.metadata)
+    # Una frase di notte non suona (``apps/voice.py``): neanche su Telegram.
+    quiet = app_turn is not None and bool(app_turn.metadata.get("_no_alert"))
     if monitor:
         metadata[CRON_MONITOR_META] = True
-    elif board_link is not None:
+    elif board_link is not None and not quiet:
         # Il promemoria di un quaderno arriva anche su Telegram, col nome del
         # quaderno davanti: ci pensa il ``ChannelDeliverer`` (v. ``_mirror_reply``).
         # Uno personale no: suona nella chat da cui è stato chiesto, e basta.
@@ -429,7 +462,7 @@ async def _run_bound_cron_job(
         "run_id": run_id,
         "prompt_ref": prompt_ref,
         "persist_content": (
-            f"Scheduled cron job triggered: {job_display_name(job)}\n\n{job.payload.message}"
+            f"Scheduled cron job triggered: {job_display_name(job)}\n\n{message}"
         ),
     }
     metadata[CRON_DEFER_UNTIL_IDLE_META] = True
@@ -438,7 +471,7 @@ async def _run_bound_cron_job(
         "job_name": job_display_name(job),
         "session_key": session_key,
         "prompt_ref": prompt_ref,
-        "prompt_vars": {"message": job.payload.message},
+        "prompt_vars": {"message": message},
         "rendered_prompt": prompt,
     }
 
@@ -492,7 +525,9 @@ async def _run_bound_cron_job(
 
     if board_link is not None:
         said = response or ""
-        if monitor and outcome.spoke:
+        # Un promemoria che ha parlato col tool ``message`` non ha un testo finale:
+        # quel che ha detto è nel tool, come per un monitor.
+        if (monitor or not said) and outcome.spoke:
             try:
                 said = last_message_text(agent.sessions.get_or_create(turn_session_key))
             except Exception:  # noqa: BLE001 — l'esito nel cassetto e' una cortesia

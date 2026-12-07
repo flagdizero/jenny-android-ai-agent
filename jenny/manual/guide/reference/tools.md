@@ -13,11 +13,11 @@ There is no fixed tool count. What Jenny actually has available in a given conve
 
 - **Config toggles** — most tools can be disabled in `workspace/config.json` (web search, location and SSH also from Settings; see the table at the end of this page).
 - **The runtime platform** — `web_search`, `web_fetch` and `get_location` only register when an Android context is available (they are backed by Android-only bridges: a hidden WebView and the location bridge). On any other platform they simply do not exist. `ui_view` registers whenever a WebUI query service is present rather than on a platform check, and `download_file` has no platform gate at all.
-- **Installed Jenny Apps** — every action of every app under `workspace/apps/` is reached through a single tool, `use_app`, present while at least one app has an action and re-synced every turn.
+- **Installed Jenny Apps** — every function of every app under `workspace/apps/` is reached through a single tool, `use_app`, present while at least one app has a function and re-synced every turn.
 
 - **The agent's scope** — the main agent loads either the `orchestrator` scope (default, see `agents.defaults.orchestratorMode`) or the historical `core` scope; a subagent loads the `subagent` scope, narrowed further by its agent type. The four SSH tools sit in a scope of their own, `remote`, which **no** agent loads by default — only the `sysadmin` subagent type asks for it. Two more scopes work the same way: `apps` (the `app-builder`'s face of `app`) and `notebook` (what the `notebook-editor` adds to the `subagent` scope: `board`, `page`, and its face of `notebook`). The same install therefore exposes different tools to the orchestrator, to a `sysadmin` subagent, and to every other subagent.
 
-A conversation agent can draw on **58** named built-in tools: 57 registered through the standard loader (60 classes: two names have one class per scope — `app` has three, see The `app` tool and who writes apps (page reference/tools#the-app-tool-and-who-writes-apps), and `notebook` (page reference/tools#notebook) two) (`jenny/agent/tools/loader.py`, which imports 31 modules — `self.py` among them, with an empty `TOOLS` list) plus `my`, which is registered by hand in `jenny/agent/loop.py` because it needs a live reference to the running agent loop. One more is built outside the loader too, so the loader's module list is not a complete inventory of the tool surface: `use_app` (`UseAppTool` in `app_actions.py`), the one tool every Jenny App action runs through, re-synced every turn and present while at least one app has an action. No single agent sees all of them at once — see the scope note above. If you ask Jenny to list its tools, expect the number to vary between installs.
+A conversation agent can draw on **59** named built-in tools: 58 registered through the standard loader (61 classes: two names have one class per scope — `app` has three, see The `app` tool and who writes apps (page reference/tools#the-app-tool-and-who-writes-apps), and `notebook` (page reference/tools#notebook) two) (`jenny/agent/tools/loader.py`, which imports 32 modules — `self.py` among them, with an empty `TOOLS` list) plus `my`, which is registered by hand in `jenny/agent/loop.py` because it needs a live reference to the running agent loop. One more is built outside the loader too, so the loader's module list is not a complete inventory of the tool surface: `use_app` (`UseAppTool` in `app_actions.py`), the one tool every Jenny App action runs through, re-synced every turn and present while at least one app has an action. No single agent sees all of them at once — see the scope note above. If you ask Jenny to list its tools, expect the number to vary between installs.
 
 Below, tools are grouped into eleven categories. Each entry gives the exact tool name the model calls, what it does for you in practice, the parameters worth knowing, hard numeric limits, the config toggle that controls it, and any gotcha worth knowing before you rely on it.
 
@@ -420,7 +420,7 @@ Schedules everything Jenny does later. Actions: `add`, `list`, `remove`, `pause`
 - `zone` — `{name, latitude, longitude, radius_m}` instead of a time: the job fires when the phone arrives within `radius_m` (default 200, from 100 to 50,000) of the point. Coordinates come from `find_place` or `get_location`. By default it fires once and goes away, ending tonight (tomorrow night if it is late); `every_arrival=true` fires at each arrival and may have no end; `until_date` (`"YYYY-MM-DD"`, the whole day) and `until_time` set the end, at most 366 days ahead. Not with `every_seconds`, `cron_expr`, `date`, `time`, `condition` or `mode="monitor"`. Refused off the phone and with the location toggle off. The reply says how far the phone is now, or that it is already inside (then it fires on the next arrival). The position is watched in code (Arriving at a place (page using/scheduling#arriving-at-a-place)); the arrival turn is told the place, the distance and the delay, never the coordinates.
 - A recurring job (`every_seconds`, `cron_expr`) may carry an end: `until_date` (`"YYYY-MM-DD"`, the whole day) and `until_time` (`"HH:MM"`). After its last run before the end the job goes away by itself; an end that comes before the first run is refused, and so is an end on a one-time job.
 - From a scheduled run — a job that woke Jenny — `add` works as in chat: there is no restriction on what she sets there. Such a job is recorded as set by her (`autonomous`), which lists and the WebUI show as "by Jenny".
-- A recurring job may carry a `condition` — `{app, params, field, op, value}` — on a mini app's latest value. At each run the app's reader runs and the value is compared in code, before any model call: the turn starts only when the condition has just become true, and not again until it goes back to false. Refused on a one-time job.
+- A recurring job may carry a `condition` — `{app, params, field, op, value}` — on a mini app's latest value. At each run the app's timed functions run and the value is compared in code, before any model call: the turn starts only when the condition has just become true, and not again until it goes back to false. Refused on a one-time job.
 - `notebook` and `card` place the job in a notebook (on one card, or on the whole notebook when `card` is empty); in a notebook chat the notebook is the default. A notebook job runs inside that notebook and delivers in its chat, wherever it was asked. `why` names the notebook's wiki page that explains the job, which the run reads to say what is due and why.
 - `add` also takes an optional `name`, a short human label for the job in the user's language: it is what the notification title shows. Without one the job has no name (lists fall back to the start of the `message`, the notification title never does).
 - A `cron_expr` without `tz`, and a `date`'s `time`, use the device's configured timezone. When the phone changes timezone every job follows it and keeps its clock time, a job created with `tz` included (see Scheduling (page using/scheduling)).
@@ -630,32 +630,34 @@ Downloads and installs the pending app update on this device.
 
 ### `use_app`
 
-Every action declared in an installed Jenny App's `<workspace>/apps/<slug>/app.json` runs through one tool:
+Every function of an installed Jenny App — the ones generated from the collections under `data` (`todos.add`, `todos.query`) and the Python ones declared under `functions` and written in `run.py` — runs through one tool:
 
 | Parameter | Meaning |
 |---|---|
 | `app` | The app's slug. |
-| `action` | The action to run. Omitted, the tool returns the app's actions with their full parameters (and a pointer to its `AGENT.md`). |
-| `args` | The action's parameters, as an object. |
+| `fn` | The function to call. Omitted, the tool returns the app's functions with their full parameters (and a pointer to its `AGENT.md`). |
+| `args` | The function's parameters, as an object. |
 
-- The system prompt lists each app's actions as short signatures (`add_todo(text, due?)`), so the model usually calls at once; wrong arguments come back with the right signature and schema.
-- The apps are **re-synced every turn**: editing a manifest changes the list on the very next turn, no restart needed. The tool list does not change: `use_app` is there while at least one app has an action.
-- A broken app (invalid manifest) contributes no actions — it doesn't crash tool loading (a warning goes to the logs).
+- The system prompt lists each app's functions as short signatures (`todos.add(text, due?)`), so the model usually calls at once; wrong arguments come back with the right signature and schema.
+- The apps are **re-synced every turn**: editing a manifest changes the list on the very next turn, no restart needed. The tool list does not change: `use_app` is there while at least one app has a function.
+- A broken app (invalid manifest, or one still in the format before `"format": 3`) contributes no functions — it doesn't crash tool loading (a warning goes to the logs), and the prompt lists it as broken with the reason, so Jenny can rewrite it.
+- A Python function returns what it wants as a JSON object. It may run up to its declared `timeout` (20 s by default, 600 at most), or declare `background` and return at once; a background function that declares `wake` opens a turn in the chat it was called from when it ends.
 - Jenny can act on an app's data even while the app's own screen is closed — the app UI and the tool layer are independent.
 - In a notebook's chat only the apps placed on that notebook's board can be changed, and a read-only turn reads but does not change anything (`jenny/apps/permissions.py`, `jenny/apps/storage.py`, `jenny/apps/executor.py`).
-- Until November 2026 every action was a tool of its own, `<slug>_<action>`: old conversations still show those names.
+- **An app that runs a notebook** (`"conducts": true`, see Notebooks run by an app (page using/flows)) is reached the same way: `use_app` is how Jenny saves what the user said and asks the app what comes next. The app's answer carries the next step in the same result, and in every turn of that notebook its guide is first among the turn's lines. An app listening to arrivals also has a function `arrived(place)`, called when the user says they are at one of the places it waits at. In that notebook's chat the text the model writes next to a `use_app` call is not shown to the user.
+- Until November 2026 every action was a tool of its own, `<slug>_<action>`, and until December 2026 the parameter was `action`: old conversations still show those names. A call with `action` is refused with the way to write it.
 
 ### The `app` tool and who writes apps
 
-An app's code (`app.json`, `run.py`, `app/`) changes only through the `app` tool, which comes in three faces of the same tool:
+An app's code (`app.json`, `run.py`, `lib/`, `app/`) changes only through the `app` tool, which comes in three faces of the same tool:
 
 | Who | Actions | What happens |
 |---|---|---|
 | The main agent, orchestrator mode (default) | `publish`, `show`, `run`, `place`, `trash` | It never writes code: it spawns an `app-builder`, checks the values the builder reports, and `publish` makes the tested version live. |
-| An `app-builder` subagent | `draft`, `edit`, `set`, `show`, `run` | Writes a new version as a draft; every write is validated and the reader runs once on the app's **real data** (read-only); the reply shows the values it read. It never publishes. |
+| An `app-builder` subagent | `draft`, `edit`, `set`, `show`, `run` | Writes a new version as a draft; every write is validated, `run.py` is loaded to check that every declared function is there, and the functions that run by themselves (on a timer or an event) run once on the app's **real data** (read-only); the reply shows the values it read. It never publishes. |
 | The main agent with `orchestratorMode` off | all of the above | Writes, tests and publishes in one step, as before. |
 
-`set` changes one value of `app.json` by its dotted path (`reader.net`, `reader.every`), and drafts store `app.json` indented, so a fix never means rewriting the whole manifest. A draft's manifest is checked strictly: what an installed app gets silently corrected (a `net` host written as a URL, an unknown field type, `every` outside 15–1440) is an error that says how to write it.
+`set` changes one value of `app.json` by its dotted path (`net`, `functions.refresh.every`), and drafts store `app.json` indented, so a fix never means rewriting the whole manifest. A draft's manifest is checked strictly: what an installed app gets silently corrected (an unknown field type in `state`, `every` outside 15–1440) is an error that says how to write it.
 
 A follow-up on an app goes back to the builder that knows it: when `spawn` gets `agent_type=app-builder` with `app=<slug>` (or a brief that names exactly one app a builder touched in this conversation), and that builder's conversation can still be resumed (running, or finished within six hours and not too long), the task is sent to it with `subagent_send` instead of starting a new builder from scratch. `show path=app/index.html` returns one file of the version in progress, and publishing a version whose screen changed says that nobody has run it.
 
@@ -664,6 +666,14 @@ A draft in progress is shared: `show` displays it (with the outcome of its test 
 See the Mini-apps page for how apps and actions are authored. Config: `apps.enabled` (default `true`, turning it off removes all app tools at once), `apps.httpTimeoutS` (default 20.0, range 1–120 — timeout for an app action's outbound proxy calls), `apps.maxCollectionBytes` (default 5,000,000 — per-collection storage cap).
 
 Gotcha: because the tool count depends on what's installed, don't expect a stable total — it changes every time an app is added, removed, or edited.
+
+### store
+
+Searches the Shop of ready apps, skills and ready notebooks, and suggests one; it never installs.
+
+- `search` lists the Shop's pieces (optionally matching `query`), each with its kind, summary and whether it is already installed.
+- `suggest` takes a piece `id` and returns its `chatLink`: written alone on a line, the chat draws it as the piece's card with **Install**. Installing is the user's tap on that card (the `store.*` RPCs), which no tool reaches.
+- Read-only. Scope `core` + `orchestrator`.
 
 ---
 

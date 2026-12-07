@@ -781,6 +781,19 @@ class TestAZoneArrivalSaysWhereNotWhen:
         assert "25 minutes ago" in agent.received[0].content
 
 
+def test_an_app_job_keeps_the_chat() -> None:
+    """Un job di un'app compone il suo messaggio e può contare sulla chat: niente partenza pulita."""
+    from jenny.cron.bound_runner import _fresh_start
+
+    plain = _bound_job(session_key="project:viaggio")
+    plain.payload.board = {"notebook": "viaggio", "card": "treno"}
+    waited = _bound_job(session_key="project:viaggio")
+    waited.payload.board = {"notebook": "viaggio",
+                            "app": {"key": "app:viaggio:gate", "slug": "viaggio", "id": "gate"}}
+    assert _fresh_start(plain) is True
+    assert _fresh_start(waited) is False
+
+
 class TestASilenceIsNotAYes:
     """Il turno di un job che suona non risponde al posto dell'utente.
 

@@ -62,15 +62,12 @@ def _waterbot(ws: Path, readings: list[dict]) -> None:
     (app / "app").mkdir()
     (app / "app" / "index.html").write_text("<p>hi</p>")
     (app / "app.json").write_text(json.dumps({
-        "name": "WaterBot", "description": "Sensori",
-        "section": {
-            "params": {"sensor": {"type": "string"}},
-            "value": {"collection": "readings", "where": {"sensor": "$sensor"},
-                      "field": "moisture", "unit": "%"},
-            "status": {"stale_after_minutes": 120,
-                       "alarm": {"field": "moisture", "op": "<", "value": 20}},
-            "trend": {"days": 7},
-        },
+        "format": 3, "name": "WaterBot", "description": "Sensori",
+        "components": [{"id": "main", "name": "Main", "collection": "readings", "field": "moisture", "unit": "%",
+            "params": {"sensor": {"type": "string"}}, "where": {"sensor": "$sensor"},
+            "staleAfterMinutes": 120,
+            "alarm": {"field": "moisture", "op": "<", "value": 20}, "trendDays": 7,
+        }],
     }))
     (app / "data" / "readings.jsonl").write_text(
         "".join(json.dumps(r) + "\n" for r in readings))

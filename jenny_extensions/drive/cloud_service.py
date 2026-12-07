@@ -76,7 +76,8 @@ _VERIFY_DIR = "verify"
 # nella finestra anche la sera in cui lo si attacca prima.
 DUE_AFTER_MS = 20 * 3600 * 1000
 # Oltre questo, la carica non si aspetta più: meglio una copia a batteria che
-# nessuna copia. Il Wi-Fi invece sì, sempre — i dati mobili sono dell'utente.
+# nessuna copia. Il Wi-Fi invece sì — i dati mobili sono dell'utente — salvo che
+# l'utente abbia acceso «Anche con i dati mobili» (``mobile_data``, v. ``tick``).
 # Era 72 ore: su un telefono caricato ogni due o tre giorni, a orari sparsi, la
 # copia saltava un giorno su due. Una copia normale manda un paio di MB.
 OVERDUE_AFTER_MS = 24 * 3600 * 1000
@@ -106,6 +107,8 @@ class CloudBackupService:
         sink_factory: SinkFactory | None,
         get_provider: Callable[[], str],
         set_provider: Callable[[str], Awaitable[None]],
+        get_mobile_data: Callable[[], bool] = lambda: False,
+        set_mobile_data: Callable[[bool], Awaitable[None]] | None = None,
         backend: CryptoBackend | None = None,
         password_iterations: int = DEFAULT_KDF_ITERATIONS,
         tmp_dir: Path | None = None,
@@ -118,6 +121,11 @@ class CloudBackupService:
         self._sink_factory = sink_factory
         self._get_provider = get_provider
         self._set_provider = set_provider
+        # «Anche con i dati mobili»: come ``provider``, una scelta dell'utente che
+        # sta in ``config.json`` (v. ``cloud_service_for``). Senza chi la scrive,
+        # l'interruttore non c'è.
+        self._get_mobile_data = get_mobile_data
+        self._set_mobile_data = set_mobile_data
         self._backend = backend
         # I giri di PBKDF2 per la password: 600.000 come il file esportato. Il
         # parametro c'è per i test, che altrimenti pagherebbero mezzo secondo
@@ -162,6 +170,7 @@ class CloudBackupService:
         return {
             "available": self._sink_factory is not None,
             "provider": self._get_provider(),
+            "mobile_data": self._mobile_data(),
             "has_key": self._read_key() is not None,
             "running": self._lock.locked(),
             "last_success_ms": stored.get("last_success_ms", 0),
@@ -184,6 +193,20 @@ class CloudBackupService:
                 else None
             ),
         }
+
+    def _mobile_data(self) -> bool:
+        try:
+            return bool(self._get_mobile_data())
+        except Exception:
+            logger.exception("Could not read the mobile-data choice")
+            return False
+
+    async def set_mobile_data(self, on: bool) -> dict[str, Any]:
+        """Accende o spegne «Anche con i dati mobili». Vale dal giro dopo."""
+        if self._set_mobile_data is None:
+            raise CloudUnavailableError("mobile-data choice not writable here")
+        await self._set_mobile_data(bool(on))
+        return {"ok": True, "mobile_data": self._mobile_data()}
 
     # -- operazioni ---------------------------------------------------------------
 
@@ -322,7 +345,12 @@ class CloudBackupService:
         self._progress = (done, total)
 
     async def tick(
-        self, *, charging: bool, unmetered: bool, now_ms: int | None = None
+        self,
+        *,
+        charging: bool,
+        unmetered: bool,
+        metered_ok: bool = False,
+        now_ms: int | None = None,
     ) -> dict[str, Any]:
         """Il giro automatico: decide se è il momento, lo fa, e dice se avvisare.
 
@@ -333,6 +361,12 @@ class CloudBackupService:
         - altrimenti, in carica e su una rete non a consumo → un giro;
         - da più di 24 ore senza copia → un giro anche senza carica, ma mai
           su rete a consumo;
+        - con «Anche con i dati mobili» acceso, una rete a consumo vale come il
+          Wi-Fi se ``metered_ok`` (validata, non in roaming, senza Risparmio
+          dati: lo decide il telefono) — ma **non per una copia intera**: la
+          prima, o quella da rifare dopo una prova di ripristino andata male,
+          porta tutto, e quella aspetta il Wi-Fi (o il tocco «Fai una copia
+          adesso», che la rete non la guarda);
         - dopo un giro riuscito, una prova di ripristino se l'ultima ha più di
           una settimana.
 
@@ -346,8 +380,11 @@ class CloudBackupService:
         stored = self._read_status()
         since_ref = stored.get("last_success_ms") or stored.get("enabled_at_ms") or now
         waited = now - since_ref
+        whole = not stored.get("last_success_ms") or bool(stored.get("force_fresh"))
+        mobile = self._mobile_data() and not whole
+        network = unmetered or (mobile and metered_ok)
         action = "wait"
-        if waited >= DUE_AFTER_MS and unmetered and (charging or waited >= OVERDUE_AFTER_MS):
+        if waited >= DUE_AFTER_MS and network and (charging or waited >= OVERDUE_AFTER_MS):
             outcome = await self.run()
             action = "ran" if outcome.get("ok") else "failed"
             if outcome.get("ok"):
@@ -364,7 +401,9 @@ class CloudBackupService:
         if now - since_ref >= ALERT_AFTER_MS and (stored.get("alerted_ms") or 0) <= since_ref:
             alert = {
                 "days": int((now - since_ref) // (24 * 3600 * 1000)),
-                "error": stored.get("last_error") or ("no_wifi" if action == "wait" else ""),
+                "error": stored.get("last_error") or (
+                    ("no_network" if mobile else "no_wifi") if action == "wait" else ""
+                ),
                 "never": not stored.get("last_success_ms"),
             }
             self._write_status(alerted_ms=now)
@@ -605,28 +644,37 @@ def _android_sink_factory(context: Any) -> SinkFactory:
     return factory
 
 
-def device_conditions() -> tuple[bool, bool]:
-    """``(in carica, rete non a consumo)``. Fuori da Android: sempre sì."""
+def device_conditions() -> tuple[bool, bool, bool]:
+    """``(in carica, rete non a consumo, rete a consumo usabile)``.
+
+    La terza dice se la rete attiva, anche a consumo, si può usare quando
+    l'utente l'ha permesso: validata, non in roaming, senza Risparmio dati
+    (``DriveBridge.isMeteredUsable``). Fuori da Android: sempre sì.
+    """
     from jenny.runtime.context import get_android_context
 
     context = get_android_context()
     if context is None:
-        return True, True
+        return True, True, True
     try:
         from java import jclass
 
         bridge = jclass("com.flagdizero.jenny.DriveBridge")
-        return bool(bridge.isCharging(context)), bool(bridge.isUnmetered(context))
+        return (
+            bool(bridge.isCharging(context)),
+            bool(bridge.isUnmetered(context)),
+            bool(bridge.isMeteredUsable(context)),
+        )
     except Exception:
         logger.exception("Could not read charging/network state")
-        return False, False
+        return False, False, False
 
 
 async def cloud_tick(snapshot_service: SnapshotService) -> dict[str, Any]:
     """Il giro orario del cron di sistema, con le condizioni vere del telefono."""
-    charging, unmetered = await asyncio.to_thread(device_conditions)
+    charging, unmetered, metered_ok = await asyncio.to_thread(device_conditions)
     return await cloud_service_for(snapshot_service).tick(
-        charging=charging, unmetered=unmetered
+        charging=charging, unmetered=unmetered, metered_ok=metered_ok
     )
 
 
@@ -654,19 +702,35 @@ def cloud_service_for(snapshot_service: SnapshotService) -> CloudBackupService:
     # L'interruttore sta in ``config.json`` sotto ``extensions.drive`` (la
     # sezione generica delle estensioni): viaggia negli snapshot e nella copia
     # stessa, così il telefono nuovo, ripristinato, la ritrova accesa.
-    def get_provider() -> str:
-        return str(load_config().extensions.get(EXTENSION_NAME, {}).get("provider", ""))
+    # Accanto, ``mobileData``: «Anche con i dati mobili», spento finché non lo
+    # accende l'utente.
+    def section() -> dict[str, Any]:
+        value = load_config().extensions.get(EXTENSION_NAME, {})
+        return value if isinstance(value, dict) else {}
 
-    async def set_provider(value: str) -> None:
+    async def set_key(key: str, value: Any, default: Any) -> None:
         def apply(cfg: Any) -> bool:
-            section = dict(cfg.extensions.get(EXTENSION_NAME, {}))
-            if section.get("provider", "") == value:
+            current = cfg.extensions.get(EXTENSION_NAME, {})
+            updated = dict(current) if isinstance(current, dict) else {}
+            if updated.get(key, default) == value:
                 return False
-            section["provider"] = value
-            cfg.extensions = {**cfg.extensions, EXTENSION_NAME: section}
+            updated[key] = value
+            cfg.extensions = {**cfg.extensions, EXTENSION_NAME: updated}
             return True
 
         await mutate(apply)
+
+    def get_provider() -> str:
+        return str(section().get("provider", ""))
+
+    async def set_provider(value: str) -> None:
+        await set_key("provider", value, "")
+
+    def get_mobile_data() -> bool:
+        return section().get("mobileData") is True
+
+    async def set_mobile_data(on: bool) -> None:
+        await set_key("mobileData", bool(on), False)
 
     root = runtime_root_for(workspace)
     service = CloudBackupService(
@@ -676,6 +740,8 @@ def cloud_service_for(snapshot_service: SnapshotService) -> CloudBackupService:
         sink_factory=sink_factory,
         get_provider=get_provider,
         set_provider=set_provider,
+        get_mobile_data=get_mobile_data,
+        set_mobile_data=set_mobile_data,
     )
     snapshot_service._cloud_service = service  # type: ignore[attr-defined]
     return service

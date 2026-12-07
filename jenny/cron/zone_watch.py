@@ -25,7 +25,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from loguru import logger
@@ -60,6 +60,8 @@ class ZoneStats:
     reads_ok: int = 0
     reads_failed: int = 0
     radio_s: float = 0.0
+    # Quante volte si è chiesto alla mappa «che via è qui» (una chiamata di rete l'una).
+    street_asks: int = 0
     arrivals: int = 0
     wakes: dict[str, int] = field(default_factory=dict)
 
@@ -68,7 +70,8 @@ class ZoneStats:
             "sinceMs": self.since_ms, "rounds": self.rounds,
             "networkReads": self.network_reads, "gpsReads": self.gps_reads,
             "readsOk": self.reads_ok, "readsFailed": self.reads_failed,
-            "radioSeconds": round(self.radio_s, 1), "arrivals": self.arrivals,
+            "radioSeconds": round(self.radio_s, 1), "streetAsks": self.street_asks,
+            "arrivals": self.arrivals,
             "wakes": dict(self.wakes),
         }
 
@@ -112,6 +115,7 @@ class ZoneWatcher:
         arm_motion: Callable[[], Awaitable[bool]] | None = None,
         disarm_motion: Callable[[], Awaitable[Any]] | None = None,
         woke_by_motion: Callable[[], bool] | None = None,
+        street_at: Callable[[float, float], Awaitable[str | None]] | None = None,
         now_ms: Callable[[], int] = _now_ms,
     ) -> None:
         self._cron = cron
@@ -127,6 +131,7 @@ class ZoneWatcher:
         self._arm_motion = arm_motion
         self._disarm_motion = disarm_motion
         self._woke_by_motion = woke_by_motion
+        self._street_at = street_at
         self._now = now_ms
         # Telefono fermo: l'ultimo fix, quanti giri di fila nello stesso punto, e
         # se il sensore di movimento è armato (lo sveglia quando riparte).
@@ -215,11 +220,18 @@ class ZoneWatcher:
         self._failures = 0
         self._end_blind_episode()
         self._set_state("ok")
+        here = await self._street_here(armed, fix)
         after: list[zones.Zone] = []
         for zone in armed:
-            verdict = zones.judge(zone, fix)
+            verdict = zones.judge(zone, fix, here)
             inside = zone.inside
-            if verdict == "enter":
+            if verdict == "narrow":
+                # Vicino, non arrivato: la zona resta col suo nucleo, e da lì si è fuori.
+                if self._cron.narrow_zone(zone.job_id) and zone.core_m is not None:
+                    after.append(zones.Zone(zone.job_id, zone.lat, zone.lng, zone.core_m,
+                                            False, zone.every_arrival))
+                    continue
+            elif verdict == "enter":
                 if self._cron.fire_zone(zone.job_id, entered_at_ms=now,
                                         fix=zones.fix_record(fix)):
                     self.stats.arrivals += 1
@@ -230,10 +242,24 @@ class ZoneWatcher:
             elif verdict == "outside" and zone.inside is not False:
                 self._cron.set_zone_inside(zone.job_id, False)
                 inside = False
-            after.append(zones.Zone(zone.job_id, zone.lat, zone.lng, zone.radius_m,
-                                    inside, zone.every_arrival))
+            after.append(replace(zone, inside=inside))
         self._log_stats()
         return await self._stretch_if_still(fix, zones.next_check_s(after, fix))
+
+    async def _street_here(self, armed: list[zones.Zone], fix: Any) -> str | None:
+        """«Che via è qui», chiesto alla mappa del telefono solo se una zona «via» lo vuole.
+
+        ``None`` se nessuna lo chiede o la mappa non risponde: per quelle zone è «non si
+        sa», e lo stato resta com'era.
+        """
+        if self._street_at is None or not any(zones.wants_street(z, fix) for z in armed):
+            return None
+        self.stats.street_asks += 1
+        try:
+            return await self._street_at(fix.latitude, fix.longitude)
+        except Exception:  # noqa: BLE001 — una mappa che non risponde è «non si sa»
+            logger.opt(exception=True).debug("Zones: street lookup raised")
+            return None
 
     # ── telefono fermo ──────────────────────────────────────────────────────
 
@@ -402,6 +428,9 @@ def _zone_of(job: CronJob) -> zones.Zone:
         radius_m=float(s.radius_m or zones.DEFAULT_RADIUS_M),
         inside=job.state.zone_inside,
         every_arrival=not job.delete_after_run,
+        core_m=s.core_m,
+        street=s.street,
+        shape=s.shape,
     )
 
 
@@ -445,6 +474,7 @@ def build_watcher(
         arm_motion=power.arm_motion,
         disarm_motion=power.disarm_motion,
         woke_by_motion=lambda: power.last_wake_code("zone") == power.WAKE_REQUEST_CODE_MOTION,
+        street_at=location.street_at,
     )
 
 

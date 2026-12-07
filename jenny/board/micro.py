@@ -1,19 +1,19 @@
-"""Il motore dei lettori delle app, nato con le micro app dei cassetti.
+"""Il motore sotto le funzioni delle app, nato con le micro app dei cassetti.
 
 Fino al 06/10/2026 una micro app era un ``run.py`` attaccato a un cassetto
 (``<quaderno>/board/micro/<id>/``), che l'orologio del quaderno girava dopo un
-[Tienilo] dell'utente. Adesso e' un'app generale col suo lettore (``reader`` in
-``app.json``, v. ``jenny/apps/reader.py``).
+[Tienilo] dell'utente. Adesso e' un'app generale, le cui funzioni Python girano da
+``jenny/apps/functions.py``.
 
-Di questo modulo resta quello che il lettore riusa: la spec
-(:func:`normalize_spec`, che valida anche il lettore), la validazione delle
-letture, la compattazione, ``ctx.http``, il pool e il sandbox dell'esecuzione,
-il passo.
+Di questo modulo resta quello che le funzioni riusano: la spec dello stato
+(:func:`normalize_spec`), la validazione di quel che una funzione torna come
+``state``, la compattazione dello storico, ``ctx.http`` (con le chiavi dell'app), il
+pool e il sandbox dell'esecuzione, il passo.
 
 **La linea di fiducia non e' la sandbox** — ``python_exec`` dice da se' di non
 esserlo. Il codice gira nello stesso ``PythonNamespace`` di ``python_exec``, con
-lo scope del workspace **in sola lettura**: legge, non scrive niente. Le letture
-le scrive ``reader.py``, fuori dal codice guardato.
+lo scope del workspace **in sola lettura**: legge, non scrive niente. Lo stato e le
+scritture le salva ``functions.py``, fuori dal codice guardato.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ MAX_TEXT_VALUE = 80
 MAX_SOURCE = 160
 MAX_NET_HOSTS = 4
 # Quanto puo' durare un giro, e quante richieste puo' fare. Il limite vero e'
-# il tempo; il numero ferma un lettore che gira in tondo su un server. Era 3
+# il tempo; il numero ferma una funzione che gira in tondo su un server. Era 3
 # fino al 07/10/2026: un portafoglio di quattro ETF chiede un prezzo per ETF, e
 # Jenny ripiegava su una fonte che rifiuta chi non e' un browser.
 RUN_TIMEOUT_S = 20.0
@@ -100,7 +100,7 @@ def normalize_spec(raw: Any, *, micro_id: str, strict: bool = False) -> dict[str
     15–1440, un host di ``net`` con lo schema o la porta, un ``uses`` o un
     ``alarm`` storti si buttano. Va bene per un'app gia' installata, che deve
     continuare a caricarsi; non va bene mentre la si scrive, perche' l'errore
-    salta fuori solo quando il lettore gira («host 'x' is not in this
+    salta fuori solo quando la funzione gira («host 'x' is not in this
     reader's net list») e il modello non sa perche'. Con *strict* (la bozza del
     tool ``app``) le stesse cose diventano errori che dicono come scriverle.
     """
@@ -109,7 +109,7 @@ def normalize_spec(raw: Any, *, micro_id: str, strict: bool = False) -> dict[str
         raise MicroError("the spec must be an object")
     title = model.clean_text(raw.get("title"), model.MAX_TITLE)
     if not title:
-        raise MicroError("a reader needs a title")
+        raise MicroError("a state needs a title")
     fields_raw = raw.get("fields")
     if not isinstance(fields_raw, dict) or not fields_raw:
         raise MicroError("declare the fields run() returns: {name: {label, type, unit?}}")
@@ -191,7 +191,7 @@ def normalize_spec(raw: Any, *, micro_id: str, strict: bool = False) -> dict[str
     if len(uses) != len(raw.get("uses") or []):
         problems.append("uses names one installed skill, by its folder name")
     if len(uses) > 1:
-        raise MicroError("a reader can use one skill")
+        raise MicroError("uses names at most one skill")
     if strict and problems:
         raise MicroError("; ".join(problems))
     card = raw.get("card")
@@ -353,58 +353,129 @@ class MicroUnreachableError(Exception):
     """La rete o l'host non rispondono: e' un dato, non un guasto del codice."""
 
 
-class MicroHttp:
-    """``ctx.http``: GET e POST verso gli host della spec, e basta.
+class MissingSecretError(PermissionError):
+    """Una chiave che l'app chiede e l'utente non ha ancora dato."""
 
-    Niente redirect (come ``jenny/apps/http.py``: un 3xx non deve portare la
-    richiesta altrove), un tetto alle richieste e alla risposta, e il controllo
-    SSRF degli indirizzi che una persona ha nominato
-    (``validate_app_server_target``).
+
+class HttpReply:
+    """Quel che ``ctx.http.request`` torna: lo stato, le intestazioni, il corpo.
+
+    Non la risposta di ``httpx``: quella porta con sé la richiesta, e nella
+    richiesta c'è la chiave che il codice dell'app non deve vedere.
     """
 
-    def __init__(self, hosts: list[str]) -> None:
+    def __init__(self, status: int, headers: dict[str, str], text: str) -> None:
+        self.status = status
+        self.headers = headers
+        self.text = text
+
+    def json(self) -> Any:
+        import json
+
+        return json.loads(self.text)
+
+
+class MicroHttp:
+    """``ctx.http``: richieste verso gli host dichiarati, e basta.
+
+    Niente redirect (un 3xx non deve portare la richiesta, e la chiave, altrove),
+    un tetto alle richieste e alla risposta, e il controllo SSRF degli indirizzi
+    che una persona ha nominato (``validate_app_server_target``).
+
+    *secrets* sono le chiavi del portachiavi dell'app (``jenny/apps/keyring.py``),
+    ``(AppSecret, valore)``: si aggiungono qui, alla richiesta già composta, solo
+    verso il loro host e solo in HTTPS, e il valore si toglie da tutto quel che
+    torna al codice (corpo, intestazioni, errori). Una chiave dichiarata e non
+    data ferma la richiesta con un errore che dice quale manca.
+    """
+
+    def __init__(self, hosts: Any, *, secrets: Any = (),
+                 max_requests: int = MAX_HTTP_REQUESTS) -> None:
         self._hosts = set(hosts)
+        self._secrets = list(secrets)
+        self._max = max_requests
         self._count = 0
 
-    def _check(self, url: str) -> None:
+    def _clean(self, text: str) -> str:
+        for _secret, value in self._secrets:
+            if value:
+                text = text.replace(value, "<secret>")
+        return text
+
+    def _check(self, url: str) -> str:
         from urllib.parse import urlsplit
 
         from jenny.security.network import validate_app_server_target
 
         host = (urlsplit(url).hostname or "").lower()
         if host not in self._hosts:
-            raise PermissionError(f"host {host!r} is not in this reader's net list")
+            raise PermissionError(f"host {host!r} is not in this app's net list")
         self._count += 1
-        if self._count > MAX_HTTP_REQUESTS:
-            raise PermissionError(f"at most {MAX_HTTP_REQUESTS} requests per run")
+        if self._count > self._max:
+            raise PermissionError(f"at most {self._max} requests per run")
         ok, error = validate_app_server_target(url)
         if not ok:
             raise PermissionError(f"blocked address: {error}")
+        return host
 
     def _send(self, method: str, url: str, **kwargs: Any) -> Any:
+        from urllib.parse import urlsplit
+
         import httpx
 
         from jenny.security.fetch import JENNY_USER_AGENT
 
-        self._check(url)
+        host = self._check(url)
         # ``httpx.Headers`` non guarda le maiuscole: un ``user-agent`` del
         # chiamante sostituisce quello di Jenny invece di affiancarlo.
         headers = httpx.Headers({"User-Agent": JENNY_USER_AGENT})
         headers.update(kwargs.get("headers") or {})
+        params = dict(kwargs.pop("params", None) or {})
+        for secret, value in self._secrets:
+            if secret.host != host:
+                continue
+            if not value:
+                raise MissingSecretError(
+                    f"missing_secret: the key {secret.name} for {host} is not set — the user "
+                    "sets it in the app's settings (Keys)")
+            if urlsplit(url).scheme != "https":
+                raise PermissionError(f"the key {secret.name} travels over https only")
+            if secret.header:
+                headers[secret.header] = secret.prefix + value
+            else:
+                params[secret.query] = secret.prefix + value
         kwargs["headers"] = headers
+        if params:
+            kwargs["params"] = params
         try:
             resp = httpx.request(method, url, timeout=HTTP_TIMEOUT_S,
                                  follow_redirects=False, **kwargs)
         except (httpx.TransportError, OSError) as exc:
-            raise MicroUnreachableError(f"{type(exc).__name__}: {exc}") from None
+            raise MicroUnreachableError(self._clean(f"{type(exc).__name__}: {exc}")) from None
         if len(resp.content) > MAX_HTTP_BYTES:
             raise ValueError(f"response over {MAX_HTTP_BYTES // 1024} KB")
+        text = self._clean(resp.text)
         if resp.status_code >= 400:
             # L'inizio del corpo dice spesso cosa correggere («respect our robot
             # policy», un parametro mancante): senza, il modello tira a indovinare.
-            body = " ".join(resp.text[:200].split())
+            body = " ".join(text[:200].split())
             raise RuntimeError(f"HTTP {resp.status_code} from {url}" + (f": {body}" if body else ""))
-        return resp
+        return HttpReply(resp.status_code,
+                         {k: self._clean(v) for k, v in resp.headers.items()}, text)
+
+    def request(self, method: str, url: str, *, params: dict[str, Any] | None = None,
+                json: Any = None, data: Any = None,
+                headers: dict[str, str] | None = None) -> HttpReply:
+        """Una richiesta qualunque (GET, POST, PUT, PATCH, DELETE) a un host dichiarato."""
+        method = str(method).upper()
+        if method not in ("GET", "POST", "PUT", "PATCH", "DELETE"):
+            raise ValueError(f"method {method!r} is not supported")
+        kwargs: dict[str, Any] = {"headers": headers, "params": params}
+        if json is not None:
+            kwargs["json"] = json
+        if data is not None:
+            kwargs["data"] = data
+        return self._send(method, url, **kwargs)
 
     def get_json(self, url: str, headers: dict[str, str] | None = None) -> Any:
         return self._send("GET", url, headers=headers).json()
@@ -430,7 +501,7 @@ class RunResult:
 
 _pool: ThreadPoolExecutor | None = None
 _pool_lock = threading.Lock()
-# I lettori il cui thread non si e' fermato al timeout: finche' non vengono
+# Le funzioni il cui thread non si e' fermato al timeout: finche' non vengono
 # modificati non ripartono (un thread fermo in C non si uccide).
 _stuck: set[str] = set()
 

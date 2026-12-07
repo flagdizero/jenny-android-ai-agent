@@ -1,9 +1,9 @@
 """I dati di una striscia: ogni blocco con quel che disegna, calcolato dal codice.
 
 La striscia (``jenny/apps/slip_spec.py``) dice *quali* blocchi e *quali* campi;
-qui si leggono i dati dell'app — le letture del suo lettore o le sue collezioni,
+qui si leggono i dati dell'app — il suo stato o le sue collezioni,
 filtrate dai parametri della posa — e ogni blocco porta solo quel che la casa
-disegna (``home-board-blocks.js``), piu' gli ``id`` dei record per i controlli.
+disegna (``home-board-blocks.js``): solo da leggere.
 Lo stato della striscia (ok, ferma, allarme, vuota, rotta) e' quello del
 riassunto (``summary_view``): uno solo, per la chat come per la bacheca.
 
@@ -31,9 +31,11 @@ MEDIA_MIMES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
 MAX_MEDIA_BYTES = 8 * 1024 * 1024
 
 
-def media_files(app_dir) -> list:
-    """Le immagini dell'app, la piu' recente per prima."""
-    root = app_dir / "data" / MEDIA_DIR
+def media_files(root) -> list:
+    """Le immagini in *root* (la cartella ``data/media/`` dell'app o del quaderno),
+    la piu' recente per prima."""
+    if root is None:
+        return []
     try:
         files = [p for p in root.iterdir()
                  if p.is_file() and p.suffix.lower() in MEDIA_MIMES and not p.name.startswith(".")]
@@ -46,8 +48,9 @@ class _Data:
     """Le collezioni dell'app lette una volta sola per striscia."""
 
     def __init__(self, app: LoadedApp, params: Mapping[str, Any], base_where: dict,
-                 base: str) -> None:
+                 base: str, workspace=None) -> None:
         self.app = app
+        self.workspace = workspace
         self.params = params
         # Il filtro della posa (quale sensore) vale per la collezione del
         # riassunto; un blocco che ne nomina un'altra porta il suo.
@@ -61,11 +64,23 @@ class _Data:
                 for k, v in merged.items()}
 
     def records(self, collection: str, where: Mapping[str, Any] | None = None) -> list[dict]:
+        from jenny.apps.data_home import lives_in_notebook, read_rows
         from jenny.apps.storage import StorageError, read_collection
 
         if collection not in self._cache:
             try:
-                self._cache[collection] = read_collection(self.app.dir, collection)
+                if lives_in_notebook(self.app):
+                    # Quelli del quaderno della posa, mai di un altro.
+                    notebook = self.params.get("notebook")
+                    self._cache[collection] = (read_rows(
+                        self.workspace, self.app, collection,
+                        notebook if isinstance(notebook, str) else None)
+                        if self.workspace is not None else [])
+                elif self.workspace is not None:
+                    # Con la lingua scelta per l'app, se ne ha una.
+                    self._cache[collection] = read_rows(self.workspace, self.app, collection, None)
+                else:
+                    self._cache[collection] = read_collection(self.app.dir, collection)
             except (StorageError, OSError) as exc:
                 logger.warning("apps: strip of {} cannot read {}: {}", self.app.slug, collection, exc)
                 self._cache[collection] = []
@@ -198,45 +213,8 @@ def _b_events(b, data, today):
                        "days": (d - today).days} for d, r in shown], "more": more}
 
 
-def _b_checklist(b, data):
-    records = data.records(b["collection"], b["where"])
-    todo = [r for r in records if r.get(b["done"]) is not True]
-    done = [] if b.get("hideDone") else [r for r in records if r.get(b["done"]) is True]
-    ordered = todo + done
-    shown, more = _rows(ordered, b["max"])
-    return {"items": [{"id": r.get("id"), "text": r.get(b["text"]), "done": r.get(b["done"]) is True}
-                      for r in shown], "more": more, "toggle": b.get("toggle"),
-            "doneField": b["done"], "left": len(todo)}
 
 
-def _b_buttons(b, app, params):
-    acts = {a.name: a for a in app.manifest.actions} if app.manifest else {}
-    out = []
-    for it in b["actions"]:
-        act = acts.get(it["action"])
-        label = it["label"] or (act.description if act else it["action"])
-        # Solo i parametri della posa che l'azione dichiara: gli altri farebbero
-        # rifiutare la chiamata («unknown params»).
-        sent = {k: v for k, v in params.items() if act is not None and k in (act.params or {})}
-        out.append({"action": it["action"], "label": label[:28], "params": sent})
-    return {"actions": out}
-
-
-def _b_switches(b, data, app):
-    records = _newest_first(data.records(b["collection"], b["where"]))
-    latest = records[0] if records else {}
-    acts = {a.name: a for a in app.manifest.actions} if app.manifest else {}
-    return {"id": latest.get("id"), "items": [
-        {"field": it["field"], "label": it["label"], "action": it["action"],
-         "on": latest.get(it["field"]) is True,
-         # L'id del record va solo a un'azione che lo vuole (set/update).
-         "withId": getattr(acts.get(it["action"]), "op", None) in ("set", "update")}
-        for it in b["items"]]}
-
-
-def _b_counter(b, latest):
-    return {"items": [{"label": it["label"], "value": latest.get(it["field"]) if latest else None,
-                       "dec": it["dec"], "inc": it["inc"]} for it in b["items"]]}
 
 
 def _b_week(b, data, today):
@@ -262,8 +240,12 @@ def _b_month(b, data, today):
             "days": sorted(marked), "alarm": sorted(alarm), "today": today.day}
 
 
-def _b_photos(b, app):
-    files = media_files(app.dir)
+def _b_photos(b, app, data):
+    from jenny.apps.data_home import media_dir
+
+    where = data.params.get("notebook")
+    files = media_files(media_dir(data.workspace, app, where if isinstance(where, str) else None)
+                        if data.workspace is not None else app.dir / "data" / MEDIA_DIR)
     return {"names": [p.name for p in files[:b["max"]]], "more": max(0, len(files) - b["max"])}
 
 
@@ -283,24 +265,32 @@ def _meta(meta, latest, data):
 
 
 def slip_view(workspace, app: LoadedApp, params: Mapping[str, Any], *,
-              now: datetime | None = None) -> dict[str, Any]:
-    """La striscia di *app* per una posa con *params*: taglia, dato in alto, stato, blocchi.
+              now: datetime | None = None, component: str | None = None) -> dict[str, Any]:
+    """La schedina del componente *component* (il primo con ``None``) per una posa con
+    *params*: taglia, dato in alto, stato, blocchi.
 
-    Senza blocchi (un'app senza dati) torna ``{}``: la bacheca la mostra come una
-    polaroid con la sua icona.
+    Senza quel componente torna ``{}``.
     """
-    section = app.manifest.section if app.manifest else None
+    comp = app.manifest.component(component) if app.manifest else None
+    section = comp.section if comp is not None else None
     if section is None or not section.blocks:
         return {}
     current = now or datetime.now(timezone.utc)
     today = current.astimezone().date()
-    base = summary_view(workspace, app, params, now=current)
+    base = summary_view(workspace, app, params, now=current, component=comp.id)
     default = section.collection or READINGS
-    data = _Data(app, params, dict(section.where), default)
+    data = _Data(app, params, dict(section.where), default, workspace)
     records = _newest_first(data.records(default))
     latest = records[0] if records else None
+    # Le scritte per lingua nella lingua scelta per l'app (nel quaderno della posa),
+    # se no in quella dell'utente.
+    from jenny.apps.data_home import user_language
+    from jenny.apps.slip_spec import localized
+
+    notebook = params.get("notebook")
+    language = user_language(workspace, app, notebook if isinstance(notebook, str) else None)
     blocks = []
-    for b in section.blocks:
+    for b in localized(section.blocks, language):
         kind = b["kind"]
         try:
             if kind == "value":
@@ -319,14 +309,6 @@ def slip_view(workspace, app: LoadedApp, params: Mapping[str, Any], *,
                 payload = _b_table(b, data)
             elif kind == "events":
                 payload = _b_events(b, data, today)
-            elif kind == "checklist":
-                payload = _b_checklist(b, data)
-            elif kind == "buttons":
-                payload = _b_buttons(b, app, params)
-            elif kind == "switches":
-                payload = _b_switches(b, data, app)
-            elif kind == "counter":
-                payload = _b_counter(b, latest)
             elif kind == "week":
                 payload = _b_week(b, data, today)
             elif kind == "month":
@@ -334,7 +316,7 @@ def slip_view(workspace, app: LoadedApp, params: Mapping[str, Any], *,
             elif kind == "note":
                 payload = _b_note(b, latest)
             elif kind == "photos":
-                payload = _b_photos(b, app)
+                payload = _b_photos(b, app, data)
             else:
                 payload = {}
         except Exception as exc:  # noqa: BLE001 — un blocco che non legge resta vuoto
@@ -342,8 +324,9 @@ def slip_view(workspace, app: LoadedApp, params: Mapping[str, Any], *,
             payload = {"failed": True}
         blocks.append({"kind": kind, "rows": b["rows"], **payload})
     return {
+        "id": comp.id, "title": localized(comp.name, language), "opens": comp.opens,
         "size": section.size, "name": base.get("name"), "icon": base.get("icon"),
         "hasScreen": base.get("hasScreen"), "state": base.get("state"),
-        "at": base.get("at") or "", "meta": _meta(section.meta, latest, data),
+        "at": base.get("at") or "", "meta": _meta(localized(section.meta, language), latest, data),
         "recordId": latest.get("id") if latest else None, "blocks": blocks,
     }

@@ -1,7 +1,7 @@
 """Il riassunto di un'app: quel che il cassetto e la copertina mostrano di lei.
 
 **Lo calcola il codice, mai il modello.** Legge i dati dell'app — le letture
-del suo lettore, o una sua collezione — filtrati dai parametri della posa
+del suo stato, o una sua collezione — filtrati dai parametri della posa
 (quale sensore), e li porta in **una forma sola**: valore, stato, andamento,
 chip, righe. Cosi' il cassetto ha un solo modo di disegnare un dato vivo,
 chiunque l'abbia prodotto, e la copertina di una scheda ne prende un pezzo.
@@ -25,16 +25,16 @@ from jenny.utils.path import read_json, read_json_dict
 
 # Le righe di una lista: le stesse di una micro app.
 MAX_ROWS = 20
-# Le letture del lettore stanno in questa collezione dell'app.
+# Lo stato che le funzioni tornano sta in questa collezione dell'app.
 READINGS = "readings"
 # Le righe intere dell'ultima lettura (liste e tabelle), accanto alle letture.
 LATEST_FILE = "latest.json"
-# Lo stato del lettore: quando ha girato, se e' rotto.
+# Lo stato dei giri: quando una funzione ha girato, se e' rotta.
 STATE_FILE = "state.json"
 
 
-def reader_dir(app_dir: Path) -> Path:
-    """Dove il lettore tiene letture, righe e stato: ``data/`` dell'app."""
+def run_dir(app_dir: Path) -> Path:
+    """Dove stanno letture, righe e stato dei giri: ``data/`` dell'app."""
     return app_dir / "data"
 
 
@@ -45,26 +45,72 @@ def _filters(section: AppSection, params: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def matching_records(app: LoadedApp, params: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """I record che il riassunto guarda: la sua collezione, filtrata per la posa."""
+def _in_a_notebook(app: LoadedApp) -> bool:
+    """I dati di *app* stanno nei quaderni. Non quelli di una bozza: la sua lettura
+    di prova sta nella sua cartella, di quaderno o no (``reader._run_per_notebook``)."""
+    from jenny.apps.data_home import lives_in_notebook
+    from jenny.apps.drafts import DRAFTS_DIRNAME
+
+    return lives_in_notebook(app) and app.dir.parent.name != DRAFTS_DIRNAME
+
+
+def _notebook(params: Mapping[str, Any]) -> str | None:
+    name = params.get("notebook")
+    return name if isinstance(name, str) and name else None
+
+
+def _section_of(app: LoadedApp, component: str | None) -> AppSection | None:
+    """Il riassunto del componente *component*, o del primo."""
+    comp = app.manifest.component(component) if app.manifest else None
+    return comp.section if comp is not None else None
+
+
+def matching_records(app: LoadedApp, params: Mapping[str, Any],
+                     workspace: Path | None = None, *,
+                     component: str | None = None) -> list[dict[str, Any]]:
+    """I record che il riassunto guarda: la sua collezione, filtrata per la posa.
+
+    Per un'app di quaderno, quelli del quaderno della posa (``params["notebook"]``,
+    messo dalla bacheca): mai quelli di un altro quaderno.
+    """
+    from jenny.apps.data_home import language_of, read_rows
     from jenny.apps.storage import StorageError, read_collection
 
-    section = app.manifest.section if app.manifest else None
+    section = _section_of(app, component)
     if section is None:
         return []
     filters = _filters(section, params)
     try:
-        return [
-            r for r in read_collection(app.dir, section.collection)
-            if all(r.get(k) == v for k, v in filters.items())
-        ]
+        if _in_a_notebook(app):
+            rows = (read_rows(workspace, app, section.collection, _notebook(params))
+                    if workspace is not None else [])
+        else:
+            # Un'app generale si legge nella sua cartella (anche una bozza, che
+            # read_rows non conosce), nella lingua scelta per lei se ne ha una.
+            language = language_of(workspace, app, None) if workspace is not None else None
+            rows = read_collection(app.dir, section.collection, language)
+        return [r for r in rows if all(r.get(k) == v for k, v in filters.items())]
     except (StorageError, OSError) as exc:
         logger.warning("apps: summary of {} unreadable: {}", app.slug, exc)
         return []
 
 
-def _latest_rows(app: LoadedApp, field: str, series: str | None) -> list[dict[str, Any]]:
-    data = read_json(reader_dir(app.dir) / LATEST_FILE)
+def _readings_home(app: LoadedApp, params: Mapping[str, Any],
+                   workspace: Path | None) -> Path | None:
+    """La cartella (a forma di app) delle letture che la posa guarda."""
+    from jenny.apps.data_home import readings_dir
+
+    if not _in_a_notebook(app):
+        return app.dir
+    if workspace is None:
+        return None
+    return readings_dir(workspace, app, _notebook(params))
+
+
+def _latest_rows(home: Path | None, field: str, series: str | None) -> list[dict[str, Any]]:
+    if home is None:
+        return []
+    data = read_json(run_dir(home) / LATEST_FILE)
     if not isinstance(data, dict):
         return []
     if series is not None and isinstance(data.get("series"), dict):
@@ -73,8 +119,8 @@ def _latest_rows(app: LoadedApp, field: str, series: str | None) -> list[dict[st
     return rows if isinstance(rows, list) else []
 
 
-def read_reader_state(app_dir: Path) -> dict[str, Any]:
-    return read_json_dict(reader_dir(app_dir) / STATE_FILE)
+def read_run_state(app_dir: Path) -> dict[str, Any]:
+    return read_json_dict(run_dir(app_dir) / STATE_FILE)
 
 
 def _record_time(record: Mapping[str, Any]) -> datetime | None:
@@ -101,7 +147,7 @@ def records_view(
     """Lo stato di una serie di letture: l'ultimo valore, l'allarme, il dato fermo, l'andamento.
 
     **Un solo motore** per le sezioni mini app, che i record vengano da una
-    collezione dell'app o dalle letture del suo lettore (``readings.jsonl``): stessi
+    collezione dell'app o dal suo stato (``readings.jsonl``): stessi
     record ``{id, ts, ...}``, stessi stati, stesso andamento — cosi' la vista, gli
     eventi di diario e le attese a condizione non sanno chi ha prodotto il dato.
     ``record`` e' l'ultima lettura intera, per chi vuole anche gli altri campi.
@@ -183,8 +229,10 @@ def summary_view(
     params: Mapping[str, Any],
     *,
     now: datetime | None = None,
+    component: str | None = None,
 ) -> dict[str, Any]:
-    """Il riassunto di *app* per una posa con *params*. Mai un'eccezione."""
+    """Il riassunto di *app* (del suo componente *component*, del primo senza) per una
+    posa con *params*. Mai un'eccezione."""
     manifest = app.manifest
     base: dict[str, Any] = {
         "slug": app.slug, "app": app.slug,
@@ -194,11 +242,11 @@ def summary_view(
             manifest.view_kind == "external" or (app.dir / "app" / "index.html").is_file()),
         "params": dict(params),
     }
-    if manifest is None or manifest.section is None:
+    section = _section_of(app, component)
+    if manifest is None or section is None:
         return {**base, "state": "no_section"}
-    section = manifest.section
     current = now or datetime.now(timezone.utc)
-    records = matching_records(app, params)
+    records = matching_records(app, params, workspace, component=component)
     if section.aggregate == "count":
         view = _count_view(section, records, current)
     else:
@@ -212,17 +260,17 @@ def summary_view(
     columns = [{"field": c, **cv} for c, cv in section.columns.items()]
     if section.type == "rows":
         series = None
-        key = manifest.reader_key
+        key = manifest.state_key
         if key and isinstance(section.where.get(key), str):
             series = _filters(section, params).get(key)
-        rows = _latest_rows(app, section.field, series)
-    # I chip: quelli dichiarati, o (con un lettore) tutti gli scalari per la
+        rows = _latest_rows(_readings_home(app, params, workspace), section.field, series)
+    # I chip: quelli dichiarati, o (con uno stato) tutti gli scalari per la
     # forma ``chips`` e al piu' due oltre al principale per le altre.
     fields = section.fields
     chip_names = list(section.chips)
     if not chip_names and fields:
         scalars = [n for n, f in fields.items() if f["type"] != "rows"
-                   and n != manifest.reader_key]
+                   and n != manifest.state_key]
         chip_names = scalars if section.view == "chips" else [
             n for n in scalars if n != section.field][:2]
     extras = [
@@ -231,8 +279,8 @@ def summary_view(
          "type": fields.get(name, {}).get("type", ""), "value": record.get(name)}
         for name in chip_names
     ]
-    reader = manifest.reader
-    state = read_reader_state(app.dir) if reader else {}
+    reader = manifest.state
+    state = read_run_state(app.dir) if reader else {}
     reader_status = str(state.get("status") or "")
     data_state = view["state"]
     shown = data_state
@@ -251,7 +299,6 @@ def summary_view(
         "columns": columns,
         "min": 0,
         "max": section.max,
-        "verbs": list(section.verbs),
         **view,
         "state": shown,
         "dataState": data_state,
@@ -274,7 +321,8 @@ def summary_view(
 
 
 def field_value(app: LoadedApp, params: Mapping[str, Any], field_name: str, *,
-                now: datetime | None = None) -> tuple[Any, bool]:
+                now: datetime | None = None,
+                workspace: Path | None = None) -> tuple[Any, bool]:
     """L'ultimo valore di *field_name* per una posa, e se è fresco.
 
     Per un riassunto a conteggio, il suo campo (o ``count``) è il conteggio.
@@ -285,7 +333,7 @@ def field_value(app: LoadedApp, params: Mapping[str, Any], field_name: str, *,
     if manifest is None or manifest.section is None:
         return None, False
     section = manifest.section
-    records = matching_records(app, params)
+    records = matching_records(app, params, workspace)
     current = now or datetime.now(timezone.utc)
     if section.aggregate == "count" and field_name in ("count", section.field, ""):
         view = _count_view(section, records, current)

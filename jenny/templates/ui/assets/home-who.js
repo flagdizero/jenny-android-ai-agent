@@ -56,7 +56,7 @@
 
 import { i18n } from './shared/i18n.js';
 import { api } from './shared/api-client.js';
-import { ConversationList, UNOPENABLE_HINT_KEYS } from './shared/conversation-list.js';
+import { ConversationList, UNOPENABLE_HINT_KEYS, notebookLabel } from './shared/conversation-list.js';
 import { ago } from './shared/when.js';
 import { setupLongPress } from './shared/longpress.js';
 import { isTypeAheadKey } from './shared/type-ahead.js';
@@ -65,6 +65,15 @@ import { initialOf, paintSpine } from './shared/spines.js';
 /** Dopo quanti giorni senza modifiche un quaderno scende in archivio. Solo un
  *  raggruppamento a schermo: sul disco non si sposta niente. */
 export const ARCHIVE_AFTER_DAYS = 30;
+
+
+/** Un inchiostro ``#rrggbb`` scuro? Allora l'ombra del nome e' chiara. */
+function inkIsDark(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  if (Number.isNaN(n)) return false;
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+}
 
 export class WhoPanel {
   /** @param contenitore dove si disegna: il pannello della pagina Quaderni.
@@ -283,7 +292,7 @@ export class WhoPanel {
      cartelle che non si aprono restano fuori — non c'e' niente da aprire. */
   _drawResults(body, projects, stale) {
     const q = this._query.trim().toLowerCase();
-    const hits = this._ordered(projects).filter((it) => it.name.toLowerCase().includes(q));
+    const hits = this._ordered(projects).filter((it) => it.name.toLowerCase().includes(q) || notebookLabel(it.name).toLowerCase().includes(q));
     if (!hits.length) {
       body.appendChild(this._note(i18n.t('home.who.noResult', { query: this._query.trim() })));
       const create = document.createElement('button');
@@ -423,7 +432,7 @@ export class WhoPanel {
     /* Il nome intero lo legge TalkBack dall'etichetta: sulla copertina puo'
        essere tagliato a due righe, e l'iniziale e il numero corto sono segni. */
     cover.setAttribute('aria-label', [
-      item.name,
+      notebookLabel(item.name),
       pages === null ? '' : pagesWord(pages),
       age,
       archived ? i18n.t('home.who.inArchive') : '',
@@ -432,11 +441,27 @@ export class WhoPanel {
     /* L'iniziale grande, che esce dal bordo in basso a destra: e' un segno,
        e sta sotto le parole perche' viene prima di loro (la casa non usa
        `z-index`, v. `.home-who-cover-glyph`). */
-    const glyph = document.createElement('span');
-    glyph.className = 'home-who-cover-glyph';
-    glyph.setAttribute('aria-hidden', 'true');
-    glyph.textContent = initialOf(item.name);
-    cover.appendChild(glyph);
+    /* Un quaderno nato da un quaderno pronto della bottega ha le copertine del pezzo, su
+       misura: la verticale per la tessera alta, l'orizzontale per le altre. Il
+       segno e' la copertina, non l'iniziale; il nome prende il colore che il
+       pezzo dice per stare sopra la sua immagine (`store/covers.py`). */
+    const art = item.cover && (size === 'tall' ? item.cover.v || item.cover.h : item.cover.h || item.cover.v);
+    if (art) {
+      cover.classList.add('has-art');
+      cover.style.setProperty('--cover-art', `url("${art}")`);
+      /* La tela del nome non c'entra piu': niente alone ne' fondo di quel colore. */
+      cover.style.setProperty('--cover', 'transparent');
+      if (item.cover.ink) {
+        cover.style.setProperty('--cover-ink', item.cover.ink);
+        cover.classList.toggle('is-ink-dark', inkIsDark(item.cover.ink));
+      }
+    } else {
+      const glyph = document.createElement('span');
+      glyph.className = 'home-who-cover-glyph';
+      glyph.setAttribute('aria-hidden', 'true');
+      glyph.textContent = initialOf(item.name);
+      cover.appendChild(glyph);
+    }
 
     cover.appendChild(this._name(item.name, query));
 
@@ -461,11 +486,20 @@ export class WhoPanel {
     return cover;
   }
 
+  /** Le copertine del quaderno *name*, se viene da un quaderno pronto della bottega e la
+   *  lista e' gia' arrivata; ``null`` altrimenti (allora vale la tela del nome). */
+  coverOf(name) {
+    return (this._list?.projects || []).find((p) => p.name === name)?.cover || null;
+  }
+
   /* Il nome, con la parte cercata segnata. A pezzi e non con `innerHTML`: il
      nome di una cartella e' testo che non scriviamo noi. */
-  _name(name, query) {
+  _name(folder, query) {
     const el = document.createElement('span');
     el.className = 'home-who-cover-name';
+    /* Si legge senza trattini (`notebookLabel`); la ricerca segna la parte cercata
+       sul nome come si legge, se c'e', se no lascia il nome intero. */
+    const name = notebookLabel(folder);
     const at = query ? name.toLowerCase().indexOf(query) : -1;
     if (at < 0) {
       el.textContent = name;
@@ -645,7 +679,7 @@ export class WhoPanel {
     text.className = 'home-who-plate-text';
     const name = document.createElement('span');
     name.className = 'home-who-plate-name';
-    name.textContent = cover.dataset.name;
+    name.textContent = notebookLabel(cover.dataset.name);
     text.appendChild(name);
     const keys = document.createElement('span');
     keys.className = 'home-who-plate-keys';

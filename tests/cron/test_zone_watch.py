@@ -44,6 +44,9 @@ class _Phone:
         self.wakes: list[int] = []
         self.cancels = 0
         self.clock_ms = int(time.time() * 1000)
+        # «Che via è qui» secondo la mappa del telefono: ``None`` = non risponde.
+        self.street: str | None = None
+        self.street_asks: list[tuple[float, float]] = []
 
     def now(self) -> int:
         return self.clock_ms
@@ -61,6 +64,10 @@ class _Phone:
 
     async def background_state(self) -> str:
         return self.background
+
+    async def street_at(self, lat: float, lng: float) -> str | None:
+        self.street_asks.append((lat, lng))
+        return self.street
 
     async def schedule_wake(self, at_ms: int) -> None:
         self.wakes.append(at_ms)
@@ -100,16 +107,49 @@ def _watcher(cron: CronService, phone: _Phone, *, enabled: bool = True) -> ZoneW
         schedule_wake=phone.schedule_wake,
         cancel_wake=phone.cancel_wake,
         notify_blind=phone.notices.append,
+        street_at=phone.street_at,
         now_ms=phone.now,
     )
 
 
-def _arm(cron: CronService, *, every: bool = False, radius: float = 200, name: str = "Stazione"):
+def _arm(cron: CronService, *, every: bool = False, radius: float = 200, name: str = "Stazione",
+         core: float | None = None):
     return cron.add_job(
         name=name, message="dimmi il binario", delete_after_run=not every,
-        schedule=CronSchedule(kind="zone", lat=_LAT, lng=_LNG, radius_m=radius, zone_name=name),
+        schedule=CronSchedule(kind="zone", lat=_LAT, lng=_LNG, radius_m=radius, zone_name=name,
+                              core_m=core),
         **_bound_chat(),
     )
+
+
+async def test_a_guessed_zone_born_with_you_nearby_narrows_and_still_sees_the_arrival(
+        cron, phone) -> None:
+    """Un parco: un punto solo e 800 m di stima. Dall'albergo a 600 m non si è «già lì»."""
+    job = _arm(cron, radius=800, core=400, name="Parco")
+    watcher = _watcher(cron, phone)
+    phone.north_m = 600.0
+    await watcher.check_once()
+
+    narrowed = cron.get_job(job.id)
+    assert (narrowed.schedule.radius_m, narrowed.schedule.core_m) == (400, None)
+    assert narrowed.state.zone_inside is False and narrowed.state.next_run_at_ms is None
+
+    await watcher.check_once()                  # ancora in albergo: niente
+    assert watcher.stats.arrivals == 0
+    phone.north_m = 300.0
+    await watcher.check_once()                  # nel nucleo: arrivato
+    assert watcher.stats.arrivals == 1
+    assert cron.get_job(job.id).state.next_run_at_ms is not None
+
+
+async def test_a_guessed_zone_seen_from_far_fires_at_its_wide_radius(cron, phone) -> None:
+    job = _arm(cron, radius=800, core=400, name="Viale")
+    watcher = _watcher(cron, phone)
+    await watcher.check_once()                  # a 5 km: fuori, la zona resta larga
+    assert cron.get_job(job.id).schedule.core_m == 400
+    phone.north_m = 650.0
+    await watcher.check_once()                  # a metà del viale: arrivato
+    assert watcher.stats.arrivals == 1
 
 
 async def test_no_zones_no_reads(cron, phone) -> None:
@@ -363,3 +403,98 @@ async def test_a_motion_wake_counts_as_moving(cron, phone) -> None:
 
     assert watcher.stats.wakes == {"motion": 1}
     assert watcher._still == 0 and not watcher._motion_armed
+
+
+# ── un posto grande: la via dal nome, il contorno ───────────────────────────
+
+_VITOSHA = 'bulevard "Vitosha"'
+
+
+def _arm_street(cron: CronService, *, line: bool = False):
+    """Un viale verso nord dal punto della zona; con *line*, lungo 2,2 km sulla mappa."""
+    shape = {"kind": "line", "rings": [[[_LAT, _LNG], [_LAT + 0.02, _LNG]]]} if line else None
+    return cron.add_job(
+        name="Viale", message="racconta il viale", delete_after_run=True,
+        schedule=CronSchedule(kind="zone", lat=_LAT, lng=_LNG, radius_m=2400 if line else 3000,
+                              zone_name="Viale Vitosha", street=_VITOSHA, shape=shape),
+        **_bound_chat(),
+    )
+
+
+async def test_on_the_street_anywhere_along_it_is_an_arrival(cron, phone) -> None:
+    """A due chilometri dal punto che la mappa dà al viale, ma sul viale: è arrivato."""
+    job = _arm_street(cron)
+    watcher = _watcher(cron, phone)
+    phone.north_m, phone.street = 2_500.0, 'ulitsa "Aldomirovska"'
+    await watcher.check_once()                  # in albergo, in un'altra via
+    assert cron.get_job(job.id).state.zone_inside is False
+    assert watcher.stats.arrivals == 0
+
+    phone.north_m, phone.street = 2_000.0, 'Bulevard „Vitosha“'
+    await watcher.check_once()
+    assert watcher.stats.arrivals == 1
+    assert cron.get_job(job.id).state.next_run_at_ms is not None
+    assert watcher.stats.street_asks == 2
+
+
+async def test_far_from_the_street_the_map_is_not_asked(cron, phone) -> None:
+    _arm_street(cron)
+    watcher = _watcher(cron, phone)
+    phone.north_m = 9_000.0
+    await watcher.check_once()
+    assert phone.street_asks == [] and watcher.stats.street_asks == 0
+
+
+async def test_a_map_that_does_not_answer_changes_nothing(cron, phone) -> None:
+    job = _arm_street(cron)
+    watcher = _watcher(cron, phone)
+    phone.north_m, phone.street = 1_000.0, None
+    await watcher.check_once()
+    assert cron.get_job(job.id).state.zone_inside is None
+    assert watcher.stats.arrivals == 0
+
+
+async def test_with_its_line_the_street_needs_no_map_and_no_network(cron, phone) -> None:
+    job = _arm_street(cron, line=True)
+    watcher = _watcher(cron, phone)
+    phone.north_m = 6_000.0
+    await watcher.check_once()                  # oltre il capo nord: fuori
+    assert cron.get_job(job.id).state.zone_inside is False
+    phone.north_m, phone.street = 1_800.0, None  # sulla linea, e la mappa non risponde
+    await watcher.check_once()
+    assert watcher.stats.arrivals == 1 and phone.street_asks == []
+
+
+async def test_inside_the_outline_of_a_park_is_an_arrival(cron, phone) -> None:
+    ring = [[_LAT + 0.009, _LNG - 0.005], [_LAT + 0.02, _LNG - 0.005], [_LAT + 0.02, _LNG + 0.005],
+            [_LAT + 0.009, _LNG + 0.005], [_LAT + 0.009, _LNG - 0.005]]
+    job = cron.add_job(
+        name="Parco", message="racconta il parco", delete_after_run=True,
+        schedule=CronSchedule(kind="zone", lat=_LAT + 0.009, lng=_LNG, radius_m=1500,
+                              zone_name="Parco", shape={"kind": "area", "rings": [ring]}),
+        **_bound_chat(),
+    )
+    watcher = _watcher(cron, phone)
+    phone.north_m = 500.0                       # a 500 m dal cancello: fuori
+    await watcher.check_once()
+    assert cron.get_job(job.id).state.zone_inside is False
+    phone.north_m = 2_000.0                     # in fondo al parco, a 1 km dal suo punto
+    await watcher.check_once()
+    assert watcher.stats.arrivals == 1
+
+
+async def test_at_the_point_of_a_square_the_arrival_fires_even_if_the_map_names_another_street(
+        cron, phone) -> None:
+    job = cron.add_job(
+        name="Piazza", message="racconta la piazza", delete_after_run=True,
+        schedule=CronSchedule(kind="zone", lat=_LAT, lng=_LNG, radius_m=3000, core_m=150,
+                              zone_name="Piazza Nezavisimost", street='ploshtad "Nezavisimost"'),
+        **_bound_chat(),
+    )
+    watcher = _watcher(cron, phone)
+    phone.north_m, phone.street = 1_500.0, 'ulitsa "Aldomirovska"'
+    await watcher.check_once()
+    assert cron.get_job(job.id).state.zone_inside is False
+    phone.north_m, phone.street = 20.0, 'bulevard "Knyaginya Maria Luiza"'
+    await watcher.check_once()
+    assert watcher.stats.arrivals == 1

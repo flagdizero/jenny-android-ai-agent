@@ -2,7 +2,7 @@
 
 Un'app nasce e cambia **solo se funziona**. Il tool ``app`` scrive i file in
 ``apps/.drafts/<slug>/`` (la cartella col punto non la vede ``scan_apps``: una
-bozza non ha tool e non compare nella pagina App), la valida, gira il lettore
+bozza non ha tool e non compare nella pagina App), la valida, prova le sue funzioni
 una volta, e se tutto va la **promuove** subito: diventa l'app, o la sua
 versione nuova. Se no la bozza resta lì, per correggerla con ``edit``, e l'app
 di prima — se c'era — continua a girare com'era.
@@ -23,7 +23,7 @@ from jenny.apps.manifest import SLUG_RE, LoadedApp, load_app
 DRAFTS_DIRNAME = ".drafts"
 # I file che fanno il codice di un'app; il resto (dati, note) no.
 CODE_FILES = ("app.json", "run.py")
-CODE_DIRS = ("app",)
+CODE_DIRS = ("app", "lib")
 
 
 def app_dir(workspace: Path, slug: str) -> Path:
@@ -51,7 +51,7 @@ def load_draft(workspace: Path, slug: str) -> Draft | None:
     if not (d / "app.json").is_file():
         return None
     # Severa: la bozza e' cio' che Jenny sta scrivendo, e una correzione
-    # silenziosa qui diventa un errore misterioso quando il lettore gira.
+    # silenziosa qui diventa un errore misterioso quando una funzione gira.
     return Draft(slug=slug, dir=d, app=load_app(d, strict=True))
 
 

@@ -33,6 +33,7 @@ from jenny.cron.types import (
 # non arriverebbe qui.
 from jenny.runtime import power
 from jenny.session.keys import normalize_user_session_key
+from jenny.utils import geo_shape
 from jenny.utils.clock import now_ms as _now_ms
 
 if TYPE_CHECKING:
@@ -75,7 +76,10 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
     "": frozenset({"id", "name", "enabled", "schedule", "payload", "state", "createdAtMs",
                    "updatedAtMs", "deleteAfterRun", "pausedAtMs"}),
     "schedule": frozenset({"kind", "atMs", "everyMs", "expr", "tz", "precision", "untilMs",
-                           "lat", "lng", "radiusM", "zoneName"}),
+                           "lat", "lng", "radiusM", "zoneName",
+                           # dei flussi: l'ora fissa, e il cerchio stretto, la via e
+                           # la forma di una zona
+                           "fixed", "coreM", "street", "shape"}),
     "payload": frozenset({"kind", "mode", "message", "sessionKey", "originChannel",
                           "originChatId", "originMetadata", "board", "why", "condition",
                           "autonomous"}),
@@ -84,7 +88,7 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
                         "couldNotCheckEscalatedAtMs", "couldNotCheckEscalated",
                         "pendingSinceMs", "conditionNotified", "zoneInside",
                         "zoneEnteredAtMs", "zoneFix", "runHistory"}),
-    "board": frozenset({"notebook", "card", "section"}),
+    "board": frozenset({"notebook", "card", "section", "app"}),
 }
 
 
@@ -126,14 +130,25 @@ def _with_unknown_fields(row: dict[str, Any], unknown: dict[str, dict[str, Any]]
     return row
 
 
-def _load_board_link(raw: Any) -> dict[str, str] | None:
-    """Il legame di un cron del quaderno, o ``None``: tre stringhe, o niente."""
+def _load_board_link(raw: Any) -> dict[str, Any] | None:
+    """Il legame di un cron del quaderno, o ``None``: tre stringhe, o niente.
+
+    Un job del motore dei flussi di prima (legame ``flow``) non si legge: nessuno
+    saprebbe più eseguirlo, e come promemoria direbbe all'utente un'istruzione.
+    """
     if not isinstance(raw, dict):
         return None
-    link = {k: raw.get(k) for k in ("notebook", "card", "section")}
+    if raw.get("flow"):
+        raise ValueError("a job of the flow engine, which this version no longer has")
+    link: dict[str, Any] = {k: raw.get(k) for k in ("notebook", "card", "section")}
     if not all(isinstance(v, str) and v for v in link.values()):
         return None
-    return link  # type: ignore[return-value]
+    app = raw.get("app")
+    if isinstance(app, dict) and all(
+            isinstance(app.get(k), str) and app.get(k) for k in ("key", "slug", "id")):
+        # Quel che un'app del quaderno aspetta (``jenny/apps/wants.py``).
+        link["app"] = {k: app[k] for k in ("key", "slug", "id")}
+    return link
 
 
 def _load_precision(raw: Any) -> Any:
@@ -178,6 +193,7 @@ def _parse_schedule(raw: dict[str, Any]) -> CronSchedule:
         expr=raw.get("expr"),
         tz=raw.get("tz"),
         precision=_load_precision(raw.get("precision")),
+        fixed=raw.get("fixed") is True,
     )
     # La scadenza vale per una zona e per un ricorrente («fino a»).
     until = raw.get("untilMs")
@@ -190,6 +206,11 @@ def _parse_schedule(raw: dict[str, Any]) -> CronSchedule:
     name = raw.get("zoneName")
     schedule.lat, schedule.lng, schedule.radius_m = lat, lng, radius
     schedule.zone_name = name if isinstance(name, str) and name.strip() else None
+    core = _load_number(raw.get("coreM"))
+    schedule.core_m = core if core is not None and 0 < core < radius else None
+    street = raw.get("street")
+    schedule.street = street.strip()[:200] if isinstance(street, str) and street.strip() else None
+    schedule.shape = geo_shape.clean(raw.get("shape"))
     return schedule
 
 
@@ -285,12 +306,15 @@ def _move_to_timezone(schedule: CronSchedule, old_tz: str, new_tz: str) -> bool:
 
     Tre cose portano un'ora d'orologio: il fuso di un'espressione cron, l'istante
     di un singolo e il «fino a» di un ricorrente o di una zona. Un «ogni N minuti»
-    è un intervallo e non ne ha.
+    è un intervallo e non ne ha. Un job ``fixed`` porta l'ora di un posto, non
+    dell'utente: il suo istante resta dov'è.
     """
     changed = False
     if schedule.kind == "cron" and schedule.tz != new_tz:
         schedule.tz = new_tz
         changed = True
+    if schedule.fixed:
+        return changed
     if schedule.kind == "at" and schedule.at_ms:
         moved = _same_wall_clock(schedule.at_ms, old_tz, new_tz)
         changed = changed or moved != schedule.at_ms
@@ -434,8 +458,18 @@ def _validate_zone(schedule: CronSchedule) -> None:
             f"a zone radius goes from {zone_rules.MIN_RADIUS_M} to "
             f"{zone_rules.MAX_RADIUS_M} metres"
         )
+    core = schedule.core_m
+    if core is not None and not (zone_rules.MIN_RADIUS_M <= core < radius):
+        raise ValueError(
+            f"a zone core goes from {zone_rules.MIN_RADIUS_M} metres to less than its radius"
+        )
     if not (schedule.zone_name or "").strip():
         raise ValueError("a zone needs the name of the place")
+    if schedule.street is not None and not (
+            isinstance(schedule.street, str) and 0 < len(schedule.street.strip()) <= 200):
+        raise ValueError("a zone street is the name of a street, up to 200 characters")
+    if schedule.shape is not None and geo_shape.clean(schedule.shape) != schedule.shape:
+        raise ValueError("a zone shape is {kind: area|line, rings: [[[lat, lng], ...], ...]}")
 
 
 # Quanto nel passato puo' cadere un singolo appena creato. Un giorno: un'ora
@@ -750,10 +784,12 @@ class CronService:
 
         Ogni ora scritta su un job è un'ora dell'orologio dell'utente: «ogni
         giorno alle 7» e «il 14 aprile alle 9» valgono dove l'utente si trova,
-        non dove li ha detti. Quando il telefono cambia fuso, tutti lo seguono,
-        senza eccezioni: l'espressione cron prende il fuso nuovo, il singolo e
-        i «fino a» tengono la stessa ora d'orologio. Un singolo che così finisce
-        nel passato scatta subito, in ritardo (``_recompute_next_runs``).
+        non dove li ha detti. Quando il telefono cambia fuso, tutti lo seguono:
+        l'espressione cron prende il fuso nuovo, il singolo e i «fino a» tengono
+        la stessa ora d'orologio. Un singolo che così finisce nel passato scatta
+        subito, in ritardo (``_recompute_next_runs``). Non si sposta solo
+        l'istante di un job ``fixed``: è l'ora di un posto (l'arrivo di un volo),
+        che non dipende da dove si trova il telefono.
 
         Il fuso in cui le ore sono scritte sta nel database
         (``cron_store.META_TIMEZONE``), non in memoria: il confronto vale anche
@@ -811,10 +847,18 @@ class CronService:
                     "radiusM": j.schedule.radius_m,
                     "zoneName": j.schedule.zone_name,
                     "untilMs": j.schedule.until_ms,
+                    # Il nucleo di una zona dal raggio stimato: solo se c'è.
+                    **({"coreM": j.schedule.core_m}
+                       if j.schedule.core_m is not None else {}),
+                    # La via e la forma del posto, quando la zona le ha.
+                    **({"street": j.schedule.street} if j.schedule.street else {}),
+                    **({"shape": j.schedule.shape} if j.schedule.shape else {}),
                 } if j.schedule.kind == "zone" else {}),
                 # Il «fino a» di un ricorrente, solo se c'è.
                 **({"untilMs": j.schedule.until_ms}
                    if j.schedule.kind != "zone" and j.schedule.until_ms is not None else {}),
+                # L'ora di un posto, che non segue il fuso del telefono: solo se lo è.
+                **({"fixed": True} if j.schedule.fixed else {}),
             },
             "payload": {
                 "kind": j.payload.kind,
@@ -1165,6 +1209,11 @@ class CronService:
                 j for j in self._store.jobs
                 if j.enabled and j.state.next_run_at_ms and now >= j.state.next_run_at_ms
             ]
+            # Prima i job che parlano all'utente, poi i lavori di sistema (Dream, il
+            # giardiniere), che stanno in testa allo store e possono durare minuti: un
+            # promemoria dovuto nello stesso giro non aspetta dietro di loro. L'ordine
+            # fra pari resta quello dello store (``sort`` è stabile).
+            due_jobs.sort(key=lambda j: j.payload.kind == "system_event")
 
             for job in due_jobs:
                 # ``due_jobs`` e' la foto d'inizio giro, e ogni job prima di
@@ -1793,6 +1842,23 @@ class CronService:
         if job.state.zone_inside is inside:
             return True
         job.state.zone_inside = inside
+        self._save_store()
+        return True
+
+    def narrow_zone(self, job_id: str) -> bool:
+        """La zona *job_id* si stringe al suo nucleo, e da lì si è fuori. ``False`` se non ne ha.
+
+        Per una zona dal raggio stimato (``schedule.core_m``) vista per la prima volta
+        con l'utente nella parte incerta: la decide la sentinella (``zones.judge``).
+        Il nucleo diventa il raggio e non c'è più un nucleo: non si stringe due volte.
+        """
+        job = self._zone(job_id)
+        if job is None or job.schedule.core_m is None:
+            return False
+        job.schedule.radius_m = job.schedule.core_m
+        job.schedule.core_m = None
+        job.state.zone_inside = False
+        job.updated_at_ms = _now_ms()
         self._save_store()
         return True
 

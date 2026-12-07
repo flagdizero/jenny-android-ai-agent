@@ -80,6 +80,26 @@ object DriveBridge {
     }
 
     /**
+     * La rete attiva va bene anche se a consumo: chiesto solo quando l'utente ha
+     * acceso «Anche con i dati mobili». Una rete che porta davvero a internet
+     * (validata), **mai in roaming** e **mai con Risparmio dati** acceso per
+     * Jenny: se l'utente ha chiesto al telefono di risparmiare, la copia aspetta.
+     */
+    @JvmStatic
+    fun isMeteredUsable(context: Context): Boolean = try {
+        val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        caps != null &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING) &&
+            cm.restrictBackgroundStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+    } catch (e: Exception) {
+        Log.w(TAG, "isMeteredUsable failed (${e.javaClass.simpleName})")
+        false
+    }
+
+    /**
      * Un token d'accesso per Drive, o `null` se serve il consenso dell'utente.
      *
      * [stale] è il token che Drive ha appena rifiutato (401): va tolto dalla

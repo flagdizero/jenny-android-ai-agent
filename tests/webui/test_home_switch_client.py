@@ -43,7 +43,7 @@ def _const_block(source: str, name: str) -> str:
 _HARNESS = """
 import assert from 'node:assert/strict';
 
-const { projectKey, projectNameOf, isOpenableProjectName } = await import('__LIST_URL__');
+const { projectKey, projectNameOf, isOpenableProjectName, notebookLabel } = await import('__LIST_URL__');
 
 const TRANSLATIONS = __TRANSLATIONS__;
 /* Il nome di lei (`shared/bot-name.js`): qui quello di partenza. */

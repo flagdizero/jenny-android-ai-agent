@@ -166,3 +166,12 @@ def test_a_one_time_zone_is_a_post_it_and_every_arrival_a_label() -> None:
     assert note_words(note) == "on arrival at Stazione"
     assert note_of(job_id="z2", scope="@notebook", text="x", kind="zone",
                    zone={"name": "Stazione"}, once=False) is None
+
+
+def test_a_job_of_the_old_flow_engine_is_not_read():
+    """Nessuno saprebbe più eseguirlo, e come promemoria direbbe un'istruzione all'utente."""
+    link = {"notebook": "viaggio", "card": "nb", "section": "s1",
+            "flow": {"key": "k", "phase": "p1", "task": "t1"}}
+    with pytest.raises(ValueError, match="flow engine"):
+        _load_board_link(link)
+

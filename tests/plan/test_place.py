@@ -35,6 +35,7 @@ def test_groups_shown_paths_and_the_diary_in_a_notebook() -> None:
     assert nb.group_of("wikis/piante/AGENTS.md") == "other"
     assert nb.never("wikis/piante/raw/journal/2026-11-03.md")
     assert not nb.never("wikis/piante/raw/notes/open-gaps.md")
+    assert not nb.never("wikis/piante/board/board.json")
     assert nb.keepable("sources") and not nb.keepable("journal") and not nb.keepable("ricette")
 
 

@@ -174,7 +174,8 @@ const nameOf = (cover) => {
   const el = cover.children.find((c) => hasClass(c, 'home-who-cover-name'));
   return el.children.length ? el.children.map((c) => c.textContent).join('') : el.textContent;
 };
-const coverOf = (panel, name) => covers(panel).find((c) => nameOf(c) === name);
+// Il nome si legge senza trattini (`notebookLabel`): «tesi-magistrale» e' «tesi magistrale».
+const coverOf = (panel, name) => covers(panel).find((c) => nameOf(c) === name.replace(/[-_]+/g, ' '));
 const shelves = (panel) => panel._body.querySelectorAll('.home-who-shelf');
 const onShelf = (shelf) => shelf.children.filter((c) => hasClass(c, 'home-who-cover')).map(nameOf);
 
@@ -767,7 +768,7 @@ def test_the_plate_tells_the_whole_name_only_to_the_keyboard() -> None:
       fire(panel._body, 'focusin', { target: cover });
       assert.equal(plate.hidden, false);
       const name = all(plate).find((n) => hasClass(n, 'home-who-plate-name'));
-      assert.equal(name.textContent, long.name);
+      assert.equal(name.textContent, 'tesi magistrale economia circolare');
       assert.equal(plate.style['--cover'], dotColor(long.name));
       fire(panel._body, 'focusout', {});
       assert.equal(plate.hidden, true);

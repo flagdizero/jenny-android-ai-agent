@@ -453,6 +453,9 @@
     "deleteProjectConfirm": "Eliminare per sempre il quaderno «{name}»? Spariscono pagine, bacheca, promemoria e conversazione, e non si potrà annullare.",
     "deleteProjectConfirmWithChat": "Eliminare per sempre il quaderno «{name}»? Spariscono pagine, bacheca, promemoria e conversazione ({count} messaggi), e non si potrà annullare.",
     "deleteProjectForever": "Elimina per sempre",
+    "deleteProjectAlsoApps": "Con lui vanno via anche le sue app e i loro progressi.",
+    "deleteProjectAlsoSkills": "Con lui va via anche quello che Jenny ha imparato per lui.",
+    "deleteProjectAlsoBoth": "Con lui vanno via anche le sue app, i loro progressi e quello che Jenny ha imparato per lui.",
     "deleteProjectFailed": "Non ho potuto eliminare il quaderno «{name}». Non ho toccato niente.",
     "deleteProjectBusy": "Sto ancora lavorando in «{name}»: eliminalo quando ho finito.",
     "changedOnDisk": "Il file è cambiato da quando l’hai aperto: non ho salvato niente. Chiudi l’editor e riaprilo per vedere com’è ora.",
@@ -480,6 +483,12 @@
     "invalidManifest": "manifest non valido",
     "open": "Apri",
     "edit": "Modifica",
+    "keys": "Chiavi",
+    "keyPrompt": "Chiave «{name}» per {host}",
+    "keyHintSet": "Già impostata. Lascia vuoto per non cambiarla.",
+    "keyHintUnset": "Jenny la aggiunge alle richieste verso {host}. Non la legge nessun altro, nemmeno lei.",
+    "keySaved": "Chiave salvata",
+    "keyFailed": "Chiave non salvata",
     "uninstall": "Disinstalla",
     "appInfo": "Info app",
     "brokenConfirm": "L'app \"{name}\" è rotta: {error}. Chiedo a Jenny di sistemarla?",
@@ -525,7 +534,8 @@
     "placeGo": "Mettila",
     "placed": "«{name}» è in {notebook}",
     "placeFailed": "Non sono riuscita a metterla",
-    "placeNoNotebooks": "Non hai ancora quaderni: creane uno dalla pagina Quaderni."
+    "placeNoNotebooks": "Non hai ancora quaderni: creane uno dalla pagina Quaderni.",
+    "pickNotebook": "«{name}»: quale quaderno?"
   },
   "header": {
     "back": "Indietro"
@@ -970,8 +980,8 @@
       },
       "rollbackSheet": {
         "title": "Torno a prima del piano?",
-        "sub": "L'app rimette i file com'erano alle {time}. Jenny non c'entra: lo fa il codice, file per file. Promemoria, automazioni e dati delle app nati dal piano non si annullano.",
-        "subNoTime": "L'app rimette i file com'erano prima del piano. Jenny non c'entra: lo fa il codice, file per file. Promemoria, automazioni e dati delle app nati dal piano non si annullano.",
+        "sub": "L'app rimette i file com'erano alle {time}. Jenny non c'entra: lo fa il codice, file per file. Promemoria e automazioni nati dal piano non si annullano.",
+        "subNoTime": "L'app rimette i file com'erano prima del piano. Jenny non c'entra: lo fa il codice, file per file. Promemoria e automazioni nati dal piano non si annullano.",
         "restored": "Tornano {count} file com'erano",
         "restoredOne": "Torna 1 file com'era",
         "removed": "Vanno via {count} file nuovi",
@@ -997,6 +1007,52 @@
         "failed": "Non ci sono riuscita. Riprova.",
         "planRunning": "Un altro piano sta lavorando su questo quaderno: aspetta che finisca, o fermalo prima.",
         "rollbackFailed": "Il ritorno si è fermato a metà: il quaderno può essere tornato solo in parte. Riprovare è sicuro."
+      }
+    },
+    "places": {
+      "title": "Luoghi",
+      "heading": "Dove l'app ti aspetta",
+      "empty": "Nessuna app di questo quaderno ti aspetta in un posto.",
+      "strip": {
+        "count": "{n} luoghi",
+        "countOne": "1 luogo",
+        "seen": "{seen} di {total} visti",
+        "missing": "{n} di {total} non trovati"
+      },
+      "place": {
+        "onMap": "Sulla mappa: {found}",
+        "missing": "non è sulla mappa",
+        "missingLong": "Non è sulla mappa: l'app non può vederti arrivare.",
+        "pending": "la mappa lo sta cercando",
+        "later": "più avanti",
+        "pinned": "Questo punto l'hai scelto tu.",
+        "here": "Sono qui",
+        "map": "Vedi sulla mappa",
+        "notThere": "Non è lì",
+        "find": "Trovalo",
+        "mapOwn": "Usa quello della mappa",
+        "noted": "Segnato: sei a {place}.",
+        "unpinned": "{place}: la mappa lo ricerca.",
+        "askWrong": "«{place}» sulla mappa è finito in «{found}», ma non è lì. Il posto giusto è ",
+        "askMissing": "«{place}» non è sulla mappa. Il posto giusto è "
+      },
+      "fix": {
+        "pick": "Qual è?",
+        "nothing": "La mappa non ha trovato niente per «{place}».",
+        "noMap": "Questo telefono non sa cercare i posti sulla mappa.",
+        "other": "Cerca con altre parole",
+        "otherAsk": "Altre parole per trovare «{place}»",
+        "search": "Cerca",
+        "ask": "Chiedi a Jenny",
+        "moved": "{place}: spostato nel punto che hai scelto."
+      },
+      "error": {
+        "not_found": "Non c'è più.",
+        "bad_state": "L'app non aspetta più lì.",
+        "bad_request": "La richiesta non è valida.",
+        "unavailable": "I luoghi non sono disponibili adesso.",
+        "invalid": "L'app non l'ha preso.",
+        "internal": "Non è andata: riprova."
       }
     },
     "empty": "Non c'è ancora niente qui.\nComincia tu.",
@@ -2018,8 +2074,178 @@
         "protocol": "L'altra Jenny non ha risposto come doveva."
       }
     },
+    "store": {
+      "title": "Bottega",
+      "doorSub": "quaderni pronti, strumenti e capacità",
+      "doorNew": "{count} nuove",
+      "unavailable": "La bottega non risponde. Riprova tra poco.",
+      "take": "Da prendere",
+      "mine": "Già tue · {count}",
+      "search": "Cerca nella bottega…",
+      "searchMine": "Cerca fra le tue…",
+      "emptyTake": "Niente da mostrare qui.",
+      "emptyMine": "Non hai ancora niente di questo tipo.",
+      "askTitle": "Non c’è quello che cerchi?",
+      "askSub": "Chiedilo a Jenny: lo fa lei e finisce fra le tue.",
+      "askExample": "Mi servirebbe un’app che…",
+      "gesture": {
+        "ready": "nasce un quaderno che lo fa",
+        "tools": "si aprono dalla pagina App",
+        "learn": "valgono in ogni chat",
+        "notebook": "vivono nel quaderno dove le metti"
+      },
+      "state": {
+        "installed": "Installata",
+        "update": "Aggiornamento",
+        "free": "Gratis",
+        "inNotebook": "In {name}"
+      },
+      "origin": {
+        "jenny": "fatta da Jenny",
+        "file": "da un file",
+        "fileUnreviewed": "da un file · non revisionata",
+        "bottega": "dalla bottega",
+        "changed": "cambiata da te",
+        "off": "spenta"
+      },
+      "preview": "Com’è, in tre battute",
+      "fact": {
+        "say": "Si usa a parole, nella chat",
+        "hosts": "Parla con questi siti",
+        "code": "Contiene codice",
+        "codeSub": "lo abbiamo letto noi prima di metterlo qui"
+      },
+      "install": "Installa",
+      "update": "Aggiorna",
+      "use": {
+        "app": "Apri",
+        "skill": "Usala adesso"
+      },
+      "under": "Si toglie quando vuoi: va nel cestino, con Annulla.",
+      "close": "Chiudi",
+      "failed": "Non ci sono riuscita. Riprova.",
+      "installed": "«{name}» è fra le tue.",
+      "updated": "«{name}» è aggiornata.",
+      "where": {
+        "title": "Dove lo prendi?",
+        "sub": "Un quaderno pronto nasce sempre nuovo: funziona come l’ha pensato chi l’ha fatto.",
+        "newSub": "nasce adesso, e Jenny comincia subito",
+        "newNamed": "Quaderno nuovo · {name}",
+        "here": "c’è già · aprilo",
+        "subPiece": "Vive nel quaderno dove lo metti, e va via con lui.",
+        "newSubPiece": "nasce adesso, con questo dentro"
+      },
+      "language": {
+        "title": "In che lingua lo segui?",
+        "sub": "Le spiegazioni, le traduzioni e lo schermo del corso: si sceglie adesso, per questo quaderno."
+      },
+      "later": "Più tardi",
+      "more": "Altro su {name}",
+      "menu": {
+        "open": "Apri",
+        "use": "Usala adesso",
+        "on": "Riaccendi",
+        "onSub": "Jenny torna a usarla",
+        "off": "Spegni",
+        "offSub": "resta fra le tue, Jenny non la usa",
+        "export": "Esporta come file",
+        "exportSub": "la macchina, senza i tuoi dati",
+        "remove": "Togli",
+        "removeSub": "va nel cestino, con Annulla"
+      },
+      "removed": "«{name}» è nel cestino",
+      "undo": "Annulla",
+      "card": {
+        "look": "Guarda",
+        "installedOther": "Installata",
+        "here": "C’è in «{name}»",
+        "updated": "Aggiornamento fatto"
+      },
+      "one": {
+        "ready": "Quaderno pronto",
+        "tools": "Strumento",
+        "learn": "Jenny impara",
+        "notebook": "Per un quaderno"
+      },
+      "quoted": "«{text}»",
+      "continue": "Continua in «{name}»",
+      "includes": "Comprende",
+      "includesMine": "{name} (già tua)",
+      "busy": "Preparo «{name}»…",
+      "shelf": {
+        "all": "Tutto",
+        "ready": "Quaderni pronti",
+        "tools": "Strumenti",
+        "learn": "Jenny impara",
+        "notebook": "Per un tuo quaderno"
+      },
+      "begin": "Comincia",
+      "beginElsewhere": "Comincia in un quaderno nuovo",
+      "add": "Aggiungi a un quaderno",
+      "addElsewhere": "Aggiungi a un altro quaderno",
+      "underNotebook": "Vive nel suo quaderno: va via con lui.",
+      "refresh": "Aggiorna la vetrina",
+      "shop": {
+        "updated": "Vetrina aggiornata",
+        "unchanged": "Niente di nuovo: la vetrina è già questa",
+        "from": "La vetrina arriva da {host} · nessun dato tuo",
+        "stale": "Il server non risponde: vetrina del {when}"
+      },
+      "newer": "Serve una Jenny più recente",
+      "outdated": "In attesa della versione nuova",
+      "error": {
+        "offline": "La bottega non risponde. Riprova tra poco.",
+        "needs_newer": "Serve una Jenny più recente.",
+        "outdated": "In bottega c'è ancora una versione di prima, che questa Jenny non legge più. Funzionerà quando esce la versione nuova.",
+        "shop_off": "La bottega in rete è spenta.",
+        "skill_unreadable": "L'intestazione di questa skill ha un errore: non posso scriverci l'interruttore. Chiedi a Jenny di sistemarla."
+      }
+    },
     "wikiRef": {
       "missing": "Questa pagina non c'è più."
+    },
+    "journey": {
+      "title": "Il percorso",
+      "today": "oggi alle {time}",
+      "tomorrow": "domani alle {time}",
+      "on": "{day}, {time}",
+      "copyOf": "{n} di {of}",
+      "phaseOf": "tappa {n} di {of}",
+      "strip": {
+        "broken": "{app} non risponde · il quaderno non è guidato",
+        "finished": "finito",
+        "activeLabel": "Percorso: adesso {phase}"
+      },
+      "openPage": "Apri {page}",
+      "openApp": "Apri {app}",
+      "nowTitle": "Adesso",
+      "todayTitle": "Oggi",
+      "todayCount": "{done} di {total}",
+      "placeMissing": "non è sulla mappa",
+      "upcomingTitle": "In programma",
+      "moment": "Un momento",
+      "phasesTitle": "Le tappe",
+      "repeated": "si ripete",
+      "earlier": "Prima",
+      "doneStatus": "Il percorso è finito.",
+      "brokenStatus": "{app} non risponde: finché non si ripara, il quaderno non è guidato.",
+      "fix": "Chiedi a Jenny di ripararla",
+      "fixPrompt": "L'app «{app}» che conduce questo quaderno non risponde ({error}). Riparala.",
+      "moveAsk": "Passare a «{phase}»? Decide l'app.",
+      "moveGo": "Passa",
+      "cancel": "Annulla",
+      "passed": "Adesso il quaderno è in {phase}.",
+      "undone": "Tornato in {phase}.",
+      "markFrom": "da {phase}",
+      "markUndo": "annulla",
+      "markUndoLabel": "Annulla il passaggio a {phase}",
+      "markCopy": "{phase} · {copy}",
+      "error": {
+        "internal": "Non è andata, riprova",
+        "unavailable": "L'app non risponde adesso, riprova",
+        "bad_request": "Questa tappa non c'è più",
+        "not_found": "Nessuna app conduce questo quaderno"
+      }
     }
   },
   "skills": {
@@ -2244,7 +2470,8 @@
       "actions": "Azioni sulla scheda {title}",
       "what": "Cosa ci metti?",
       "whatNothing": "Niente per ora",
-      "appPlaced": "«{name}» è sulla bacheca, accanto a {card}"
+      "appPlaced": "«{name}» è sulla bacheca, accanto a {card}",
+      "removeConducting": "Togliere {title}? Il percorso del quaderno si ferma."
     },
     "cover": {
       "minutes": "{count} min fa",
@@ -2258,6 +2485,8 @@
       "broken": "non legge più",
       "stoppedFor": "ferma · {age}",
       "updatedAt": "alle {time}",
+      "updatedSince": "dal {date}",
+      "onePoint": "un punto finora",
       "online": "online",
       "offline": "offline",
       "of": "di {max}",
@@ -2345,6 +2574,9 @@
     "wiki": {
       "integrated": "✓ nella wiki",
       "pending": "da integrare nel quaderno"
+    },
+    "component": {
+      "label": "{name} di {app}"
     }
   },
   "place": {

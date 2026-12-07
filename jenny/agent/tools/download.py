@@ -151,15 +151,23 @@ class DownloadFileTool(Tool):
 
     def _app_media_dir(self, app: str) -> Path | str:
         """La cartella delle foto dell'app *app*, o il messaggio d'errore."""
-        from jenny.apps.manifest import SLUG_RE
-        from jenny.apps.slip_view import MEDIA_DIR
+        from jenny.apps.data_home import lives_in_notebook, media_dir
+        from jenny.apps.executor import not_in_a_notebook, placed_in
+        from jenny.apps.manifest import SLUG_RE, find_app
+        from jenny.security.workspace_access import current_place
 
         if SLUG_RE.match(app) is None:
             return "Error: app must be the slug of an app (lowercase, dashes)"
-        app_root = self._workspace / "apps" / app
-        if not (app_root / "app.json").is_file():
+        found = find_app(self._workspace, app)
+        if found is None or not (found.dir / "app.json").is_file():
             return f"Error: no app called {app!r}"
-        return app_root / "data" / MEDIA_DIR
+        # Un'app di quaderno tiene le foto nel quaderno del turno, dove dev'essere posata.
+        here = current_place()
+        notebook = here.name if here is not None and here.is_notebook else None
+        if lives_in_notebook(found) and not placed_in(self._workspace, app, notebook):
+            return "Error: " + not_in_a_notebook(self._workspace, app)
+        target = media_dir(self._workspace, found, notebook)
+        return target if target is not None else f"Error: no app called {app!r}"
 
     async def execute(self, url: str, filename: str | None = None, app: str | None = None,
                       **kwargs: Any) -> str:

@@ -110,7 +110,7 @@ def app_field_value(
     app = find_app(workspace, slug)
     if app is None or app.manifest is None or app.manifest.section is None:
         return None, False
-    return field_value(app, params, field_name, now=now)
+    return field_value(app, params, field_name, now=now, workspace=workspace)
 
 
 def journal_event(
@@ -158,6 +158,8 @@ def section_resolver(
             return {"status": journal_status()}
         if kind == "app":
             slug, params = str(section.get("app")), section.get("params") or {}
+            # Come in bacheca (``board/view.py::_app_card``): il quaderno del cassetto.
+            params = {**params, "notebook": project_root.name}
             out: dict[str, Any] = {"view": app_section_view(workspace, slug, params)}
             # La striscia intera: il cassetto disegna gli stessi blocchi della bacheca.
             if out["view"].get("state") not in ("missing", "trashed", "broken", "no_section"):
@@ -187,7 +189,7 @@ def section_resolver(
 
 
 # Gli stati di una sezione che accendono l'angolo rosso della sua scheda: il
-# dato in allarme o fermo, e un lettore che non va piu'.
+# dato in allarme o fermo, e una funzione che non va piu'.
 ALERT_STATES = ("alarm", "stale", "broken", "unapproved", "quarantined")
 
 

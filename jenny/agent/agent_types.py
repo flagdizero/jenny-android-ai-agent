@@ -189,7 +189,7 @@ _AGENT_TYPES: tuple[AgentType, ...] = (
     # dell'utente: l'orchestratore scriveva file interi dentro argomenti JSON, e
     # restavano nella conversazione del quaderno.
     #
-    # Niente web e niente ``python_exec``: il lettore si prova con ``app run``,
+    # Niente web e niente ``python_exec``: le funzioni si provano con ``app run``,
     # nel suo ambiente vero (``ctx.http``), e chi ha letto pagine non fidate non
     # e' chi scrive codice che gira da solo ogni mezz'ora. Lo scope a parte e'
     # cio' che tiene ``app`` fuori da ``operator``, come gli ``ssh_*``.

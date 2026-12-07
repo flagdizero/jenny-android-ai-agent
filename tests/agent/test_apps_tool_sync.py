@@ -9,17 +9,15 @@ from jenny.agent.tools.app_actions import AppToolsSyncer, UseAppTool
 from jenny.agent.tools.registry import ToolRegistry
 
 
-def _write_manifest(workspace, slug="note", actions=None):
+def _write_manifest(workspace, slug="note", ops=("add",)):
     app_dir = workspace / "apps" / slug
     app_dir.mkdir(parents=True, exist_ok=True)
     manifest = {
+        "format": 3,
         "name": slug.capitalize(),
         "description": "test",
-        "actions": actions or [
-            {"name": "add_note", "description": "Aggiunge", "kind": "storage",
-             "op": "append", "collection": "notes",
-             "params": {"testo": {"type": "string"}}, "required": ["testo"]},
-        ],
+        "data": {"notes": {"fields": {"testo": {"type": "string"}}, "required": ["testo"],
+                           "ops": list(ops)}},
     }
     path = app_dir / "app.json"
     path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -36,7 +34,7 @@ class TestSyncer:
         _write_manifest(tmp_path)
         registry = ToolRegistry()
         names, changed = AppToolsSyncer(tmp_path).sync(registry)
-        assert names == ["note.add_note"]
+        assert names == ["note:notes.add"]
         assert changed is True
         assert isinstance(registry.get("use_app"), UseAppTool)
         assert registry.tool_names == ["use_app"]
@@ -62,7 +60,7 @@ class TestSyncer:
         before = registry.get_definitions()
         _write_manifest(tmp_path, slug="spesa")
         names, changed = syncer.sync(registry)
-        assert changed is True and sorted(names) == ["note.add_note", "spesa.add_note"]
+        assert changed is True and sorted(names) == ["note:notes.add", "spesa:notes.add"]
         assert registry.get_definitions() == before
 
     def test_manifest_change_is_seen(self, tmp_path):
@@ -70,16 +68,10 @@ class TestSyncer:
         registry = ToolRegistry()
         syncer = AppToolsSyncer(tmp_path)
         syncer.sync(registry)
-        _write_manifest(tmp_path, actions=[
-            {"name": "add_note", "description": "Aggiunge", "kind": "storage",
-             "op": "append", "collection": "notes",
-             "params": {"testo": {"type": "string"}}, "required": ["testo"]},
-            {"name": "list_notes", "description": "Elenca", "kind": "storage",
-             "op": "query", "collection": "notes"},
-        ])
+        _write_manifest(tmp_path, ops=("add", "query"))
         _bump_mtime(path)
         names, changed = syncer.sync(registry)
-        assert sorted(names) == ["note.add_note", "note.list_notes"]
+        assert sorted(names) == ["note:notes.add", "note:notes.query"]
         assert changed is True
 
     def test_deleted_app_removes_the_tool(self, tmp_path):
@@ -95,7 +87,7 @@ class TestSyncer:
         assert changed is True
         assert registry.get("use_app") is None
 
-    def test_broken_manifest_has_no_actions(self, tmp_path):
+    def test_broken_manifest_has_no_functions(self, tmp_path):
         path = _write_manifest(tmp_path)
         registry = ToolRegistry()
         syncer = AppToolsSyncer(tmp_path)
@@ -110,7 +102,7 @@ class TestSyncer:
     def test_display_only_apps_bring_no_tool(self, tmp_path):
         path = _write_manifest(tmp_path)
         manifest = json.loads(path.read_text(encoding="utf-8"))
-        path.write_text(json.dumps({**manifest, "actions": []}), encoding="utf-8")
+        path.write_text(json.dumps({**manifest, "data": {}}), encoding="utf-8")
         registry = ToolRegistry()
         names, _ = AppToolsSyncer(tmp_path).sync(registry)
         assert names == [] and registry.get("use_app") is None
