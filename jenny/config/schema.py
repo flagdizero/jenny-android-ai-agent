@@ -878,8 +878,8 @@ class ShopConfig(Base):
     della pagina App sparisce. Nella casa non c'e' un interruttore: si cambia a
     mano, in ``config.json`` o dall'officina. Acceso, Jenny va in rete solo
     quando apri la bottega, quando installi o aggiorni, e una volta al giorno se
-    hai preso almeno un pezzo (``jenny/store/remote.py``). ``url`` vuoto è il
-    server di sempre (``remote.DEFAULT_SHOP_URL``); si cambia solo per le prove.
+    hai preso almeno un pezzo (``jenny/store/remote.py``). ``url`` vuoto è la
+    vetrina su GitHub Pages (``remote.DEFAULT_SHOP_URL``); si cambia solo per le prove.
     """
 
     enabled: bool = True

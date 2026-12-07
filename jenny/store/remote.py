@@ -1,9 +1,11 @@
 """La bottega in rete: scaricare l'indice e i pezzi dal server, e fidarsi solo della firma.
 
-Il server (``jenny-store.flagdizero.com``) serve tre cose, tutte con GET e senza
-niente che dica chi sei: l'indice (``index.json`` più la sua firma), i pacchetti
-(``p/<id>/<versione>.jenny``) e le copertine (``c/<sha256>.<ext>``). Il contratto
-sta nel repo della bottega, ``docs/api.md``.
+La vetrina è la cartella ``site/v1/`` del repo pubblico della bottega
+(``github.com/flagdizero/jenny-store``), servita da GitHub Pages: tre cose, tutte con GET
+e senza niente che dica chi sei: l'indice (``index.json`` più la sua firma), i pacchetti
+(``p/<id>/<versione>.jenny``) e le copertine (``c/<sha256>.<ext>``). Il contratto sta in
+quel repo, ``docs/api.md``. Su Pages non va mai messo un dominio suo: GitHub
+reindirizzerebbe lì, e qui i redirect non si seguono (:func:`_client`).
 
 **Si crede all'indice firmato, non al server.** L'indice si accetta solo se:
 
@@ -42,7 +44,7 @@ from loguru import logger
 
 from jenny.store import signing
 
-DEFAULT_SHOP_URL = "https://jenny-store.flagdizero.com/v1/"
+DEFAULT_SHOP_URL = "https://flagdizero.github.io/jenny-store/v1/"
 INDEX_FORMAT = 1
 MAX_INDEX_BYTES = 4 * 1024 * 1024
 MAX_SIG_BYTES = 512
