@@ -8172,8 +8172,11 @@ button.home-journey-row:active { background: var(--active); }
   flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px;
   border-radius: 999px; border: 1px solid var(--border-strong); white-space: nowrap;
   font-size: 12px; font-weight: 650; color: var(--text); background: var(--surface-2);
+  max-width: 100%; min-width: 0;
 }
-.home-store-pill .ti { font-size: 13px; }
+/* Un nome di quaderno lungo si accorcia dentro il bollino, non esce dalla tessera. */
+.home-store-pill-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.home-store-pill .ti { flex: none; font-size: 13px; }
 .home-store-pill.is-installed, .home-store-pill.is-builtin {
   color: var(--ok); border-color: color-mix(in oklab, var(--ok) 35%, transparent);
   background: color-mix(in oklab, var(--ok) 12%, transparent);

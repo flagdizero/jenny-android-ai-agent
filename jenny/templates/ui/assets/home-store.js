@@ -114,7 +114,7 @@ export function freshOf(items, seen = seenNew()) {
 function statePill(item) {
   const pill = el('span', `home-store-pill is-${owned(item) ? 'installed' : item.state}`);
   if (owned(item)) pill.appendChild(icon('ti-check'));
-  pill.appendChild(document.createTextNode(stateLabel(item)));
+  pill.appendChild(el('span', 'home-store-pill-text', stateLabel(item)));
   return pill;
 }
 
