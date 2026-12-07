@@ -105,6 +105,16 @@ def _isolate_process_state() -> Generator[None, None, None]:
     base = sys.modules.get("jenny.providers.base")
     if base is not None:
         base.reset_recent_outcomes()
+    # Lo scheduler e il bus che il container lega alle app dei quaderni
+    # (``GatewayContainer.build`` → ``apps.wants.bind``/``apps.voice.bind``): dopo
+    # una prova del container restavano legati a un database chiuso e a un bus
+    # finito, e una prova della bottega dopo non vedeva i suoi.
+    wants = sys.modules.get("jenny.apps.wants")
+    if wants is not None:
+        wants.bind(None)
+    voice = sys.modules.get("jenny.apps.voice")
+    if voice is not None:
+        voice.bind()
 
     for name, value in saved_ctx.items():
         setattr(ctx, name, value)
