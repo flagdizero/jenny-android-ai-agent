@@ -583,18 +583,38 @@
            Fuori da Android non c'e' un telefono da usare, e la sezione non
            compare: `phone.available` lo dice il server. -->
       <div class="home-rows" id="home-jenny-phone" hidden>
-        <div class="home-row home-row-stack">
+        <div class="home-row">
           <span class="home-row-label" id="home-jenny-phone-label"></span>
-          <div class="home-seg" id="home-jenny-phone-mode" role="radiogroup"
-               aria-labelledby="home-jenny-phone-label"></div>
+          <button class="home-switch" id="home-jenny-phone-switch" type="button" role="switch"
+                  aria-labelledby="home-jenny-phone-label">
+            <span class="home-switch-knob"></span>
+          </button>
         </div>
         <div class="home-card-note" id="home-jenny-phone-note"></div>
         <!-- Il servizio si accende da una pagina di sistema: il bottone porta
              li', e c'e' solo quando serve. -->
         <button class="home-save home-note-action" id="home-jenny-phone-allow" type="button"
                 hidden></button>
-        <div class="home-card-note" id="home-jenny-phone-trusted-title" hidden></div>
-        <div id="home-jenny-phone-trusted" hidden></div>
+        <!-- Le app che usa senza chiedere: tutte quelle installate, ognuna col
+             suo interruttore. A telefono spento l'elenco non c'e': non
+             farebbe niente. Chiuso, dice solo quante sono accese: le app di
+             un telefono sono decine, e la pagina ha altro sotto. -->
+        <div id="home-jenny-phone-apps" hidden>
+          <button class="home-row home-phone-apps-head" id="home-jenny-phone-apps-head" type="button"
+                  aria-expanded="false" aria-controls="home-jenny-phone-apps-body">
+            <span class="home-row-label home-phone-apps-title" id="home-jenny-phone-apps-title"></span>
+            <span class="home-phone-apps-count" id="home-jenny-phone-apps-count"></span>
+            <span class="home-phone-apps-chev" aria-hidden="true">›</span>
+          </button>
+          <div id="home-jenny-phone-apps-body" hidden>
+            <div class="home-card-note" id="home-jenny-phone-apps-note"></div>
+            <div class="home-phone-bulk-row">
+              <button class="home-phone-bulk" id="home-jenny-phone-all" type="button"></button>
+              <button class="home-phone-bulk" id="home-jenny-phone-none" type="button"></button>
+            </div>
+            <div id="home-jenny-phone-list"></div>
+          </div>
+        </div>
       </div>
 
       <!-- «Posizione»: se lei puo' sapere dove sei (`home-location.js`). Accanto

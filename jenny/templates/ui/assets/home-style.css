@@ -7600,10 +7600,31 @@ button.home-journey-row:active { background: var(--active); }
 .home-places-row.is-done .home-places-name { color: var(--text-muted); font-weight: 500; }
 .home-places-chev { color: var(--text-faint); font-size: 18px; }
 
-/* «Usa il telefono» (`home-phone.js`): il tasto che toglie un'app da «Sempre». */
-.home-phone-forget {
+/* «Usa il telefono» (`home-phone.js`): «Tutte» / «Nessuna» accanto al titolo
+   dell'elenco, e l'icona di ogni app. */
+.home-phone-apps-head {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.home-phone-apps-head:active { background: var(--active); }
+.home-phone-apps-title { font-weight: 600; }
+.home-phone-apps-count { flex: none; color: var(--text-muted); font-size: 13px; }
+.home-phone-apps-chev {
   flex: none;
-  margin-left: auto;
+  margin-left: 8px;
+  color: var(--text-faint);
+  font-size: 18px;
+  transition: transform .15s ease;
+}
+.home-phone-apps-head[aria-expanded="true"] .home-phone-apps-chev { transform: rotate(90deg); }
+.home-phone-bulk-row { display: flex; gap: 6px; padding: 4px 0 8px; }
+.home-phone-bulk {
+  flex: none;
   padding: 6px 12px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -7612,7 +7633,10 @@ button.home-journey-row:active { background: var(--active); }
   font: inherit;
   font-size: 13px;
 }
-.home-phone-forget:active { background: var(--active); }
+.home-phone-bulk:active { background: var(--active); }
+.home-phone-bulk:disabled { opacity: .45; }
+.home-phone-app { gap: 12px; }
+.home-phone-app-icon { flex: none; width: 28px; height: 28px; border-radius: 6px; }
 .home-card-note.is-warn { color: var(--warning); }
 
 
