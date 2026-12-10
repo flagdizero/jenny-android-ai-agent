@@ -195,9 +195,13 @@ export class HomePhone {
     const trusted = this.trustedSet();
     const installed = this.installed || [];
     if (!installed.length) return i18n.t('settings.phone.apps.countOn', { on: trusted.size });
+    /* Le righe dell'elenco: le app installate e, in fondo, i siti accesi.
+       Contare i siti fra le accese e non nel totale dava «24 su 23» (Titan,
+       10/12/2026). */
     const names = new Set(installed.map((a) => a.packageName));
-    const on = [...trusted].filter((t) => names.has(t) || t.startsWith('link:')).length;
-    return i18n.t('settings.phone.apps.count', { on, total: installed.length });
+    const sites = [...trusted].filter((t) => t.startsWith('link:')).length;
+    const on = [...trusted].filter((t) => names.has(t)).length + sites;
+    return i18n.t('settings.phone.apps.count', { on, total: installed.length + sites });
   }
 
   _renderList() {
