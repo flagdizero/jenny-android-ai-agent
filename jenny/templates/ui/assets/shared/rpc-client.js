@@ -93,8 +93,8 @@ export const rpc = {
     return send(`apps.${method}`, params);
   },
 
-  /** «Usa il telefono» (`phone.update`: la modalita', o un'app da togliere da
-   *  «Sempre»): `jenny/webui/phone_commands.py`. */
+  /** «Usa il telefono» (`phone.update`: l'interruttore, le app da accendere o
+   *  spegnere): `jenny/webui/phone_commands.py`. */
   phone(method, params = {}) {
     return send(`phone.${method}`, params);
   },

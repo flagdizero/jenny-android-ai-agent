@@ -9,9 +9,13 @@ La regola, in ordine:
 1. ``tools.phone.mode = off`` → rifiuto col motivo;
 2. per ogni app che i passi toccano (quella in primo piano, quelle che
    ``open_app`` apre, l'host di un ``open_link``): se l'utente l'ha già
-   approvata in questo turno, o l'ha messa su «Sempre»
-   (``tools.phone.trustedApps``), o la modalità è ``free`` → si procede;
-   altrimenti si **chiede**: Ok (questa richiesta, quest'app) · Sempre · No;
+   approvata in questo turno, o l'ha accesa nelle Impostazioni o messa su
+   «Sempre» da una domanda (è lo stesso elenco, ``tools.phone.trustedApps``),
+   o la modalità è ``free`` → si procede; altrimenti si **chiede**: Ok (questa
+   richiesta, quest'app) · Sempre · No. ``free`` la pagina non la scrive più
+   («tutte accese» è l'elenco pieno) e la converte alla prima apertura
+   (``webui/phone_api.py``): qui resta letta come prima per chi non l'ha
+   ancora aperta;
 3. un tocco su un tasto che costa — paga, compra, elimina, trasferisci
    (``security/costly_words.py``) — si chiede **sempre**, anche in ``free`` e
    anche per un'app su «Sempre»: è l'unica difesa contro una pagina che dà
@@ -491,7 +495,8 @@ async def _before_read() -> str | None:
         return None
     return (
         f"No one is there, and {await _label(target)} — the app on screen — is not one the "
-        "user marked «Always». A reminder reads and uses only those. Say so in your answer."
+        "user turned on in Settings → Jenny → Uses the phone. A reminder reads and uses only "
+        "those. Say so in your answer."
     )
 
 
@@ -530,8 +535,9 @@ async def before_tool(name: str, params: Any) -> str | None:
             return _said_no(app)
         if unattended:
             return (
-                f"No one is there to confirm, and {app} is not an app the user marked "
-                "«Always». A reminder can only use those. Say so in your answer."
+                f"No one is there to confirm, and {app} is not an app the user turned on in "
+                "Settings → Jenny → Uses the phone. A reminder can only use those. Say so in "
+                "your answer."
             )
         options = ("ok", "always", "no") if can_be_trusted(target) else ("ok", "no")
         choice = await pending.ask(

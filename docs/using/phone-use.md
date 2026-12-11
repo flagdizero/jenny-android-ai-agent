@@ -8,7 +8,7 @@ It is off until you turn two things on, it asks before it starts, and you can st
 
 ## Turning it on
 
-1. **Settings → Jenny → Uses the phone.** Three positions: **Off**, **Asks first** (the default), **Doesn't ask**.
+1. **Settings → Jenny → Uses the phone.** One switch (on by default), and under it **Apps in auto mode**, closed, with how many apps are on ("3 of 28"): tap it and it opens on every app installed on the phone, each with its own switch: the apps that are on, Jenny uses **without asking**; for the others she asks first (see below). **All** and **None** at the top turn them all on or off. A web site you marked **Always** shows up at the bottom of the list, where you can turn it off.
 2. **Android Settings → Accessibility → "Jenny — using the phone".** Android lets only you turn an accessibility service on; the settings page has a button that takes you there. On an APK installed from a browser, Android 13+ may first ask you to unlock "restricted settings" from the app's info page.
 
 It needs Android 14 or later. Turning either one off stops it: the first is Jenny's switch, the second makes it impossible by construction.
@@ -24,7 +24,7 @@ Before Jenny uses an app she says what she is about to do and where:
 | Answer | What it covers |
 |---|---|
 | **Ok** | That app, for the request you just made. The next request asks again. |
-| **Always** | That app from now on. It is added to the list under **Uses the phone**, where you can remove it. |
+| **Always** | That app from now on. Its switch under **Uses the phone** turns on, and you can turn it off there. |
 | **No** | Nothing happens, and Jenny does not look for another way. |
 
 No answer within ten minutes counts as a no.
@@ -35,7 +35,7 @@ While the pill is on screen the notification with the same question arrives sile
 
 **Always** is offered for an app or a web site. A window of Android itself — the "Open with" chooser, the installer — and a link that is not a web page ask every time: there is no app there to trust once and for all.
 
-**Doesn't ask** skips the question for every app. Two things are asked regardless of that switch and of **Always**:
+An app that is on skips the question; with **All**, none is asked. An app installed later starts off: the first time, Jenny asks. Two things are asked regardless of the app's switch:
 
 - **A tap that pays, buys, deletes or transfers.** The question names the exact button, and the only answers are Ok and No. This is what stands between a page that tries to give Jenny orders and your money.
 - **Passwords are never typed.** Jenny stops and asks you to enter them.
@@ -44,7 +44,7 @@ While the pill is on screen the notification with the same question arrives sile
 
 Some apps draw their whole screen themselves and tell a screen reader nothing: every button is there, none has a name. For those Jenny takes a picture of the screen and taps the point she sees.
 
-A point has no name, so she cannot know whether it is a "Delete". Where the app does name what is under the point, the tap is like any other. Where it does not, **each such tap asks you first** (Ok or No), even in an app on **Always** — unless you chose **Doesn't ask**. A reminder never taps a point with no name.
+A point has no name, so she cannot know whether it is a "Delete". Where the app does name what is under the point, the tap is like any other. Where it does not, **each such tap asks you first** (Ok or No), even in an app that is on. A reminder never taps a point with no name.
 
 ## While she works
 
@@ -92,7 +92,7 @@ The acting phone re-checks that permission when the answer arrives, and accepts 
 
 ### From a reminder
 
-A reminder has no one to ask. It may use only the apps you marked **Always** (or everything, with **Doesn't ask**), and it never taps a button that pays or deletes.
+A reminder has no one to ask. It may use only the apps that are on, and it never taps a button that pays or deletes.
 
 ## Limits
 
@@ -100,3 +100,7 @@ A reminder has no one to ask. It may use only the apps you marked **Always** (or
 - Apps that give no names (games, custom-drawn screens) are used through a picture, which needs a model that can see images; with one that cannot, Jenny says the app cannot be read.
 - Android hides a few of its own dialogs from every app that is not a disability tool — permission requests, the "Install this app?" confirmation. Jenny cannot read or answer those: she stops and tells you.
 - The pill sits over the top of the app; it moves out of the way of Jenny's own taps. The floating mascot hides while Jenny works and comes back when she is done. Pressing Home while she works pauses her, as a touch does.
+
+## Before 10 December 2026
+
+Until 10 December 2026 the page had three positions — **Off**, **Asks first**, **Doesn't ask** — and under them the apps marked **Always**, the same list whichever position was chosen. If you had **Doesn't ask**, the first time you open the page it becomes the switch on with every installed app on: Jenny keeps using them without asking, and only an app installed later asks the first time. One thing asks again: a tap on a point with no name (see above), which **Doesn't ask** used to let through. Until you open the page, nothing changes.

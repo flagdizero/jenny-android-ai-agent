@@ -146,15 +146,18 @@ class AndroidWebToolsConfig(Base):
 class PhoneConfig(Base):
     """Jenny che usa il telefono: apre le app, tocca, scrive (tool ``phone_*``).
 
-    ``mode`` è l'interruttore dell'utente: ``off`` spegne, ``confirm`` chiede
-    prima di usare un'app che non è in ``trusted_apps``, ``free`` non chiede
-    più («yolo»). Le azioni gravi — paga, compra, elimina, trasferisci —
-    chiedono **sempre**, anche in ``free``: lo decide ``jenny/phone/consent.py``,
-    non questa config.
+    ``mode`` è l'interruttore dell'utente: ``off`` spegne, ``confirm`` è
+    acceso e chiede prima di usare un'app che non è in ``trusted_apps``.
+    ``free`` (non chiede più) è il vecchio terzo modo: la pagina non lo scrive
+    e lo converte in ``confirm`` con tutte le app accese alla prima apertura
+    (``webui/phone_api.py``). Le azioni gravi — paga, compra, elimina,
+    trasferisci — chiedono **sempre**, anche in ``free``: lo decide
+    ``jenny/phone/consent.py``, non questa config.
 
-    ``trusted_apps`` sono i pacchetti per cui l'utente ha premuto «Sempre»
-    (più le voci ``link:<host>`` per i link aperti). Si svuota dalla stanza di
-    Jenny, una voce alla volta.
+    ``trusted_apps`` sono le app accese, che Jenny usa senza chiedere: dalla
+    stanza di Jenny (ogni app installata ha il suo interruttore) o premendo
+    «Sempre» a una domanda, che vi aggiunge anche le voci ``link:<host>`` per
+    i siti.
 
     Spegnere ``mode`` non spegne il servizio di accessibilità: quello lo
     accende e lo spegne l'utente da Android, ed è l'interruttore che rende la

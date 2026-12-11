@@ -81,7 +81,7 @@ A provider that has an address of its own shows it under the key, with two more 
 | **Show her at home** | Hides the mascot in the home. While she is hidden, a chat button at the top right of each room opens the chat, the way tapping her does. The floating mascot is not affected. Stored on the device, like the size. | On |
 | **Mascot size** | Small / Medium / Large: the side of her square, 120 / 140 / 160 px. It also sizes the floating mascot. | Small |
 | **Floating mascot** | Only on Android. Puts her in a window above other apps, where tapping her lets you talk and the answer comes in a bubble, in the same conversation. It needs Android's "Display over other apps" permission: if that is missing, the switch stays on and a note explains what to allow. Stored in `config.json` (`floating.enabled`). | Off |
-| **Use the phone** | Whether she may act in other apps, and how: off, asking first, or freely, with the apps you trust (`tools.phone.mode`). See Tools (page reference/tools). | Asking first |
+| **Use the phone** | Whether she may act in other apps (`tools.phone.mode`: `off` or `confirm`), and under it every installed app with its own switch: the apps that are on she uses without asking, for the others she asks first (`tools.phone.trustedApps`). **All** and **None** set them all. See Using the phone (page using/phone-use). | On, no app |
 | **Location** | One switch (below). | On |
 | **The rules you gave her** | Free text (up to 2,000 characters) that she reads every turn and never rewrites. Saved with its own **Save** button. | empty |
 

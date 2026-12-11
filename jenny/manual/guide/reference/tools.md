@@ -335,7 +335,7 @@ Use the phone like a person. `goal` is one sentence saying what and where — it
 - While it runs, a pill on screen offers Stop; a touch of yours pauses the steps.
 - Only the agent you talk to has these two tools — no subagent — in the personal chat (from every channel), in its reminders and in a request to act from another Jenny. In a notebook they are not listed.
 
-Config: `tools.phone.mode` (`off`, `confirm`, `free`) and `tools.phone.trustedApps`, both set from **Settings → Jenny → Uses the phone**; plus the "Jenny — using the phone" accessibility service, which only you can turn on. See Using the phone (page using/phone-use).
+Config: `tools.phone.mode` (`off` or `confirm`; an old `free` still reads as every app on, and becomes `confirm` with every installed app on when the settings page opens) and `tools.phone.trustedApps` (the apps that are on: used without asking), both set from **Settings → Jenny → Uses the phone**; plus the "Jenny — using the phone" accessibility service, which only you can turn on. See Using the phone (page using/phone-use).
 ---
 
 ## 5. Remote machines (SSH)

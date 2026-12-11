@@ -394,21 +394,21 @@
     "baseUrlInvalid": "Questo indirizzo non è un indirizzo web: deve iniziare con http:// o https://.",
     "phone": {
       "title": "Usa il telefono",
-      "mode": {
-        "off": "Spento",
-        "confirm": "Chiede prima",
-        "free": "Non chiede"
-      },
       "hint": {
         "off": "{name} non apre e non tocca le altre app.",
-        "confirm": "{name} apre le app, legge lo schermo, tocca e scrive al posto tuo. Prima di usare un'app ti chiede: Ok vale per quella richiesta, Sempre per quell'app. Puoi fermarla in ogni momento, e toccando lo schermo si mette in pausa.",
-        "free": "{name} usa le app senza chiedere. Chiede comunque prima di pagare, comprare, eliminare o trasferire, e non scrive mai le password."
+        "on": "{name} apre le app, legge lo schermo, tocca e scrive al posto tuo. Puoi fermarla in ogni momento, e toccando lo schermo si mette in pausa."
       },
       "serviceOff": "Manca un passo: in Accessibilità attiva «Jenny — usa il telefono». Se Android la dice un'impostazione con restrizioni, sbloccala dalle info dell'app (⋮ → Consenti impostazioni con restrizioni).",
       "unsupported": "Su questo telefono non si può: serve Android 14.",
       "openService": "Apri Accessibilità",
-      "trusted": "App che {name} usa senza chiedere",
-      "forget": "Togli"
+      "apps": {
+        "title": "App in automatico",
+        "all": "Tutte",
+        "none": "Nessuna",
+        "note": "Le app accese {name} le usa senza chiederti; per le altre chiede prima (Sempre accende l'app qui). Prima di pagare, comprare, eliminare o trasferire chiede comunque, e non scrive mai le password. Un promemoria usa solo le app accese.",
+        "count": "{on} su {total}",
+        "countOn": "{on} accese"
+      }
     }
   },
   "common": {

@@ -394,21 +394,21 @@
     "baseUrlInvalid": "That address is not a web address: it must start with http:// or https://.",
     "phone": {
       "title": "Uses the phone",
-      "mode": {
-        "off": "Off",
-        "confirm": "Asks first",
-        "free": "Doesn't ask"
-      },
       "hint": {
         "off": "{name} does not open or touch other apps.",
-        "confirm": "{name} opens apps, reads the screen, taps and types for you. Before using an app she asks: Ok covers that request, Always covers that app. You can stop her at any moment, and touching the screen pauses her.",
-        "free": "{name} uses apps without asking. She still asks before paying, buying, deleting or transferring, and never types passwords."
+        "on": "{name} opens apps, reads the screen, taps and types for you. You can stop her at any moment, and touching the screen pauses her."
       },
       "serviceOff": "One step is missing: in Accessibility turn on “Jenny — using the phone”. If Android calls it a restricted setting, unlock it from the app info (⋮ → Allow restricted settings).",
       "unsupported": "Not possible on this phone: it needs Android 14.",
       "openService": "Open Accessibility",
-      "trusted": "Apps {name} uses without asking",
-      "forget": "Remove"
+      "apps": {
+        "title": "Apps in auto mode",
+        "all": "All",
+        "none": "None",
+        "note": "{name} uses the apps that are on without asking you; for the others she asks first (Always turns the app on here). She still asks before paying, buying, deleting or transferring, and never types passwords. A reminder uses only the apps that are on.",
+        "count": "{on} of {total}",
+        "countOn": "{on} on"
+      }
     }
   },
   "common": {
