@@ -17,13 +17,9 @@ import android.view.accessibility.AccessibilityEvent
  * **Sola lettura, per costruzione e non per promessa.** La configurazione
  * (`res/xml/screen_service.xml`) non chiede `canPerformGestures` e il codice non
  * chiama mai `performAction`: il servizio non può toccare, scrivere o premere
- * niente. Legge lo schermo una volta, al tocco sulla mascotte, e basta.
- *
- * **Ascolta un evento solo**, dal 12/12/2026: `TYPE_WINDOWS_CHANGED`, che
- * dice che le finestre sono cambiate e non porta testo. Serve a sapere dove sta
- * la tastiera delle altre app, perché la mascotte flottante ci salga sopra
- * invece di coprirla ([OtherKeyboard]); con la mascotte spenta non si legge
- * niente. Prima non ascoltava nessun evento.
+ * niente. Non ascolta nemmeno: nessun tipo di evento, quindi niente scorre di
+ * qua mentre l'utente usa il telefono. Legge una volta, al tocco sulla
+ * mascotte, e basta.
  */
 class ScreenService : AccessibilityService() {
 
@@ -32,9 +28,7 @@ class ScreenService : AccessibilityService() {
         Log.i(TAG, "Screen service connected")
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        OtherKeyboard.onEvent(this, event)
-    }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() = Unit
 

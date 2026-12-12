@@ -91,7 +91,9 @@ import kotlin.math.max
  *   torna com'era ([openArena], [restGrip]).
  *
  * Parcheggiata, con la tastiera di un'altra app alzata, sta in piedi sul
- * bordo della tastiera invece che sopra i tasti ([onKeyboardTop]).
+ * bordo della tastiera invece che sopra i tasti: lo dice una quarta finestra,
+ * invisibile, che riceve gli insets della tastiera ([ImeSensor],
+ * [onKeyboardTop]).
  *
  * Le posizioni si contano in px schermo (per le due finestre piccole, con la
  * correzione della status bar scritta in [parkTop]). Nessun passaggio fra
@@ -340,15 +342,18 @@ object FloatingOverlayController {
      * compresa, e da ferma sta in basso a destra: proprio dove le app tengono
      * «invia», e con la tastiera aperta sopra cancella e invio. Detto
      * dall'utente quel giorno: copriva i tasti. Ora un tocco su di lei passa
-     * all'app sotto, e lei si chiama da qui: un tap, o uno swipe verso
-     * l'interno.
+     * all'app sotto, e lei si chiama da qui, con uno swipe verso l'interno.
      *
-     * **12 dp, non 16.** Molte app tengono i bottoni a 16 dp dal bordo (il
-     * tasto invio di Messaggi arriva a 1058 px su 1080 di `jenny_s22`): una
-     * striscia da 16 ci finiva sopra, e un tap sulla parte destra del bottone
-     * apriva Jenny. Lo swipe dal bordo parte comunque dagli ultimi pixel.
+     * **4 dp, e il tap non apre.** Prima 16 e poi 12 dp: tutte e due finivano
+     * sopra qualcosa — i bottoni che le app tengono a 16 dp dal bordo (invio
+     * di Messaggi arriva a 1058 px su 1080 di `jenny_s22`) e la parte destra
+     * di lei, faccia e capelli. Un tocco lì apriva Jenny invece di arrivare
+     * all'app, e l'utente lo leggeva come «il click a volte passa e a volte
+     * no». Deciso con l'utente il 12/12/2026: lei non prende mai un tocco, e
+     * resta un filo all'estremo bordo da cui parte lo swipe, come il gesto
+     * Indietro di Android.
      */
-    private const val EDGE_STRIP_DP = 12
+    private const val EDGE_STRIP_DP = 4
 
     /** Quanto deve uscire con lo swipe perché la chat si apra al rilascio. */
     private const val PULL_OPEN_DP = 40
@@ -692,16 +697,13 @@ object FloatingOverlayController {
     private var gripY = 0
 
     /**
-     * Il bordo alto della tastiera di **un'altra app**, in px schermo, o
-     * `null` se non c'è.
-     *
-     * Android non lo dice a un overlay: questa finestra sta sopra la tastiera,
-     * e gli insets di una finestra contano solo ciò che le sta sopra. Lo dice
-     * l'accessibilità, che vede la finestra della tastiera
-     * ([OtherKeyboard]). Con la chat aperta la tastiera è la sua e non si
-     * guarda: la segue la pillola.
+     * Il bordo alto della tastiera alzata, in px schermo, o `null` se non
+     * c'è. Lo scrive solo [onKeyboardTop], dal [ImeSensor]. Con la chat
+     * aperta è la tastiera di Jenny e non si usa: lei segue la pillola.
      */
     private var keyboardTop: Int? = null
+
+    private val imeSensor = ImeSensor { top -> onKeyboardTop(top) }
 
     /** Dove il dito ha toccato per ultimo, in coordinate schermo. */
     private var downFingerX = 0f
@@ -828,59 +830,37 @@ object FloatingOverlayController {
         main.post { applyVisibility() }
     }
 
-    /** La mascotte flottante è voluta? Se no, [OtherKeyboard] non legge
-     *  nemmeno le finestre. */
-    fun wantsKeyboard(): Boolean = enabled
-
     /**
-     * La tastiera di un'altra app si è alzata (con il suo bordo alto, in px
-     * schermo), spostata o abbassata (`null`): lei ci sale in piedi sopra, o
-     * torna alla sua riga.
+     * La tastiera si è alzata (con il suo bordo alto, in px schermo), spostata
+     * o abbassata (`null`): parcheggiata, lei ci sale in piedi sopra o torna
+     * alla sua riga. Dal [ImeSensor], sul main.
+     *
+     * **Subito, senza aspettare.** Fino al 12/12/2026 il bordo veniva
+     * dall'accessibilità, che riporta anche i riquadri di passaggio, e lei
+     * aspettava 450 ms che si calmassero: la ricerca Google della home mostra
+     * la tastiera intera al primo fotogramma, e lei restava un secondo sopra
+     * cancella e cerca. Il sensore riceve un valore solo, quello finale, nello
+     * stesso istante in cui la tastiera comincia a entrare; e la tastiera sta
+     * sopra di lei ([ImeSensor]), quindi mentre lei sale non copre niente.
      *
      * Ci sale anche se sotto c'è il tasto invio dell'app: da parcheggiata un
-     * tocco su di lei passa all'app sotto ([EDGE_STRIP_DP]), quindi coprirlo
-     * non lo spegne.
+     * tocco su di lei passa all'app sotto ([herParams]).
      */
-    fun onKeyboardTop(top: Int?) {
-        main.post {
-            // In chat la tastiera è la sua: la segue la pillola, non questo.
-            // Durante un gesto l'arena copre lo schermo, e l'accessibilità
-            // toglie dall'elenco le finestre coperte: la tastiera «sparisce»
-            // per la durata del tocco. Il ridimensionamento a fine gesto è a
-            // sua volta un cambio di finestre, che la rilegge.
-            if (expanded || opening || arenaOpen()) return@post
-            keyboardPending = top
-            main.removeCallbacks(keyboardSettle)
-            main.postDelayed(keyboardSettle, KEYBOARD_SETTLE_MS)
-        }
-    }
-
-    /**
-     * Quanto deve restare fermo il bordo della tastiera prima che lei lo segua.
-     *
-     * Mentre la tastiera entra o esce l'accessibilità ne riporta anche i
-     * riquadri di passaggio, a ~0,35 s l'uno dall'altro: aprendola su
-     * `jenny_s22` il 12/12/2026 arrivavano 1883 e poi 1048, chiudendola 1239 e
-     * poi niente. Seguendoli tutti lei scendeva sotto la sua riga e poi
-     * risaliva, a ogni apertura. Si muove solo sull'ultimo.
-     */
-    private const val KEYBOARD_SETTLE_MS = 450L
-
-    /** L'ultimo bordo arrivato, in attesa di [KEYBOARD_SETTLE_MS] di calma. */
-    private var keyboardPending: Int? = null
-
-    private val keyboardSettle = Runnable { settleKeyboard() }
-
-    private fun settleKeyboard() {
-        val top = keyboardPending
-        if (expanded || opening || arenaOpen() || top == keyboardTop) return
+    private fun onKeyboardTop(top: Int?) {
+        if (top == keyboardTop) return
         keyboardTop = top
-        Log.i(TAG, "Other app's keyboard ${if (top == null) "down" else "up, top=$top"}")
+        Log.i(TAG, "Keyboard ${if (top == null) "down" else "up, top=$top"}")
+        // In chat la tastiera è la sua: la segue la pillola. In volo, o con
+        // un dito giù, ci pensa la fine del gesto, che rilegge [parkTop].
+        if (expanded || opening) return
         val ctx = appContext ?: return
-        // In volo no: l'atterraggio rilegge [parkTop], che la sa già.
-        if (root == null || flight != null) return
-        slideTo(ctx, parkX(ctx), parkTop(ctx), bounce = false)
+        if (root == null || flight != null || arenaOpen()) return
+        slideTo(ctx, parkX(ctx), parkTop(ctx), bounce = false, ms = KEYBOARD_SLIDE_MS)
     }
+
+    /** Quanto ci mette a seguire la tastiera: poco meno della tastiera
+     *  stessa, che le scorre sopra. */
+    private const val KEYBOARD_SLIDE_MS = 200L
 
     /** La maniglia è a schermo intero: c'è un dito giù, o lei vola. */
     private fun arenaOpen(): Boolean = gripParams?.width == WindowManager.LayoutParams.MATCH_PARENT
@@ -1121,6 +1101,10 @@ object FloatingOverlayController {
             root = container
             params = lp
             watchBlur(ctx, wm)
+            // Il bordo della tastiera di prima è vecchio: il sensore, appena
+            // montato, riceve quello di adesso e la sposta.
+            keyboardTop = null
+            imeSensor.attach(ctx, wm)
             // Ordine di inserimento = ordine di sovrapposizione: palco in
             // fondo, lei in mezzo, maniglia sopra. I tocchi li prende sempre
             // la maniglia, che è l'unica a poter crescere fino a coprire lo
@@ -1156,9 +1140,6 @@ object FloatingOverlayController {
     private fun detach() {
         cancelTimeout()
         main.removeCallbacks(holdRunnable)
-        // [keyboardSettle] no: smontata, il bordo della tastiera si annota lo
-        // stesso, e il prossimo montaggio deve trovarlo giusto. Cancellandolo,
-        // una tastiera chiusa mentre Jenny tornava davanti restava «alzata».
         expanded = false
         lastPillTopPx = -1
         // Una lettura ancora in corso finisce su `openChat`, che a finestra
@@ -1188,6 +1169,7 @@ object FloatingOverlayController {
         val wm = windowManager
         if (wm != null) {
             unwatchBlur(wm)
+            imeSensor.detach(wm)
             for (v in listOfNotNull(grip, mascotWin, root)) {
                 try {
                     wm.removeView(v)
@@ -1658,8 +1640,6 @@ object FloatingOverlayController {
         // una ragione per restare in alto. Se dopo se ne alza un'altra, lo
         // dice [onKeyboardTop].
         keyboardTop = null
-        keyboardPending = null
-        main.removeCallbacks(keyboardSettle)
         lastPillTopPx = -1
         scrim?.visibility = View.GONE
         inputRow?.visibility = View.GONE
@@ -2803,10 +2783,15 @@ object FloatingOverlayController {
                     } else if (grabbed) {
                         tracker?.computeCurrentVelocity(1000)
                         flight?.release(tracker?.xVelocity ?: 0f, tracker?.yVelocity ?: 0f)
+                    } else if (expanded) {
+                        // Un tap a finestra aperta la richiude.
+                        collapse()
                     } else {
-                        // Un tap a finestra aperta la richiude: è il gesto
-                        // inverso di quello che l'ha aperta.
-                        if (expanded) collapse() else expand()
+                        // Un tap sul filo, da parcheggiata, non apre: il filo
+                        // è largo 4 dp apposta perché solo uno swipe dal bordo
+                        // ci arrivi ([EDGE_STRIP_DP]). `collapse` qui toglie
+                        // solo il timer di inattività armato al `DOWN`.
+                        collapse()
                     }
                     tracker?.recycle()
                     tracker = null
@@ -3185,7 +3170,13 @@ object FloatingOverlayController {
      *
      * Il respiro parte solo dopo, perché anima la stessa `translationY`.
      */
-    private fun slideTo(ctx: Context, left: Int, top: Int, bounce: Boolean = true) {
+    private fun slideTo(
+        ctx: Context,
+        left: Int,
+        top: Int,
+        bounce: Boolean = true,
+        ms: Long = ANCHOR_SLIDE_MS,
+    ) {
         // Da dov'è **adesso**, non dall'ultimo posto in cui si è fermata: se
         // uno scivolamento è in corso (la pillola è cresciuta a metà corsa) il
         // nuovo riparte dal fotogramma corrente invece di saltare indietro.
@@ -3200,9 +3191,9 @@ object FloatingOverlayController {
         sliding = true
         slide?.cancel()
         slide = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = ANCHOR_SLIDE_MS
+            duration = ms
             // Il rimbalzino è dei passaggi fra i due ancoraggi. Seguendo una
-            // tastiera ([settleKeyboard]) no: oltrepassare il bordo di 30 px e
+            // tastiera ([onKeyboardTop]) no: oltrepassare il bordo di 30 px e
             // tornare, a ogni apertura e chiusura, si legge come un su e giù.
             interpolator = if (bounce) OvershootInterpolator(1.1f) else DecelerateInterpolator()
             addUpdateListener { a ->

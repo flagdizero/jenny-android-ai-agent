@@ -129,7 +129,7 @@ Tools are **explicitly registered**, not discovered by scanning the filesystem. 
 | 5 | `download.py` | `DownloadFileTool` | Downloads a URL into the turn root's `downloads/` (`<project>/downloads/` inside a notebook, `workspace/downloads/` otherwise), per-hop SSRF-checked |
 | 6 | `location.py` | `GetLocationTool`, `FindPlaceTool` | On-demand fresh GPS fix (distinct from the last-known location injected into every turn's context), and `find_place`: a place's coordinates from its name and address, with Android's `Geocoder` |
 | 7 | `store.py` | `StoreTool` | Searches the Shop's ready pieces and suggests one as a card with Install; installing is the user's tap. `core` + `orchestrator` |
-| 8 | `screen.py` | `ScreenTool` | The screen as it was when the user tapped the floating mascot. Listed in the personal chat; it reads only in the turn of the tap |
+| 8 | `screen.py` | `ScreenTool` | The screen as it was when the user opened the floating mascot. Listed in the personal chat; it reads only in the turn of that opening |
 | 9 | `spawn.py` | `SpawnTool` | Spawns a subagent, blind to the parent conversation |
 | 10 | `subagent_control.py` | `SubagentStatusTool`, `SubagentCancelTool`, `SubagentRestartTool`, `SubagentSendTool` | Drive running subagents (status/cancel/restart/send). The only module whose tools are `orchestrator`-scope **only** — never `core`, never `subagent` |
 | 11 | `cron.py` | `CronTool` | Create/list/cancel reminders and scheduled jobs |

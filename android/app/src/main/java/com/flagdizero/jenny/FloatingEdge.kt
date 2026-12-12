@@ -55,15 +55,10 @@ internal object FloatingEdge {
         pulled >= threshold || velocityX <= -flingVelocity
 
     /**
-     * Il bordo alto della tastiera fra le finestre che l'accessibilità vede:
-     * `null` se non ce n'è una alta almeno [minHeight]. [keyboardBounds] sono
-     * i riquadri (`top`, `bottom`) delle finestre di tipo tastiera.
-     *
-     * Il minimo scarta il primo fotogramma di una tastiera che entra (su
-     * `jenny_s22`: 37 px, da 1883 a 1920) e le barrette che alcune tastiere
-     * lasciano in fondo con una tastiera fisica: lì non c'è niente da cui lei
-     * debba spostarsi.
+     * Il bordo alto della tastiera in px schermo, dagli insets di una finestra
+     * che finisce a [windowBottom] ([ImeSensor]): `null` se la tastiera non è
+     * visibile o è più bassa di [minHeight].
      */
-    fun keyboardTop(keyboardBounds: List<Pair<Int, Int>>, minHeight: Int): Int? =
-        keyboardBounds.filter { (top, bottom) -> bottom - top >= minHeight }.minOfOrNull { it.first }
+    fun keyboardTop(windowBottom: Int, imeBottom: Int, visible: Boolean, minHeight: Int): Int? =
+        if (!visible || imeBottom < minHeight) null else windowBottom - imeBottom
 }

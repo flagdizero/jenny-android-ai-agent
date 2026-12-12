@@ -56,7 +56,7 @@
     "mascotSizeMedium": "Media",
     "mascotSizeLarge": "Grande",
     "floatingEnabled": "Mascotte flottante",
-    "floatingHint": "{name} resta sopra le altre app: toccala e le parli, la risposta compare in un fumetto. È la stessa conversazione dell'app.",
+    "floatingHint": "{name} resta sopra le altre app: falla entrare con uno swipe dal bordo dove sta e le parli; un tocco su di lei va all'app sotto, la risposta compare in un fumetto. È la stessa conversazione dell'app.",
     "floatingBlocked": "Android non le lascia aprire la finestra: concedi «Sovrapponi ad altre app» dalle impostazioni di sistema.",
     "floatingAllow": "Apri le impostazioni",
     "screenEnabled": "Legge lo schermo",

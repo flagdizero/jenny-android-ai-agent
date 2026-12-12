@@ -17,8 +17,7 @@ import android.view.accessibility.AccessibilityEvent
  * sapere quando lo schermo ha smesso di cambiare dopo un'azione
  * ([PhoneActions.settle]), e accorgersi che l'utente è tornato alla home
  * mentre Jenny guidava ([PhonePill.foregroundChanged]); il loro contenuto non
- * si guarda. Un cambio di finestre dice anche dove sta la tastiera delle altre
- * app, per la mascotte flottante ([OtherKeyboard]).
+ * si guarda.
  */
 class HandsService : AccessibilityService() {
 
@@ -35,7 +34,6 @@ class HandsService : AccessibilityService() {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             PhonePill.foregroundChanged(event.packageName?.toString(), event.className?.toString())
         }
-        OtherKeyboard.onEvent(this, event)
     }
 
     override fun onInterrupt() = Unit

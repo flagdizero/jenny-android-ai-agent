@@ -56,7 +56,7 @@
     "mascotSizeMedium": "Medium",
     "mascotSizeLarge": "Large",
     "floatingEnabled": "Floating mascot",
-    "floatingHint": "{name} stays above other apps: tap her and you can talk, with the answer in a bubble. It's the same conversation as in the app.",
+    "floatingHint": "{name} stays above other apps: swipe in from the edge where she stands and you can talk; a tap on her goes to the app underneath, with the answer in a bubble. It's the same conversation as in the app.",
     "floatingBlocked": "Android won't let her open the window: allow “Display over other apps” in the system settings.",
     "floatingAllow": "Open settings",
     "screenEnabled": "Reads the screen",

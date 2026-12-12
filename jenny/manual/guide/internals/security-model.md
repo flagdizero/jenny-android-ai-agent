@@ -208,7 +208,7 @@ What the request changes is written to undo journals: `peer-<qid>` for its own t
 - Run commands on a remote machine over SSH — but only on an alias you registered, only once you have accepted its host key (in both authentication modes), only through a `sysadmin` subagent, and only if you enabled `tools.ssh` (off by default).
 
 **Cannot:**
-- Read or write any other app's data — the Android sandbox stops this regardless of any Jenny-level toggle. The one exception is what another app *shows on screen*, read at a tap on the floating mascot with the accessibility service on; that is reading the screen, not the app's storage.
+- Read or write any other app's data — the Android sandbox stops this regardless of any Jenny-level toggle. The one exception is what another app *shows on screen*, read as the floating mascot opens with the accessibility service on; that is reading the screen, not the app's storage.
 - Look at the screen or touch it behind your back: reading under the mascot happens only at your tap, and using the phone happens only inside a turn you (or another Jenny you allowed, or a reminder limited to the apps you turned on) started, with a pill on screen while it lasts. With **Uses the phone** off, or its accessibility service off, nothing can touch or type; the reading service alone never can.
 - Unlock the phone: with a PIN, pattern or fingerprint lock on, she refuses. She neither knows nor keeps those.
 - Undo what she did in another app: a sent message is sent. That is why she asks first.

@@ -9,11 +9,11 @@ import org.junit.Test
 
 class FloatingEdgeTest {
 
-    // jenny_s22: 1080 px di larghezza, lato 315 (120 dp a 2,625), striscia 32 (12 dp).
+    // jenny_s22: 1080 px di larghezza, lato 315 (120 dp a 2,625), striscia 11 (4 dp).
     @Test
     fun `the strip hugs the right edge and spans only the visible her`() {
-        val r = FloatingEdge.strip(1080, 1368, 315, 32, 0.15f, 0.87f)
-        assertArrayEquals(intArrayOf(1048, 1368 + 47, 32, 274 - 47), r)
+        val r = FloatingEdge.strip(1080, 1368, 315, 11, 0.15f, 0.87f)
+        assertArrayEquals(intArrayOf(1069, 1368 + 47, 11, 274 - 47), r)
     }
 
     @Test
@@ -43,12 +43,13 @@ class FloatingEdgeTest {
     }
 
     @Test
-    fun `the keyboard top is the highest keyboard window tall enough`() {
-        assertNull(FloatingEdge.keyboardTop(emptyList(), 105))
-        assertNull(FloatingEdge.keyboardTop(listOf(1920 to 1920), 105))
-        // il primo fotogramma di una tastiera che entra, misurato su jenny_s22
-        assertNull(FloatingEdge.keyboardTop(listOf(1883 to 1920), 105))
-        assertEquals(1048, FloatingEdge.keyboardTop(listOf(1048 to 1920), 105))
-        assertEquals(900, FloatingEdge.keyboardTop(listOf(1048 to 1920, 900 to 1010), 105))
+    fun `the keyboard top comes from the sensor's insets`() {
+        // jenny_s22: il sensore finisce a 1857 (sopra la barra di navigazione),
+        // la ricerca Google della home dà ime.bottom=809 → bordo a 1048.
+        assertEquals(1048, FloatingEdge.keyboardTop(1857, 809, visible = true, minHeight = 105))
+        assertNull(FloatingEdge.keyboardTop(1857, 0, visible = false, minHeight = 105))
+        // la barretta di una tastiera con la tastiera fisica collegata
+        assertNull(FloatingEdge.keyboardTop(1857, 60, visible = true, minHeight = 105))
+        assertNull(FloatingEdge.keyboardTop(1857, 809, visible = false, minHeight = 105))
     }
 }
