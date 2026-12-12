@@ -63,7 +63,7 @@ None of the ten recipients above are mandatory except your LLM provider (Jenny c
 
 - **Leave the Drive copy off** (Play Store build) if you'd rather your Google account didn't hold even an encrypted copy — or install the GitHub or F-Droid build, which has no Google library at all. The `.jbk` export with a passphrase is the alternative.
 - **Turn off update checks** (`updates.enabled: false`) if you don't want the daily request to GitHub; you can still look for a new version by hand with **Check now**.
-- **Turn off location sharing** (**Settings → Jenny → Location**) if you don't want your last-known location included in every turn sent to the provider.
+- **Turn off location sharing** (**Settings → Jenny → Share my location**) if you don't want your last-known location included in every turn sent to the provider.
 - **Leave SSH off** unless you actually want Jenny reaching a server — it is off by default, and every registered host is a machine that receives commands and can receive workspace files.
 - **On a phone you link to another Jenny, decide what it gives out.** Questions are answered by default once linked; turn off **Can ask me questions** for that Jenny if it should only ask, never answer. Files stay off unless you turn them on.
 - **Don't enable Telegram** unless you actually want a second channel — it's off by default, and enabling it means your conversation also flows through Telegram's servers.

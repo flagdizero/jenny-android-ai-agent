@@ -20,6 +20,7 @@ from jenny.cron import zones as _zone_rules
 from jenny.cron.purposes import system_job_purpose
 from jenny.cron.service import CronService
 from jenny.cron.types import CronJob, CronJobState, CronSchedule, job_display_name
+from jenny.runtime.where import path as house_path
 from jenny.security.workspace_access import (
     READONLY_TOOL_REFUSAL,
     current_turn_is_readonly,
@@ -485,7 +486,7 @@ class CronTool(Tool, ContextAware):
         except Exception:  # noqa: BLE001 — un config illeggibile non arma niente
             enabled = False
         if not enabled:
-            return ("Error: location is switched off (Settings → Jenny → Location), and a "
+            return (f"Error: location is switched off ({house_path('location')}), and a "
                     "zone needs it. Tell the user; do not arm it another way.")
         return None
 
@@ -888,7 +889,7 @@ class CronTool(Tool, ContextAware):
                 since = self._format_timestamp(j.paused_at_ms, self._display_timezone(j.schedule))
                 parts.append(
                     f"  Paused since {since}: it does not run until it is resumed "
-                    "(action='resume', or Settings → Reminders). Do not recreate it; "
+                    f"(action='resume', or {house_path('reminders')}). Do not recreate it; "
                     "remove it only if they ask to drop it for good."
                 )
             parts.extend(self._format_state(j.state, j.schedule))

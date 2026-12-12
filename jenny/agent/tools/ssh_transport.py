@@ -26,6 +26,7 @@ from jenny.agent.tools.ssh_backends.base import (
 )
 from jenny.config.paths import get_ssh_dir
 from jenny.config.tool_schemas import SshHostConfig
+from jenny.runtime.where import path as house_path
 from jenny.security.network import validate_ssh_target
 from jenny.utils.path import atomic_write
 
@@ -311,7 +312,7 @@ def resolve_target(
     if not is_host_pinned(host_cfg.host, host_cfg.port):
         raise SshHostKeyError(
             f"the host key for {alias!r} has not been accepted yet — open "
-            "Settings → Workshop → SSH, check the fingerprint and accept it. This is not "
+            f"{house_path('ssh')}, check the fingerprint and accept it. This is not "
             "something you can work around from here."
         )
 
@@ -326,13 +327,13 @@ def resolve_target(
         password = host_cfg.password or None
         if password is None:
             raise SshPasswordMissingError(
-                f"no password is set for {alias!r} — open Settings → Workshop → SSH and set it "
+                f"no password is set for {alias!r} — open {house_path('ssh')} and set it "
                 "for that host. It cannot be set from here, and nobody will show it "
                 "to you"
             )
     elif not key_path.exists():
         raise SshKeyMissingError(
-            f"no private key for {alias!r} — generate one in Settings → Workshop → SSH and "
+            f"no private key for {alias!r} — generate one in {house_path('ssh')} and "
             "install the public key on the server"
         )
 

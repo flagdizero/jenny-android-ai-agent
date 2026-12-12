@@ -25,10 +25,10 @@ from typing import Any
 from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.context import ToolContext
 from jenny.agent.tools.schema import StringSchema, tool_parameters_schema
+from jenny.runtime.where import path as house_path
 
 _REFUSALS = {
-    "no_peers": "No other Jenny is linked to this one. The user links one in "
-                "Settings → Other Jennys.",
+    "no_peers": "No other Jenny is linked to this one. The user links one in {peers}.",
     "not_found": "There is no linked Jenny with that name.",
     "bad_question": "Write the question to ask.",
     "disabled": "Linking with other Jennys is turned off.",
@@ -38,6 +38,16 @@ _REFUSALS = {
     "from_peer": "This work was asked for by another Jenny, so it can't ask a Jenny in turn: "
                  "only the user of this phone starts questions.",
 }
+
+
+def _said(text: str) -> str:
+    """Un rifiuto della tabella con la strada di «Altre Jenny» nella lingua dell'utente.
+
+    La tabella è letta all'import, la lingua al momento del rifiuto: per questo
+    la strada è un segnaposto e non una f-string.
+    """
+    return text.replace("{peers}", house_path("peers")) if "{peers}" in text else text
+
 
 # Cos'è un peer ``opencode`` (il plugin ``opencode-jenny`` sul Mac dell'utente),
 # detto al modello accanto al suo nome. Testo fisso: la descrizione del tool non
@@ -58,7 +68,8 @@ def _label(name: str, kind: str) -> str:
     tool_parameters_schema(
         peer=StringSchema(
             "The name of the user's other Jenny to ask, as the user calls it (e.g. its "
-            "name in Settings → Other Jennys). Empty when only one is linked.",
+            f"name in {house_path('peers', language='en', quoted=False)}). Empty when only "
+            "one is linked.",
             nullable=True,
         ),
         question=StringSchema(
@@ -129,7 +140,7 @@ class PeerAskTool(Tool):
         from jenny.session.keys import CRON_SESSION_PREFIX
 
         if self._questions is None:
-            return _REFUSALS["no_peers"]
+            return _said(_REFUSALS["no_peers"])
         # Il blocco dei giri: un lavoro nato da una richiesta dell'altra Jenny
         # (il suo turno, i suoi aiutanti, un promemoria che ha creato) non
         # rimanda domande indietro da solo. Il cancello è legato in tutti e tre.
@@ -152,7 +163,7 @@ class PeerAskTool(Tool):
                     _label(p.name, peer_kind(p.kind)) for p in await self._questions.peers()
                 )
                 return f"Say which one to ask: {names}."
-            return _REFUSALS.get(exc.code, f"Could not ask: {exc.code}.")
+            return _said(_REFUSALS.get(exc.code, f"Could not ask: {exc.code}."))
         name = asked["peer"]
         kind = peer_kind(asked.get("kind"))
         # Le frasi di ritorno sono neutre («the answer», «it is back online»):
@@ -217,11 +228,11 @@ def _early_text(early: dict[str, Any], *, who: str, name: str, kind: str, mode: 
         if mode == "act":
             return (
                 f"{who} refused: requests to act from this phone are off there. The user turns "
-                f"them on on {name}'s phone: Settings → Other Jennys.{tail}"
+                f"them on on {name}'s phone: {house_path('peers')}.{tail}"
             )
         return (
             f"{who} refused: questions from this phone are off there. The user turns them on "
-            f"on {name}'s phone: Settings → Other Jennys.{tail}"
+            f"on {name}'s phone: {house_path('peers')}.{tail}"
         )
     if status == "too_many":
         return (
@@ -383,7 +394,7 @@ class PeerLineTool(Tool):
 
         lines = getattr(self._questions, "lines", None)
         if lines is None:
-            return _LINE_REFUSALS["no_peers"]
+            return _said(_LINE_REFUSALS["no_peers"])
         ctx = current_request_context()
         if ctx is None or not is_personal_session_key(ctx.session_key or ""):
             return "The line is passed from the user's main chat, not from here."
@@ -399,7 +410,7 @@ class PeerLineTool(Tool):
             if exc.code == "which_peer":
                 names = ", ".join(p.name for p in await self._questions.peers())
                 return f"Say which one: {names}."
-            return _LINE_REFUSALS.get(exc.code, f"Could not pass the line: {exc.code}.")
+            return _said(_LINE_REFUSALS.get(exc.code, f"Could not pass the line: {exc.code}."))
         name = line["name"]
         outcome = await lines.settled(ctx.channel, ctx.chat_id, line["lid"])
         if outcome == "open":

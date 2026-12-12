@@ -46,14 +46,14 @@ _TEXT: dict[str, dict[str, str]] = {
         # Errori del provider, uno per tipo: ognuno dice cosa fare.
         "error.connection": (
             "I can't reach the model. Check your connection, or the provider in "
-            "Settings → Who answers."
+            "{where_model}."
         ),
         "error.timeout": (
             "The model didn't answer in time. Try again in a moment; if it keeps "
-            "happening, try another model in Settings → Who answers."
+            "happening, try another model in {where_model}."
         ),
         "error.auth": (
-            "The provider rejected the key. Check it in Settings → Who answers."
+            "The provider rejected the key. Check it in {where_model}."
         ),
         "error.rate_limit": (
             "The provider says too many requests were sent. Wait a minute and try again."
@@ -67,7 +67,7 @@ _TEXT: dict[str, dict[str, str]] = {
         ),
         "error.generic": (
             "The model answered with an error. Try again; if it keeps happening, check "
-            "the provider in Settings → Who answers."
+            "the provider in {where_model}."
         ),
         "error.internal": "Something went wrong on my side. Try again.",
         # Fine turno senza una risposta vera.
@@ -113,7 +113,7 @@ _TEXT: dict[str, dict[str, str]] = {
             "location permission. Allow it again in the app settings."
         ),
         "alarm.update_critical": (
-            "Security update {version} is available. Find it in Settings → Updates."
+            "Security update {version} is available. Find it in {where_updates}."
         ),
         # Le risposte dei comandi slash (``command/builtin.py``, ``command/scope.py``).
         "cmd.new.done": "New session started.",
@@ -314,7 +314,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "telegram.start_prompt": "To pair, send me the 6-digit code shown in Jenny's WebUI.",
         "telegram.wrong_code": "Invalid code. Check the 6-digit code in Jenny's WebUI and try again.",
         "telegram.media_unsupported": "🤷 I can't handle this kind of message yet.",
-        "telegram.location_off": "📍 Location received, but location is switched off in Jenny: she doesn't use it, and reminders for arriving at a place don't work either. Turn it on in Settings → Jenny → Location.",
+        "telegram.location_off": "📍 Location received, but location is switched off in Jenny: she doesn't use it, and reminders for arriving at a place don't work either. Turn it on in {where_location}.",
         "telegram.media_too_big": "📦 That attachment is too big for me to download.",
         "telegram.media_failed": "⚠️ I couldn't download that attachment. Try again.",
         # Le righe d'attesa del retry del provider (``providers/retry_notice.py``).
@@ -377,14 +377,14 @@ _TEXT: dict[str, dict[str, str]] = {
         ),
         "error.connection": (
             "Non riesco a raggiungere il modello. Controlla la connessione, o il "
-            "provider in Impostazioni → Chi risponde."
+            "provider in {where_model}."
         ),
         "error.timeout": (
             "Il modello non ha risposto in tempo. Riprova fra poco; se succede spesso, "
-            "prova un altro modello in Impostazioni → Chi risponde."
+            "prova un altro modello in {where_model}."
         ),
         "error.auth": (
-            "Il provider ha rifiutato la chiave. Controllala in Impostazioni → Chi risponde."
+            "Il provider ha rifiutato la chiave. Controllala in {where_model}."
         ),
         "error.rate_limit": (
             "Il provider dice che sono arrivate troppe richieste. Aspetta un minuto e riprova."
@@ -398,7 +398,7 @@ _TEXT: dict[str, dict[str, str]] = {
         ),
         "error.generic": (
             "Il modello ha risposto con un errore. Riprova; se continua, controlla il "
-            "provider in Impostazioni → Chi risponde."
+            "provider in {where_model}."
         ),
         "error.internal": "Qualcosa è andato storto da parte mia. Riprova.",
         "turn.empty": (
@@ -443,7 +443,7 @@ _TEXT: dict[str, dict[str, str]] = {
         ),
         "alarm.update_critical": (
             "È disponibile l'aggiornamento di sicurezza {version}. Lo trovi in "
-            "Impostazioni → Aggiornamenti."
+            "{where_updates}."
         ),
         # Le risposte dei comandi slash (``command/builtin.py``, ``command/scope.py``).
         "cmd.new.done": "Nuova sessione iniziata.",
@@ -643,7 +643,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "telegram.start_prompt": "Per collegarti, inviami il codice a 6 cifre che vedi nella WebUI di Jenny.",
         "telegram.wrong_code": "Codice non valido. Controlla il codice a 6 cifre nella WebUI di Jenny e riprova.",
         "telegram.media_unsupported": "🤷 Questo tipo di messaggio non so ancora gestirlo.",
-        "telegram.location_off": "📍 Posizione ricevuta, ma in Jenny la posizione è spenta: non la usa, e non funzionano nemmeno i promemoria all'arrivo in un posto. Si accende in Impostazioni → Jenny → Posizione.",
+        "telegram.location_off": "📍 Posizione ricevuta, ma in Jenny la posizione è spenta: non la usa, e non funzionano nemmeno i promemoria all'arrivo in un posto. Si accende in {where_location}.",
         "telegram.media_too_big": "📦 Allegato troppo grande: non riesco a scaricarlo.",
         "telegram.media_failed": "⚠️ Non sono riuscita a scaricare l'allegato. Riprova.",
         "retry.waiting": "Il modello non risponde: riprovo fra {seconds} s (tentativo {attempt}).",
@@ -740,7 +740,38 @@ def say(key: str, language: str | None = None, **fields: object) -> str:
     english = _TEXT[_FALLBACK_LANGUAGE][key]
     lang = (language if language is not None else current_language()).strip().lower()
     template = _TEXT.get(lang, {}).get(key, english)
-    return template.format(**fields) if fields else template
+    places = _where_fields(template, lang)
+    if fields:
+        return template.format(**places, **fields)
+    # Senza campi la frase usciva com'era, segnaposti compresi: resta così, e
+    # si riempiono solo le strade.
+    return template.format_map(_Untouched(places)) if places else template
+
+
+class _Untouched(dict):
+    """I campi che mancano restano scritti com'erano (``{version}``)."""
+
+    def __missing__(self, key: str) -> str:
+        return "{" + key + "}"
+
+
+def _where_fields(template: str, language: str) -> dict[str, str]:
+    """I campi ``{where_<interruttore>}`` di *template*: la strada nella casa.
+
+    La scrive :func:`jenny.runtime.where.path` con le etichette della casa nella
+    stessa lingua della frase, così una frase non nomina una riga che non c'è.
+    """
+    if "{where_" not in template:
+        return {}
+    from string import Formatter
+
+    from jenny.runtime.where import path as house_path
+
+    return {
+        name: house_path(name[len("where_"):], language=language)
+        for _text, name, _spec, _conv in Formatter().parse(template)
+        if name and name.startswith("where_")
+    }
 
 
 def languages() -> tuple[str, ...]:

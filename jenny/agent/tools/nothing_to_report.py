@@ -50,6 +50,7 @@ from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.context import ContextAware, RequestContext
 from jenny.agent.tools.schema import BooleanSchema, StringSchema, tool_parameters_schema
 from jenny.cron.could_not_check import COULD_NOT_CHECK_MARKER, OK_MARKER
+from jenny.runtime.where import path as house_path
 from jenny.session.turn_visibility import is_silent_turn
 
 # Sentinella condivisa, mai mutata. Stesso idioma — e stessa trappola — di
@@ -78,7 +79,9 @@ _REASON_MAX = 200
         ),
         reason=StringSchema(
             "Only with checked=false: what stopped you, in one short line. It reaches "
-            "nobody; it is what Settings → Reminders shows next to the failed run.",
+            "nobody; it is what "
+            f"{house_path('reminders', language='en', quoted=False)} shows next to the "
+            "failed run.",
             nullable=True,
         ),
         required=["checked"],

@@ -206,7 +206,7 @@ async def test_second_ssrf_block_ends_the_run_immediately():
     """Nessun "tre tentativi gratis" contro un URL privato.
 
     L'allowance di boundary e 1, non ``limit``: il payload del primo blocco dice
-    esplicitamente di non ritentare per altre vie (``SSRF_BOUNDARY_NOTE``), quindi
+    esplicitamente di non ritentare per altre vie (``ssrf_boundary_note``), quindi
     la prima violazione serve a far cambiare strada e la seconda dimostra che non
     e servita. Non c'e nessun recupero da comprare con altri tentativi.
     """

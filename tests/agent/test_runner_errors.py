@@ -207,7 +207,7 @@ async def test_llm_error_message_follows_the_language(monkeypatch):
         finish_reason="error", error_kind="connection",
     ))
     assert result.final_content.startswith("Non riesco a raggiungere il modello.")
-    assert "Impostazioni → Chi risponde" in result.final_content
+    assert "«Impostazioni → Chi risponde»" in result.final_content
 
 
 @pytest.mark.asyncio
