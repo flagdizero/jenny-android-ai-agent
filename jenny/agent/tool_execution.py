@@ -58,7 +58,7 @@ _TOTAL_BUDGET_MULTIPLIER = 2
 # Violazioni di boundary di sicurezza tollerate, indipendenti dal budget
 # ordinario. Una, non ``limit``: il payload di un blocco SSRF dice
 # esplicitamente di smettere e di non ritentare per altre vie (vedi
-# ``SSRF_BOUNDARY_NOTE``), e una violazione di workspace ripetuta viene gia
+# ``ssrf_boundary_note``), e una violazione di workspace ripetuta viene gia
 # escalata. La prima serve a far cambiare strada; la seconda dimostra che non e
 # servita, e non c'e nessun "recupero" da comprare con altri tentativi.
 _SAFETY_BOUNDARY_ALLOWANCE = 1

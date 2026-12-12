@@ -26,7 +26,7 @@ Before you see the setup wizard, the app has already:
 
 Nothing about this step requires action from you; it's what happens between tapping the app icon and seeing the wizard.
 
-While this happens Android asks for two permissions, one after the other: first **notifications** (for Jenny's alerts and the "Jenny is running" notification), then **location** — precise or approximate, whichever you prefer. Both can be refused: Jenny works without them, and location can be allowed later **Settings → Jenny → Location**.
+While this happens Android asks for two permissions, one after the other: first **notifications** (for Jenny's alerts and the "Jenny is running" notification), then **location** — precise or approximate, whichever you prefer. Both can be refused: Jenny works without them, and location can be allowed later **Settings → Jenny → Share my location**.
 
 ## The setup wizard
 

@@ -22,14 +22,14 @@ Two independent switches must both be on for any location data to reach Jenny at
 
 | Gate | Where | Default |
 |---|---|---|
-| In-app toggle | **Settings → Jenny → Location** | ON |
+| In-app toggle | **Settings → Jenny → Share my location** | ON |
 | Android runtime permission | System permission prompt (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`, precise or approximate — either one is enough) | Requested at first launch |
 
 The toggle is exactly this text, with the hint (with her name, if you renamed her): "Jenny uses your phone's GPS to know where you are: the recent position is injected into context each message, a precise fix only on request. Requires the Android location permission. Locations shared via Telegram apply there only and expire after an hour."
 
 The toggle flips `tools.location.enable` in the backend config; the permission is Android's. It is first asked when the app starts up, right after the notification permission, and Android offers both **Precise** and **Approximate** — either one is enough for Jenny.
 
-If the toggle is on but Android hasn't granted the permission, **Settings → Jenny → Location** says so under the toggle — *"Android hasn't allowed Jenny to use the location yet"* — with an **Allow location** button. Tapping it, or turning the toggle on while the permission is missing, asks Android again. Once Android stops asking (after you've refused twice, or chose "Don't ask again"), the same button opens Jenny's page in Android's settings instead, where the permission is granted under **Permissions → Location**. The notice disappears as soon as the permission is there.
+If the toggle is on but Android hasn't granted the permission, **Settings → Jenny → Share my location** says so under the toggle — *"Android hasn't allowed Jenny to use the location yet"* — with an **Allow location** button. Tapping it, or turning the toggle on while the permission is missing, asks Android again. Once Android stops asking (after you've refused twice, or chose "Don't ask again"), the same button opens Jenny's page in Android's settings instead, where the permission is granted under **Permissions → Location**. The notice disappears as soon as the permission is there.
 
 If you ask Jenny for your location while either gate is off, the `get_location` tool replies with an explicit error rather than failing silently:
 
@@ -57,7 +57,7 @@ If you share a location (or a venue) from inside the paired Telegram chat, Jenny
 - For up to `telegramTtlS` (default 3600 seconds = 1 hour, minimum 60), every reply sent through Telegram uses that shared position instead of the phone's GPS. The context line reads `User location (shared via Telegram): <place> (lat, lng)` instead of the usual "Device location" line.
 - Once the hour is up, Telegram falls back to the phone's live GPS, exactly like the WebUI already does. The WebUI is never affected by a Telegram location share.
 - The override is kept only in memory — it does not survive an app restart, and there is no per-chat persistence beyond that TTL.
-- If the location toggle is off, sharing a location in Telegram is not recorded at all and starts no turn. The bot answers that the location arrived but location is switched off in Jenny, so she doesn't use it and reminders for arriving at a place don't work either, and says where to turn it on (Settings → Jenny → Location). Searching for a place by name (`find_place`) does not depend on the toggle and keeps working.
+- If the location toggle is off, sharing a location in Telegram is not recorded at all and starts no turn. The bot answers that the location arrived but location is switched off in Jenny, so she doesn't use it and reminders for arriving at a place don't work either, and says where to turn it on (Settings → Jenny → Share my location). Searching for a place by name (`find_place`) does not depend on the toggle and keeps working.
 
 See Telegram bridge (page using/telegram) for the rest of what Telegram can and cannot do.
 
@@ -77,7 +77,7 @@ See Configuration reference (page reference/configuration) for the snake_case al
 
 To stop location data from reaching Jenny entirely, do either of these (both work; the toggle is the quicker one):
 
-- **In-app:** turn off **Settings → Jenny → Location**. This flips `tools.location.enable` to `false` immediately, no restart needed — both the context line and the `get_location` tool go dark right away.
+- **In-app:** turn off **Settings → Jenny → Share my location**. This flips `tools.location.enable` to `false` immediately, no restart needed — both the context line and the `get_location` tool go dark right away.
 - **Android permission:** revoke Location for Jenny from the system app settings. This achieves the same result at the OS level regardless of what the in-app toggle says, since the native bridge cannot return anything without it.
 
 Turning either one off does not retroactively remove location lines already sent to your provider in past turns — it only stops new ones going forward.

@@ -30,6 +30,7 @@ from loguru import logger
 
 from jenny.runtime.chaquopy_bridge import BridgeCache
 from jenny.runtime.context import get_android_context
+from jenny.runtime.where import path as house_path
 
 # Chiave dei metadata dell'``InboundMessage`` con il riassunto della lettura.
 # Col trattino basso davanti come le altre chiavi interne (``_native_source``):
@@ -112,7 +113,7 @@ def screen_runtime_lines(metadata: Mapping[str, Any] | None) -> list[str]:
         return [
             "Screen: the user wrote from the floating bubble, but reading the screen is "
             "turned off. If they ask about what is on it, say it can be turned on from "
-            "Settings → Jenny → Reads the screen."
+            f"{house_path('screen')}."
         ]
     if screen_expired(metadata):
         return [

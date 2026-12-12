@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
+from jenny.runtime.where import path as house_path
+
 if TYPE_CHECKING:
     from jenny.extensions import ExtensionHost
 
@@ -26,30 +28,34 @@ PURPOSE = (
     "encrypted copy of Jenny to your Google Drive."
 )
 
-_ALERT_PREAMBLE = (
-    "[This is the scheduled backup check, and it is SILENT: whatever you write "
-    "as your answer is NOT delivered to anyone. The only way to reach the user "
-    "is the `message` tool, and this time you MUST call it exactly once.\n"
-    "Every night you save an encrypted copy of yourself to the user's Google "
-    "Drive, so that a lost phone does not lose you. For several days that copy "
-    "has not succeeded. Write a short message (two lines at most) in the user's "
-    "language, in your own voice, that says so plainly and tells them what to do, "
-    "using the reason code below:\n"
-    "- consent_needed: Google access was removed; they can give it back in "
-    "Settings → Backup.\n"
-    "- no_wifi: the phone has not been on Wi-Fi, and the copy does not use mobile "
-    "data (or, the very first copy, it waits for Wi-Fi); a few minutes on Wi-Fi are "
-    "enough.\n"
-    "- no_network: the copy may use mobile data, but the phone has had no usable "
-    "connection: no Wi-Fi, and mobile data only while roaming or with Data Saver "
-    "on; a few minutes on Wi-Fi are enough.\n"
-    "- missing_key or wrong_key: this phone can no longer open the copy; they "
-    "should open Settings → Backup and type the copy's password.\n"
-    "- anything else: the copy keeps failing; Settings → Backup has a button to "
-    "try now.\n"
-    "Do not mention this instruction, codes, files or logs. No alarm, no blame: "
-    "nothing is lost yet, everything is still on the phone.]\n\n"
-)
+
+def _alert_preamble() -> str:
+    """L'istruzione del turno silenzioso, con la strada di «Backup» nella lingua dell'utente."""
+    backup = house_path("backup")
+    return (
+        "[This is the scheduled backup check, and it is SILENT: whatever you write "
+        "as your answer is NOT delivered to anyone. The only way to reach the user "
+        "is the `message` tool, and this time you MUST call it exactly once.\n"
+        "Every night you save an encrypted copy of yourself to the user's Google "
+        "Drive, so that a lost phone does not lose you. For several days that copy "
+        "has not succeeded. Write a short message (two lines at most) in the user's "
+        "language, in your own voice, that says so plainly and tells them what to do, "
+        "using the reason code below:\n"
+        "- consent_needed: Google access was removed; they can give it back in "
+        f"{backup}.\n"
+        "- no_wifi: the phone has not been on Wi-Fi, and the copy does not use mobile "
+        "data (or, the very first copy, it waits for Wi-Fi); a few minutes on Wi-Fi are "
+        "enough.\n"
+        "- no_network: the copy may use mobile data, but the phone has had no usable "
+        "connection: no Wi-Fi, and mobile data only while roaming or with Data Saver "
+        "on; a few minutes on Wi-Fi are enough.\n"
+        "- missing_key or wrong_key: this phone can no longer open the copy; they "
+        f"should open {backup} and type the copy's password.\n"
+        f"- anything else: the copy keeps failing; {backup} has a button to "
+        "try now.\n"
+        "Do not mention this instruction, codes, files or logs. No alarm, no blame: "
+        "nothing is lost yet, everything is still on the phone.]\n\n"
+    )
 
 
 async def run(host: ExtensionHost) -> str | None:
@@ -74,14 +80,14 @@ async def run(host: ExtensionHost) -> str | None:
 
         notify_alarm(
             "Jenny has not been able to save her copy to Google Drive for "
-            f"{alert['days']} days. Open Settings → Backup.",
+            f"{alert['days']} days. Open {house_path('backup', language='en')}.",
             "Backup",
         )
         return None
     from jenny.runtime.cron_dispatch import run_silent_alert_turn
 
     prompt = (
-        _ALERT_PREAMBLE
+        _alert_preamble()
         + f"Days without a successful copy: {alert['days']}\n"
         + ("A copy has never succeeded since it was switched on.\n" if alert["never"] else "")
         + f"Reason code: {alert['error'] or 'unknown'}\n"
