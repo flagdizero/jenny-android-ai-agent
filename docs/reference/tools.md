@@ -272,7 +272,7 @@ Config: no dedicated toggle — it registers whenever the underlying query servi
 
 ### screen
 
-What was on the phone's screen when you wrote to Jenny from the **floating mascot**. Not a live view: tapping the mascot takes one reading of the app underneath (its text, the page address if it is a browser, and a screenshot of that app's window alone, without the mascot, the status bar or the keyboard), and the tool reads that reading.
+What was on the phone's screen when you wrote to Jenny from the **floating mascot**. Not a live view: opening the mascot takes one reading of the app underneath (its text, the page address if it is a browser, and a screenshot of that app's window alone, without the mascot, the status bar or the keyboard), and the tool reads that reading.
 
 | Parameter | Behavior |
 |---|---|

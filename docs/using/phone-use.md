@@ -13,7 +13,7 @@ It is off until you turn two things on, it asks before it starts, and you can st
 
 It needs Android 14 or later. Turning either one off stops it: the first is Jenny's switch, the second makes it impossible by construction.
 
-This is a **second** accessibility service, separate from "Jenny — reading the screen". If you only want Jenny to read what is under the mascot when you tap it, leave this one off: that service still cannot touch or type.
+This is a **second** accessibility service, separate from "Jenny — reading the screen". If you only want Jenny to read what is under the mascot when you open it, leave this one off: that service still cannot touch or type.
 
 ## She asks first
 

@@ -37,6 +37,7 @@ import android.view.WindowInsets
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
@@ -81,11 +82,18 @@ import kotlin.math.max
  *   ([STAGE_CHAT]). Porta lo scrim, la colonna della chat e l'arte del volo;
  * * **lei** — grande quanto lo sprite, e si ridimensiona solo quando cambia la
  *   taglia ([applyMascotSize]): dove sta a schermo è la sua `x/y`
- *   ([buildMascotWindow]);
- * * **la maniglia** — grande quanto lo sprite, trasparente, sopra di lei: è
- *   lei a prendere i tocchi ([buildGrip]). È l'unica che cambia taglia: al
- *   `DOWN` diventa l'arena a schermo intero, così il dito non ne esce durante
- *   il gesto, e alla fine del gesto torna piccola ([openArena], [restGrip]).
+ *   ([buildMascotWindow]). Da parcheggiata **non si tocca**: un tocco su di
+ *   lei va all'app sotto ([herParams]);
+ * * **la maniglia** — trasparente, sopra di lei: è lei a prendere i tocchi
+ *   ([buildGrip]). Da parcheggiata è una striscia al bordo alta quanto lei, in
+ *   chat è il suo quadrato ([gripRect]); al `DOWN` diventa l'arena a schermo
+ *   intero, così il dito non ne esce durante il gesto, e alla fine del gesto
+ *   torna com'era ([openArena], [restGrip]).
+ *
+ * Parcheggiata, con la tastiera di un'altra app alzata, sta in piedi sul
+ * bordo della tastiera invece che sopra i tasti: lo dice una quarta finestra,
+ * invisibile, che riceve gli insets della tastiera ([ImeSensor],
+ * [onKeyboardTop]).
  *
  * Le posizioni si contano in px schermo (per le due finestre piccole, con la
  * correzione della status bar scritta in [parkTop]). Nessun passaggio fra
@@ -325,6 +333,44 @@ object FloatingOverlayController {
 
     /** Oltre questo spostamento il gesto è un trascinamento e non un tap. */
     private const val DRAG_SLOP_DP = 8
+
+    /**
+     * La striscia al bordo che, da parcheggiata, è **l'unica cosa che prende i
+     * tocchi** ([FloatingEdge.strip]).
+     *
+     * Fino al 12/12/2026 li prendeva tutto il suo quadrato, aria trasparente
+     * compresa, e da ferma sta in basso a destra: proprio dove le app tengono
+     * «invia», e con la tastiera aperta sopra cancella e invio. Detto
+     * dall'utente quel giorno: copriva i tasti. Ora un tocco su di lei passa
+     * all'app sotto, e lei si chiama da qui, con uno swipe verso l'interno.
+     *
+     * **4 dp, e il tap non apre.** Prima 16 e poi 12 dp: tutte e due finivano
+     * sopra qualcosa — i bottoni che le app tengono a 16 dp dal bordo (invio
+     * di Messaggi arriva a 1058 px su 1080 di `jenny_s22`) e la parte destra
+     * di lei, faccia e capelli. Un tocco lì apriva Jenny invece di arrivare
+     * all'app, e l'utente lo leggeva come «il click a volte passa e a volte
+     * no». Deciso con l'utente il 12/12/2026: lei non prende mai un tocco, e
+     * resta un filo all'estremo bordo da cui parte lo swipe, come il gesto
+     * Indietro di Android.
+     */
+    private const val EDGE_STRIP_DP = 4
+
+    /** Quanto deve uscire con lo swipe perché la chat si apra al rilascio. */
+    private const val PULL_OPEN_DP = 40
+
+    /** ...o quanto veloce deve andare il dito verso l'interno, in dp/s. */
+    private const val PULL_FLING_DPS = 600
+
+    /**
+     * L'opacità di lei parcheggiata.
+     *
+     * È il prezzo dei tocchi che le passano attraverso: Android consegna
+     * all'app sotto un tocco che attraversa un overlay di un'altra app solo se
+     * quell'overlay non è più opaco di 0,8 (la protezione contro il
+     * tapjacking), e a una finestra `FLAG_NOT_TOUCHABLE` lo impone comunque.
+     * In chat torna piena: lì i tocchi su di lei sono suoi.
+     */
+    private const val PARKED_ALPHA = 0.8f
 
     /** Quanto si aspetta la risposta prima di dire che non arriva. Era uguale
      *  al `REPLY_TIMEOUT_MS` della minichat della WebUI (tolta il 05/10/2026,
@@ -645,9 +691,19 @@ object FloatingOverlayController {
      *  [applyMascotSize], [endFlight]). */
     private var sizePendingAfterFlight = false
 
-    /** Dove sta la maniglia da ferma: segue il riquadro (v. `placeColumn`). */
+    /** Dove sta lei da ferma; la maniglia ne segue (v. `placeColumn`,
+     *  [gripRect]). */
     private var gripX = 0
     private var gripY = 0
+
+    /**
+     * Il bordo alto della tastiera alzata, in px schermo, o `null` se non
+     * c'è. Lo scrive solo [onKeyboardTop], dal [ImeSensor]. Con la chat
+     * aperta è la tastiera di Jenny e non si usa: lei segue la pillola.
+     */
+    private var keyboardTop: Int? = null
+
+    private val imeSensor = ImeSensor { top -> onKeyboardTop(top) }
 
     /** Dove il dito ha toccato per ultimo, in coordinate schermo. */
     private var downFingerX = 0f
@@ -773,6 +829,41 @@ object FloatingOverlayController {
     fun onAppForegroundChanged() {
         main.post { applyVisibility() }
     }
+
+    /**
+     * La tastiera si è alzata (con il suo bordo alto, in px schermo), spostata
+     * o abbassata (`null`): parcheggiata, lei ci sale in piedi sopra o torna
+     * alla sua riga. Dal [ImeSensor], sul main.
+     *
+     * **Subito, senza aspettare.** Fino al 12/12/2026 il bordo veniva
+     * dall'accessibilità, che riporta anche i riquadri di passaggio, e lei
+     * aspettava 450 ms che si calmassero: la ricerca Google della home mostra
+     * la tastiera intera al primo fotogramma, e lei restava un secondo sopra
+     * cancella e cerca. Il sensore riceve un valore solo, quello finale, nello
+     * stesso istante in cui la tastiera comincia a entrare; e la tastiera sta
+     * sopra di lei ([ImeSensor]), quindi mentre lei sale non copre niente.
+     *
+     * Ci sale anche se sotto c'è il tasto invio dell'app: da parcheggiata un
+     * tocco su di lei passa all'app sotto ([herParams]).
+     */
+    private fun onKeyboardTop(top: Int?) {
+        if (top == keyboardTop) return
+        keyboardTop = top
+        Log.i(TAG, "Keyboard ${if (top == null) "down" else "up, top=$top"}")
+        // In chat la tastiera è la sua: la segue la pillola. In volo, o con
+        // un dito giù, ci pensa la fine del gesto, che rilegge [parkTop].
+        if (expanded || opening) return
+        val ctx = appContext ?: return
+        if (root == null || flight != null || arenaOpen()) return
+        slideTo(ctx, parkX(ctx), parkTop(ctx), bounce = false, ms = KEYBOARD_SLIDE_MS)
+    }
+
+    /** Quanto ci mette a seguire la tastiera: poco meno della tastiera
+     *  stessa, che le scorre sopra. */
+    private const val KEYBOARD_SLIDE_MS = 200L
+
+    /** La maniglia è a schermo intero: c'è un dito giù, o lei vola. */
+    private fun arenaOpen(): Boolean = gripParams?.width == WindowManager.LayoutParams.MATCH_PARENT
 
     /**
      * La taglia della mascotte, in px, spinta dalla **WebUI**.
@@ -1010,12 +1101,18 @@ object FloatingOverlayController {
             root = container
             params = lp
             watchBlur(ctx, wm)
+            // Il bordo della tastiera di prima è vecchio: il sensore, appena
+            // montato, riceve quello di adesso e la sposta.
+            keyboardTop = null
+            imeSensor.attach(ctx, wm)
             // Ordine di inserimento = ordine di sovrapposizione: palco in
             // fondo, lei in mezzo, maniglia sopra. I tocchi li prende sempre
             // la maniglia, che è l'unica a poter crescere fino a coprire lo
             // schermo senza che si veda.
             val box = buildMascotWindow(ctx)
             val blp = parkedSquareParams(ctx)
+            // Nasce parcheggiata: i tocchi le passano attraverso (v. [herParams]).
+            herParams(blp, chat = false)
             wm.addView(box, blp)
             mascotWin = box
             mascotWinParams = blp
@@ -1072,6 +1169,7 @@ object FloatingOverlayController {
         val wm = windowManager
         if (wm != null) {
             unwatchBlur(wm)
+            imeSensor.detach(wm)
             for (v in listOfNotNull(grip, mascotWin, root)) {
                 try {
                     wm.removeView(v)
@@ -1176,6 +1274,52 @@ object FloatingOverlayController {
         lp.x = parkX(ctx)
         lp.y = parkTop(ctx)
         return lp
+    }
+
+    /**
+     * La finestra di lei: **non toccabile e a [PARKED_ALPHA] da parcheggiata**,
+     * toccabile e piena in chat. `true` se è cambiato qualcosa.
+     *
+     * Da parcheggiata un tocco su di lei va all'app sotto: la chiama la
+     * striscia al bordo ([gripRect]). In chat la tocca la maniglia, che le
+     * sta sopra grande quanto lei, e la finestra torna toccabile solo per non
+     * pagare l'opacità che Android impone alle `FLAG_NOT_TOUCHABLE`.
+     */
+    private fun herParams(lp: WindowManager.LayoutParams, chat: Boolean): Boolean {
+        val untouchable = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val flags = if (chat) lp.flags and untouchable.inv() else lp.flags or untouchable
+        val alpha = if (chat) 1f else PARKED_ALPHA
+        if (lp.flags == flags && lp.alpha == alpha) return false
+        lp.flags = flags
+        lp.alpha = alpha
+        return true
+    }
+
+    /** [herParams] sulla finestra montata. */
+    private fun applyHerParams(chat: Boolean) {
+        val lp = mascotWinParams ?: return
+        if (!herParams(lp, chat)) return
+        val view = mascotWin ?: return
+        try {
+            windowManager?.updateViewLayout(view, lp)
+        } catch (e: Exception) {
+            Log.i(TAG, "Could not change her touch: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * Dove sta la maniglia a riposo, con lei a *(left, top)*: `[x, y, w, h]`.
+     *
+     * In chat è il quadrato di lei (un tap su di lei richiude). Parcheggiata è
+     * la striscia al bordo, alta quanto la parte visibile di lei
+     * ([EDGE_STRIP_DP], [FloatingEdge.strip]).
+     */
+    private fun gripRect(ctx: Context, left: Int, top: Int): IntArray {
+        val size = mascotSize(ctx)
+        if (expanded) return intArrayOf(left, top, size, size)
+        return FloatingEdge.strip(
+            screenWidth(ctx), top, size, dp(ctx, EDGE_STRIP_DP), HEAD_RATIO, FEET_RATIO,
+        )
     }
 
     /** Il palco riceve tocchi e fuoco solo quando c'è qualcosa da toccare. */
@@ -1317,13 +1461,11 @@ object FloatingOverlayController {
         val wm = windowManager ?: return
         val view = grip ?: return
         val lp = gripParams ?: return
-        val size = mascotSize(ctx)
-        val w = if (arena) WindowManager.LayoutParams.MATCH_PARENT else size
-        val x = if (arena) 0 else gripX
-        val y = if (arena) 0 else gripY
-        if (lp.width == w && lp.x == x && lp.y == y) return
+        val full = WindowManager.LayoutParams.MATCH_PARENT
+        val (x, y, w, h) = if (arena) intArrayOf(0, 0, full, full) else gripRect(ctx, gripX, gripY)
+        if (lp.width == w && lp.height == h && lp.x == x && lp.y == y) return
         lp.width = w
-        lp.height = w
+        lp.height = h
         lp.x = x
         lp.y = y
         try {
@@ -1399,6 +1541,7 @@ object FloatingOverlayController {
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE,
         )
         expanded = true
+        applyHerParams(chat = true)
         scrim?.visibility = View.VISIBLE
         // La pillola si sistema **ora**, prima di comparire: se lo schermo è
         // cambiato dal montaggio (rotazione), la larghezza va ricalcolata, e
@@ -1492,6 +1635,11 @@ object FloatingOverlayController {
         if (!expanded) return
         hideKeyboard(ctx)
         expanded = false
+        applyHerParams(chat = false)
+        // La tastiera alzata adesso è la sua, che sta per scendere: non è
+        // una ragione per restare in alto. Se dopo se ne alza un'altra, lo
+        // dice [onKeyboardTop].
+        keyboardTop = null
         lastPillTopPx = -1
         scrim?.visibility = View.GONE
         inputRow?.visibility = View.GONE
@@ -1678,7 +1826,8 @@ object FloatingOverlayController {
     /**
      * La maniglia: il riquadro che si tocca. **Lei non ci vive**: sta nella
      * finestra sotto ([buildMascotWindow]), e questa è una `View` vuota e
-     * trasparente, grande quanto lo sprite e sopra di lei.
+     * trasparente sopra di lei: da parcheggiata la striscia al bordo, in chat
+     * grande quanto lo sprite ([gripRect]).
      *
      * Esiste per poter cambiare taglia senza che si veda: al `DOWN` diventa
      * l'arena a schermo intero ([openArena]), a fine gesto torna piccola
@@ -1699,7 +1848,9 @@ object FloatingOverlayController {
         // solo dentro la sua area toccabile **non ancora coperta** da quelle
         // sopra. La maniglia le sta sopra, toccabile e grande uguale: all'altra
         // non restava niente. In arena (schermo intero, durante il volo) non
-        // si esclude nulla: coprirebbe tutto il bordo.
+        // si esclude nulla: coprirebbe tutto il bordo. Da parcheggiata la
+        // maniglia è la striscia ([gripRect]), ed è proprio lì che lo swipe
+        // verso l'interno è suo e non «indietro».
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             handle.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 val arena = gripParams?.width == WindowManager.LayoutParams.MATCH_PARENT
@@ -1720,10 +1871,12 @@ object FloatingOverlayController {
      * la fa crescere — per quello c'è la maniglia, che è trasparente — e la
      * scivolata fra gli ancoraggi muove lei, non un figlio dentro di lei.
      *
-     * È **toccabile** anche se non riceve i tocchi (glieli prende la maniglia,
-     * che le sta sopra): un overlay non fidato con `FLAG_NOT_TOUCHABLE` lo
-     * paga in opacità — Android lo tappa a 0,8 contro il tapjacking — e una
-     * Jenny semitrasparente non è una Jenny.
+     * In chat è **toccabile** anche se non riceve i tocchi (glieli prende la
+     * maniglia, che le sta sopra): un overlay non fidato con
+     * `FLAG_NOT_TOUCHABLE` lo paga in opacità — Android lo tappa a 0,8 contro
+     * il tapjacking. Da parcheggiata quel prezzo si paga apposta, dal
+     * 12/12/2026: è ciò che lascia passare all'app sotto i tocchi che cadono su
+     * di lei ([herParams], [PARKED_ALPHA]).
      */
     private fun buildMascotWindow(ctx: Context): FrameLayout {
         val side = mascotSize(ctx)
@@ -1760,10 +1913,14 @@ object FloatingOverlayController {
         }
         val view = grip ?: return
         val lp = gripParams ?: return
-        if (lp.width != mascotWinParams?.width) return  // in arena non la segue
-        if (lp.x == left && lp.y == top) return
-        lp.x = left
-        lp.y = top
+        if (lp.width == WindowManager.LayoutParams.MATCH_PARENT) return  // in arena non la segue
+        val ctx = appContext ?: return
+        val (x, y, w, h) = gripRect(ctx, left, top)
+        if (lp.x == x && lp.y == y && lp.width == w && lp.height == h) return
+        lp.x = x
+        lp.y = y
+        lp.width = w
+        lp.height = h
         try {
             wm.updateViewLayout(view, lp)
         } catch (e: Exception) {
@@ -2555,6 +2712,11 @@ object FloatingOverlayController {
         var downRawX = 0f
         var downRawY = 0f
         var grabbed = false
+        // Lo swipe dalla striscia verso l'interno: lei esce seguendo il dito
+        // e al rilascio, se è uscita abbastanza, si apre la chat. Solo da
+        // parcheggiata; in ogni altra direzione il gesto resta la presa.
+        var pulling = false
+        var pulled = 0
         var tracker: VelocityTracker? = null
         view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
@@ -2563,6 +2725,8 @@ object FloatingOverlayController {
                     downRawX = event.rawX
                     downRawY = event.rawY
                     grabbed = false
+                    pulling = false
+                    pulled = 0
                     tracker = VelocityTracker.obtain()
                     tracker?.addMovement(event)
                     // L'arena si apre **subito**, col dito ancora fermo.
@@ -2580,26 +2744,54 @@ object FloatingOverlayController {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     tracker?.addMovement(event)
-                    if (!grabbed) {
-                        val dx = event.rawX - downRawX
+                    val dx = event.rawX - downRawX
+                    if (!grabbed && !pulling) {
                         val dy = event.rawY - downRawY
                         if (abs(dx) <= slop && abs(dy) <= slop) return@setOnTouchListener true
-                        grabbed = true
-                        downFingerX = event.rawX
-                        downFingerY = event.rawY
-                        startFlight(ctx)
+                        if (!expanded && !opening && FloatingEdge.isPull(dx, dy)) {
+                            pulling = true
+                        } else {
+                            grabbed = true
+                            downFingerX = event.rawX
+                            downFingerY = event.rawY
+                            startFlight(ctx)
+                        }
+                    }
+                    if (pulling) {
+                        // Si muove **la finestra di lei**, non la maniglia: in
+                        // arena la maniglia non la segue (v. [moveGrip]).
+                        val size = mascotSize(ctx)
+                        pulled = FloatingEdge.pullOffset(dx, (size * DOCKED_OUT_RATIO).toInt())
+                        moveGrip(parkX(ctx) - pulled, gripY)
+                        return@setOnTouchListener true
                     }
                     flight?.moveTo(event.rawX, event.rawY)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (grabbed) {
+                    if (pulling) {
+                        tracker?.computeCurrentVelocity(1000)
+                        val opens = FloatingEdge.opens(
+                            pulled,
+                            tracker?.xVelocity ?: 0f,
+                            dp(ctx, PULL_OPEN_DP),
+                            dp(ctx, PULL_FLING_DPS).toFloat(),
+                        )
+                        // Aprendo parte da dov'è: `slideTo` legge la `x`
+                        // attuale della sua finestra, quindi niente salto.
+                        if (opens) expand() else slideTo(ctx, parkX(ctx), parkTop(ctx))
+                    } else if (grabbed) {
                         tracker?.computeCurrentVelocity(1000)
                         flight?.release(tracker?.xVelocity ?: 0f, tracker?.yVelocity ?: 0f)
+                    } else if (expanded) {
+                        // Un tap a finestra aperta la richiude.
+                        collapse()
                     } else {
-                        // Un tap a finestra aperta la richiude: è il gesto
-                        // inverso di quello che l'ha aperta.
-                        if (expanded) collapse() else expand()
+                        // Un tap sul filo, da parcheggiata, non apre: il filo
+                        // è largo 4 dp apposta perché solo uno swipe dal bordo
+                        // ci arrivi ([EDGE_STRIP_DP]). `collapse` qui toglie
+                        // solo il timer di inattività armato al `DOWN`.
+                        collapse()
                     }
                     tracker?.recycle()
                     tracker = null
@@ -2607,7 +2799,9 @@ object FloatingOverlayController {
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    if (grabbed) {
+                    if (pulling) {
+                        slideTo(ctx, parkX(ctx), parkTop(ctx))
+                    } else if (grabbed) {
                         flight?.release(0f, 0f)
                     } else if (!expanded) {
                         // Il sistema si è preso il gesto (un bordo, una
@@ -2976,7 +3170,13 @@ object FloatingOverlayController {
      *
      * Il respiro parte solo dopo, perché anima la stessa `translationY`.
      */
-    private fun slideTo(ctx: Context, left: Int, top: Int) {
+    private fun slideTo(
+        ctx: Context,
+        left: Int,
+        top: Int,
+        bounce: Boolean = true,
+        ms: Long = ANCHOR_SLIDE_MS,
+    ) {
         // Da dov'è **adesso**, non dall'ultimo posto in cui si è fermata: se
         // uno scivolamento è in corso (la pillola è cresciuta a metà corsa) il
         // nuovo riparte dal fotogramma corrente invece di saltare indietro.
@@ -2991,8 +3191,11 @@ object FloatingOverlayController {
         sliding = true
         slide?.cancel()
         slide = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = ANCHOR_SLIDE_MS
-            interpolator = OvershootInterpolator(1.1f)
+            duration = ms
+            // Il rimbalzino è dei passaggi fra i due ancoraggi. Seguendo una
+            // tastiera ([onKeyboardTop]) no: oltrepassare il bordo di 30 px e
+            // tornare, a ogni apertura e chiusura, si legge come un su e giù.
+            interpolator = if (bounce) OvershootInterpolator(1.1f) else DecelerateInterpolator()
             addUpdateListener { a ->
                 val k = a.animatedValue as Float
                 moveGrip(
@@ -3161,7 +3364,11 @@ object FloatingOverlayController {
      */
     private fun parkTop(ctx: Context): Int {
         val size = mascotSize(ctx)
-        val pillTop = measuredPillTop() ?: run {
+        val pillTop = measuredPillTop() ?: keyboardTop?.takeIf { !expanded } ?: run {
+            // Parcheggiata con la tastiera di un'altra app alzata, il suo
+            // pavimento è il bordo della tastiera (riga sopra): ci sta in
+            // piedi sopra invece di coprirla (v. [onKeyboardTop]).
+            //
             // La pillola non è a schermo (o non ha ancora fatto un layout):
             // si stima dove *comparirà*, a una riga.
             val pill = if (expanded && pillHeightPx > 0) pillHeightPx else dp(ctx, PILL_DP)
