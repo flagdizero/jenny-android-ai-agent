@@ -18,6 +18,8 @@ phone's settings that matter are in the report's `phone` line.
 |---|---|---|---|
 | "Jenny stopped" / restarted by herself | `debug action=exits`: `crash`, `crash_native`, `anr`, `python_crash` | A bug; the trace is in the exit or in `source=android` | What crashed, when, and that it restarted; nothing to do unless it repeats |
 | Gone in the background | exits `low_memory`, `freezer`, `excessive_resource_usage` | Android closed her to save memory or battery | Set battery to Unrestricted for Jenny; some phones also need the app locked in recents |
+| Home screen reloads after "Clear all" in Recents | exits `user_requested` or `other` at that moment; the version | Up to 2.1.0 a card of Jenny could stay in Recents while she is the launcher, and on Xiaomi/Poco (HyperOS) clearing it closes the whole app; newer versions remove those cards | Update; until then, don't clear Jenny's card. See (page start/launcher-setup) |
+| Tapping a card in Recents does nothing (Xiaomi/Poco) | phone line: manufacturer | A HyperOS fault with any launcher other than Xiaomi's own, not Jenny's | Open the app from the Apps page; it doesn't happen with the stock launcher |
 | Reminders and replies stop at night | phone line: battery optimisation on, exact alarms off | Doze holds background work | Same; see (page using/troubleshooting) |
 | No notifications | phone line: notifications off | Turned off for the app | Turn them on in Android settings |
 | Many starts in a day | report: `started N time(s) in the last 24 h` | Crashes, or the system killing her | Read the exits to tell which |

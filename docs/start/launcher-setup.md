@@ -26,6 +26,14 @@ There is no setting for where Home lands. Earlier versions had a **Home button**
 
 Pressing Back works one layer at a time and, in the personal conversation with nothing open on top, does nothing: since Jenny is the launcher, Back never closes it.
 
+## Jenny and Recents
+
+While Jenny is your launcher she has no card in Recents: Home is how you get back to her. Every time the home screen comes back to the front, Jenny removes any card of her own that Recents still holds.
+
+There were two ways such a card appeared. From Android 14 to 16, tapping one of Jenny's notifications, or the floating mascot, starts a new task beside the home screen; Jenny hands over to the home screen at once, but the empty task could stay behind as a transparent card that led back home. And if you had opened Jenny as a normal app before making her your launcher from Android's settings, that copy stayed in Recents with a second home screen inside. Both were a risk, not a convenience: on Xiaomi, Redmi and Poco phones (HyperOS), **Clear all** closes every app whose card it removes, even one with a service running, so clearing Jenny's card closed Jenny herself, and the home screen reloaded from scratch. Up to 2.1.0 this happened now and then.
+
+On HyperOS a different problem remains, and it is not Jenny's: with any launcher other than Xiaomi's own, tapping a card in Recents sometimes does nothing. The same is reported with other launchers on Redmi and Poco phones, and it doesn't happen with the stock launcher. Opening the app from Jenny's Apps page works.
+
 ## Reverting to your normal launcher
 
 Android's Home-app selection is a system setting, not something Jenny controls once you've picked her. To change it back:
