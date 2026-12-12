@@ -42,6 +42,7 @@ For an **Android app**:
 |---|---|
 | Open | Same as tapping the row — launches the app. |
 | App info | Opens Android's own "App info" system screen for that app (permissions, storage, force-stop, etc.). |
+| Hide / Put back in the drawer | Takes the app out of the drawer without uninstalling it, or puts it back. See [Hiding an app](#hiding-an-app). |
 | Uninstall | Only shown for non-system apps. Goes straight to Android's own uninstall dialog — Jenny adds no confirmation of her own, since Android's is always there and cannot be skipped. |
 
 System apps (anything flagged as a system or updated-system app by Android) never show "Uninstall" — only "Open" and "App info".
@@ -57,7 +58,17 @@ For a **Jenny App**:
 | Edit | Not an editor: it puts a request to change the app into the chat, for Jenny to work on. |
 | Delete | Moves the mini-app to the trash, data included, without asking first; for a few seconds an **Undo** puts it back, and later it can be restored from the trash. |
 
-There used to be an **Apps tab** for this, with a grid of every app, and a **Hide** action that took an app out of Jenny without uninstalling it. Both are gone: the card replaced the tab, and Hide went with it — apps you had hidden before show up in the drawer again.
+There used to be an **Apps tab** for this, with a grid of every app. It is gone: the card replaced it.
+
+## Hiding an app
+
+**Hide** in an Android app's card takes it out of the drawer: it is no longer in the list, nor among the apps you use most, and a short search that would have found it ("insta") no longer does. Nothing is asked first; for a few seconds an **Undo** puts it back.
+
+The app is still installed and works as before — notifications, links that open it, its icon in Android's own settings. It is only Jenny's drawer that stops showing it, so you don't run into it while you're looking for something else.
+
+To open it, or to bring it back, **type its full name** (or its package name): the app comes up in the results like any other. Capitals and accents don't matter. Its card then has **Put back in the drawer** instead of Hide.
+
+The list of hidden apps is in `config.json` (`home.hiddenApps`), so it is in your backups and survives a reinstall. Jenny Apps have no Hide: you delete them from their card instead. Using the phone is not affected: the list of apps Jenny may use still shows every app.
 
 ## When something goes wrong
 

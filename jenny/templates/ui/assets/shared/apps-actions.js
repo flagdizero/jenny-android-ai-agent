@@ -8,7 +8,8 @@
  *  chi guarda lo scopre dall'avviso della sorgente; e le due cose che sono
  *  state tolte per intero — le **skill**, che nel cassetto non erano mai
  *  entrate perche' non si lanciano, e **«nascondi»**, che se n'e' andato con
- *  la schermata che lo ospitava.
+ *  la schermata che lo ospitava ed e' tornato il 12/12/2026 nella scheda di
+ *  un'app Android.
  *
  *  `shell` e' l'unico appiglio al guscio, e ne serve uno solo: mandare un
  *  messaggio in chat. «Modifica una Jenny App» non apre nessun editor — scrive
@@ -493,6 +494,9 @@ export class AppsActions {
     const actions = [
       { icon: 'ti-player-play', label: i18n.t('apps.open'), action: 'launch' },
       { icon: 'ti-info-circle', label: i18n.t('apps.appInfo'), action: 'info' },
+      this.source.hiddenApps.has(packageName)
+        ? { icon: 'ti-eye', label: i18n.t('apps.unhide'), action: 'unhide' }
+        : { icon: 'ti-eye-off', label: i18n.t('apps.hide'), action: 'hide' },
     ];
     if (!app.system) {
       actions.push({ icon: 'ti-trash', label: i18n.t('apps.uninstall'), action: 'uninstall', danger: true });
@@ -532,6 +536,16 @@ export class AppsActions {
       try { await api.openAndroidAppInfo(pkg); } catch {}
       // Da "Info app" si può disinstallare: al rientro la lista va riallineata.
       this.source.reloadOnReturn();
+    } else if (action === 'hide') {
+      // Nessuna conferma: si vede, e per qualche secondo si annulla.
+      if (await this.source.setHidden(pkg, true)) {
+        showUndo(i18n.t('apps.hidden', { name: app.label }),
+          () => this.source.setHidden(pkg, false), { label: i18n.t('apps.undo') });
+      }
+    } else if (action === 'unhide') {
+      if (await this.source.setHidden(pkg, false)) {
+        showToast(i18n.t('apps.unhidden', { name: app.label }), 'success');
+      }
     } else if (action === 'uninstall') {
       // Nessuna conferma nostra: quella di Android arriva comunque e non è
       // aggirabile, quindi la nostra era solo un tap in più prima della

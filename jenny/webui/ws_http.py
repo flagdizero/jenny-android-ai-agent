@@ -722,7 +722,14 @@ class GatewayHTTPHandler:
         # lista vuota, senza nemmeno chiedere al ponte.
         if on_remote_listener():
             return _http_json_response({"apps": []})
-        return _http_json_response(await webui_android_apps_payload())
+        payload = await webui_android_apps_payload()
+        # Le nascoste viaggiano con la lista: il cassetto le riceve nella stessa
+        # risposta, senza una seconda lettura che potrebbe arrivare dopo e far
+        # comparire per un istante quel che e' nascosto.
+        from jenny.config.loader import load_config
+
+        hidden = list(load_config().home.hidden_apps)
+        return _http_json_response({**payload, "hidden": hidden})
 
     async def _handle_webui_android_app_action(
         self, request: WsRequest, raw_package: str, action: str
