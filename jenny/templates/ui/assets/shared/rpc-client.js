@@ -254,6 +254,13 @@ export const rpc = {
     return send('home.pages.set', { pages, order });
   },
 
+  /** Nasconde un'app Android dal cassetto, o la rimette (`hidden: false`).
+   *  Un'app per volta; torna `{ok, hidden}` con l'elenco com'e' stato salvato
+   *  (v. `webui/commands.py::home_apps_hide`). */
+  hideApp(packageName, hidden = true) {
+    return send('home.apps.hide', { package: packageName, hidden });
+  },
+
   /* ── I segreti ──────────────────────────────────────────────────────────
      Chiave del provider, token Telegram, password SSH: viaggiavano nella
      query di una GET, cioe' nella riga di richiesta che log e traceback

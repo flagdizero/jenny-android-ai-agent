@@ -173,7 +173,8 @@ async def test_the_android_app_list_is_empty_from_remote(rig, monkeypatch) -> No
         assert r.status_code == 200 and r.json() == {"apps": []}
         assert calls == []
         r = await rig.get(rig.local, "/api/webui/android-apps", "master-secret")
-        assert r.json() == {"apps": [{"packageName": "x"}]}
+        # Da vicino, con l'elenco delle nascoste accanto (``home.apps.hide``).
+        assert r.json() == {"apps": [{"packageName": "x"}], "hidden": []}
 
     await _with(rig, body)
 

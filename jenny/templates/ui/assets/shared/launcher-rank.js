@@ -203,6 +203,16 @@ export class UsageRanking {
   }
 }
 
+/** Un'app nascosta torna solo a chi ne scrive il nome **per intero** — o il
+ *  pacchetto. Un pezzo («insta») non basta: chi sfoglia o cerca di passaggio
+ *  non la incontra, chi la cerca apposta la trova e dalla scheda la rimette.
+ *  Fra le suggerite non c'e' mai: li' la domanda e' vuota. */
+function namedInFull(entry, whole) {
+  if (!whole) return false;
+  const name = normalizeText(entry.name).split(/\s+/).filter(Boolean).join(' ');
+  return whole === name || whole === normalizeText(entry.id);
+}
+
 /** Le voci filtrate e ordinate: pertinenza, poi frequenza, poi recenza (3.3).
  *
  *  A campo vuoto la pertinenza è 0 per tutti e l'ordine diventa "quel che usi,
@@ -218,8 +228,10 @@ export class UsageRanking {
  */
 export function rankEntries(entries, query, usage, locale) {
   const terms = splitTerms(query);
+  const whole = terms.join(' ');
   const scored = [];
   for (const entry of entries) {
+    if (entry.hidden && !namedInFull(entry, whole)) continue;
     const score = scoreEntry(entry, terms);
     if (terms.length && score === 0) continue;
     scored.push({ entry, score });

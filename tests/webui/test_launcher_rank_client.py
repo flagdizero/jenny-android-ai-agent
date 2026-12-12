@@ -294,3 +294,46 @@ console.log(JSON.stringify(Object.keys(raw)));
 """
     )
     assert len(json.loads(out)) == 3
+
+
+# ── Le app nascoste ─────────────────────────────────────────────────────────
+
+_WITH_HIDDEN = [
+    {"key": "android:com.example.social", "id": "com.example.social", "name": "Social Città",
+     "description": "com.example.social", "searchText": "com.example.social", "hidden": True},
+    {"key": "android:com.example.sole", "id": "com.example.sole", "name": "Sole",
+     "description": "com.example.sole", "searchText": "com.example.sole"},
+]
+
+
+def test_a_hidden_app_is_not_in_the_empty_list() -> None:
+    """A campo vuoto — la lista e le suggerite — una nascosta non c'e', anche
+    se e' la piu' usata."""
+    _run_js(f"""
+      const usage = new UsageRanking(fakeStorage());
+      usage.record('android:com.example.social');
+      const keys = rankEntries({_entries_js(_WITH_HIDDEN)}, '', usage, 'it').map(e => e.key);
+      assert.deepEqual(keys, ['android:com.example.sole']);
+    """)
+
+
+def test_a_piece_of_the_name_does_not_find_a_hidden_app() -> None:
+    _run_js(f"""
+      const usage = new UsageRanking(fakeStorage());
+      for (const q of ['so', 'social', 'citta', 'com.example']) {{
+        const keys = rankEntries({_entries_js(_WITH_HIDDEN)}, q, usage, 'it').map(e => e.key);
+        assert.ok(!keys.includes('android:com.example.social'), q + ' trova la nascosta');
+      }}
+    """)
+
+
+def test_the_full_name_or_package_finds_a_hidden_app() -> None:
+    """Il nome intero, senza badare a maiuscole, accenti e spazi doppi; o il
+    pacchetto intero."""
+    _run_js(f"""
+      const usage = new UsageRanking(fakeStorage());
+      for (const q of ['Social Città', 'social citta', '  SOCIAL   città ', 'com.example.social']) {{
+        const keys = rankEntries({_entries_js(_WITH_HIDDEN)}, q, usage, 'it').map(e => e.key);
+        assert.deepEqual(keys, ['android:com.example.social'], q);
+      }}
+    """)

@@ -6,8 +6,10 @@
  *  **Due liste, non quattro.** Erano skill, Jenny App, app Android e app
  *  nascoste. Le skill non entrano nel cassetto (non si lanciano: toccarne una
  *  apriva una scheda, e mescolarle alle app faceva un elenco di nature
- *  diverse), e «nascondi» e' stato tolto per intero con la schermata che lo
- *  ospitava. Restano le due che si aprono.
+ *  diverse). Restano le due che si aprono. Le app Android nascoste sono
+ *  tornate il 12/12/2026, ma non come terza lista: arrivano nella stessa
+ *  risposta delle app (`hidden`) e sono un segno sulle righe, che il cassetto
+ *  legge (`shared/launcher-rank.js`).
  *
  *  Quel che **non** e' cambiato passando di qui, perche' sono le tre cose che
  *  costano care e si erano gia' pagate:
@@ -26,6 +28,7 @@
 
 import { api } from './api-client.js';
 import { i18n } from './i18n.js';
+import { rpc } from './rpc-client.js';
 import { showToast } from './utils.js';
 import { wsManager } from './ws-manager.js';
 
@@ -35,6 +38,8 @@ export class AppsSource {
     this.jennyApps = [];
     /** Le app Android lanciabili, come le manda il ponte nativo. */
     this.androidApps = [];
+    /** I pacchetti nascosti dal cassetto (`config.home.hiddenApps`). */
+    this.hiddenApps = new Set();
 
     this._jennyLoaded = false;
     this._androidLoaded = false;
@@ -195,6 +200,7 @@ export class AppsSource {
     const token = ++this._seqAndroid;
     const before = this.androidApps;
     let apps = null;
+    let hidden = null;
     let failed = false;
     /* Da un altro dispositivo la pagina App mostra solo le mini-app: le app
        Android si aprirebbero sul telefono nel cassetto, e il server le rifiuta
@@ -202,6 +208,7 @@ export class AppsSource {
     if (await api.isRemote()) {
       if (token !== this._seqAndroid) return;
       this.androidApps = [];
+      this.hiddenApps = new Set();
       this._failed.android = false;
       this._androidLoaded = true;
       this._emit();
@@ -210,6 +217,7 @@ export class AppsSource {
     try {
       const data = await api.getAndroidApps();
       apps = data.apps || [];
+      hidden = Array.isArray(data.hidden) ? data.hidden : null;
       /* Il ponte rotto risponde 200 con una lista vuota e questo campo: senza
          guardarlo, un PackageManager muto e un telefono senza app sono la
          stessa risposta. */
@@ -223,6 +231,9 @@ export class AppsSource {
     if (token !== this._seqAndroid) return;
 
     this.androidApps = apps || [];
+    /* Una risposta senza l'elenco (un gateway piu' vecchio) lascia quello che
+       c'era: meglio una nascosta che resta tale che una che ricompare. */
+    if (hidden) this.hiddenApps = new Set(hidden);
     this._failed.android = failed;
     this._androidLoaded = true;
 
@@ -250,6 +261,26 @@ export class AppsSource {
         : i18n.t('apps.uninstalledMany', { names: labels.join(', ') }),
       'success',
     );
+  }
+
+  /** Nasconde un'app dal cassetto, o la rimette. Il cassetto cambia subito;
+   *  se il gateway rifiuta si torna com'era e lo si dice. Vero se e' salvata. */
+  async setHidden(packageName, hidden) {
+    const before = new Set(this.hiddenApps);
+    if (hidden) this.hiddenApps.add(packageName);
+    else this.hiddenApps.delete(packageName);
+    this._emit();
+    try {
+      const res = await rpc.hideApp(packageName, hidden);
+      if (Array.isArray(res?.hidden)) this.hiddenApps = new Set(res.hidden);
+      this._emit();
+      return true;
+    } catch {
+      this.hiddenApps = before;
+      this._emit();
+      showToast(i18n.t('apps.hideFailed'), 'error');
+      return false;
+    }
   }
 
   /* ── Quel che succede fuori dalla pagina ────────────────────────────────── */
@@ -385,6 +416,7 @@ export class AppsSource {
           description: app.packageName,
           problem: null,
           system: !!app.system,
+          hidden: this.hiddenApps.has(app.packageName),
           searchText: app.packageName,
         });
       }

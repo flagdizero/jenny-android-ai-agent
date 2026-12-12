@@ -1283,6 +1283,47 @@ async def home_pages_set(ctx: CommandContext, params: Mapping[str, Any]) -> dict
     return {"ok": True, "pages": after, "order": list(order_after)}
 
 
+async def home_apps_hide(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
+    """Nasconde un'app Android dal cassetto, o la rimette (``hidden: false``).
+
+    Un'app per volta, e la scrittura legge l'elenco **dentro** il lock di
+    ``store.mutate``: due tocchi ravvicinati su due app non si cancellano a
+    vicenda, come farebbero due elenchi interi mandati dal client.
+    """
+    from jenny.config import store
+    from jenny.config.schema import MAX_HIDDEN_APPS, Config, is_package_name
+
+    package = params.get("package")
+    if not isinstance(package, str) or not is_package_name(package):
+        raise CommandError("bad_request", "package must be an Android package name")
+    hidden = params.get("hidden", True)
+    if not isinstance(hidden, bool):
+        raise CommandError("bad_request", "hidden must be a boolean")
+
+    result: list[str] = []
+    full = False
+
+    # Nessun errore alzato dentro la callback: il lock e' preso, e il rifiuto
+    # deve arrivare come ``bad_request`` (v. ``_home_pages_from``).
+    def _apply(config: Config) -> bool:
+        nonlocal result, full
+        current = list(config.home.hidden_apps)
+        result = current
+        if hidden == (package in current):
+            return False
+        if hidden and len(current) >= MAX_HIDDEN_APPS:
+            full = True
+            return False
+        result = [*current, package] if hidden else [p for p in current if p != package]
+        config.home.hidden_apps = list(result)
+        return True
+
+    await store.mutate(_apply)
+    if full:
+        raise CommandError("bad_request", f"too many hidden apps (max {MAX_HIDDEN_APPS})")
+    return {"ok": True, "hidden": list(result)}
+
+
 # ---------------------------------------------------------------------------
 # I segreti: chiave del provider, token Telegram, password SSH
 # ---------------------------------------------------------------------------
@@ -1506,6 +1547,7 @@ COMMANDS: dict[str, Command] = {
     "project.delete": project_delete,
     "project.rename": project_rename,
     "home.pages.set": home_pages_set,
+    "home.apps.hide": home_apps_hide,
     "settings.provider.models": settings_provider_models,
     "settings.provider.update": settings_provider_update,
     "settings.provider.add": settings_provider_add,

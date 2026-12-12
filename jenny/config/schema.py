@@ -428,6 +428,29 @@ def _warn_dropped_page(reason: str, row: Any) -> None:
     logger.warning("home page dropped ({}): {!r}", reason, row)
 
 
+#: Quante app si possono nascondere: un tetto largo, che tiene piccolo il file.
+MAX_HIDDEN_APPS = 500
+_PACKAGE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$")
+
+
+def clean_hidden_apps(raw: Any) -> list[str]:
+    """I pacchetti validi di *raw*, senza doppioni e nell'ordine dato."""
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    for item in raw:
+        if isinstance(item, str) and is_package_name(item) and item not in out:
+            out.append(item)
+        if len(out) >= MAX_HIDDEN_APPS:
+            break
+    return out
+
+
+def is_package_name(value: str) -> bool:
+    """Ha la forma di un nome di pacchetto Android (``com.esempio.app``)?"""
+    return len(value) <= 255 and _PACKAGE_RE.match(value) is not None
+
+
 class HomeConfig(Base):
     """Quel che la casa ricorda fra un avvio e l'altro.
 
@@ -450,6 +473,11 @@ class HomeConfig(Base):
     #: e gli ``id`` delle schermate. Normalizzato a ogni lettura
     #: (:func:`normalize_order`), quindi vuoto vuol dire «mai spostato niente».
     order: list[str] = Field(default_factory=list)
+    #: I pacchetti Android nascosti dal cassetto (``hiddenApps``): non compaiono
+    #: nella lista ne' fra le suggerite, e tornano solo a chi ne scrive il nome
+    #: per intero. Si scrive col comando ``home.apps.hide``. Riguardano solo il
+    #: cassetto: l'elenco delle app per l'uso del telefono le mostra tutte.
+    hidden_apps: list[str] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -523,6 +551,23 @@ class HomeConfig(Base):
         if clean == raw:
             return data
         return {**data, "order": clean}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _clean_hidden_apps(cls, data: Any) -> Any:
+        """Le app nascoste si puliscono, non si rifiutano: come per le pagine,
+        un rifiuto qui costerebbe l'intero file. Esce cio' che non ha la forma
+        di un pacchetto, i doppioni e cio' che supera :data:`MAX_HIDDEN_APPS`."""
+        if not isinstance(data, dict):
+            return data
+        key = "hiddenApps" if "hiddenApps" in data else "hidden_apps"
+        if key not in data:
+            return data
+        raw = data[key]
+        clean = clean_hidden_apps(raw)
+        if clean == raw:
+            return data
+        return {**data, key: clean}
 
     @model_validator(mode="after")
     def _consistent_order(self) -> "HomeConfig":
