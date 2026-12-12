@@ -28,6 +28,10 @@ object OtherKeyboard {
 
     private const val TAG = "OtherKeyboard"
 
+    /** Sotto quest'altezza non è una tastiera da cui spostarsi
+     *  ([FloatingEdge.keyboardTop]). */
+    private const val MIN_KEYBOARD_DP = 40
+
     /** Da `onAccessibilityEvent` di un servizio. */
     fun onEvent(service: AccessibilityService, event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return
@@ -47,6 +51,7 @@ object OtherKeyboard {
         val bounds = windows
             .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
             .map { it.getBoundsInScreen(rect); rect.top to rect.bottom }
-        return FloatingEdge.keyboardTop(bounds)
+        val minHeight = (MIN_KEYBOARD_DP * service.resources.displayMetrics.density).toInt()
+        return FloatingEdge.keyboardTop(bounds, minHeight)
     }
 }
