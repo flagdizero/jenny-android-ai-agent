@@ -4,6 +4,7 @@ import android.Manifest
 import android.animation.Animator
 import android.animation.ObjectAnimator
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.role.RoleManager
@@ -1159,12 +1160,25 @@ class MainActivity : AppCompatActivity() {
      * nostro flusso di installazione, ma anche la notifica del gateway, la
      * mascotte, un avviso: sono tutti espliciti — e un Home.
      *
-     * Se il task home esistesse, `singleTask` ci avrebbe mandato lì via
-     * `onNewIntent`: arrivare qui, nati non-home con Jenny home, vuol dire che
-     * non c'è. Lo si crea con un intent home **implicito** — con il componente
-     * esplicito Android non dà il tipo `home` a un'app che non sia di sistema —
-     * ristretto al nostro pacchetto, e questa copia se ne va. Una richiesta di
-     * chat viaggia con lui ([EXTRA_OPEN_CHAT_VIA_HOME]).
+     * Non serve che il task home manchi. Da Android 14 a 16 un intent esplicito
+     * non lo riusa nemmeno se c'è: `RootWindowContainer.FindTaskResult` scarta
+     * i task di tipo diverso (`isCompatibleActivityType`), e un'activity nata
+     * da un intent senza categoria HOME è `undefined`, non `home`. Quindi
+     * **ogni** tocco su una notifica di Jenny, sulla mascotte, su un avviso
+     * passa di qui. (L'emulatore jenny_s22, Android 17, invece riusa il task
+     * home: lì non si riproduce.) Il task home si raggiunge con un intent
+     * home **implicito** — con il componente esplicito Android non dà il tipo
+     * `home` a un'app che non sia di sistema — ristretto al nostro pacchetto,
+     * e questa copia se ne va. Una richiesta di chat viaggia con lui
+     * ([EXTRA_OPEN_CHAT_VIA_HOME]).
+     *
+     * Se ne va **togliendo il suo task dai Recenti**. Con un semplice
+     * `finish()` il task vuoto restava nei Recenti (`Task.shouldAutoRemoveFromRecents`
+     * lo toglie solo se non è mai stato visibile, e lo splash di solito lo
+     * rende visibile): la scheda trasparente di Jenny, che toccata riporta
+     * alla casa. Cancellarla, da sola o con «Cancella tutto», su HyperOS
+     * chiude Jenny anche col servizio in primo piano — e la casa ripartiva
+     * col caricamento. V. [dropOtherTasks].
      */
     private fun redirectToHome(): Boolean {
         val home = Intent(Intent.ACTION_MAIN)
@@ -1185,8 +1199,47 @@ class MainActivity : AppCompatActivity() {
             Log.w(TAG, "Redirect to the home task failed (${e.javaClass.simpleName})")
             return false
         }
-        finish()
+        finishAndRemoveTask()
         return true
+    }
+
+    /**
+     * Con Jenny home, i Recenti non hanno schede di Jenny.
+     *
+     * La copia home le toglie ogni volta che torna davanti: le schede vuote
+     * lasciate da [redirectToHome] prima di questa correzione, e la copia
+     * aperta come app normale *prima* che Jenny diventasse home dalle
+     * impostazioni di sistema — era già ferma quando lo è diventata, quindi
+     * [onStop] non l'ha mai vista. Misurato su jenny_s22 il 12/12/2026: dopo
+     * un cambio di home così, nei Recenti c'erano la scheda trasparente e
+     * quella con la casa, e dietro una seconda WebView.
+     *
+     * Una scheda di Jenny nei Recenti è un rischio e non un servizio: la home
+     * c'è già col tasto Home, e su HyperOS «Cancella tutto» chiude le app
+     * delle schede che toglie, servizio in primo piano o no — quindi Jenny
+     * intera, casa compresa. `AppTask.finishAndRemoveTask` non uccide nessun
+     * processo (`removeTaskById(…, killProcess = false, …)`), e le activity
+     * dei task tolti sono per forza dietro: la casa è davanti.
+     */
+    private fun dropOtherTasks() {
+        if (!bornAsHome || !isDefaultHome(this)) return
+        val tasks = try {
+            (getSystemService(ACTIVITY_SERVICE) as ActivityManager).appTasks
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot list our tasks (${e.javaClass.simpleName})")
+            return
+        }
+        var dropped = 0
+        for (task in tasks) {
+            try {
+                if (task.taskInfo.taskId == taskId) continue
+                task.finishAndRemoveTask()
+                dropped++
+            } catch (e: Exception) {
+                // Il task è sparito fra l'elenco e la chiamata: niente da togliere.
+            }
+        }
+        if (dropped > 0) Log.i(TAG, "Removed $dropped Jenny task(s) from Recents while home")
     }
 
     // Il fuoco torna alla finestra (un dialogo, la tendina, un'altra app che
@@ -1267,6 +1320,8 @@ class MainActivity : AppCompatActivity() {
         // Pacchetti installati/disinstallati mentre eravamo dietro (tipicamente
         // l'uninstaller di sistema): ora la SPA può aggiornare la griglia.
         flushPackageNotices()
+        // Nessuna scheda di Jenny nei Recenti mentre è la home (v. dropOtherTasks).
+        dropOtherTasks()
         // Dopo onNewIntent, che arriva prima di onResume: il Home del rientro
         // ha già visto il flag acceso (v. onNewIntent).
         cameBackFromBackground = false
