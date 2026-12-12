@@ -62,7 +62,10 @@ class InstalledAppsBridge(context: Context) {
         }
 
         val apps = JSONArray()
+        // Jenny non compare fra le sue app: il launcher è lei, aprirla da qui non porta altrove.
+        val self = appContext.packageName
         resolved
+            .filter { it.activityInfo.packageName != self }
             .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(pm).toString().lowercase() }
             .forEach { info ->
