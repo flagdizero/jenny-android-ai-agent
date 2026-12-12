@@ -20,7 +20,7 @@ Skills are not in the drawer. They are not launchable — you don't open a skill
 
 Each row shows a name and, under it, a second line: the description for a Jenny App, the package name for an Android app. At the right, a label says which of the two it is: **Jenny App** or **Android App**. If a Jenny App is broken — an invalid manifest, for instance — its icon becomes a warning triangle and the problem takes the second line instead, in red, so you can see what's wrong without opening anything.
 
-The Android apps are the ones that have a launcher icon of their own — anything Android's `MAIN`/`LAUNCHER` intent filter would resolve to, the same set you'd see on a normal home screen. Background services and other UI-less packages never appear.
+The Android apps are the ones that have a launcher icon of their own — anything Android's `MAIN`/`LAUNCHER` intent filter would resolve to, the same set you'd see on a normal home screen. Background services and other UI-less packages never appear, and neither does Jenny herself: the drawer is already her, so opening her from it would go nowhere.
 
 ### Using it
 
