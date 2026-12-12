@@ -16,10 +16,12 @@ It is also what makes the "dedicated device" use case work: a spare Android phon
 ## Setting it as your launcher
 
 1. Install Jenny (see Install the APK (page start/install)) and complete onboarding.
-2. Press the Home button on your device.
-3. Android detects more than one app registered to handle Home and shows you a chooser. Pick Jenny, and choose "Always" (rather than "Just once") if you want it to stick without asking again every time.
+2. Open the **Settings** page and tap **Home screen**. The row says which app is your home screen now: "another app", or Jenny's name once she is.
+3. Android asks whether to use Jenny as your default home app. Say yes.
 
-If you don't want the chooser to appear at all yet, just don't press Home after installing — Jenny only takes over the role once you actively pick it.
+If Android does not ask — it stops asking after you refuse twice — the same tap opens the system's **Home app** page, where you pick Jenny from the list. On Android 9 and older there is no question at all, and the tap always opens that page.
+
+Pressing Home is not a reliable way in. Since Android 10, a phone that already has a home app goes straight back to it when you press Home, without offering Jenny; only a phone with no home app chosen yet shows a chooser. Jenny never takes the role by herself: it is yours to give, from that row.
 
 ## Where the Home button lands
 
@@ -31,9 +33,9 @@ Pressing Back works one layer at a time and, in the personal conversation with n
 
 ## Reverting to your normal launcher
 
-Android's Home-app selection is a system setting, not something Jenny controls once you've picked "Always." To change it back:
+Android's Home-app selection is a system setting, not something Jenny controls once you've picked her. To change it back:
 
-1. Open Android **Settings → Apps → Default apps → Home app** (the exact path varies a bit by Android version and manufacturer skin).
+1. In Jenny, tap **Settings → Home screen**: while Jenny is your home screen it opens the system's **Home app** page. (From outside Jenny it is Android **Settings → Apps → Default apps → Home app**; the exact path varies a bit by Android version and manufacturer skin.)
 2. Select your previous launcher (Nova, the stock launcher, whatever you used before).
 
 Uninstalling Jenny also removes it from the list of launcher candidates automatically, but you don't need to uninstall it just to stop using it as Home — you can keep the app, keep your memory and conversation, and simply launch it like a normal app from your regular home screen instead.

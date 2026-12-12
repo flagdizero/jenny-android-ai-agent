@@ -70,6 +70,9 @@ export class HomeYou {
     this.memoryValue = document.getElementById('home-memory-value');
     this.remindersLabel = document.getElementById('home-reminders-label');
     this.remindersValue = document.getElementById('home-reminders-value');
+    this.launcherRow = document.getElementById('home-row-launcher');
+    this.launcherLabel = document.getElementById('home-launcher-label');
+    this.launcherValue = document.getElementById('home-launcher-value');
     this._painted = false;
 
     document.getElementById('home-workshop')
@@ -88,6 +91,12 @@ export class HomeYou {
       ?.addEventListener('click', () => onMemory?.());
     document.getElementById('home-row-reminders')
       ?.addEventListener('click', () => onReminders?.());
+    this.launcherRow?.addEventListener('click', () => this.chooseHome());
+    /* La scelta si fa fuori dalla WebView, in un dialog o in una pagina di
+       sistema: l'esito torna come evento (`MainActivity`), o rientrando. */
+    const again = () => this._sayHome();
+    window.addEventListener('jenny-home-role', again);
+    document.addEventListener('visibilitychange', again);
     this.themesEl?.addEventListener('click', (e) => {
       const card = e.target.closest('[data-theme]');
       if (card) this.pickTheme(card.dataset.theme);
@@ -97,6 +106,15 @@ export class HomeYou {
   /** La stanza si apre. Quel che sa il server arriva dopo, e da fuori. */
   open() {
     this._paintThemes();
+    this._sayHome();
+  }
+
+  /** Il tocco sulla riga «Schermata Home»: la domanda di Android, o la sua
+   *  pagina dell'app Home se Jenny lo e' gia'. Decide il guscio. */
+  chooseHome() {
+    const native = window.JennyNative;
+    if (typeof native?.chooseHome !== 'function') return;
+    try { native.chooseHome(); } catch { /* niente da aprire: la riga resta com'e' */ }
   }
 
   /** La versione, sulla riga che porta agli aggiornamenti.
@@ -157,6 +175,8 @@ export class HomeYou {
     if (this.peersLabel) this.peersLabel.textContent = i18n.t('home.peers.title');
     if (this.memoryLabel) this.memoryLabel.textContent = i18n.t('home.memory.title');
     if (this.remindersLabel) this.remindersLabel.textContent = i18n.t('home.reminders.title');
+    if (this.launcherLabel) this.launcherLabel.textContent = i18n.t('home.homeScreen.title');
+    this._sayHome();
     /* Il nome del tema non si traduce — «Jenny Kyoto» e' un nome — ma la frase
        che lo racconta si', e cambia con la lingua. */
     this._sayTheme();
@@ -216,6 +236,20 @@ export class HomeYou {
       card.classList.toggle('is-on', on);
       card.setAttribute('aria-checked', String(on));
     }
+  }
+
+  /* Chi e' la Home del telefono, sulla riga che porta a sceglierla: il suo
+     nome, o «un'altra app». Fuori dal guscio Android — o con un APK piu'
+     vecchio della pagina — non c'e' niente da scegliere, e la riga non c'e'. */
+  _sayHome() {
+    if (!this.launcherRow) return;
+    const native = window.JennyNative;
+    const can = typeof native?.isDefaultHome === 'function' && typeof native?.chooseHome === 'function';
+    this.launcherRow.hidden = !can;
+    if (!can || !this.launcherValue) return;
+    let held = false;
+    try { held = !!native.isDefaultHome(); } catch { held = false; }
+    this.launcherValue.textContent = held ? botName.get() : i18n.t('home.homeScreen.other');
   }
 
   /* Il nome del tema acceso, e la frase che lo racconta. */

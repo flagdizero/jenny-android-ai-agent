@@ -105,4 +105,4 @@ If you have an encrypted `.jbk` backup file instead, tap **Restore from backup**
 
 ## What's next
 
-Once onboarding is done, take the [Tour of the WebUI](../using/webui-tour.md) or jump straight into [Chat basics](../using/chat.md). If you want Jenny available from your home screen, see [Set it as your launcher](launcher-setup.md).
+Once onboarding is done, take the [Tour of the WebUI](../using/webui-tour.md) or jump straight into [Chat basics](../using/chat.md). If you want Jenny to be your home screen, tap **Settings → Home screen**; see [Set it as your launcher](launcher-setup.md).

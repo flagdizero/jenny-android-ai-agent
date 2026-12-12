@@ -20,7 +20,7 @@ The home is a row of pages, and their names run along the top of the screen: the
 | **Apps** | The app drawer: your Android apps and your mini-apps (page using/mini-apps), with a search box and the ones you use most at the top. See App launcher (page using/app-launcher). |
 | **Jenny** | The personal conversation, always. The page carries her name — *Jenny* unless you gave her another one (see Settings below) — and it never changes into a notebook. See Chat basics (page using/chat). |
 | **Notebooks** | Who you are talking to: the personal conversation and every notebook, with a check mark on the one you are in. Tap the personal row and you are on the **Jenny** page; tap a notebook and it opens right there, with its own chat; the round **+** makes a new one; press and hold a row for **Open**, **Add as a page**, **Rename** and **Delete**. See Notebooks (page using/projects). |
-| **Settings** | Theme, who answers, Jenny herself, what she remembers, reminders, other Jennys, updates, backup — and, at the bottom, the door to the workshop room. |
+| **Settings** | Theme, who answers, Jenny herself, what she remembers, reminders, other Jennys, updates, backup, the phone's home screen — and, at the bottom, the door to the workshop room. |
 
 The home always opens on **Jenny**. Beside the four you can keep up to eight pages of your own: press and hold a mini-app in the drawer, or a notebook in **Notebooks**, and choose **Add as a page**. A mini-app that opens outside Jenny, or one that is broken, shows that row greyed out with the reason. A notebook page is a door: landing on it opens that notebook's board, and Back from the board brings you to the chat page.
 

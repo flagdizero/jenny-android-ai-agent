@@ -37,6 +37,9 @@
     'hasLocationPermission',
     'systemUpdatedSinceLastRun',
     'deviceManufacturer',
+    /* Se Jenny e' la Home del telefono: il valore della riga «Schermata
+       Home» di Impostazioni (`home-you.js`). */
+    'isDefaultHome',
   ];
 
   /* Comandi senza risposta: partono e basta, come prima (i chiamanti non
@@ -56,6 +59,10 @@
     'restartApp',
     'requestBatteryExemption',
     'requestLocationPermission',
+    /* `chooseHome()`: la domanda di sistema per diventare la Home, o la pagina
+       dell'app Home se lo e' gia' (o se Android non chiede piu'). L'esito torna
+       come evento `jenny-home-role`. */
+    'chooseHome',
     /* `openMap(lat, lng, etichetta, href)`: la scheda di un posto in chat
        (`shared/places.js`). App Maps, poi qualunque app di mappe, poi il
        browser. */

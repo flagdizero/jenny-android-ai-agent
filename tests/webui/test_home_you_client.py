@@ -52,10 +52,20 @@ const botName = { get: () => 'Jenny', set() {}, onChange() { return () => {}; } 
 __MAKE_EL__
 
 const nodi = {};
+/* Gli ascoltatori di pagina e di finestra, per tipo: la riga «Schermata Home»
+   si ridisegna su `jenny-home-role` e rientrando nell'app. */
+const heard = { window: {}, document: {} };
+const fire = (where, type) => (heard[where][type] || []).forEach((fn) => fn());
 const document = {
   createElement: (tag) => makeEl(tag),
   createDocumentFragment: () => makeEl('#fragment'),
   getElementById: (id) => (nodi[id] ||= makeEl('div')),
+  addEventListener: (type, fn) => { (heard.document[type] ||= []).push(fn); },
+};
+/* Il guscio Android: assente finche' un test non lo monta. */
+const window = {
+  JennyNative: undefined,
+  addEventListener: (type, fn) => { (heard.window[type] ||= []).push(fn); },
 };
 
 /* I sette temi sono veri; il motore che li applica no — `setTheme` scrive su
@@ -85,10 +95,15 @@ class HomeYou {
   __SAY_THEME__
   __SHOW_VERSION__
   __SAY_JENNY__
+  __CHOOSE_HOME__
+  __SAY_HOME__
 }
 
 function room() {
   for (const k of Object.keys(nodi)) delete nodi[k];
+  heard.window = {};
+  heard.document = {};
+  window.JennyNative = undefined;
   lit = 'chanel';
   applied.length = 0;
   return new HomeYou({});
@@ -117,6 +132,8 @@ def _harness() -> str:
         .replace("__SAY_THEME__", member(src, "_sayTheme"))
         .replace("__SHOW_VERSION__", member(src, "sayUpdates"))
         .replace("__SAY_JENNY__", member(src, "sayJenny"))
+        .replace("__CHOOSE_HOME__", member(src, "chooseHome"))
+        .replace("__SAY_HOME__", member(src, "_sayHome"))
     )
 
 
@@ -299,4 +316,67 @@ def test_the_row_that_leads_to_her_says_how_she_is_now() -> None:
       assert.equal(you.jennyValue.textContent, 'piccola \u00b7 flottante');
       you.sayJenny(undefined);
       assert.equal(you.jennyValue.textContent, '', 'il valore di prima e\u2019 rimasto');
+    """)
+
+
+# ── «Schermata Home» ────────────────────────────────────────────────────────
+
+
+def test_the_home_screen_row_exists_only_in_the_android_shell() -> None:
+    """Fuori dal guscio — o con un APK piu' vecchio della pagina, che non ha
+    la domanda — non c'e' niente da scegliere: una riga che non apre niente
+    sarebbe un tasto morto."""
+    _run_js("""
+      let you = room();
+      you.open();
+      assert.equal(nodi['home-row-launcher'].hidden, true, 'la riga c\u2019e\u2019 fuori da Android');
+
+      you = room();
+      window.JennyNative = { isDefaultHome: () => false };
+      you.open();
+      assert.equal(nodi['home-row-launcher'].hidden, true, 'la riga c\u2019e\u2019 senza la domanda');
+    """)
+
+
+def test_the_home_screen_row_says_who_is_the_home_and_follows_the_choice() -> None:
+    """La riga porta il suo valore: il nome di lei, o «un'altra app». La scelta
+    si fa fuori dalla WebView, e la riga la segue all'evento del guscio e
+    rientrando nell'app."""
+    _run_js("""
+      const you = room();
+      let held = false;
+      const asked = [];
+      window.JennyNative = { isDefaultHome: () => held, chooseHome: () => asked.push(1) };
+      you.applyTranslations();
+      you.open();
+      const row = nodi['home-row-launcher'];
+      assert.equal(row.hidden, false);
+      assert.equal(nodi['home-launcher-label'].textContent, 'Schermata Home');
+      assert.equal(nodi['home-launcher-value'].textContent, "un'altra app");
+
+      row.listeners.click.forEach((fn) => fn());
+      assert.equal(asked.length, 1, 'il tocco non chiede niente al guscio');
+
+      held = true;
+      fire('window', 'jenny-home-role');
+      assert.equal(nodi['home-launcher-value'].textContent, 'Jenny', 'l\u2019esito della domanda non arriva');
+
+      held = false;
+      fire('document', 'visibilitychange');
+      assert.equal(nodi['home-launcher-value'].textContent, "un'altra app", 'rientrando non si rilegge');
+    """)
+
+
+def test_a_failing_read_is_not_a_crash() -> None:
+    """Un ponte che solleva lascia la riga a «un'altra app»: il tocco porta
+    comunque alla scelta, e il resto della pagina si disegna."""
+    _run_js("""
+      const you = room();
+      window.JennyNative = {
+        isDefaultHome: () => { throw new Error('boom'); },
+        chooseHome: () => { throw new Error('boom'); },
+      };
+      you.open();
+      assert.equal(nodi['home-launcher-value'].textContent, "un'altra app");
+      nodi['home-row-launcher'].listeners.click.forEach((fn) => fn());
     """)
