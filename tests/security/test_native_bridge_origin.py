@@ -38,6 +38,8 @@ HARMLESS_READS = {
     "hasLocationPermission",
     "systemUpdatedSinceLastRun",
     "deviceManufacturer",
+    # Dice solo se Jenny e' la Home del telefono: la riga «Schermata Home».
+    "isDefaultHome",
 }
 
 # Quelli per cui il difetto esisteva: devono stare dietro l'origine.

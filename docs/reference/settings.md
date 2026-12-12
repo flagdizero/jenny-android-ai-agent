@@ -4,7 +4,7 @@ Every control in the Settings screens, what it does, and its default value.
 
 Settings is one page of the home, and every row on it opens a room:
 
-- the everyday choices — the theme, **Who answers**, **Jenny**, **What she remembers about you**, **Reminders**, **Other Jennys**, **Updates** and **Backup**;
+- the everyday choices — the theme, **Who answers**, **Jenny**, **What she remembers about you**, **Reminders**, **Other Jennys**, **Updates**, **Backup** and **Home screen**;
 - at the bottom, **Workshop** ("watch, tune, repair"): the room with the technical settings — connections, the phone, how she thinks, and her files.
 
 Until version 2.x the workshop was a separate interface with a console and three drawers (Brain, Hands, Memory). It was removed; its settings are in the rooms described here, and the few controls that were dropped are listed under [What's only in config.json](#whats-only-in-configjson).
@@ -41,6 +41,7 @@ Most controls take effect the moment you use them. These ask you to confirm firs
 | **Reminders** | Opens the personal chat's reminders, in two groups: those you asked for and those Jenny set on her own. Each has a switch that pauses and resumes it and a trash button; removing one is immediate, and a few seconds of **Undo** put it back as it was. Notebook reminders stay on their boards, and system jobs are not listed. The row shows how many are on ("3 on"). | — |
 | **Updates** | Opens the update check and install page. The row shows the installed version, and the new one when an update is waiting. | — |
 | **Backup** | Opens export, restore and the local history — and, in the Play Store build, the copy on Google Drive. The row says when you last exported a file, or "never". In the Play Store build, with the Drive copy on, it says how the copy is going instead ("safe · today at 3:12 AM", "no copy for 4 days", "stopped: needs your permission"), and with it off, "only on this phone" until you export a file. When the last file is more than 30 days old and no automatic copy is on, the row turns amber and reads in days ("47 days ago"), and the room opens with a notice and **Make a file now**. | — |
+| **Home screen** | Only in the Android app. The row shows which app is your phone's home screen now: Jenny (her name, if you renamed her) or "another app". Tap it and Android asks whether to use Jenny as your home app; if Android no longer asks (it stops after you refuse twice), or Jenny already is your home screen, it opens the system's **Home app** page instead, where you pick it by hand or go back to your previous launcher. See [Set it as your launcher](../start/launcher-setup.md). | another app |
 | **Workshop** | Opens the workshop room (below). | — |
 
 There is no language setting. The interface follows the phone's language (Italian or English, English for anything else).

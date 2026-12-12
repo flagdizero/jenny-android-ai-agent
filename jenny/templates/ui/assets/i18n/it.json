@@ -1266,6 +1266,10 @@
     "you": {
       "workshopHint": "osserva, regola, ripara"
     },
+    "homeScreen": {
+      "title": "Schermata Home",
+      "other": "un'altra app"
+    },
     "jenny": {
       "title": "{name}",
       "floatingShort": "flottante",

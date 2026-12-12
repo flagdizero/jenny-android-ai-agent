@@ -1266,6 +1266,10 @@
     "you": {
       "workshopHint": "watch, tune, repair"
     },
+    "homeScreen": {
+      "title": "Home screen",
+      "other": "another app"
+    },
     "jenny": {
       "title": "{name}",
       "floatingShort": "floating",

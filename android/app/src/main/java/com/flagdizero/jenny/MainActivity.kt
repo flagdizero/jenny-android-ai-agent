@@ -347,9 +347,10 @@ class MainActivity : AppCompatActivity() {
         // da capo ogni volta, senza mai arrivare in fondo.
         private const val SPA_RECOVERY_MIN_INTERVAL_MS = 3_000L
 
-        // Sotto questa soglia la risposta alla richiesta della posizione è
-        // arrivata senza che Android mostrasse un dialog (negata per sempre).
-        private const val LOCATION_NO_DIALOG_MS = 400L
+        // Sotto questa soglia la risposta a una richiesta (la posizione, il
+        // ruolo Home) è arrivata senza che Android mostrasse un dialog: negata
+        // per sempre, o rifiutata due volte.
+        private const val NO_DIALOG_MS = 400L
 
         // L'activity è davanti (onResume/onPause). Letto dalla mascotte
         // flottante e da UpdateBridge; NotifierBridge lo legge insieme a
@@ -485,7 +486,7 @@ class MainActivity : AppCompatActivity() {
                 startGatewayService()
             } else {
                 Log.w(TAG, "Location permission denied; device location stays unavailable")
-                if (askedAt > 0L && SystemClock.elapsedRealtime() - askedAt < LOCATION_NO_DIALOG_MS) {
+                if (askedAt > 0L && SystemClock.elapsedRealtime() - askedAt < NO_DIALOG_MS) {
                     openAppDetailsSettings()
                 }
             }
@@ -513,6 +514,41 @@ class MainActivity : AppCompatActivity() {
     private fun openAppDetailsSettings() {
         Intents.tryStart(this, Intents.appDetails(packageName), TAG, "app details settings")
     }
+
+    // ── La schermata Home: la riga «Schermata Home» di Impostazioni ──
+    // Il manifest dichiara la categoria HOME, ma da Android 10 un telefono con
+    // una Home già scelta non mostra nessun selettore quando premi Home: senza
+    // questa domanda, diventare la Home voleva dire trovare da soli Impostazioni
+    // → App predefinite.
+
+    /** Quando è partita la richiesta del ruolo Home (`elapsedRealtime`), 0 se
+     *  nessuna è in volo. */
+    private var homeAskedAt = 0L
+
+    private val homeRoleLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val askedAt = homeAskedAt
+            homeAskedAt = 0L
+            // Una risposta arrivata subito vuol dire che Android non ha mostrato
+            // niente (dopo due «no» smette di chiedere): resta la pagina di
+            // sistema, dove la scelta si fa a mano.
+            if (result.resultCode != Activity.RESULT_OK && !isDefaultHome(this) &&
+                askedAt > 0L && SystemClock.elapsedRealtime() - askedAt < NO_DIALOG_MS
+            ) {
+                openHomeSettings()
+            }
+            // La riga ridisegna il suo valore: il dialog di sistema non produce
+            // un `visibilitychange` affidabile nella WebView.
+            webView?.evaluateJavascript("window.dispatchEvent(new Event('jenny-home-role'))", null)
+        }
+
+    /** La pagina di sistema dell'app Home. `false` se il telefono non ce l'ha. */
+    private fun openHomeSettings(): Boolean = Intents.tryStart(
+        this,
+        Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        TAG,
+        "home settings",
+    )
 
     // ── Launcher: la griglia app deve seguire i cambi di pacchetto ──
     // Prima la SPA si affidava solo a `visibilitychange`, ma l'uninstaller di
@@ -1759,6 +1795,12 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun hasLocationPermission(): Boolean = this@MainActivity.hasLocationPermission()
 
+        /** True se Jenny è la Home del telefono adesso: il valore della riga
+         *  «Schermata Home» di Impostazioni. Dice solo questo, come
+         *  `isBatteryExempt` dice dell'esenzione. */
+        @JavascriptInterface
+        fun isDefaultHome(): Boolean = MainActivity.isDefaultHome(this@MainActivity)
+
         /** True se l'app è già esente dall'ottimizzazione batteria (doze). */
         @JavascriptInterface
         fun isBatteryExempt(): Boolean = PowerBridge(this@MainActivity).isBatteryExempt()
@@ -1851,6 +1893,7 @@ class MainActivity : AppCompatActivity() {
             "restartApp" -> restartApp().let { null }
             "requestBatteryExemption" -> requestBatteryExemption().let { null }
             "requestLocationPermission" -> requestLocationPermission().let { null }
+            "chooseHome" -> chooseHome().let { null }
             "openMap" -> openMap(a.getString(0), a.getString(1), a.getString(2), a.getString(3)).let { null }
             "requestExactAlarmPermission" -> requestExactAlarmPermission()
             "openBatterySettings" -> openBatterySettings()
@@ -2375,6 +2418,38 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (web != null) openExternalUrl(web)
                 else Log.w(TAG, "No way to open the place")
+            }
+        }
+
+        /**
+         * Il tocco sulla riga «Schermata Home» di Impostazioni.
+         *
+         * Se Jenny non è la Home, la domanda di sistema «Usare Jenny come app
+         * Home?» (il ruolo `ROLE_HOME`, da Android 10); se Android non può più
+         * farla, il callback apre la pagina dell'app Home. Se lo è già, dritti
+         * a quella pagina: è da lì che si torna al launcher di prima. Sotto
+         * Android 10 il ruolo non c'è, e la pagina è l'unica strada.
+         */
+        fun chooseHome() {
+            runOnUiThread {
+                val activity = this@MainActivity
+                val roles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    getSystemService(RoleManager::class.java)
+                        ?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }
+                } else {
+                    null
+                }
+                if (roles != null && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+                    try {
+                        homeAskedAt = SystemClock.elapsedRealtime()
+                        homeRoleLauncher.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                        return@runOnUiThread
+                    } catch (e: Exception) {
+                        homeAskedAt = 0L
+                        Log.w(TAG, "Cannot ask for the home role", e)
+                    }
+                }
+                activity.openHomeSettings()
             }
         }
 
