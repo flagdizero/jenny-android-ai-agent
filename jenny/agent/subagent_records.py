@@ -364,6 +364,10 @@ class SubagentSpec:
     # ripresa restano lavoro di quel turno: i suoi file stanno sotto la sua
     # risposta, e il suo «Torna a prima» li toglie.
     origin_turn: str | None = None
+    # Le parole dell'utente nel turno che l'ha lanciato (o, per un turno del
+    # sistema, il testo che l'ha aperto, detto come tale): il moderatore
+    # (``security/moderator.py``) ci confronta le azioni dell'aiutante.
+    origin_words: str = ""
 
     def __post_init__(self) -> None:
         # Il tipo si valida qui, alla costruzione della spec, e non piu in la:
@@ -421,6 +425,7 @@ class SubagentSpec:
             "peer_act": dict(self.peer_act) if self.peer_act else None,
             "peer_line": dict(self.peer_line) if self.peer_line else None,
             "origin_turn": self.origin_turn,
+            "origin_words": self.origin_words,
         }
 
     @classmethod
@@ -472,6 +477,9 @@ class SubagentSpec:
             peer_line=_peer_line_from(raw.get("peer_line")),
             # Dal 25/11/2026: un record precedente non la ha.
             origin_turn=_origin_turn_from(raw.get("origin_turn")),
+            # Dal 14/12/2026: un record precedente non la ha.
+            origin_words=(raw.get("origin_words")
+                          if isinstance(raw.get("origin_words"), str) else ""),
         )
 
 

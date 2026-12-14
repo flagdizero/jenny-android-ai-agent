@@ -113,19 +113,17 @@ class TestOneSessionPerOwner:
 
 
 class TestThePolicyIsPerSession:
-    """La politica dei clic che costano legge l'indice **della propria** pagina."""
+    """I clic che costano si leggono nell'indice **della propria** pagina."""
 
     async def test_a_costly_button_on_one_page_does_not_block_another(self, monkeypatch):
-        holder = _install(monkeypatch)
+        _install(monkeypatch)
         browser._state("aaa").last_index["1:e4"] = ("button", "Paga ora")
         browser._state("bbb").last_index["1:e4"] = ("button", "Cerca")
-        refused = await _tool(BrowserDoTool, owner="aaa").execute(
-            steps=[{"action": "click", "ref": "1:e4"}]
-        )
-        assert refused.startswith("Error:") and "confirm" in refused
-        assert "bridge" not in holder
-        await _tool(BrowserDoTool, owner="bbb").execute(steps=[{"action": "click", "ref": "1:e4"}])
-        assert [c[0] for c in holder["bridge"].calls][0] == "act"
+        steps = {"steps": [{"action": "click", "ref": "1:e4"}]}
+        on_a = await _tool(BrowserDoTool, owner="aaa").to_moderate(steps)
+        on_b = await _tool(BrowserDoTool, owner="bbb").to_moderate(steps)
+        assert [a.kind for a in on_a] == ["costly"]
+        assert on_b == []
 
     async def test_the_cursor_is_per_session(self, monkeypatch):
         """Il campo col cursore di un aiutante non decide l'Enter di un altro."""
@@ -139,8 +137,9 @@ class TestThePolicyIsPerSession:
         assert not out.startswith("Error:"), out
         sent = json.loads([c for c in holder["bridge"].calls if c[0] == "act"][0][1])
         assert sent[0]["submit"] is False      # cursore di bbb sconosciuto
-        out = await _tool(BrowserDoTool, owner="aaa").execute(steps=[{"action": "press"}])
-        assert out.startswith("Error:") and "Paga ora" in out
+        on_a = await _tool(BrowserDoTool, owner="aaa").to_moderate(
+            {"steps": [{"action": "press"}]})
+        assert [a.label for a in on_a] == ["Paga ora"]
 
     async def test_reading_a_password_is_refused_on_the_page_that_has_it(self, monkeypatch):
         _install(monkeypatch)

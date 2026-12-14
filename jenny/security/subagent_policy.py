@@ -215,6 +215,10 @@ class SubagentRunPolicy:
     # Bozze messe in attesa da questo lavoro (``agent.staged_writes``): path
     # relativo → id. L'annuncio dice a Jenny quante ce ne sono.
     staged: dict[str, str] = field(default_factory=dict)
+    # Il compito, e le parole dell'utente nel turno che ha lanciato il lavoro:
+    # è quel che il moderatore (``security/moderator.py``) confronta con un'azione.
+    task: str = ""
+    origin_words: str = ""
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @classmethod
@@ -225,11 +229,14 @@ class SubagentRunPolicy:
         *,
         seed: tuple[str, ...] = (),
         task: str = "",
+        origin_words: str = "",
     ) -> SubagentRunPolicy:
         policy = cls(
             task_id=task_id,
             install_root=install_root,
             task_hosts=frozenset() if seed else hosts_named_in(task),
+            task=task,
+            origin_words=origin_words,
         )
         for source in seed:
             policy.mark_untrusted(source)

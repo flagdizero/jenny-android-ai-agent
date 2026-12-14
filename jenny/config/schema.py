@@ -188,6 +188,9 @@ class AgentDefaults(Base):
     timezone: str = ""
     bot_name: str = "Jenny"
     bot_icon: str = "✿"
+    # Il modello del moderatore (``jenny/security/moderator.py``): vuoto = quello
+    # della chat. Uno più economico dello stesso fornitore basta: risponde una riga.
+    moderator_model: str = ""
     language: str = "it"
     tool_choice: Literal["auto", "any", "none", "required"] = Field(
         default="auto",

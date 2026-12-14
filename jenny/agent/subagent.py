@@ -1022,6 +1022,9 @@ class SubagentManager(
         origin_turn = turn_work.current_turn()
         if origin_turn is not None:
             spec = replace(spec, origin_turn=origin_turn)
+        from jenny.security.moderator import words_for_helper
+
+        spec = replace(spec, origin_words=words_for_helper())
         plan_id, plan_step = _plan_metadata()
         if plan_id or plan_step:
             spec = replace(spec, plan_id=plan_id, plan_step=plan_step)
@@ -1387,6 +1390,7 @@ class SubagentManager(
             # quaderno: è lì che stanno config.json e le sue copie.
             policy = SubagentRunPolicy.for_run(
                 task_id, Path(self.workspace), seed=spec.taint_seed, task=spec.task,
+                origin_words=spec.origin_words,
             )
             # Il registro delle scritture del lineage, per l'annulla: i recinti
             # di scrittura ci annotano il «prima», il runner il «dopo». Col passo

@@ -36,6 +36,7 @@ from jenny.apps.manifest import (
     function_signature,
     scan_apps,
 )
+from jenny.security.actions import Action
 
 USE_APP_TOOL = "use_app"
 
@@ -138,6 +139,22 @@ class UseAppTool(Tool):
         if fn is None or not (fn.sends or (fn.background and fn.acts)):
             return None
         return {"what": "app", "label": f"{loaded.manifest.name}: {name}"}
+
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        """Una funzione che manda o comanda fuori dal telefono (``net: "send"``):
+        quel che scrive nei dati dell'app torna indietro col turno, quel che esce no."""
+        slug, name = params.get("app"), params.get("fn")
+        loaded = self._app(slug) if isinstance(slug, str) else None
+        if loaded is None or loaded.manifest is None or not isinstance(name, str):
+            return []
+        fn = loaded.manifest.function(name)
+        if fn is None or not fn.sends:
+            return []
+        app = loaded.manifest.name or str(slug)
+        args = json.dumps(params.get("args") or {}, ensure_ascii=False, default=str)[:300]
+        return [Action(tool=self.name, kind="app_send", target=f"{slug}.{name}",
+                       detail=f"{app}: {name} {args}", names=(app, str(slug)),
+                       label=f"{app}: {name}")]
 
     async def execute(self, app: str = "", fn: str | None = None,
                       args: Any = None, **extra: Any) -> ToolResult:

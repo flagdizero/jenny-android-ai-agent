@@ -56,7 +56,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         return calls.get("wake", "ready")
 
     monkeypatch.setattr(tool.runtime, "wake", wake)
-    monkeypatch.setattr(tool.consent, "availability", availability)
+    monkeypatch.setattr(tool.checks, "availability", availability)
     monkeypatch.setattr(tool.runtime, "snapshot", snapshot)
     monkeypatch.setattr(tool.runtime, "act", act)
     monkeypatch.setattr(tool, "mark_untrusted", calls["untrusted"].append)

@@ -130,6 +130,12 @@ class TurnFacts:
     # nota»: ``tools/note.py`` li usa per dirlo una volta sola.
     noted_words: set[str] = field(default_factory=set)
     told_missing: set[str] = field(default_factory=set)
+    # Per un turno che non ha aperto l'utente: chi l'ha aperto (``reminder``,
+    # ``peer``, ``plan``, ``system``) e con quale testo — il promemoria, la
+    # richiesta dell'altra Jenny. Non sono parole dell'utente: il moderatore
+    # (``security/moderator.py``) le legge come «quello che è stato chiesto».
+    asker: str = ""
+    asked: str = ""
 
     @property
     def by_user(self) -> bool:
