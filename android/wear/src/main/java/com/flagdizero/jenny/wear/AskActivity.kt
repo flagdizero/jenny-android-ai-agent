@@ -77,6 +77,16 @@ class AskActivity : Activity(), MessageClient.OnMessageReceivedListener {
 
     /** L'ultima domanda mandata: un errore la fa riprovare toccando Jenny. */
     private var lastQuestion: String? = null
+    /** Il tipo dell'ultima domanda: si riprova come domanda o come nota, com'era. */
+    private var lastKind: String = WearProtocol.KIND_ASK
+
+    /**
+     * Aperta dalla voce «Jenny · Nota» (l'alias `.NoteActivity` del manifest):
+     * quel che si dice è una nota, e il telefono la scrive nell'app Note invece
+     * di farne una domanda. Si decide a ogni apertura, dall'intent: la voce
+     * normale e il tasto dell'assistente rimettono la domanda.
+     */
+    private var noteMode = false
 
     private val ackTimeout = Runnable { fail(R.string.unreachable, "ack timeout") }
     private val replyTimeout = Runnable { fail(R.string.too_slow, "reply timeout") }
@@ -98,12 +108,27 @@ class AskActivity : Activity(), MessageClient.OnMessageReceivedListener {
         }
         Wearable.getMessageClient(this).addListener(this)
         active = WeakReference(this)
-        listenIfAsked(intent)
+        if (!openAsNote(intent)) listenIfAsked(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        listenIfAsked(intent)
+        if (!openAsNote(intent)) listenIfAsked(intent)
+    }
+
+    /** Il modo che dice l'intent; in modo nota si ascolta subito, come dal tasto
+     *  dell'assistente. `true` se è una nota. */
+    private fun openAsNote(intent: Intent?): Boolean {
+        setNoteMode(isNoteEntry(intent))
+        if (!noteMode) return false
+        Log.i(TAG, "Opened as the quick note: listening")
+        if (pendingId == null) listen()
+        return true
+    }
+
+    private fun setNoteMode(on: Boolean) {
+        noteMode = on
+        polso.setNoteMode(on)
     }
 
     /** Aperta dal tasto dell'assistente: si ascolta subito, senza toccare niente. */
@@ -332,9 +357,12 @@ class AskActivity : Activity(), MessageClient.OnMessageReceivedListener {
 
     // --- La domanda e la risposta -------------------------------------------
 
+    /** Quel che si è detto o scritto: una domanda, o una nota in modo nota. */
+    fun ask(raw: String) = send(raw, if (noteMode) WearProtocol.KIND_NOTE else WearProtocol.KIND_ASK)
+
     /** Manda *text* al telefono e aspetta. Una domanda nuova sostituisce
      *  quella in attesa: la risposta alla vecchia, se arriva, si ignora. */
-    fun ask(raw: String) {
+    private fun send(raw: String, kind: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
         if (text.length > WearProtocol.MAX_TEXT_CHARS) {
@@ -343,11 +371,13 @@ class AskActivity : Activity(), MessageClient.OnMessageReceivedListener {
         }
         // Un timer o una sveglia li fa l'orologio da sé, anche col telefono
         // lontano; se non ci riesce, la frase va a Jenny come tutte le altre.
-        LocalCommand.parse(text)?.let { if (runLocal(it)) return }
+        // Non una nota: «timer cinque minuti» detto come nota resta una nota.
+        if (kind == WearProtocol.KIND_ASK) LocalCommand.parse(text)?.let { if (runLocal(it)) return }
         cancelTimers()
         val id = UUID.randomUUID().toString()
         pendingId = id
         lastQuestion = text
+        lastKind = kind
         polso.thinking(text)
         Wearable.getCapabilityClient(this)
             .getCapability(WearProtocol.CAPABILITY_PHONE, CapabilityClient.FILTER_REACHABLE)
@@ -359,9 +389,9 @@ class AskActivity : Activity(), MessageClient.OnMessageReceivedListener {
                     return@addOnSuccessListener
                 }
                 Wearable.getMessageClient(this)
-                    .sendMessage(node.id, WearProtocol.PATH_ASK, WearProtocol.encodeAsk(id, text))
+                    .sendMessage(node.id, WearProtocol.PATH_ASK, WearProtocol.encodeAsk(id, text, kind))
                     .addOnSuccessListener {
-                        Log.i(TAG, "Question sent (chars=${text.length})")
+                        Log.i(TAG, "Question sent (kind=$kind chars=${text.length})")
                         if (pendingId == id) main.postDelayed(ackTimeout, WearProtocol.ACK_TIMEOUT_MS)
                     }
                     .addOnFailureListener { e ->
@@ -499,7 +529,8 @@ class AskActivity : Activity(), MessageClient.OnMessageReceivedListener {
         pendingId = null
         // Toccare Jenny rimanda la stessa domanda, senza doverla ridire.
         val again = lastQuestion
-        polso.error(getString(message), again?.let { q -> Runnable { ask(q) } })
+        val kind = lastKind
+        polso.error(getString(message), again?.let { q -> Runnable { send(q, kind) } })
     }
 
     private fun cancelTimers() {
@@ -606,13 +637,27 @@ class AskActivity : Activity(), MessageClient.OnMessageReceivedListener {
         /** Nell'intent che apre l'activity: comincia subito ad ascoltare. */
         const val EXTRA_LISTEN = "com.flagdizero.jenny.wear.LISTEN"
 
+        /** Nell'intent che apre l'activity: è una nota rapida, come dalla voce
+         *  «Jenny · Nota». */
+        const val EXTRA_NOTE = "com.flagdizero.jenny.wear.NOTE"
+
+        /** Il nome dell'alias del manifest: il sistema lo lascia nell'intent. */
+        private const val NOTE_ENTRY = "com.flagdizero.jenny.wear.NoteActivity"
+
+        fun isNoteEntry(intent: Intent?): Boolean =
+            intent?.component?.className == NOTE_ENTRY ||
+                intent?.getBooleanExtra(EXTRA_NOTE, false) == true
+
         /** L'activity a schermo, per [DebugAskReceiver]. */
         @Volatile
         private var active: WeakReference<AskActivity>? = null
 
-        fun debugAsk(text: String): Boolean {
+        fun debugAsk(text: String, note: Boolean = false): Boolean {
             val activity = active?.get() ?: return false
-            activity.runOnUiThread { activity.ask(text) }
+            activity.runOnUiThread {
+                activity.setNoteMode(note)
+                activity.ask(text)
+            }
             return true
         }
 

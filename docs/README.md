@@ -36,6 +36,7 @@ Start here if you just want to install and use the app.
 | [Themes and mascot](using/themes-mascot.md) | The 7 UI themes, the mascot as the door to the chat, floating over other apps and reading the screen, and UI language vs. agent language. |
 | [SSH access](using/ssh.md) | Registering your own remote machines, generating the on-device key, pinning host fingerprints, short commands vs detached jobs — and why a restore doesn't bring SSH access back. |
 | [Telegram bridge](using/telegram.md) | Pairing and using the optional Telegram bridge alongside the WebUI, and what does and doesn't work over it. |
+| [The watch](using/watch.md) | Jenny on a Wear OS watch: asking from the wrist, what the watch does by itself, and quick notes that go into the Notes app, on a button of their own. |
 | [Jenny from your other devices](using/remote-access.md) | Opening the phone's Jenny from a computer or a second phone over Tailscale: the link and its key, what works from there, and what happens when Tailscale drops. |
 | [Your other Jenny](using/other-jennys.md) | Linking the Jennys on two of your phones over Tailscale: asking the other one, asking it to do things with Allow and Undo, a daily report as a reminder, and who decides what. |
 | [Using the phone](using/phone-use.md) | Jenny opens apps, taps and types for you: turning it on, the question she asks first, Stop and pause, and what happens when you are not holding the phone. |

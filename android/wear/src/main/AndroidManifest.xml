@@ -59,6 +59,23 @@
             </intent-filter>
         </activity>
 
+        <!-- La nota rapida: una seconda voce dell'elenco app, «Jenny · Nota»,
+             perché un tasto dell'orologio si assegna dalle sue impostazioni a
+             una voce dell'elenco, e un'app non può prenderselo da sé. Apre la
+             stessa schermata in modo nota (AskActivity.isNoteEntry): ascolta
+             subito, e quel che si dice va nell'app Note sul telefono. -->
+        <activity-alias
+            android:name=".NoteActivity"
+            android:exported="true"
+            android:icon="@drawable/ic_jenny_color"
+            android:label="@string/note_entry"
+            android:targetActivity=".AskActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Jenny come assistente dell'orologio (pressione lunga del tasto).
              Sono tre servizi perché il sistema ne pretende tre: senza sessione
              e riconoscimento il servizio vocale non è considerato valido. -->

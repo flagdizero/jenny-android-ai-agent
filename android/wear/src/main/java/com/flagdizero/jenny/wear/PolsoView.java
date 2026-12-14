@@ -81,6 +81,9 @@ class PolsoView extends FrameLayout {
     private String heard = "";
     private boolean caretOn = true;
     private boolean voiceOn;
+    // Aperta dalla voce «Jenny · Nota»: cambiano il saluto e la didascalia
+    // mentre la nota parte, il resto è la stessa schermata.
+    private boolean noteMode;
     private boolean longText;
     // La bocca: finché è vero si apre e si chiude; `mouthUntil` la ferma da sola.
     private boolean mouthMoving, mouthOpen, voiceSpeaking, voiceComing;
@@ -181,12 +184,19 @@ class PolsoView extends FrameLayout {
     void setOnScrivi(Runnable r) { onScrivi = r; }
     void setOnToggle(VoiceToggle t) { onToggle = t; }
 
+    /** Modo nota (vedi {@link #noteMode}); se la schermata è quella pronta, la ridisegna. */
+    void setNoteMode(boolean on) {
+        if (noteMode == on) return;
+        noteMode = on;
+        if (mode == Mode.READY) ready();
+    }
+
     // --- Le schermate ---------------------------------------------------------
 
     /** Pronta: «Dimmi.» e Jenny che saluta. */
     void ready() {
         enter(Mode.READY);
-        title(getContext().getString(R.string.hello), 44, 600, 58, 1);
+        title(getContext().getString(noteMode ? R.string.note_hello : R.string.hello), 44, 600, 58, 1);
         pose(R.drawable.jenny_hello, 0, 262);
         stage.sparkles(new float[][]{{340, 150, 22, 1f}, {104, 222, 13, .8f}});
         wave(0);
@@ -225,7 +235,7 @@ class PolsoView extends FrameLayout {
     /** Ci penso, con sopra la domanda appena fatta. */
     void thinking(String question) {
         enter(Mode.THINKING);
-        caption(R.string.thinking, Polso.YELLOW, 58);
+        caption(noteMode ? R.string.noting : R.string.thinking, Polso.YELLOW, 58);
         boolean has = question != null && !question.trim().isEmpty();
         note(has ? "«" + question.trim() + "»" : "", 22, 90, 2);
         pose(R.drawable.jenny_body_think, R.drawable.jenny_face_thinking, 236);

@@ -10,10 +10,13 @@ la build ``foss`` — non faccia cadere niente.
 from __future__ import annotations
 
 import pytest
-from support.kotlin_source import PLAY_SRC, read_code, read_source
+from support.kotlin_source import APP_SRC, PLAY_SRC, read_code, read_source
 
 from jenny.runtime import wear as we
-from jenny.runtime.native_input import SOURCE_WEAR
+from jenny.runtime.native_input import SOURCE_WEAR, SOURCE_WEAR_NOTE
+
+# Il protocollo è scritto una volta e compilato da telefono e orologio.
+WEAR_PROTOCOL = APP_SRC.parents[1] / "wear-protocol/com/flagdizero/jenny/wearprotocol/WearProtocol.kt"
 
 
 class _FakeBridge:
@@ -87,5 +90,25 @@ def test_the_watch_delivers_from_the_same_boundary():
     ``deliverWithRetry``, come la tendina e la mascotte, con la sua sorgente."""
     src = read_source("GatewayService")
     assert "fun deliverWearText(" in src
-    assert "deliverWithRetry(text, NATIVE_SOURCE_WEAR, address" in src
+    # La sorgente è una variabile da quando il polso manda anche le note: il
+    # legame vero è nel ricevitore qui sotto.
+    assert "deliverWithRetry(text, source, address" in src
     assert SOURCE_WEAR == "wear"
+
+
+def test_a_note_from_the_watch_arrives_as_its_own_source():
+    """La nota rapida (``"kind":"note"``) entra con la sorgente ``wear_note``, e
+    il resto resta ``wear``. Sono stringhe di protocollo da due parti, e un nome
+    che diverge farebbe di ogni nota una domanda, in silenzio."""
+    protocol = read_source(WEAR_PROTOCOL)
+    assert 'const val KIND_NOTE = "note"' in protocol
+    assert 'const val KIND_ASK = "ask"' in protocol
+    listener = read_code(PLAY_SRC / "WearListener.kt")
+    assert "ask.kind == WearProtocol.KIND_NOTE" in listener
+    assert "GatewayService.NATIVE_SOURCE_WEAR_NOTE" in listener
+    assert ', source) { ok ->' in listener
+    src = read_source("GatewayService")
+    assert f'const val NATIVE_SOURCE_WEAR_NOTE = "{SOURCE_WEAR_NOTE}"' in src
+    # Riavviando il service la sorgente viaggia negli extra, e solo i due valori noti.
+    assert ".putExtra(EXTRA_WEAR_SOURCE, source)" in src
+    assert "takeIf { it == NATIVE_SOURCE_WEAR_NOTE } ?: NATIVE_SOURCE_WEAR" in src

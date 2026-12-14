@@ -16,7 +16,7 @@ from support.aio import wait_until
 from support.bus import FakeBus
 from support.kotlin_source import ANDROID_SRC, read_source
 
-from jenny.bus.events import NOTIFICATION_CHANNEL
+from jenny.bus.events import NOTIFICATION_CHANNEL, WEAR_CHANNEL
 from jenny.runtime import native_input as ni
 from jenny.session.keys import UNIFIED_SESSION_KEY
 
@@ -152,6 +152,7 @@ class TestBoundaryWithKotlin:
             ("NATIVE_SOURCE_NOTIFICATION", "SOURCE_NOTIFICATION"),
             ("NATIVE_SOURCE_FLOATING", "SOURCE_FLOATING"),
             ("NATIVE_SOURCE_WEAR", "SOURCE_WEAR"),
+            ("NATIVE_SOURCE_WEAR_NOTE", "SOURCE_WEAR_NOTE"),
         ],
     )
     def test_kotlin_sources_are_recognized(self, kotlin_const, python_source):
@@ -398,3 +399,58 @@ class TestRepliesToANotebookApp:
         assert ni.on_native_text("ciao", ni.SOURCE_NOTIFICATION, "project:gita|message") is True
         await asyncio.wait_for(bus.arrived.wait(), 2)
         assert bus.inbound[0].content == "ciao"
+
+
+class TestWearNote:
+    """La nota rapida dal polso: va al suo gestore, non diventa un turno, e se il
+    gestore manca o cade entra come una domanda dal polso — mai persa."""
+
+    async def test_goes_to_the_handler_and_not_to_the_bus(self):
+        bus = await _bound()
+        got: list[tuple[str, str | None]] = []
+
+        async def handler(text: str, address: str | None) -> None:
+            got.append((text, address))
+
+        ni.set_wear_note_handler(handler)
+        assert ni.on_native_text("  comprare il latte ", ni.SOURCE_WEAR_NOTE, "nodo/1") is True
+        await wait_until(lambda: bool(got))
+        assert got == [("comprare il latte", "nodo/1")]
+        assert bus.inbound == []
+
+    async def test_without_a_handler_kotlin_is_told_to_retry(self):
+        bus = await _bound()
+        assert ni.on_native_text("comprare il latte", ni.SOURCE_WEAR_NOTE, "nodo/1") is False
+        assert bus.inbound == []
+
+    async def test_a_failing_handler_turns_it_into_a_question(self):
+        bus = await _bound()
+
+        async def handler(text: str, address: str | None) -> None:
+            raise RuntimeError("boom")
+
+        ni.set_wear_note_handler(handler)
+        assert ni.on_native_text("comprare il latte", ni.SOURCE_WEAR_NOTE, "nodo/1") is True
+        await asyncio.wait_for(bus.arrived.wait(), 2)
+        (msg,) = bus.inbound
+        assert msg.channel == WEAR_CHANNEL
+        assert msg.content == "comprare il latte"
+        assert msg.metadata[ni.NATIVE_SOURCE_KEY] == ni.SOURCE_WEAR
+        # La risposta torna allo stesso orologio.
+        assert msg.metadata[ni.NATIVE_THREAD_KEY] == "nodo/1"
+
+    async def test_a_reset_clears_the_handler(self):
+        async def handler(text: str, address: str | None) -> None:
+            return None
+
+        ni.set_wear_note_handler(handler)
+        ni.reset_native_input()
+        await _bound()
+        assert ni.on_native_text("x", ni.SOURCE_WEAR_NOTE, "nodo/1") is False
+
+    def test_the_container_registers_it(self):
+        from pathlib import Path
+
+        src = (Path(ni.__file__).parent / "container.py").read_text(encoding="utf-8")
+        assert "native_input.set_wear_note_handler(on_wear_note)" in src
+        assert "self._wire_wear_note(config)" in src

@@ -713,6 +713,7 @@ class GatewayContainer:
             record_hook=self._delivery_record_hook,
         )
         self._deliver_to_channel = self._deliverer.deliver
+        self._wire_wear_note(config)
 
         if self.provider:
             self._agent = self._instantiate_agent(config, self.provider)
@@ -1097,6 +1098,25 @@ class GatewayContainer:
         await self.bus.publish_outbound(OutboundMessage(
             channel=channel, chat_id=chat_id, content=text, metadata={"_mirror": True},
         ))
+
+    def _wire_wear_note(self, config: Config) -> None:
+        """La nota rapida dal polso: la tiene ``runtime/wear_note.py``, senza agente.
+
+        Qui, subito dopo il ``ChannelDeliverer``, perché non le serve altro: la
+        nota va nell'app Note o, senza, nella chat personale. Anche prima che
+        l'agente esista (onboarding) una nota dal polso non si perde.
+        """
+        from pathlib import Path
+
+        from jenny.runtime import native_input, wear_note
+
+        workspace = Path(config.workspace_path)
+        say_in_chat = self._deliverer.say_in_chat
+
+        async def on_wear_note(text: str, address: str | None) -> None:
+            await wear_note.take_note(workspace, text, address, say_in_chat=say_in_chat)
+
+        native_input.set_wear_note_handler(on_wear_note)
 
     def _wire_phone(self) -> None:
         """Le mani di Jenny: lega il consenso (``jenny.phone.consent``) alle

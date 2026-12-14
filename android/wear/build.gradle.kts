@@ -55,8 +55,8 @@ android {
         // Numerazione propria: i due APK si aggiornano separatamente, e il
         // telefono non guarda questo numero. Quello che telefono e orologio
         // confrontano è la versione del protocollo (`WearProtocol.VERSION`).
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     signingConfigs {
@@ -112,4 +112,7 @@ dependencies {
 
     // Le frasi che l'orologio capisce da solo (LocalCommand) si provano sul Mac.
     testImplementation("junit:junit:4.13.2")
+    // Il protocollo con il telefono (WearProtocolTest): `JSONObject` in android.jar è
+    // uno stub che solleva fuori dal dispositivo, quindi nei test sul Mac serve quello vero.
+    testImplementation("org.json:json:20240303")
 }

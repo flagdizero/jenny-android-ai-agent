@@ -15,6 +15,8 @@ import android.util.Log
  *     -a com.flagdizero.jenny.wear.DEBUG_ASK --es testo "'come stanno le piante'"
  * ```
  *
+ * Con `--ez nota true` la frase parte come nota rapida (la voce «Jenny · Nota»).
+ *
  * Con `--es vista pronta|ascolto|penso|risposta|errore` mostra quella schermata
  * con `testo` dentro, senza chiedere niente al telefono: serve a guardarle.
  *
@@ -56,7 +58,7 @@ class DebugAskReceiver : BroadcastReceiver() {
         val ok = when {
             voice != null -> AskActivity.debugVoice(voice.takeIf { it != "elenco" }, text, intent.getFloatExtra("tono", 1.25f), intent.getStringExtra("file"))
             view != null -> AskActivity.debugShow(view, text)
-            else -> text.isNotBlank() && AskActivity.debugAsk(text)
+            else -> text.isNotBlank() && AskActivity.debugAsk(text, intent.getBooleanExtra("nota", false))
         }
         Log.i("JennyWear", "Debug ask delivered=$ok (chars=${text.length})")
     }

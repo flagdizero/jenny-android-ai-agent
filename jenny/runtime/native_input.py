@@ -16,6 +16,11 @@ sul transcript. Quello che si scrive dalla tendina e la risposta che ne segue
 finiscono quindi nella stessa conversazione di tutto il resto, e la memoria di
 Dream copre anche quei turni.
 
+**L'eccezione è la nota rapida dal polso** (``SOURCE_WEAR_NOTE``): non è una
+domanda, e non diventa un turno. La scrive il codice nell'app Note
+(``jenny/runtime/wear_note.py``), e solo se quel giro manca o cade la frase
+entra come una domanda dal polso.
+
 **Come entra Kotlin.** Con la stessa grammatica di ``power.on_wake_tick``: da un
 thread di lavoro JNI (mai dal main — l'attraversamento Chaquopy può restare
 bloccato quanto il GIL resta preso da un turno in corso) chiama
@@ -46,7 +51,7 @@ from __future__ import annotations
 import asyncio
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from loguru import logger
@@ -94,6 +99,13 @@ SOURCE_FLOATING = "floating"
 # non lo interpreta: lo riporta indietro così com'è, e solo Kotlin lo legge.
 SOURCE_WEAR = "wear"
 
+# La sorgente "nota rapida dal polso": la voce «Jenny · Nota» dell'orologio
+# (``WearProtocol.KIND_NOTE`` → ``WearListener`` → ``GatewayService``). Il
+# *thread* è l'indirizzo della risposta, come per ``SOURCE_WEAR``. Non diventa
+# un turno: va al gestore registrato con :func:`set_wear_note_handler`
+# (``jenny/runtime/wear_note.py``), che la scrive nell'app Note.
+SOURCE_WEAR_NOTE = "wear_note"
+
 # Sorgente → canale di consegna della risposta. Elenco chiuso: v. il docstring.
 #
 # Le due sorgenti sono due superfici native diverse e vogliono due canali
@@ -105,6 +117,9 @@ _CHANNEL_BY_SOURCE: dict[str, str] = {
     SOURCE_NOTIFICATION: NOTIFICATION_CHANNEL,
     SOURCE_FLOATING: FLOATING_CHANNEL,
     SOURCE_WEAR: WEAR_CHANNEL,
+    # Il canale serve solo al ripiego: se il gestore della nota manca o cade, la
+    # frase entra come una domanda dal polso, e la risposta torna all'orologio.
+    SOURCE_WEAR_NOTE: WEAR_CHANNEL,
 }
 
 # ``chat_id`` dei messaggi che entrano da qui. La session key non lo guarda
@@ -154,6 +169,10 @@ _PEER_HANDLER: Callable[[str, str], None] | None = None
 # («Ferma») sono solo suoi.
 _PHONE_HANDLER: Callable[[str, str], bool] | None = None
 
+# Chi tiene le note rapide dal polso: ``(testo, indirizzo)``, sul loop. Lo
+# registra il container (``_wire_wear_note``) con :func:`set_wear_note_handler`.
+_WEAR_NOTE_HANDLER: Callable[[str, str | None], Awaitable[None]] | None = None
+
 
 def reset_native_input() -> None:
     """Slega loop e bus a un nuovo start del gateway.
@@ -163,13 +182,14 @@ def reset_native_input() -> None:
     del giro precedente puntano a un loop morto, e un ``call_soon_threadsafe``
     su quello solleverebbe — o peggio, accoderebbe per nessuno.
     """
-    global _LOOP, _BUS, _PEER_HANDLER, _PHONE_HANDLER
+    global _LOOP, _BUS, _PEER_HANDLER, _PHONE_HANDLER, _WEAR_NOTE_HANDLER
     _LOOP = None
     _PHONE_HANDLER = None
     _BUS = None
     # Il gestore dei tocchi sulle notifiche dell'altra Jenny è legato agli
     # oggetti del giro precedente: lo ri-registra chi costruisce il nuovo.
     _PEER_HANDLER = None
+    _WEAR_NOTE_HANDLER = None
     # I task rimasti appartengono al loop morto: nessuno li completerà e
     # tenerli referenziati terrebbe in vita quel loop. Si lasciano andare.
     _TASKS.clear()
@@ -237,6 +257,12 @@ async def _publish(
         logger.info("Native text handed to a notebook app (thread={}, chars={})",
                     thread, len(text))
         return
+    if source == SOURCE_WEAR_NOTE:
+        if await _to_wear_note(text, thread):
+            return
+        # Il gestore non c'è più o è caduto: la frase entra come domanda dal
+        # polso, perché le parole dell'utente non si perdono.
+        source = SOURCE_WEAR
     # Un id di turno, come lo dà Telegram ai suoi messaggi: senza, il turno non
     # legava un registro (``agent.turn_work``) e quel che scriveva — una nota
     # presa dall'orologio — non si poteva annullare. Il finale entra nel filo
@@ -294,6 +320,20 @@ async def _to_notebook_app(text: str, channel: str, thread: str | None) -> bool:
         return False
 
 
+async def _to_wear_note(text: str, address: str | None) -> bool:
+    """La nota rapida al suo gestore. ``False`` se non è stata tenuta."""
+    handler = _WEAR_NOTE_HANDLER
+    if handler is None:
+        logger.warning("Watch note: no handler any more, it goes in as a question")
+        return False
+    try:
+        await handler(text, address)
+    except Exception:  # noqa: BLE001 — si ripiega sulla domanda, v. ``_publish``
+        logger.opt(exception=True).error("Watch note handler failed: it goes in as a question")
+        return False
+    return True
+
+
 def on_native_text(
     text: str,
     source: str = SOURCE_NOTIFICATION,
@@ -340,6 +380,10 @@ def on_native_text(
     if channel is None:
         logger.warning("Native text rejected: unknown source {!r}", source)
         return False
+    if source == SOURCE_WEAR_NOTE and _WEAR_NOTE_HANDLER is None:
+        # La finestra d'avvio: Kotlin riprova entro il suo budget.
+        logger.info("Watch note dropped: no handler registered yet")
+        return False
     clean = _clean(text)
     if not _accept(clean):
         logger.warning(
@@ -374,6 +418,17 @@ def set_peer_action_handler(fn: Callable[[str, str], None] | None) -> None:
     """
     global _PEER_HANDLER
     _PEER_HANDLER = fn
+
+
+def set_wear_note_handler(fn: Callable[[str, str | None], Awaitable[None]] | None) -> None:
+    """Registra (o toglie, con ``None``) chi tiene le note rapide dal polso.
+
+    *fn* è una coroutine ``(testo, indirizzo)`` che gira sul loop del gateway;
+    se solleva, la frase entra come domanda dal polso. Un
+    ``reset_native_input`` la toglie, e la ri-registra il container.
+    """
+    global _WEAR_NOTE_HANDLER
+    _WEAR_NOTE_HANDLER = fn
 
 
 def set_phone_action_handler(fn: Callable[[str, str], bool] | None) -> None:

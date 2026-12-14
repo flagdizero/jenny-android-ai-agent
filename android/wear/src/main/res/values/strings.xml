@@ -31,4 +31,8 @@
     <string name="opening_app">Opening %1$s.</string>
     <string name="navigating">Taking you to: %1$s.</string>
     <string name="finding_place">Looking for “%1$s” on the map.</string>
+    <!-- The quick note: its own entry in the app list, so a watch button can open it. -->
+    <string name="note_entry">Jenny · Note</string>
+    <string name="note_hello">Say the note.</string>
+    <string name="noting">NOTING</string>
 </resources>

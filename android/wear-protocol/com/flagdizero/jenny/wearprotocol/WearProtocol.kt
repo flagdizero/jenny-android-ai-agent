@@ -23,9 +23,22 @@ import org.json.JSONObject
  * aggiornano separatamente e prima o poi parleranno due versioni diverse. Chi
  * riceve una versione che non conosce lo dice ([ERR_VERSION]) invece di
  * indovinare.
+ *
+ * **Una domanda o una nota** ([Ask.kind]): la nota rapida (la voce «Jenny ·
+ * Nota», che si assegna a un tasto dell'orologio) viaggia sullo stesso percorso,
+ * con `"kind":"note"`, e il telefono la scrive nell'app Note invece di farne un
+ * turno. Il campo è opzionale e la versione resta 1, di proposito: un orologio
+ * di prima non lo manda e vale [KIND_ASK]; un telefono di prima non lo legge e
+ * fa della nota una domanda a Jenny, che è un ripiego e non una perdita. Una
+ * versione nuova avrebbe invece fatto rifiutare anche le domande.
  */
 object WearProtocol {
     const val VERSION = 1
+
+    /** Il messaggio è una domanda a Jenny: un turno, e la risposta torna qui. */
+    const val KIND_ASK = "ask"
+    /** Il messaggio è una nota rapida: il telefono la tiene, senza turno. */
+    const val KIND_NOTE = "note"
 
     const val PATH_ASK = "/jenny/ask"
     const val PATH_ACK = "/jenny/ack"
@@ -59,12 +72,17 @@ object WearProtocol {
      *  avvio oltre il budget, o rifiutata da Python. */
     const val ERR_UNREACHABLE = "unreachable"
 
-    data class Ask(val version: Int, val id: String, val text: String)
+    /** [kind] è [KIND_ASK], [KIND_NOTE] o — da un orologio più nuovo — un tipo
+     *  che questo lato non conosce: chi riceve lo controlla. */
+    data class Ask(val version: Int, val id: String, val text: String, val kind: String = KIND_ASK)
     data class Ack(val version: Int, val id: String, val ok: Boolean, val error: String?)
     data class Reply(val version: Int, val id: String, val text: String)
 
-    fun encodeAsk(id: String, text: String): ByteArray =
-        JSONObject().put("v", VERSION).put("id", id).put("text", text).bytes()
+    /** Il tipo si scrive solo per la nota: una domanda resta il messaggio di prima. */
+    fun encodeAsk(id: String, text: String, kind: String = KIND_ASK): ByteArray =
+        JSONObject().put("v", VERSION).put("id", id).put("text", text)
+            .apply { if (kind != KIND_ASK) put("kind", kind) }
+            .bytes()
 
     fun encodeAck(id: String, ok: Boolean, error: String? = null): ByteArray =
         JSONObject().put("v", VERSION).put("id", id).put("ok", ok)
@@ -78,7 +96,7 @@ object WearProtocol {
      *  prima, anche quando il resto è sconosciuto: è ciò che permette di
      *  rispondere [ERR_VERSION] invece di [ERR_MALFORMED]. */
     fun decodeAsk(data: ByteArray): Ask? = decode(data) { json, v, id ->
-        Ask(v, id, json.optString("text", ""))
+        Ask(v, id, json.optString("text", ""), json.optString("kind", "").ifEmpty { KIND_ASK })
     }
 
     fun decodeAck(data: ByteArray): Ack? = decode(data) { json, v, id ->
