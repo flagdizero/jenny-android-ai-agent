@@ -43,7 +43,7 @@ Every file a helper writes is noted as it writes it: the content before her firs
 - **A notebook's board and reminders are undone card by card.** Her changes to one card go back, and a card someone else touched since stays.
 - **It covers her whole run**, including the parts she did after being continued.
 
-Some things are not files, and those can't be undone. The sheet warns you: *Messages sent, searches made and reminders that already went off can't be undone.* Neither can scheduled jobs she created. Changes waiting as drafts (page using/scheduling#changes-waiting-for-your-approval) need no undo: they were never written, and you can still discard them.
+Some things are not files, and those can't be undone. The sheet warns you: *Messages sent, searches made and reminders that already went off can't be undone.* Neither can scheduled jobs she created.
 
 A file larger than 5 MB isn't saved before her change, so it can't be put back. The same goes for files after the first 200 MB a helper changes, or past 2,000 files in one folder. The result lists any file it left alone and why.
 
@@ -84,6 +84,6 @@ Any other failure offers **Get her back up**, which starts the job again from th
 
 ## See also
 
-- Scheduling and proactivity → Helpers (page using/scheduling#helpers-spawn): kinds of helper and drafts waiting for approval.
+- Scheduling and proactivity → Helpers (page using/scheduling#helpers-spawn): kinds of helper and what they may do.
 - Plans (page using/plans): helpers working one step at a time, with every file they write noted so the plan can go back.
-- Security model (page internals/security-model#subagents-and-untrusted-content): what a helper that read the web may and may not change.
+- Security model (page internals/security-model#the-moderator-what-cant-be-undone-is-looked-at-once): what a helper may do, and what the moderator looks at first.

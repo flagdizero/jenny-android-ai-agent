@@ -1,0 +1,33 @@
+# Failure map: the moderator
+
+**What it does.** Before an action that can't be undone — opening an address,
+typing into a web page, using another app, a tap that pays or deletes, a command
+on a server, an app function that sends something out, changing Jenny's settings
+or installing an update — a second model call looks at it once and answers
+`ALLOW` or `STOP <reason>`. It sees the user's words, who is acting and the
+action; never the pages, messages or screens Jenny read. A target the user named,
+and an address that appeared as it is in a result already read, pass without the
+call. What can be undone (files, notes, pages, the board, reminders, skills, app
+data) never reaches it.
+
+**Where the state lives.** Nowhere on disk: what was allowed and stopped is kept
+for one run (a turn, a helper, a reminder) and forgotten after it. A stop is
+visible as a line code appends to the reply ("I stopped before: …"). The model is
+`agents.defaults.moderatorModel`, or the chat's model when it is empty.
+
+**Names in the logs.** `jenny.security.moderator`: one line per decision,
+`moderator: ALLOW|STOP tool=<tool> kind=<kind> target=<target> (<seconds>s) <reason>`;
+`moderator: no answer (<error>)` when the call failed.
+
+| Symptom | Look for | Likely cause | Tell the user |
+|---|---|---|---|
+| "I stopped before: …" on something the user asked | `moderator: STOP` with its reason | The moderator did not see it in the user's words (asked vaguely, or many turns ago) | Answer "yes, do it": the next turn reads that and lets it through |
+| Every action stops, with "the moderator could not be reached" | `moderator: no answer` | The provider failed or took more than 60 s (no credit, network down, a model that can't answer) | The moderator's model has a problem; check the provider, or set a working `moderatorModel` |
+| A reminder or a helper did not do something | `moderator: STOP` in that run | Nobody was in front to say yes; the stop is final for that run | What was stopped; do it now in the chat, or reword the reminder |
+| A request from another Jenny came back with a stop | the answer's list, `moderator: STOP` | The moderator judged it not what the other Jenny asked | Ask again in clearer words from the other phone, or do it here |
+| Something passed that should not have | `moderator: ALLOW` with `named by the user` or `address read in a result` | One of the two shortcuts: the target was in the user's words, or the address was in a page already read | Say which; undo what can be undone (the turn's undo), and what was sent can't be called back |
+| A pending draft vanished after the update | `drafts: N pending draft(s) discarded and announced` | Drafts were retired on 14/12/2026; the main chat named them once | They were discarded; ask Jenny to redo the change if it is still wanted |
+
+A password field is never typed into, whatever the moderator says: that is a rule,
+not a fault. The same for `install_update` and `debug` in a request from another
+Jenny.

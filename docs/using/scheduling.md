@@ -183,9 +183,9 @@ The reason is context. Everything the main agent does stays in your conversation
 
 Full tool lists and sampling defaults are in the [Tool reference](../reference/tools.md).
 
-### Changes waiting for your approval
+### What a helper may do
 
-A helper that has read something from outside — a web page, a search, a download — does not change on its own the files Jenny uses by herself: a skill, a reminder, `USER.md`, her memory. The change is kept as a draft, Jenny tells you there is something to approve, and a card in the home chat shows which file, where the content came from and what would change, with **Install** and **Discard**. Nothing is written until you tap **Install**. If the same helper has also read your personal files, it can send data only to the sites you named in the request. Why, and what this does not cover: [Security model](../internals/security-model.md#subagents-and-untrusted-content).
+A helper writes like Jenny: a skill, a reminder, a note in `USER.md`, a page — whatever it read before. Every write is in its undo journal, so **Stop and undo her changes** on its bubble puts the files back. What can't be undone — opening an address, a command on a server, an app action that sends something out — passes the moderator first, which is told the helper's task and the words of the turn that started it, and never what the helper read. What it stops is reported in the helper's result. Until 14 December 2026 a helper that had read a web page left drafts for you to install. See [Security model](../internals/security-model.md#the-moderator-what-cant-be-undone-is-looked-at-once).
 
 ### Watching and steering the work
 

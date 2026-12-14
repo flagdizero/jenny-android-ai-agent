@@ -43,7 +43,7 @@ Rewriting or merging several pages at once is still a helper's job (see Helpers 
 
 ### Notes taken while a web page was in view
 
-If the turn has read something from the web, a note about you or about her rules becomes a **draft** you approve, unless its names and numbers are in your own message. This keeps a sentence planted in a web page from becoming a fact about you. See the security model (page internals/security-model#subagents-and-untrusted-content).
+A note taken in a turn that has read something from the web is written like any other, and marked in the register as having outside content in view, so it never reaches another conversation's diary. Until 14 December 2026 a note about you or about her rules taken there became a draft you approved. If a planted sentence did become a fact about you, the turn's undo takes it back. See the security model (page internals/security-model#the-moderator-what-cant-be-undone-is-looked-at-once).
 
 ## Dream: putting a place in order
 

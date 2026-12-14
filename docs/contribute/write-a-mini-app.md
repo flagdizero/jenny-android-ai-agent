@@ -162,14 +162,14 @@ A secret names a host of `net` and where the key goes (`header` or `query`). The
 
 ### Who may call what
 
-| The function | Read-only turn | Notebook chat, app not placed there | A helper that read outside content |
+| The function | Read-only turn | Notebook chat, app not placed there | Anywhere else (Jenny, a helper, a reminder, another Jenny's request) |
 |---|---|---|---|
 | reads (`query`, Python with no `writes`/`net`) | yes | yes | yes |
-| changes data (`add`…, `writes`) | no | no | no |
-| `net: "read"` | yes | yes | not at the junction; marks the job untrusted |
-| `net: "send"` (or `net` + `writes`) | no | no | no |
+| changes data (`add`…, `writes`) | no | no | yes, in the undo journal |
+| `net: "read"` | yes | yes | yes; marks the job untrusted |
+| `net: "send"` (or `net` + `writes`) | no | no | after the moderator |
 
-The first two columns are `executor._check_may_act` → `storage.check_may_write` (`permissions.py`); the third is `security/subagent_policy.py::app_action_kind` / `app_refusal`. A turn of Jenny's that calls a `net` function is tainted like after a web page. For a request to act from another Jenny, a `send` function waits for Allow (`peers/gate.py`).
+The first two columns are `executor._check_may_act` → `storage.check_may_write` (`permissions.py`). In the third, `UseAppTool.to_moderate` (`agent/tools/app_actions.py`) reads the manifest (`fn.sends`) and hands a `send` function to the moderator (`security/moderator.py`), which looks at it before it runs; until 14/12/2026 a helper that had read outside content was refused it, and a request from another Jenny waited for Allow. A turn or a helper that calls a `net` function is tainted like after a web page.
 
 Full example (a folder named `piante`):
 

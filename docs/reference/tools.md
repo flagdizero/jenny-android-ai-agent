@@ -283,7 +283,7 @@ What was on the phone's screen when you wrote to Jenny from the **floating masco
 - A reading lives in memory, one at a time, for ten minutes or until the next tap; after that the tool says it is gone. Nothing is written to disk until the tool is asked for a picture.
 - **Apps that block screenshots are not read at all**, text included. Android withholds a secure window's pixels (banking apps, password managers, incognito tabs) but not its accessibility text; Jenny drops both.
 - Password fields never come through.
-- Everything it returns is untrusted, like a web page: the turn is marked as such (see [Security model](../internals/security-model.md#subagents-and-untrusted-content)).
+- Everything it returns is untrusted, like a web page: the turn is marked as such (see [Security model](../internals/security-model.md#the-moderator-what-cant-be-undone-is-looked-at-once)).
 - **The reading is timed.** It runs before the bubble opens — the open chat covers the app, and Android then hides it from the accessibility service — so it stops after about half a second and marks itself truncated. A long article arrives whole (about 0.15 s for 20,000 characters); a very long page arrives from the top, and the result says so and points to its address for the rest. Scrolling does not change what is read.
 - Text is capped at 30,000 characters per reading.
 - With the accessibility service off, Jenny is told so in the bubble's turn, and can say where to turn it on.
@@ -309,7 +309,7 @@ What is on the phone's screen **right now**, in whatever app is open: one line p
 
 ### phone_do
 
-Use the phone like a person. `goal` is one sentence saying what and where — it is what you read when asked to confirm. `steps` run in order and stop at the first failure; the call returns what each step did and **the new screen**.
+Use the phone like a person. `goal` is one sentence saying what and where — it is what the moderator reads, and what the pill shows. `steps` run in order and stop at the first failure; the call returns what each step did and **the new screen**.
 
 | Step | Fields |
 |---|---|
@@ -322,15 +322,15 @@ Use the phone like a person. `goal` is one sentence saying what and where — it
 | `back`, `home`, `recents`, `notifications` | — |
 | `wait` | `ms`, at most 5,000 |
 
-- **Consent comes first, and is not the tool's to give.** Before the first step the runner asks `jenny/phone/consent.py`: off, an app to confirm (Ok / Always / No), a tap that pays or deletes (always asked), a password field (always refused). A refusal comes back as an ordinary result.
-- **A tap on a point** is asked about like a tap on a ref when the app names what is under it (so a "Delete" still always asks); where nothing there has a name it asks every time, Ok or No, except in `free`.
+- **The moderator comes first, and is not the tool's to skip.** Before the first step the tool says what it will touch (`jenny/phone/checks.py`): each app — once per run, and without the moderator when the user named it — and each tap that pays, buys, deletes or transfers — every time. The runner hands that to the [moderator](../internals/security-model.md#the-moderator-what-cant-be-undone-is-looked-at-once). A password field is always refused; with **Uses the phone** off nothing runs. A refusal comes back as an ordinary result.
+- **A tap on a point** counts as a tap that costs when the app names what is under it and the name costs; where nothing there has a name it is an ordinary tap in an app that already passed.
 - An `open_app` that finds no app answers with the names of the apps installed, as the phone shows them.
 - At most 12 steps per call.
 - With the screen off it turns it on first, if that takes no PIN, and turns it off when the turn ends.
 - While it runs, a pill on screen offers Stop; a touch of yours pauses the steps.
 - Only the agent you talk to has these two tools — no subagent — in the personal chat (from every channel), in its reminders and in a request to act from another Jenny. In a notebook they are not listed.
 
-Config: `tools.phone.mode` (`off` or `confirm`; an old `free` still reads as every app on, and becomes `confirm` with every installed app on when the settings page opens) and `tools.phone.trustedApps` (the apps that are on: used without asking), both set from **Settings → Jenny → Uses the phone**; plus the "Jenny — using the phone" accessibility service, which only you can turn on. See [Using the phone](../using/phone-use.md).
+Config: `tools.phone.mode` (`off` or `confirm`, meaning on; an old `free` reads as on too), set from **Settings → Jenny → Uses the phone** (`tools.phone.trustedApps`, the apps used without asking until 14/12/2026, is no longer read); plus the "Jenny — using the phone" accessibility service, which only you can turn on. See [Using the phone](../using/phone-use.md).
 ---
 
 ## 5. Remote machines (SSH)
@@ -476,7 +476,7 @@ The practical consequence: turn `tools.file.enable` off and asking for a `writer
 
 If *every* required tool is unavailable **and** something can say why in terms you can act on — SSH switched off, no host registered, web access off — the spawn is refused with that sentence instead of starting an agent that would improvise. When the cause is the runtime rather than a setting (the web tools off Android, where no switch would help), the spawn proceeds and the loss is only logged. Partial loss is never a refusal.
 
-The researcher/writer and researcher/coder splits narrow what each type can reach, but they are not the security boundary: `operator` holds the whole toolset, and `python_exec`'s `http_get`/`http_post` reach public sites. The boundary is a per-job policy that removes no tool — once a job has read outside content it can no longer write the files Jenny loads on her own (those become drafts you approve in the app), and once it has also read your personal data it can send data only to the sites its task names. See [Subagents and untrusted content](../internals/security-model.md#subagents-and-untrusted-content). An unknown `agent_type` is rejected with the list of valid ones; a persisted record carrying a type that no longer exists degrades to `operator` so its work stays relaunchable.
+The researcher/writer and researcher/coder splits narrow what each type can reach, but they are not the security boundary: `operator` holds the whole toolset, and `python_exec`'s `http_get`/`http_post` reach public sites. The boundary removes no tool: what a helper writes is in its undo journal, and what can't be undone passes the moderator first. See [The moderator](../internals/security-model.md#the-moderator-what-cant-be-undone-is-looked-at-once). An unknown `agent_type` is rejected with the list of valid ones; a persisted record carrying a type that no longer exists degrades to `operator` so its work stays relaunchable.
 
 Config: `agents.defaults.maxConcurrentSubagents` (default 3), `agents.defaults.subagentStallThresholdSeconds` (default 180), `agents.defaults.subagentToolErrorBudget` (default 3).
 
@@ -713,7 +713,7 @@ Keeps one fact, the moment it is said: one line, added by code, that never rewri
 - `notebook`: files the fact as being about another notebook. That notebook reads it from the register, and Dream writes it into its pages at its next close. It goes straight into that notebook's journal and pages only when you named the notebook in the turn or in the exchange just before. A name that is not an existing notebook is refused with the list of the ones that exist.
 - `attribution`: `said` when you stated the fact yourself, `inferred` when Jenny concluded it. `said` holds only in a turn you opened and only if the names and numbers of the line are in your message; otherwise the code writes `inferred` and says so.
 - `replaces` (with `about="user"`): the sentence this one corrects. The old wording goes to `memory/archive/`.
-- In a turn that has read something from the web, a note `about="user"` or `about="rules"` becomes a draft you approve, unless its names and numbers are in your own message.
+- In a turn that has read something from the web the note is written all the same, marked `untrusted` in the register (until 14/12/2026 a note `about="user"` or `about="rules"` became a draft there).
 - Scopes `core`, `orchestrator`, `subagent`. A helper keeps notes only in the place it works in. It has no config toggle: it is always registered.
 
 ### page
