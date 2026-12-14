@@ -116,7 +116,7 @@ servers; your memory and files never do. Off by default.
 
 ## Quick start
 
-Download the APK from [**Releases**](../../releases/latest) — Android 8.0 or newer, ~72 MB,
+Download the APK from [**Releases**](../../releases/latest) — Android 8.0 or newer, ~82 MB,
 most of which is the embedded CPython runtime. Verify it against the hash published on the
 release page:
 

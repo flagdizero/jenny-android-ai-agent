@@ -21,7 +21,7 @@ Jenny's data. Export a `.jbk` backup first and restore it after.
 ## Download the APK
 
 Grab it from [**Releases**](https://github.com/flagdizero/jenny-android-ai-agent/releases/latest). It targets Android 8.0 or newer and is
-about 72 MB, most of which is the embedded CPython runtime.
+about 82 MB, most of which is the embedded CPython runtime.
 
 Verify what you downloaded before installing it. The expected hash is published on the
 release page:
