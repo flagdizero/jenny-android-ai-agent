@@ -7,6 +7,92 @@ breaks something you rely on gets a new major number.
 Releases before 1.0 are described only on their
 [GitHub release pages](https://github.com/flagdizero/jenny-android-ai-agent/releases).
 
+## [3.0.0] — 2026-12-14
+
+The Shop, apps that run a notebook, and one rule instead of many questions: what can be undone
+Jenny does freely, what cannot passes a moderator first. The home is now the only interface —
+the workshop is one of its rooms. It is a new major version because two things you may rely on
+change: **apps made before this version show as broken** until they are rewritten in the new
+format (ask Jenny), and **the confirmations are gone** (drafts to install by hand, the
+Ok / Always / No for each app on the phone, the Allow notification).
+
+### Added
+
+- **The Shop.** Ready apps and skills — a trip, a German course with its conversation skill,
+  notes — signed, checked and installed with one tap. Every piece is free. An app from the Shop
+  can **run a notebook**: it knows which step you are at, what is missing, when to move on, and
+  wakes Jenny at a time or when you arrive somewhere.
+- **Apps can read your mail.** An app that declares it gets read-only access to the mailboxes you
+  type into its screen (server and password together); neither the app nor the model ever sees
+  the password, and a mailbox is tried before it is saved. Jenny keeps each app's keys in a
+  keyring of its own.
+- **A quick note from the watch** (Play Store build): **Jenny · Note** opens already listening,
+  and what you say goes straight into the Notes app from the Shop, or into the personal chat
+  if you don't have it.
+- **Costumes for Jenny**, chosen from a carousel. The first is Jennilla. She wears it on the
+  floating mascot too.
+- **Settings → Appearance**: the theme, whether to show her at home, her size and her costume, in
+  one card. In a notebook the chat button is round.
+- **A private notebook** (`private: true` in its `AGENTS.md`) keeps nothing about you: what you
+  say there never reaches what Jenny remembers about you, enforced by the code.
+- **Watch a helper work**: the helpers' bubble has **Watch**, a drawer with her steps as they
+  happen, and **Stop her** next to it.
+- **One key in the message field** for Plan, Read-only, handing over to another Jenny and the
+  commands; one mode at a time, said in words above the field.
+- **Home screen**: a row in Settings asks Android to make Jenny the home screen. A long press on
+  an app in the drawer can **hide** it, with Undo; its full name still finds it.
+- **The floating mascot lets taps through** when docked, so she no longer covers another app's
+  send or delete key, climbs above the keyboard, and opens with a swipe from the edge.
+- **The board grows at the close again**: when a notebook's conversation goes quiet, new pages
+  find their card, and a close that changed the board can be put back from «Since you last
+  looked».
+- **A tidy-up that took something away is a card**: what is gone in its own words, with
+  «Put it back» and a before/after.
+- **Jenny can read her own logs** and starts from a health report when something went wrong;
+  she also has her own manual, the pages of these docs.
+- **Jenny can turn a skill off and back on** when you ask.
+- **The workshop's files room** can rename, delete and create folders; an open file takes the
+  whole screen. The web gets a page: how much of a page she reads, how many results she looks at.
+- **Helpers get their own settings**: a model per kind of helper, a context window, how many
+  steps. Helpers can use your apps too.
+
+### Changed
+
+- **One moderator instead of drafts and confirmations.** Everything Jenny writes can be undone,
+  so it is free — for Jenny, her helpers, reminders and requests from another Jenny. What cannot
+  be undone (a message sent, a page typed into, a tap in another app, an SSH command, an app
+  that sends something out) is first checked by a moderator that sees your words and the action.
+  When it cannot decide and you are there, Jenny asks you once; with nobody there it stops.
+- **Using the phone is one switch** and a list of every app, each with its own switch for
+  «auto mode».
+- **The workshop is a room of the home**, under Settings; the old second interface is gone.
+- **Questions rise from the bottom**, in a sheet under Jenny, with larger text and buttons.
+- **Apps are a new format** (data, functions, screen): an app from before shows as broken, with
+  the reason, until it is rewritten.
+- **Temperature is left to the provider**, and parameters a model refuses are learned from its
+  answer instead of a table.
+- The number of search results you set is now a ceiling, whatever the model asks for.
+- Removing the provider that answers asks which one answers next, instead of leaving Jenny on a
+  model that no longer exists.
+- Every «Settings → …» path Jenny names is the one the home actually shows.
+
+### Fixed
+
+- A silent model no longer holds a turn for half an hour: after 10 minutes with nothing from it,
+  the turn ends with an error and the next messages go ahead.
+- A reminder that fires no longer answers a question Jenny asked and you left open (and no
+  longer sets a recurring job by itself because of it).
+- Rewriting one section of a page no longer deletes its subsections.
+- Jenny no longer guesses the gender of you or of people you mention.
+- Health, sex, money troubles and faith are not kept as facts about you unless you ask.
+- Jenny's browser fills real forms (station fields, calendars), says when a site blocks it or a
+  popup was blocked, and reports the real Chrome version.
+- An app opened from Safari or an iPhone over Tailscale gets its data.
+- With Jenny as the home screen, no Jenny card in Recents, and she no longer lists herself
+  among the apps.
+- The «New · while you were away» line lands above the new reply.
+- The helpers' model list shows model names.
+
 ## [2.1.0] — 2026-11-30
 
 One Jenny instead of three workers, and every turn you can take back. Jenny writes what you

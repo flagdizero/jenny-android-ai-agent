@@ -73,9 +73,9 @@ def test_no_schema_moved_and_none_was_added() -> None:
 
 def test_the_build_still_installs_over_and_under_the_previous_one() -> None:
     """Il ``versionCode`` è pinnato: lo alza ``scripts/release.py`` al rilascio, insieme
-    a questo numero. Su questo ramo è 21, due sopra l'ultima release (2.1.0, 19): la 20 è
-    la prima senza il motore dei flussi, la 21 porta nel kit lo strato «casa» che i pezzi
-    della bottega usano per lo schermo (chiedono una Jenny dalla 21 in su). Una build più
-    alta si installa sopra quella pubblicata senza disinstallare."""
+    a questo numero. È quello dell'ultima release (3.0.0, 14/12/2026): 22, dopo la 2.1.0
+    pubblicata con 19 e le 20-21 rimaste su ``main`` (la 20 la prima senza il motore dei
+    flussi, la 21 col kit «casa» che i pezzi della bottega chiedono). Una build di sviluppo
+    con lo stesso numero si installa sopra quella pubblicata senza disinstallare."""
     gradle = (_REPO / "android" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
-    assert re.search(r"^\s*versionCode = 21\s*$", gradle, re.MULTILINE)
+    assert re.search(r"^\s*versionCode = 22\s*$", gradle, re.MULTILINE)
