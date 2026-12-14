@@ -883,6 +883,13 @@ class TestReadOnlyMode:
         result = await tool.execute(action="set", key="max_iterations", value=80)
         assert "disabled" in result
 
+    @pytest.mark.asyncio
+    async def test_a_set_that_cannot_run_asks_the_moderator_nothing(self):
+        """Una domanda all'utente per un'azione che poi lo strumento rifiuta è a vuoto."""
+        params = {"action": "set", "key": "max_iterations", "value": 80}
+        assert await self._make_readonly_tool().to_moderate(params) == []
+        assert await MyTool(runtime_state=_make_mock_loop()).to_moderate(params) != []
+
     def test_description_shows_readonly(self):
         tool = self._make_readonly_tool()
         assert "READ-ONLY MODE" in tool.description

@@ -18,6 +18,8 @@ KINDS: dict[str, str] = {
     "costly": "tap something that pays, buys, deletes, transfers or signs in",
     "ssh": "run commands on one of the user's servers",
     "app_send": "run an app function that sends or changes something outside the phone",
+    "app_live": ("make an app live that reaches these internet hosts by itself (on a timer, "
+                 "an event or a button), with no further check on each request"),
     "settings": "change Jenny's own settings",
     "update": "install a new version of Jenny",
 }

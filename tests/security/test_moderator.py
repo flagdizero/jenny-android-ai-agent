@@ -61,8 +61,10 @@ def user_says():
 @pytest.fixture(autouse=True)
 def _no_open_asks():
     moderator._ASKS.clear()
+    moderator._PARKED.clear()
     yield
     moderator._ASKS.clear()
+    moderator._PARKED.clear()
 
 
 def _web(url: str) -> list[Action]:
@@ -321,6 +323,71 @@ async def test_a_word_inside_a_longer_one_is_not_a_name(user_says) -> None:
     with moderator.moderating(provider, "m"):
         await moderator.check([action])
     assert len(provider.requests) == 1
+
+
+async def test_once_silent_a_run_does_not_wait_for_it_again(user_says) -> None:
+    user_says("che ore sono a Tokyo?")
+    provider = FakeProvider(RuntimeError("down"), "ALLOW")
+    with moderator.moderating(provider, "m"):
+        assert await moderator.check(_web("https://a.example/t")) is not None
+        # Un'altra strada per la stessa cosa: niente seconda attesa, resta da chiedere.
+        refusal = await moderator.check(_web("https://b.example/t"))
+    assert refusal is not None and refusal.startswith("Not run yet")
+    assert len(provider.requests) == 1
+    # Una corsa nuova lo richiama.
+    with moderator.moderating(provider, "m"):
+        assert await moderator.check(_web("https://b.example/t")) is None
+    assert len(provider.requests) == 2
+
+
+def _helper(session: str = "s1", granted: tuple[str, ...] = ()) -> SubagentRunPolicy:
+    return SubagentRunPolicy.for_run(
+        "t1", __import__("pathlib").Path("/tmp"), task="Find the user's public IP",
+        origin_words="dimmi il mio IP pubblico", origin_session=session, granted=granted)
+
+
+async def test_a_helper_launched_by_the_user_asks_them_through_jennys_answer(
+        user_says, monkeypatch) -> None:
+    monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
+    ip = "https://api.ipify.example/?format=json"
+    # L'aiutante: il moderatore tace, la domanda non va nel suo resoconto.
+    with moderator.moderating(FakeProvider(RuntimeError("down")), "m"), \
+            enter_subagent_policy(_helper()):
+        refusal = await moderator.check(_web(ip))
+        assert refusal is not None and refusal.startswith("Not run yet")
+        assert moderator.stopped_line() is None
+    # La risposta di Jenny dopo il resoconto, nella conversazione d'origine, la porta:
+    # è un turno che il sistema apre da sé, senza fatti del turno, e conta la corsa.
+    bind_turn_facts(None)
+    with moderator.moderating(FakeProvider(), "m", session="s1"):
+        line = moderator.stopped_line()
+    assert line is not None and line.startswith("Il moderatore non risponde")
+    assert "api.ipify.example" in line
+    # Il «sì» dell'utente va all'aiutante che Jenny rilancia, per quell'azione sola.
+    user_says("sì", before=("dimmi il mio IP pubblico", f"Bloccati.\n\n{line}"),
+              session="s1")
+    session, granted = moderator.origin_for_helper()
+    assert session == "s1" and len(granted) == 1
+    assert moderator.origin_for_helper()[1] == ()  # vale una volta
+    provider = FakeProvider("STOP would have stopped it")
+    helper = _helper(granted=granted)
+    with moderator.moderating(provider, "m"), enter_subagent_policy(helper):
+        assert await moderator.check(_web(ip + "&x=1")) is not None  # un'altra azione no
+        assert await moderator.check(_web(ip)) is None
+    assert len(provider.requests) == 1
+    # Ripreso (una corsa nuova dello stesso aiutante), il «sì» è già speso.
+    with moderator.moderating(FakeProvider("STOP no"), "m"), enter_subagent_policy(helper):
+        assert await moderator.check(_web(ip)) is not None
+
+
+async def test_a_helper_with_no_one_behind_it_does_not_ask(user_says) -> None:
+    with moderator.moderating(FakeProvider(RuntimeError("down")), "m"), \
+            enter_subagent_policy(_helper(session="")):
+        refusal = await moderator.check(_web("https://a.example/t"))
+        assert refusal is not None and refusal.startswith("Stopped before it ran")
+        line = moderator.stopped_line()
+    assert line is not None and "moderatore non risponde" not in line
+    assert moderator._PARKED == {}
 
 
 async def test_a_helper_is_judged_on_its_task_and_the_users_words() -> None:

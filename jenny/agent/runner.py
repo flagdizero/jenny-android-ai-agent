@@ -419,7 +419,7 @@ class AgentRunner(RequestExecutionMixin, ToolExecutionMixin):
         # Il moderatore (``security.moderator``) ha uno stato per corsa: quel che
         # ha lasciato passare, quel che ha fermato, gli indirizzi letti.
         with conversation_scope(spec.session_key), moderator.moderating(
-            self.provider, spec.model,
+            self.provider, spec.model, session=spec.session_key or "",
         ):
             return await self._run_with_hooks(spec)
 

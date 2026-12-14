@@ -222,6 +222,8 @@ The connection lasts for the call: it is closed when the function returns.
 | `net: "send"` (or `net` + `writes`) | no | no | after the moderator |
 | `mail: "read"` | yes | yes | yes; marks the job as having read outside content (`mail:<slug>`) |
 
+Two moments pass the moderator too, because after them nobody looks at each request: the test run of a draft whose timed functions go on the network (each host in `net`, judged like an address), and putting in use an app that reaches hosts the live app did not have (`AppTool._moderate_live`; an update with the same hosts asks nothing). An app the moderator stops there stays saved and tested, not live.
+
 The first two columns are `executor._check_may_act` → `storage.check_may_write` (`permissions.py`). In the third, `UseAppTool.to_moderate` (`agent/tools/app_actions.py`) reads the manifest (`fn.sends`) and hands a `send` function to the moderator (`security/moderator.py`), which looks at it before it runs; until 14/12/2026 a helper that had read outside content was refused it, and a request from another Jenny waited for Allow. A turn or a helper that calls a `net` or a `mail` function is tainted like after a web page, and the moderator reads where from: `app:<slug>`, or `mail:<slug>` for the user's mail — text anyone could write and the user's own data at once.
 
 Full example (a folder named `piante`):

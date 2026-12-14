@@ -304,7 +304,13 @@ class MyTool(Tool, ContextAware):
         return {"what": "settings", "label": key} if isinstance(key, str) else None
 
     async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
-        """Un'impostazione cambiata: la configurazione non è nel registro dell'annulla."""
+        """Un'impostazione cambiata: la configurazione non è nel registro dell'annulla.
+
+        Con le modifiche da chat spente lo strumento rifiuta da sé: chiedere al
+        moderatore (o all'utente) un'azione che poi non parte è una domanda a vuoto.
+        """
+        if not self._modify_allowed:
+            return []
         found = self.outside_undo(params)
         if not found:
             return []

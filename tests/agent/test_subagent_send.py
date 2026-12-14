@@ -478,3 +478,91 @@ class TestSessionCacheHygiene:
             bus=MessageBus(), provider=provider, workspace=tmp_path, model="test-model"
         )
         assert loop.subagents._history._sessions is loop.sessions
+
+
+# ---------------------------------------------------------------------------
+# il «sì» dell'utente alla domanda di un aiutante (``security/moderator.py``)
+# ---------------------------------------------------------------------------
+
+
+class TestUsersYes:
+    """Dopo un «sì» Jenny riprende l'aiutante con ``subagent_send`` più spesso di
+    quanto ne lanci uno nuovo (s22, 14/12/2026): il «sì» deve arrivargli."""
+
+    @staticmethod
+    def _open_question(session: str, exact: str, line: str) -> None:
+        import time
+
+        from jenny.security import moderator
+
+        moderator._ASKS[session] = moderator._Ask({exact}, line, time.time())
+
+    @staticmethod
+    def _user_says_yes(session: str, line: str) -> None:
+        from jenny.agent.tools.context import TurnFacts, bind_turn_facts
+
+        bind_turn_facts(TurnFacts(origin="user", user_texts=["sì"], session=session,
+                                  said_before="dimmi il mio IP",
+                                  replied_before=f"Bloccati.\n\n{line}"))
+
+    async def test_a_resumed_helper_carries_the_yes(self, tmp_path: Path) -> None:
+        from jenny.agent.tools.context import bind_turn_facts
+        from jenny.security import moderator
+        from jenny.security.subagent_policy import current_subagent_policy
+
+        sm = _manager(tmp_path)
+        policies = []
+
+        async def _run(spec: AgentRunSpec) -> AgentRunResult:
+            policy = current_subagent_policy()
+            policies.append((set(policy.granted), policy.origin_session, policy.origin_words)
+                            if policy is not None else None)
+            messages = list(spec.initial_messages) + [{"role": "assistant", "content": "done"}]
+            return AgentRunResult(final_content="done", messages=messages,
+                                  stop_reason="completed")
+
+        sm.runner.run = _run  # type: ignore[method-assign]
+        lineage = await _spawn_and_settle(sm, task="find the public IP")
+        exact = "web:api.ipify.example|https://api.ipify.example/"
+        self._open_question("unified:default", exact, "Shall I? Answer «yes».")
+        self._user_says_yes("unified:default", "Shall I? Answer «yes».")
+        try:
+            assert (await sm.send(lineage, "the user said yes: retry")).mode == "resumed"
+            await asyncio.gather(*sm._running_tasks.values(), return_exceptions=True)
+            await wait_until(lambda: not sm._running_tasks, msg=_NOT_CLEANED)
+        finally:
+            bind_turn_facts(None)  # type: ignore[arg-type]
+            moderator._ASKS.clear()
+        assert policies[0] == (set(), "", "")  # lanciato fuori da un turno dell'utente
+        granted, session, words = policies[-1]
+        assert granted == {exact}
+        assert session == "unified:default" and "sì" in words
+
+    async def test_a_running_helper_gets_the_yes_too(self, tmp_path: Path) -> None:
+        from jenny.agent.tools.context import bind_turn_facts
+        from jenny.security import moderator
+
+        sm = _manager(tmp_path)
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def _run(spec: AgentRunSpec) -> AgentRunResult:
+            started.set()
+            await release.wait()
+            return AgentRunResult(final_content="ok", messages=list(spec.initial_messages),
+                                  stop_reason="completed")
+
+        sm.runner.run = _run  # type: ignore[method-assign]
+        await sm.spawn(task="find the public IP", session_key="unified:default")
+        await started.wait()
+        task_id = next(iter(sm._task_statuses))
+        exact = "web:api.ipify.example|https://api.ipify.example/"
+        self._open_question("unified:default", exact, "Shall I? Answer «yes».")
+        self._user_says_yes("unified:default", "Shall I? Answer «yes».")
+        try:
+            assert (await sm.send(task_id, "the user said yes")).mode == "injected"
+            assert sm._run_policies[task_id].granted == {exact}
+        finally:
+            bind_turn_facts(None)  # type: ignore[arg-type]
+            moderator._ASKS.clear()
+            release.set()
+            await asyncio.gather(*sm._running_tasks.values(), return_exceptions=True)
