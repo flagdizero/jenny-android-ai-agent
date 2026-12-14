@@ -335,6 +335,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "phone.driving_title": "{name} is using the phone",
         # Il moderatore (``security/moderator.py``): la riga in fondo alla risposta.
         "moderator.stopped": "I stopped before: {what}. If I should do it, tell me.",
+        "moderator.ask": ("The moderator isn't answering, so I haven't done it yet: {what}. "
+                          "Shall I? Answer «yes»."),
         "moderator.kind.web": "opening {what}",
         "moderator.kind.page": "filling in or sending the page {what}",
         "moderator.kind.app": "using {what}",
@@ -655,6 +657,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "retry.gave_up": "Il modello non ha risposto dopo {attempts} tentativi: mi fermo.",
         "phone.driving_title": "{name} sta usando il telefono",
         "moderator.stopped": "Mi sono fermata prima di: {what}. Se devo farlo, dimmelo.",
+        "moderator.ask": ("Il moderatore non risponde, quindi non l'ho ancora fatto: {what}. "
+                          "Lo faccio? Rispondimi «sì»."),
         "moderator.kind.web": "aprire {what}",
         "moderator.kind.page": "compilare o inviare la pagina {what}",
         "moderator.kind.app": "usare {what}",

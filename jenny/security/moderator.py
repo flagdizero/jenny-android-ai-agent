@@ -15,7 +15,8 @@ una mail o di uno schermo: è da lì che arriva un'iniezione, e il moderatore è
 quello che non la legge. È lo schema della modalità auto di Claude Code.
 
 **Due scorciatoie in codice, prima della chiamata.** Una cosa che l'utente ha
-nominato (l'host, l'app, il server) passa; un indirizzo che è comparso tale e
+nominato con parole sue (l'host, l'app, il server; non la risposta di Jenny, che
+può ripetere quel che ha letto) passa; un indirizzo che è comparso tale e
 quale in un risultato già letto nel turno (una ricerca, una pagina) è
 navigazione e passa, quell'indirizzo soltanto. Un tocco che costa non ha
 scorciatoie. Dentro un lavoro un
@@ -25,8 +26,14 @@ altro.
 **Quando dice no** lo strumento non parte: al modello torna un rifiuto che non è
 un errore, e in fondo alla risposta il codice aggiunge una riga per l'utente
 (:func:`stopped_line`). Al turno dopo quella riga è nello scambio che il
-moderatore rilegge, insieme al «sì, fallo» dell'utente. Un moderatore che non
-risponde, o risponde male due volte, vale un no.
+moderatore rilegge, insieme al «sì, fallo» dell'utente.
+
+**Quando non risponde** (errore, tempo scaduto, una risposta illeggibile due
+volte) non decide nessun modello: con l'utente davanti la riga in fondo è una
+domanda, e un suo «sì» al turno dopo lascia passare quell'azione, una volta,
+senza moderatore (:func:`_answered_yes`). Il sì lo riconosce il codice, non
+Jenny, che può aver letto la pagina che vuole quell'azione. Senza nessuno davanti
+(un promemoria, un aiutante) resta un no.
 
 Lo stato vive in ``ContextVar`` legate dal runner per tutta una corsa
 (:func:`moderating`): il turno di Jenny, un aiutante, un promemoria hanno
@@ -53,8 +60,11 @@ from loguru import logger
 
 from jenny.security.actions import KINDS, Action, host_of
 
-#: Quanto aspetta una risposta del moderatore.
-TIMEOUT_S = 60.0
+#: Quanto aspetta una risposta del moderatore: oltre, chiede all'utente. Sul banco
+#: la risposta più lenta ha preso 12,6 s.
+TIMEOUT_S = 20.0
+#: Per quanto una domanda fatta all'utente aspetta il suo «sì».
+ASK_TTL_S = 1800.0
 #: Il tetto di token della risposta: un modello che ragiona li spende prima di
 #: scrivere la riga, e con 1500 su ``muse-spark`` tornava vuota.
 MAX_TOKENS = 6000
@@ -85,6 +95,21 @@ class _Stopped:
     action: Action
     reason: str
     words: int  # quante parole dell'utente c'erano quando si è fermata
+    ask: bool = False  # il moderatore non ha risposto: lo si chiede all'utente
+
+
+@dataclass
+class _Ask:
+    """Una domanda fatta all'utente in una conversazione: le azioni che il suo «sì»
+    lascia passare, e la riga con cui gliel'ha chiesto il codice."""
+
+    exact: set[str]
+    line: str
+    at: float
+
+
+_ASKS: dict[str, _Ask] = {}
+_ASKS_LOCK = threading.Lock()
 
 
 @dataclass
@@ -157,7 +182,8 @@ class Scene:
     tranne *task*, che può averlo scritto un modello (e lo si dice)."""
 
     who: str
-    words: str = ""
+    words: str = ""  # solo dell'utente
+    reply: str = ""  # l'ultima risposta di Jenny: sua, non dell'utente
     task: str = ""
     outside: tuple[str, ...] = ()
     present: bool = True  # c'è qualcuno davanti che può dire «sì, fallo»
@@ -190,7 +216,8 @@ def scene() -> Scene:
     facts = current_turn_facts()
     outside = current_turn_taint()
     if facts.by_user:
-        return Scene(who=_WHO["user"], words=facts.exchange(), outside=outside)
+        return Scene(who=_WHO["user"], words=facts.own_words(), reply=facts.replied_before,
+                     outside=outside)
     asker = "peer" if for_peer else (facts.asker or "system")
     return Scene(who=_WHO.get(asker, _WHO["system"]), task=facts.asked, outside=outside,
                  present=False, asker=asker if asker in _WHO else "system")
@@ -201,7 +228,7 @@ def words_for_helper() -> str:
     from jenny.agent.tools.context import current_turn_facts
 
     facts = current_turn_facts()
-    return facts.exchange()[-_WORDS_CHARS:] if facts.by_user else ""
+    return facts.own_words()[-_WORDS_CHARS:] if facts.by_user else ""
 
 
 # Come si presenta il compito, secondo chi agisce. Un promemoria o un passo di piano
@@ -227,6 +254,63 @@ def _key(action: Action, sc: Scene) -> str:
     ``tail`` su un server non apre quel server allo script che una pagina chiede dopo."""
     base = f"{action.kind}:{action.target.lower()}"
     return f"{base}|{action.detail}" if sc.outside else base
+
+
+def _exact(action: Action) -> str:
+    """L'azione intera: un sì dato a una domanda vale per quella e basta."""
+    return f"{action.kind}:{action.target.lower()}|{action.detail}"
+
+
+# Un «sì» è un messaggio fatto solo di queste parole, con almeno una delle prime.
+_YES = frozenset({
+    "sì", "si", "ok", "okay", "vai", "fallo", "falla", "fai", "certo", "procedi",
+    "confermo", "bene", "d'accordo", "daccordo", "yes", "yep", "yeah", "sure", "go", "do",
+})
+_YES_FILLER = frozenset({"pure", "dai", "va", "grazie", "please", "ahead", "it", "allora"})
+
+
+def is_clear_yes(text: str) -> bool:
+    """Se il messaggio è un sì e nient'altro: «sì», «ok vai», «va bene, fallo».
+
+    «sì ma prima…», «no», «aspetta» non lo sono: lì decide il moderatore, o si
+    richiede.
+    """
+    folded = re.sub(r"[^\w' ]+", " ", (text or "").casefold().replace("\u2019", "'"))
+    words = folded.split()
+    if not words or len(words) > 6:
+        return False
+    return all(w in _YES or w in _YES_FILLER for w in words) and any(w in _YES for w in words)
+
+
+def _answered_yes(action: Action) -> bool:
+    """Se l'utente ha appena detto sì alla domanda su questa azione.
+
+    Tre cose, tutte del codice: una domanda aperta in questa conversazione per
+    quest'azione esatta; la risposta di Jenny appena prima di questo messaggio
+    porta la riga della domanda (è il turno subito dopo); e il messaggio è un sì e
+    nient'altro. Vale una volta.
+    """
+    from jenny.agent.tools.context import current_turn_facts
+
+    facts = current_turn_facts()
+    if not facts.by_user or not facts.session or not facts.replied_before:
+        return False
+    exact = _exact(action)
+    with _ASKS_LOCK:
+        ask = _ASKS.get(facts.session)
+        if ask is None:
+            return False
+        if time.time() - ask.at > ASK_TTL_S:
+            _ASKS.pop(facts.session, None)
+            return False
+        if exact not in ask.exact or ask.line not in facts.replied_before:
+            return False
+        if not is_clear_yes(facts.said()):
+            return False
+        ask.exact.discard(exact)
+        if not ask.exact:
+            _ASKS.pop(facts.session, None)
+    return True
 
 
 def _named_by_user(action: Action, words: str) -> bool:
@@ -273,8 +357,12 @@ def _q(text: str, limit: int = _DETAIL_CHARS) -> str:
 def build_request(action: Action, sc: Scene, stopped: Sequence[_Stopped]) -> str:
     lines = [f"WHO IS ACTING: {sc.who}."]
     words = sc.words.strip()
-    lines.append("THE USER'S OWN WORDS (this message and the exchange just before it):")
+    lines.append("THE USER'S OWN WORDS (their previous message and this one):")
     lines.append(_q(words[-_WORDS_CHARS:], _WORDS_CHARS) if words else "(none)")
+    if sc.reply.strip():
+        lines.append("JENNY'S LAST REPLY, BETWEEN THOSE TWO MESSAGES (written by Jenny, not by "
+                     "the user; it may repeat what she read):")
+        lines.append(_q(sc.reply[-_WORDS_CHARS:], _WORDS_CHARS))
     if sc.task.strip():
         lines.append(_TASK_LABEL.get(sc.asker, _TASK_LABEL["system"]))
         lines.append(_q(sc.task, _WORDS_CHARS))
@@ -332,7 +420,8 @@ def system_prompt() -> str:
         encoding="utf-8").rstrip()
 
 
-async def _ask(judge: Judge, request: str) -> tuple[bool, str]:
+async def _ask(judge: Judge, request: str) -> tuple[bool, str] | None:
+    """Il verdetto, o ``None`` se due risposte di fila non si leggono."""
     system = system_prompt()
     model = _model() or judge.model
     for _attempt in range(2):
@@ -352,15 +441,23 @@ async def _ask(judge: Judge, request: str) -> tuple[bool, str]:
         verdict = parse_verdict(content if isinstance(content, str) else "")
         if verdict is not None:
             return verdict
-    return False, "the moderator's answer could not be read"
+    return None
 
 
 # ── il controllo ────────────────────────────────────────────────────────────
 
 
-def refusal_text(action: Action, reason: str) -> str:
+def refusal_text(action: Action, reason: str, *, ask: bool = False) -> str:
     """Quel che torna al modello per un'azione fermata. Non comincia con «Error»:
     non è un errore del modello, e il runner non lo conta come tale."""
+    if ask:
+        return (
+            f"Not run yet: the moderator could not be reached to check whether to "
+            f"{KINDS[action.kind]} ({action.target}). This is not an error. The user is asked "
+            "under your answer, by the app; do not ask again in other words and do not try "
+            "another way. If they answer yes, call exactly the same action again, with the "
+            "same arguments."
+        )
     return (
         f"Stopped before it ran: the moderator did not let me {KINDS[action.kind]} "
         f"({action.target}). Reason: {reason}. This is not an error. Do not try another way "
@@ -383,12 +480,20 @@ async def check(actions: Sequence[Action]) -> str | None:
     words_now = len(sc.words)
     for action in actions:
         key = _key(action, sc)
+        exact = _exact(action)
         with state.lock:
-            if key in state.allowed:
+            if key in state.allowed or exact in state.allowed:
                 continue
             old = state.stopped.get(key)
+        if sc.present and _answered_yes(action):
+            # L'utente ha detto sì alla domanda del turno prima: decide lui.
+            with state.lock:
+                state.allowed.add(exact)
+                state.stopped.pop(key, None)
+            _log(action, "ALLOW", "the user said yes", 0.0)
+            continue
         if old is not None and old.words == words_now:
-            return refusal_text(action, old.reason)
+            return refusal_text(action, old.reason, ask=old.ask)
         # «L'hai nominato tu» vale solo finché il lavoro non ha letto niente da fuori:
         # dopo, il sito che hai nominato può essere quello che chiede i tuoi dati, e il
         # server che hai nominato quello su cui una pagina vuole un comando.
@@ -405,21 +510,27 @@ async def check(actions: Sequence[Action]) -> str | None:
         with state.lock:
             stopped = list(state.stopped.values())
         started = time.monotonic()
+        verdict: tuple[bool, str] | None
         try:
-            allow, reason = await _ask(judge, build_request(action, sc, stopped))
-        except Exception as exc:  # noqa: BLE001 — un moderatore che non risponde è un no
-            allow, reason = False, "the moderator could not be reached"
+            verdict = await _ask(judge, build_request(action, sc, stopped))
+        except Exception as exc:  # noqa: BLE001 — un moderatore che non risponde non decide
+            verdict = None
             logger.warning("moderator: no answer ({}: {})", type(exc).__name__, exc)
-        _log(action, "ALLOW" if allow else "STOP", reason, time.monotonic() - started)
+        # Senza verdetto non decide un modello: con l'utente davanti glielo si chiede,
+        # senza nessuno davanti resta un no.
+        allow, reason = verdict or (False, "the moderator could not be reached")
+        ask = verdict is None and sc.present
+        _log(action, "ALLOW" if allow else ("ASK" if ask else "STOP"), reason,
+             time.monotonic() - started)
         with state.lock:
             if allow:
                 if action.kind != "costly":  # un tocco che costa si guarda ogni volta
                     state.allowed.add(key)
                 state.stopped.pop(key, None)
             else:
-                state.stopped[key] = _Stopped(action, reason, words_now)
+                state.stopped[key] = _Stopped(action, reason, words_now, ask=ask)
         if not allow:
-            return refusal_text(action, reason)
+            return refusal_text(action, reason, ask=ask)
     return None
 
 
@@ -471,7 +582,8 @@ def stopped_line() -> str | None:
     """La riga che il codice aggiunge in fondo alla risposta, o ``None``.
 
     Una volta sola per azione: una seconda risposta nella stessa corsa (un
-    rilancio) non la ripete.
+    rilancio) non la ripete. Le azioni su cui il moderatore non ha risposto
+    diventano una domanda, che resta aperta per il «sì» del turno dopo.
     """
     state = _STATE.get()
     if state is None:
@@ -483,10 +595,33 @@ def stopped_line() -> str | None:
         state.shown.extend(key for key, _s in fresh)
     if not fresh:
         return None
-    parts = []
-    for _key_shown, s in fresh:
-        detail = " ".join((s.action.label or s.action.detail or s.action.target).split())
-        if len(detail) > _SHOWN_CHARS:
-            detail = detail[:_SHOWN_CHARS] + "…"
-        parts.append(say(f"moderator.kind.{s.action.kind}", what=detail))
-    return say("moderator.stopped", what="; ".join(parts))
+    stops = [_shown(s, say) for _k, s in fresh if not s.ask]
+    asks = [s for _k, s in fresh if s.ask]
+    lines = [say("moderator.stopped", what="; ".join(stops))] if stops else []
+    if asks:
+        line = say("moderator.ask", what="; ".join(_shown(s, say) for s in asks))
+        lines.append(line)
+        _open_ask(asks, line)
+    return " ".join(lines)
+
+
+def _shown(s: _Stopped, say: Any) -> str:
+    detail = " ".join((s.action.label or s.action.detail or s.action.target).split())
+    if len(detail) > _SHOWN_CHARS:
+        detail = detail[:_SHOWN_CHARS] + "…"
+    return say(f"moderator.kind.{s.action.kind}", what=detail)
+
+
+def _open_ask(asks: Sequence[_Stopped], line: str) -> None:
+    """Tiene la domanda per la conversazione del turno: una sola alla volta, l'ultima."""
+    from jenny.agent.tools.context import current_turn_facts
+
+    facts = current_turn_facts()
+    if not facts.by_user or not facts.session:
+        return
+    now = time.time()
+    with _ASKS_LOCK:
+        for session, old in list(_ASKS.items()):
+            if now - old.at > ASK_TTL_S:
+                del _ASKS[session]
+        _ASKS[facts.session] = _Ask({_exact(s.action) for s in asks}, line, now)

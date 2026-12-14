@@ -30,6 +30,12 @@ If the moderator says no, the action does not happen, and Jenny's answer ends wi
 
 Answer in words — "yes, delete it" — and she does it on the next turn.
 
+If the moderator does not answer — your provider is down or slow — Jenny asks you instead of deciding:
+
+> The moderator isn't answering, so I haven't done it yet: tapping «Delete» in Clock. Shall I? Answer «yes».
+
+A plain "yes" (or "ok", "go ahead") as your next message lets that one action through. Anything longer, or anything else, and the moderator is asked again.
+
 ### Apps that give no names
 
 Some apps draw their whole screen themselves and tell a screen reader nothing: every button is there, none has a name. For those Jenny takes a picture of the screen and taps the point she sees. Where the app names what is under the point, a tap on a "Delete" is looked at like any other; where it names nothing, the tap is an ordinary tap in an app the moderator already let her use.

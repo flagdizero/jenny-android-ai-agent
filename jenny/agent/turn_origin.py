@@ -65,8 +65,16 @@ def exchange_before(
     risposta. Solo le righe scritte davvero: un rientro di aiutante o il passo di
     un piano hanno ruolo ``user`` ma non sono parole dell'utente.
     """
+    return tuple(text for text in last_exchange(messages, current) if text)
+
+
+def last_exchange(
+    messages: Sequence[Mapping[str, Any]] | None, current: str | None
+) -> tuple[str, str]:
+    """``(messaggio dell'utente, risposta di Jenny)`` dello scambio prima, ciascuno
+    vuoto se manca: come :func:`exchange_before`, ma con le due voci al loro posto."""
     if not messages:
-        return ()
+        return "", ""
     rows = list(messages)
     # Il messaggio di questo turno può essere già in storia (salvato in anticipo).
     if rows and rows[-1].get("role") == "user" and current is not None:
@@ -83,7 +91,7 @@ def exchange_before(
         if role == "user" and not row.get(INJECTED_EVENT_META):
             asked = content_text(row.get("content")).strip()
             break
-    return tuple(text[-_BEFORE_MAX_CHARS:] for text in (asked, reply) if text)
+    return asked[-_BEFORE_MAX_CHARS:], reply[-_BEFORE_MAX_CHARS:]
 
 
 # Quanto del testo che ha aperto un turno del sistema si tiene per il moderatore.
@@ -141,8 +149,12 @@ def turn_facts_for(
             origin=INTERNAL_ORIGIN, plan_step=bool(meta.get(PLAN_ID_META)),
             asker=_asker(meta, peer_act), asked=(user_text or "")[-_ASKED_MAX_CHARS:],
         )
+    said_before, replied_before = last_exchange(history, user_text)
     return TurnFacts(
         origin=USER_ORIGIN,
         user_texts=[user_text] if user_text else [],
-        before=exchange_before(history, user_text),
+        before=tuple(text for text in (said_before, replied_before) if text),
+        session=session_key or "",
+        said_before=said_before,
+        replied_before=replied_before,
     )
