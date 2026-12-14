@@ -21,6 +21,7 @@ import re
 
 import pytest
 from support.js_harness import ASSETS, ROOT, requires_node, run_js
+from support.kotlin_source import read_source
 
 from jenny.utils.android_assets import _UI_MANIFEST
 
@@ -106,7 +107,7 @@ def test_every_costume_source_is_there_and_square() -> None:
 def test_the_floating_window_looks_in_the_costume_first_and_checks_the_name() -> None:
     """Il nome del costume arriva dalla WebView: diventa un pezzo di path solo
     se e' un nome, mai `..` o una barra."""
-    kt = OVERLAY_KT.read_text(encoding="utf-8")
+    kt = read_source(OVERLAY_KT)
     assert 'Regex("[a-z0-9-]{1,32}")' in kt
     assert '"workspace/ui/assets/costumes/$it/$name.webp"' in kt
     assert "COSTUME_ID.matches(it)" in kt
