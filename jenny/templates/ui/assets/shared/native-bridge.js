@@ -48,6 +48,7 @@
     'setGestureExclusion',
     'setLauncherUsage',
     'setMascotSize',
+    'setMascotCostume',
     'setFloatingPalette',
     'setFloatingBubble',
     'chatOpened',

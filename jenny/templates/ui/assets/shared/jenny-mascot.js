@@ -19,8 +19,10 @@ import { wsManager } from './ws-manager.js';
 import { sessionManager } from './session-manager.js';
 import { bindMascotDrag, buildFlyLayer } from './mascot-drag.js';
 import { botName } from './bot-name.js';
-import { applyMascotSize } from './mascot.js';
-import { MotionChannels } from './mascot-motion.js';
+import {
+  applyMascotCostume, applyMascotSize, mascotCostume, wearing,
+} from './mascot.js';
+import { MOTIONS, MotionChannels } from './mascot-motion.js';
 
 /* Arte "cotta" (faccia disegnata dentro, una sola img): serve al bordo, dove
    la mascotte sporge a metà e una faccia non si leggerebbe. */
@@ -100,6 +102,10 @@ const WAVE = {
    braccio alzato mentre e' ancora mezza dietro il bordo non si vedrebbe. */
 const SLIDE_MS = 300;
 
+/** Il riposo e il saluto, per chi la mostra fuori dalla mascotte: il cassetto
+ *  dei costumi (`home-costume.js`). Le tabelle restano qui, una volta. */
+export const MASCOT_ART = { body: BODY.idle, face: FACE, wave: WAVE };
+
 export class JennyMascot {
   /**
    * @param {HTMLElement} host  dove vive lo sprite (`.home-shell`):
@@ -151,13 +157,7 @@ export class JennyMascot {
 
     // Preload di tutto ciò che può comparire: un corpo senza la sua faccia è
     // una Jenny senza volto, peggio di una bocca in ritardo.
-    for (const src of [
-      ART.sideTalk, ...Object.values(BODY), ...Object.values(FACE),
-      SIDE_BODY, ...Object.values(SIDE_FACE), ...Object.values(WAVE),
-    ]) {
-      const im = new Image();
-      im.src = src;
-    }
+    this._preload();
 
     this._onWsMessage = (e) => this._handleWsMessage(e.detail);
     wsManager.addEventListener('chat:message', this._onWsMessage);
@@ -176,6 +176,8 @@ export class JennyMascot {
     window.addEventListener('mascotchange', this._onMascotChange);
 
     applyMascotSize();
+    applyMascotCostume();
+    this._costume = mascotCostume();
     this._enterInitialState();
 
     // Android: escludi l'area di Jenny dalle gesture di sistema (v. sotto).
@@ -256,7 +258,8 @@ export class JennyMascot {
     rest.className = 'jenny-rest';
     const img = document.createElement('img');
     img.className = 'jenny-art';
-    img.src = ART.side;
+    this._bodyArt = ART.side;
+    img.src = wearing(ART.side);
     img.alt = '';
     img.draggable = false;
     rest.appendChild(img);
@@ -278,7 +281,8 @@ export class JennyMascot {
       const frame = document.createElement('div');
       frame.className = `jenny-wave-${key}`;
       const im = document.createElement('img');
-      im.src = src;
+      im.dataset.art = src;
+      im.src = wearing(src);
       im.alt = '';
       im.draggable = false;
       frame.appendChild(im);
@@ -314,8 +318,13 @@ export class JennyMascot {
     return this.el.classList.contains('out');
   }
 
+  /* *src* e' sempre l'arte di Jenny: il costume lo mette `wearing`, qui e solo
+     qui per il corpo, cosi' un cambio di costume a meta' parlato non perde la
+     posa (v. `_dress`). */
   _setBody(src) {
-    if (this.img.getAttribute('src') !== src) this.img.src = src;
+    this._bodyArt = src;
+    const worn = wearing(src);
+    if (this.img.getAttribute('src') !== worn) this.img.src = worn;
   }
 
   /* `null` spegne la faccia (arte cotta). Si nasconde con una classe e non con
@@ -583,13 +592,49 @@ export class JennyMascot {
   /* ── Preferenze ── */
 
   /* Riallinea l'arte quando l'utente cambia le preferenze dalla
-     stanza «Jenny» della casa (evento 'mascotchange'). Le img del volo
-     hanno src fisso a creazione e non si ricablano più: da quando l'arte ha
-     una sola variante, il loro path non dipende da nessuna preferenza. */
+     stanza «Jenny» della casa (evento 'mascotchange'): taglia, visibilita' e
+     costume. */
   _applyMascotPrefs() {
+    const costume = mascotCostume();
+    const changed = costume !== this._costume;
+    this._costume = costume;
+    this._dress();
     if (!this._talk.timer) this._syncArt();
+    /* Col vestito nuovo saluta, e poi resta contenta (l'umore `happy`, che
+       decade da se'): e' lei, cambiata, e lo deve far vedere. Se nel frattempo
+       ha cominciato a pensare o a parlare, la contentezza non arriva. */
+    if (!changed) return;
+    this.hello();
+    clearTimeout(this._dressedTimer);
+    this._dressedTimer = setTimeout(() => {
+      if (this._agentState === 'idle' && !this._talk.timer) this._applyMood('happy');
+    }, MOTIONS.squash.greet);
     /* Mostrata o nascosta in casa: il suo rettangolo c'e' o non c'e' piu'. */
     this._updateGestureExclusion();
+  }
+
+  /** Mette il costume attuale a tutte le img che portano un corpo: il riposo,
+   *  il saluto, il volo. Le facce non si toccano: sono di Jenny in ogni costume. */
+  _dress() {
+    if (this._bodyArt) this._setBody(this._bodyArt);
+    for (const im of this.el.querySelectorAll('img[data-art]')) {
+      const worn = wearing(im.dataset.art);
+      if (im.getAttribute('src') !== worn) im.src = worn;
+    }
+    this._preload();
+  }
+
+  /* Preload di tutto cio' che puo' comparire, col costume addosso: un corpo
+     senza la sua faccia e' una Jenny senza volto, peggio di una bocca in
+     ritardo. */
+  _preload() {
+    for (const src of [
+      ART.sideTalk, ...Object.values(BODY), ...Object.values(FACE),
+      SIDE_BODY, ...Object.values(SIDE_FACE), ...Object.values(WAVE),
+    ]) {
+      const im = new Image();
+      im.src = wearing(src);
+    }
   }
 
   /* ── Drag / tap ── */

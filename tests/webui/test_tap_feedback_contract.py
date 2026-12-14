@@ -35,6 +35,7 @@ STATE_IS_THE_FEEDBACK = {
     ".home-notes-deck": "la carta davanti sfila via",
     ".home-photos-deck": "la polaroid davanti sfila via",
     ".home-media img": "la foto si apre a tutto schermo",
+    ".home-costume-slide": "il carosello scorre e quello che arriva saluta",
 }
 
 _NOT = re.compile(r":not\([^)]*\)")

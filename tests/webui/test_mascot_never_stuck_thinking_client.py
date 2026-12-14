@@ -39,6 +39,9 @@ _NEIGHBORS = {
     "mascot.js": """
 export function mascotVisible() { return true; }
 export function applyMascotSize() {}
+export function applyMascotCostume() {}
+export function mascotCostume() { return 'jenny'; }
+export function wearing(src) { return src; }
 """,
     "mascot-drag.js": """
 export function bindMascotDrag() {}

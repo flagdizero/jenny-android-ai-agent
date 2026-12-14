@@ -77,6 +77,17 @@ function setMascotSize(size) { currentSize = size; return size; }
 let currentHidden = false;
 function mascotHidden() { return currentHidden; }
 function setMascotHidden(on) { currentHidden = Boolean(on); return currentHidden; }
+/* Il costume e il suo cassetto (`home-costume.js`) hanno il loro banco
+   (`test_home_costume_client.py`): qui conta solo che la riga di «Tu e Jenny»
+   lo dica quando non e' quello di sempre. */
+let currentCostume = 'jenny';
+function mascotCostume() { return currentCostume; }
+function costumeName(id) { return id === 'jennilla' ? 'Jennilla' : 'Jenny'; }
+class HomeCostume {
+  constructor() { this.paints = 0; }
+  paintRow() { this.paints += 1; }
+  applyTranslations() {}
+}
 
 /* Quel che il server risponde all'interruttore, deciso dal banco. */
 let reply = null;
@@ -179,6 +190,7 @@ function room(floating, disk, broken) {
   for (const k of Object.keys(nodi)) delete nodi[k];
   currentSize = 'sm';
   currentHidden = false;
+  currentCostume = 'jenny';
   reply = null;
   error = null;
   calls.length = 0;
@@ -287,6 +299,21 @@ def test_hidden_wins_over_the_size_but_not_over_the_window() -> None:
       assert.ok(hidden.startsWith(i18n.t('home.jenny.hidden').toLowerCase()), hidden);
       assert.ok(!hidden.includes(i18n.t('settings.mascotSizeLarge').toLowerCase()), hidden);
       assert.ok(hidden.includes(i18n.t('home.jenny.floatingShort').toLowerCase()), hidden);
+    """)
+
+
+def test_the_costume_is_said_only_when_she_wears_another() -> None:
+    """Quello di sempre non si dice; un altro si', col nome com'e' scritto."""
+    _run_js("""
+      const plain = jennyValue({ size: 'sm', floating: false, costume: 'jenny' });
+      assert.ok(!plain.includes('Jenny'), plain);
+      const dressed = jennyValue({ size: 'sm', floating: true, costume: 'jennilla' });
+      assert.ok(dressed.endsWith(' \u00b7 Jennilla'), dressed);
+      const she = room({ available: true, enabled: false, active: false });
+      currentCostume = 'jennilla';
+      assert.equal(she.value(), jennyValue({ size: 'sm', floating: false, costume: 'jennilla' }));
+      she.open();
+      assert.ok(she.costume.paints >= 1, 'la riga del costume non si ridisegna all apertura');
     """)
 
 

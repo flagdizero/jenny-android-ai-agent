@@ -37,6 +37,7 @@ function writeStorage(key, value) {
 
 const SIZE_KEY = 'jenny-mascot-scale';
 const HIDDEN_KEY = 'jenny-mascot-hidden';
+const COSTUME_KEY = 'jenny-mascot-costume';
 /* La taglia ha cambiato scala il 25/11/2026. Prima era `jenny-mascot-size`
    (e fino al 25/09/2026 `jenny-mascotte-size`) con 120/160/210 px; ora va da
    piccola a quella che era la media, con una nuova in mezzo: 120/140/160. Il
@@ -111,7 +112,7 @@ export function setMascotHidden(hidden) {
   writeStorage(HIDDEN_KEY, on ? '1' : '0');
   applyMascotHidden();
   window.dispatchEvent(new CustomEvent('mascotchange', {
-    detail: { hidden: on, size: mascotSize() },
+    detail: { hidden: on, size: mascotSize(), costume: mascotCostume() },
   }));
   return on;
 }
@@ -135,7 +136,7 @@ export function setMascotSize(size) {
   writeStorage(SIZE_KEY, normalized);
   applyMascotSize();
   window.dispatchEvent(new CustomEvent('mascotchange', {
-    detail: { hidden: mascotHidden(), size: normalized },
+    detail: { hidden: mascotHidden(), size: normalized, costume: mascotCostume() },
   }));
   return normalized;
 }
@@ -151,6 +152,65 @@ export function applyMascotSize() {
   // spenta. Fuori dall'APK il ponte non c'è e non succede niente.
   try {
     window.JennyNative?.setMascotSize?.(px, window.devicePixelRatio || 1);
+  } catch (_) {
+    /* ponte assente */
+  }
+}
+
+/* ── Il costume ──────────────────────────────────────────────────────────────
+   Dal 12/12/2026 Jenny si puo' vestire. Un costume cambia **solo il corpo**: le
+   facce restano quelle di Jenny, perche' i corpi del costume sono disegnati
+   sopra i suoi, stessa testa nello stesso punto del quadrato. Le sue pose
+   stanno in `assets/costumes/<id>/` coi nomi di quelle di Jenny, e una posa che
+   il costume non ha resta di Jenny: `wearing` rimappa un path, non conosce gli
+   stati della mascotte. L'elenco delle pose e' quello che esporta
+   `android/image_source/gen_pose_webp.py` (`COSTUME_POSES`); un contratto in
+   tests/webui li tiene allineati.
+
+   Come la taglia e' una preferenza del telefono (localStorage), e la finestra
+   flottante la riceve dal ponte: il Kotlin cerca la posa nella cartella del
+   costume e, se non c'e', prende quella di Jenny. */
+const COSTUME_POSES = [
+  'body-front-idle', 'body-front-hand', 'body-front-think', 'body-side-idle',
+  'side', 'side-talk', 'idle', 'hello1', 'hello2',
+  'hang', 'fall', 'ground', 'walk1', 'walk2',
+];
+/** I costumi, nell'ordine del carosello. `jenny` e' l'arte di sempre. */
+export const COSTUMES = [
+  { id: 'jenny', poses: [] },
+  { id: 'jennilla', poses: COSTUME_POSES },
+];
+const DEFAULT_COSTUME = 'jenny';
+const ART_PATH = /^\/html-mobile\/assets\/jenny-([a-z0-9-]+)\.webp$/;
+
+export function mascotCostume() {
+  const id = readStorage(COSTUME_KEY);
+  return COSTUMES.some((c) => c.id === id) ? id : DEFAULT_COSTUME;
+}
+
+/** Il path di *src* (un'arte di Jenny) col costume *costume* addosso. */
+export function wearing(src, costume = mascotCostume()) {
+  const m = ART_PATH.exec(src || '');
+  const poses = COSTUMES.find((c) => c.id === costume)?.poses || [];
+  if (!m || !poses.includes(m[1])) return src;
+  return `/html-mobile/assets/costumes/${costume}/jenny-${m[1]}.webp`;
+}
+
+export function setMascotCostume(costume) {
+  const id = COSTUMES.some((c) => c.id === costume) ? costume : DEFAULT_COSTUME;
+  writeStorage(COSTUME_KEY, id);
+  applyMascotCostume();
+  window.dispatchEvent(new CustomEvent('mascotchange', {
+    detail: { hidden: mascotHidden(), size: mascotSize(), costume: id },
+  }));
+  return id;
+}
+
+/** Porta il costume alla finestra flottante. Da chiamare anche all'avvio, come
+ *  la taglia: il guscio nativo lo ricorda, ma un telefono ripristinato no. */
+export function applyMascotCostume() {
+  try {
+    window.JennyNative?.setMascotCostume?.(mascotCostume());
   } catch (_) {
     /* ponte assente */
   }

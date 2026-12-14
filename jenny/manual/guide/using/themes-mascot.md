@@ -61,6 +61,7 @@ Her preferences are on the home's **Settings** page, in the row named after her 
 |---|---|---|
 | Show her at home | on / off | On |
 | Mascot size | Small / Medium / Large | Small |
+| Costume | Jenny / Jennilla | Jenny |
 | Floating mascot | on / off (Android only) | Off |
 | Reads the screen | on / off, in Android's Accessibility settings (Android 14+, with the floating mascot on) | Off |
 
@@ -80,9 +81,11 @@ Size is the side of the square she occupies — 120, 140 or 160 px; she starts s
 
 Which edge she docks on is not a setting: she always docks on the right, and after a throw she walks back there.
 
+**Costume** dresses her up. The row shows the costume she is wearing; tap it and a drawer opens on that costume alone, with the others peeking in, smaller and faded, at the sides — swipe to bring one to the middle, and it waves at you. The button under it says **Dress her as …** on any costume she isn't wearing; tap it, the drawer closes, and she waves in her new outfit. Today there are two: **Jenny**, as she has always been, and **Jennilla**, in a dinosaur onesie. A costume changes only her body: her faces and expressions are the same in every one, and so is everything she does. It applies to the floating mascot too. The app icon, the notifications, the first-run setup and the watch keep her usual look. With Android's reduced-motion setting on, the drawer doesn't nudge and the costumes don't wave.
+
 She comes in one look, in color. There used to be a black-and-white switch here, drawn from a second set of line-art artwork; it was retired when her expressions were drawn, because keeping both meant drawing every expression twice.
 
-Like the theme, **Show her at home** and **Mascot size** are stored in this device's local storage, not in `config.json` and not in your encrypted backup. A reinstall brings her back, small. **Floating mascot** is the exception: it lives in `config.json` (`floating.enabled`), because the window is started by the app's background service, which can't read the WebView's storage.
+Like the theme, **Show her at home**, **Mascot size** and **Costume** are stored in this device's local storage, not in `config.json` and not in your encrypted backup. A reinstall brings her back, small. **Floating mascot** is the exception: it lives in `config.json` (`floating.enabled`), because the window is started by the app's background service, which can't read the WebView's storage.
 
 If your phone has "reduce motion" turned on at the OS level, Jenny respects it: the animated mouth-flap while she talks is skipped in favor of a static pose, and her gestures stand still: no hops, sways or squashes, and the wave shows as a raised arm for the length of a wave. The drag-to-fly gesture itself is a direct manipulation you control with your finger, so it still works if you choose to use it, without the squash and stretch.
 

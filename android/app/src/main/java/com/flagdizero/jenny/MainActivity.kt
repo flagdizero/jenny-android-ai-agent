@@ -1931,6 +1931,7 @@ class MainActivity : AppCompatActivity() {
             "getLauncherUsage" -> getLauncherUsage()
             "setLauncherUsage" -> setLauncherUsage(a.getString(0)).let { null }
             "setMascotSize" -> setMascotSize(a.getInt(0), a.getDouble(1)).let { null }
+            "setMascotCostume" -> setMascotCostume(a.optString(0)).let { null }
             "setFloatingPalette" -> setFloatingPalette(
                 a.getString(0), a.getString(1), a.getString(2),
                 a.getString(3), a.getString(4), a.getString(5)
@@ -2070,6 +2071,15 @@ class MainActivity : AppCompatActivity() {
         fun setMascotSize(cssPx: Int, dpr: Double) {
             val px = (cssPx * (if (dpr > 0.0) dpr else 1.0)).toInt()
             FloatingOverlayController.setMascotSize(px)
+        }
+
+        /**
+         * Il costume della mascotte scelto nella stanza «Jenny» (`shared/mascot.js`).
+         * Stessa idea della taglia: la mascotte flottante è la stessa persona, e
+         * si veste come quella in casa. Il controller valida il nome.
+         */
+        fun setMascotCostume(id: String?) {
+            FloatingOverlayController.setMascotCostume(id)
         }
 
         /**
