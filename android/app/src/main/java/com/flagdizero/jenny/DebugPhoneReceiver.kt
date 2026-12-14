@@ -51,23 +51,6 @@ class DebugPhoneReceiver : BroadcastReceiver() {
             Log.i(TAG, "drive $arg: $shown")
             return
         }
-        if (cmd == "ask") {
-            // Una domanda senza un turno: per provare che una pausa non la copre.
-            // Pillola e notifica, come fa il consenso: per provare anche che
-            // con la pillola a schermo la notifica arriva in silenzio.
-            val cid = "0".repeat(32)
-            val shown = if (arg == "off") {
-                NotifierBridge(app).clearPeerNotice("confirm", cid)
-                PhonePill.askDone()
-            } else {
-                val quiet = PhonePill.canShow(app)
-                NotifierBridge(app).postPhoneAsk(cid, "debug question", "«debug»", true)
-                Log.i(TAG, "ask: notification posted, quiet=$quiet")
-                PhonePill.ask(cid, "debug question", "«debug»", true)
-            }
-            Log.i(TAG, "ask $arg: $shown")
-            return
-        }
         if (cmd == "press") {
             Log.i(TAG, "press $arg: ${PhonePill.debugPress(arg)}")
             return

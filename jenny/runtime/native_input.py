@@ -33,9 +33,9 @@ dispatcher non conosce. Il motivo è lo stesso per cui
 il chiamante è codice nostro, ma la regola che vale è che un nome di canale non
 si accetta da fuori.
 
-**Non solo testo: i pulsanti dell'altra Jenny.** «Consenti»/«No» su una
-conferma e «Annulla» su una richiesta conclusa (le notifiche di
-``notifier.post_peer_confirm``/``post_peer_done``) entrano da
+**Non solo testo: i pulsanti delle notifiche.** «Annulla» su una richiesta
+conclusa dell'altra Jenny e «Ferma» mentre Jenny usa il telefono (le notifiche
+di ``notifier.post_peer_done``/``post_phone_driving``) entrano da
 :func:`on_native_peer_action`, con la stessa grammatica — thread JNI, mai
 solleva, solo ``call_soon_threadsafe`` — ma non diventano un messaggio: vanno
 al gestore registrato con :func:`set_peer_action_handler`.
@@ -134,13 +134,13 @@ _BUS: Any = None
 # ``notifier._TASKS``.
 _TASKS: set[asyncio.Task[Any]] = set()
 
-# I tre pulsanti delle notifiche dell'altra Jenny (``notifier.post_peer_confirm``
-# e ``post_peer_done``). Valori di protocollo condivisi con Kotlin
+# I due pulsanti delle notifiche (``notifier.post_peer_done`` e
+# ``post_phone_driving``). Valori di protocollo condivisi con Kotlin
 # (``PeerActionReceiver.ACTION_*``): elenco chiuso, come le sorgenti del testo.
-PEER_ACTIONS = frozenset({"allow", "deny", "undo", "always", "stop"})
+PEER_ACTIONS = frozenset({"undo", "stop"})
 
-# L'identificativo che accompagna il tocco: il ``cid`` di una conferma o il
-# ``qid`` di una richiesta, 32 cifre esadecimali minuscole (``uuid4().hex``).
+# L'identificativo che accompagna il tocco: il ``qid`` di una richiesta o l'id
+# della guida, 32 cifre esadecimali minuscole (``uuid4().hex``).
 _PEER_IDENT = re.compile(r"[0-9a-f]{32}")
 
 # Chi riceve i tocchi: lo registra il lato Python delle richieste dell'altra
@@ -406,8 +406,8 @@ def on_native_peer_action(action: str, ident: str) -> bool:
     da Kotlin (``GatewayService``, thread di lavoro JNI).
 
     **Mai solleva verso Kotlin**, come ``on_native_text``. *action* è uno di
-    ``PEER_ACTIONS`` (``allow``/``deny`` per una conferma, ``undo`` per una
-    richiesta conclusa) e *ident* il ``cid`` o il ``qid`` — 32 cifre esadecimali
+    ``PEER_ACTIONS`` (``undo`` per una richiesta conclusa, ``stop`` per la
+    guida del telefono) e *ident* il ``qid`` o l'id della guida — 32 cifre esadecimali
     minuscole; tutto il resto si scarta.
 
     ``True`` vuol dire "accettato e in viaggio verso il gestore", che girerà sul

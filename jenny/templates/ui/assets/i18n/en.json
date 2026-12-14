@@ -396,19 +396,11 @@
       "title": "Uses the phone",
       "hint": {
         "off": "{name} does not open or touch other apps.",
-        "on": "{name} opens apps, reads the screen, taps and types for you. You can stop her at any moment, and touching the screen pauses her."
+        "on": "{name} opens apps, reads the screen, taps and types for you. Before using an app you didn't name, or paying, buying, deleting or transferring, she checks with the moderator; she never types passwords. You can stop her at any moment, and touching the screen pauses her."
       },
       "serviceOff": "One step is missing: in Accessibility turn on “Jenny — using the phone”. If Android calls it a restricted setting, unlock it from the app info (⋮ → Allow restricted settings).",
       "unsupported": "Not possible on this phone: it needs Android 14.",
-      "openService": "Open Accessibility",
-      "apps": {
-        "title": "Apps in auto mode",
-        "all": "All",
-        "none": "None",
-        "note": "{name} uses the apps that are on without asking you; for the others she asks first (Always turns the app on here). She still asks before paying, buying, deleting or transferring, and never types passwords. A reminder uses only the apps that are on.",
-        "count": "{on} of {total}",
-        "countOn": "{on} on"
-      }
+      "openService": "Open Accessibility"
     }
   },
   "common": {
@@ -1757,14 +1749,7 @@
       "stubAt": "You talked to {name} · {from}–{to}",
       "traceBy": "Summary written by {name}",
       "inOpen": "{name} has the line · since {time}",
-      "inClose": "{name} closed the line · {time}",
-      "ask": {
-        "app": "To do it, {name} has to use {app} on her phone. May I?",
-        "costly": "{name} is about to tap «{what}» in {app}: it can't be undone. Go ahead?",
-        "ok": "Ok",
-        "always": "Always for this app",
-        "no": "No"
-      }
+      "inClose": "{name} closed the line · {time}"
     },
     "memory": {
       "title": "What she remembers about you",
@@ -1932,14 +1917,12 @@
       "level": {
         "none": "nothing",
         "ask": "questions only",
-        "confirm": "asks first",
-        "free": "does everything"
+        "act": "acts too"
       },
       "levelSub": {
         "none": "She doesn't answer her questions.",
         "ask": "She answers by looking, touching nothing.",
-        "confirm": "She can also act, but anything leaving the phone waits for your yes.",
-        "free": "She can do everything without asking."
+        "act": "She can also act. What can't be undone is checked by the moderator first."
       },
       "state": {
         "repair": "needs relinking",
@@ -1981,8 +1964,6 @@
         "line": "Pass the line here",
         "files": "Get files from here",
         "filesSub": "Only the ones this Jenny attaches",
-        "phone": "Confirm phone use from there",
-        "phoneSub": "The “about to use…, ok?” question reaches her phone too",
         "trace": "Get a two-line summary",
         "traceSub": "When a line closes, on what was said"
       },

@@ -160,20 +160,13 @@ class PhoneBridge(context: Context) {
     /** Il pacchetto dell'app che il modello ha chiamato per nome, o `null`. */
     fun resolveApp(app: String): String? = PhoneActions.resolvePackage(appContext, app)
 
-    /** L'etichetta di un pacchetto, per le domande all'utente. */
+    /** L'etichetta di un pacchetto, per il moderatore e per la pillola. */
     fun appLabel(packageName: String): String = try {
         val pm = appContext.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
     } catch (e: Exception) {
         packageName
     }
-
-    /** La domanda *cid* sulla pillola ([PhonePill.ask]). */
-    fun pillAsk(cid: String, title: String, body: String, always: Boolean, where: String): Boolean =
-        PhonePill.ask(cid, title, body, always, where)
-
-    /** La domanda ha avuto risposta: la pillola torna alla guida o sparisce. */
-    fun pillAskDone(): Boolean = PhonePill.askDone()
 
     /** «Jenny sta usando il telefono» sulla pillola, con «Ferma» per la guida *id*. */
     fun pillDriving(id: String, text: String): Boolean = PhonePill.driving(id, text)

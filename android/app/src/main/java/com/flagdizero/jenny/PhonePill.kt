@@ -22,9 +22,10 @@ import android.widget.TextView
 /**
  * La pillola: quello che si vede mentre Jenny usa il telefono.
  *
- * Una finestra piccola in alto, sopra l'app che sta guidando, con tre facce:
+ * Una finestra piccola in alto, sopra l'app che sta guidando, con due facce
+ * (fino al 14/12/2026 c'era anche la domanda «sta per usare WhatsApp», con
+ * No · Sempre · Ok: ora la decide il moderatore, `jenny/security/moderator.py`):
  *
- * * **domanda** — «Jenny sta per usare WhatsApp», con No · Sempre · Ok;
  * * **guida** — cosa sta facendo, con Ferma. Se l'utente tocca lo schermo si
  *   mette **in pausa** (Continua · Ferma): le mani sono due, e sono le sue;
  * * **esito** — cosa ha fatto, che sparisce da sola.
@@ -80,19 +81,6 @@ object PhonePill {
     private var driving: String? = null
     private var drivingText = ""
 
-    /** La domanda a schermo, finché non ha una risposta ([askDone]). */
-    private class Question(
-        val cid: String,
-        val title: String,
-        val body: String,
-        val always: Boolean,
-        /** Il centro, sullo schermo, di quello di cui si chiede; `null` se
-         *  non si sa (aprire un'app non ha un punto). */
-        val target: Pair<Float, Float>?,
-    )
-
-    private var question: Question? = null
-
     /** Perché è in pausa: un tocco sullo schermo o l'uscita dall'app (Home).
      *  La pillola lo dice com'è andata. */
     private var pausedByLeaving = false
@@ -107,24 +95,6 @@ object PhonePill {
         val hit = shownButtons.firstOrNull { it.first.equals(label, ignoreCase = true) }
         hit?.second?.invoke()
         hit != null
-    }
-
-    /** Mostra la domanda *cid*. */
-    fun ask(cid: String, title: String, body: String, always: Boolean, where: String = ""): Boolean = onMain {
-        HandsService.instance ?: return@onMain false
-        question = Question(cid, title, body, always, locate(where))
-        // La domanda riguarda il passo che sta per partire: dopo la risposta
-        // la guida mostra quello, non il testo del passo di prima.
-        val goal = body.trim().removeSurrounding("«", "»").trim()
-        if (driving != null && goal.isNotEmpty()) drivingText = goal
-        draw()
-    }
-
-    /** Toglie la domanda e torna alla guida, se ce n'è una. */
-    fun askDone(): Boolean = onMain {
-        question = null
-        if (driving == null) remove() else draw()
-        true
     }
 
     /** Jenny sta lavorando: *text* dice a cosa, e «Ferma» manda `stop` con *id*. */
@@ -151,7 +121,6 @@ object PhonePill {
     /** Fine della guida: con *text* resta l'esito per qualche secondo. */
     fun done(text: String?): Boolean = onMain {
         driving = null
-        question = null
         FloatingOverlayController.hideForDriving(false)
         val svc = HandsService.instance
         if (text.isNullOrBlank() || svc == null) {
@@ -172,7 +141,6 @@ object PhonePill {
     fun detach() {
         main.post {
             driving = null
-            question = null
             FloatingOverlayController.hideForDriving(false)
             remove()
         }
@@ -208,46 +176,9 @@ object PhonePill {
         Thread.sleep(120)
     }
 
-    /**
-     * Dove sta *where* sullo schermo: `ref:3:e12` (un elemento dell'ultima
-     * lettura) o `pt:x,y` (un punto dell'ultima foto). La pillola sta in alto,
-     * e chiedendo «Elimina?» copriva proprio la riga da eliminare (Titan,
-     * 23/11/2026): sapendo dov'è, si sposta.
-     */
-    private fun locate(where: String): Pair<Float, Float>? = runCatching {
-        when {
-            where.startsWith("ref:") -> {
-                val element = PhoneTree.current()?.elements?.get(where.removePrefix("ref:")) ?: return null
-                val box = Rect().also { element.node.getBoundsInScreen(it) }
-                if (box.isEmpty) null else box.exactCenterX() to box.exactCenterY()
-            }
-            where.startsWith("pt:") && PhoneShot.ready -> {
-                val (x, y) = where.removePrefix("pt:").split(",").map { it.trim().toDouble() }
-                PhoneShot.toScreen(x, y)
-            }
-            else -> null
-        }
-    }.getOrNull()
-
-    /** Disegna la faccia giusta per lo stato di adesso: la domanda, se ce n'è
-     *  una; altrimenti la pausa o la guida. */
+    /** Disegna la faccia giusta per lo stato di adesso: la pausa o la guida. */
     private fun draw(): Boolean {
         val svc = HandsService.instance ?: return false
-        question?.let { q ->
-            val buttons = buildList {
-                add(svc.getString(R.string.phone_no_label) to { send(svc, PeerActionReceiver.ACTION_DENY, q.cid) })
-                if (q.always) {
-                    add(svc.getString(R.string.phone_always_label) to { send(svc, PeerActionReceiver.ACTION_ALWAYS, q.cid) })
-                }
-                add(svc.getString(R.string.phone_ok_label) to { send(svc, PeerActionReceiver.ACTION_ALLOW, q.cid) })
-            }
-            // Quello di cui si chiede sta nei due terzi alti: la pillola va giù.
-            // Con la metà, un «Delete» poco sotto il centro la lasciava in alto,
-            // sopra la sveglia stessa che si stava per eliminare (Titan,
-            // 23/11/2026): quello che conta vedere sta di solito sopra il tasto.
-            val low = q.target?.let { it.second < svc.resources.displayMetrics.heightPixels * 2f / 3f } ?: false
-            return show(svc, q.title, q.body, buttons, atBottom = low)
-        }
         val id = driving ?: return false
         return if (PhoneActions.paused) {
             show(
@@ -348,7 +279,7 @@ object PhonePill {
         val jenny = pkg == svc.packageName && cls == MainActivity::class.java.name
         if (!jenny && (pkg == svc.packageName || pkg != homePackage(svc))) return
         main.post {
-            if (driving == null || question != null || PhoneActions.paused) return@post
+            if (driving == null || PhoneActions.paused) return@post
             // L'unico passo con cui Jenny porta lei la home è `home`. Una
             // finestra dopo ogni passo era troppo larga: un Home premuto meno
             // di 3 s dopo un tocco di Jenny passava per suo (Titan, 23/11/2026).
@@ -369,9 +300,7 @@ object PhonePill {
     /** Un tocco fuori dalla pillola mentre Jenny guida: se non è suo, pausa. */
     private fun outsideTouch() {
         if (driving == null) return
-        // Con una domanda a schermo Jenny è ferma ad aspettare: non c'è un
-        // gesto da interrompere, e la pausa coprirebbe la domanda.
-        if (question != null || PhoneActions.paused) return
+        if (PhoneActions.paused) return
         val since = SystemClock.elapsedRealtime() - PhoneActions.injectedAt
         Log.i(TAG, "Touch outside the pill, ${since}ms after Jenny's last gesture")
         if (since < OWN_TOUCH_MS) return

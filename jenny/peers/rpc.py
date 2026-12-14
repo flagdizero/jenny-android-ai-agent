@@ -52,7 +52,7 @@ _CODE_FOR = {
 # I comandi della linea passata (``jenny.peers.line``), dalla chat della casa.
 LINE_METHODS = frozenset({
     "peer.line.status", "peer.line.open", "peer.line.close", "peer.line.move",
-    "peer.line.chats", "peer.line.retry", "peer.line.say", "peer.line.answer",
+    "peer.line.chats", "peer.line.retry", "peer.line.say",
 })
 # La chat della WebUI da cui si passa la linea: solo quella di sempre.
 _LINE_CHANNEL = "websocket"
@@ -173,7 +173,7 @@ async def handle(
             await link.remove(_peer_id(params))
         elif method == "peer.permissions":
             flags: dict[str, Any] = {}
-            for key in ("can_ask", "send_files", "phone_confirm", "line", "line_trace"):
+            for key in ("can_ask", "send_files", "line", "line_trace"):
                 if key in params:
                     if not isinstance(params[key], bool):
                         raise CommandError("bad_request", f"{key} must be a boolean")

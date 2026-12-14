@@ -6,16 +6,18 @@ import android.content.Intent
 import android.util.Log
 
 /**
- * Riceve il tocco su un pulsante delle notifiche dell'altra Jenny — «Consenti»
- * o «No» su una conferma, «Annulla» su una richiesta fatta (v.
- * `NotifierBridge.postPeerConfirm`/`postPeerDone`) — e lo passa al gateway.
+ * Riceve il tocco su un pulsante delle notifiche con pulsanti — «Annulla» su una
+ * richiesta fatta da un'altra Jenny (`NotifierBridge.postPeerDone`), «Ferma»
+ * mentre Jenny usa il telefono (`postPhoneDriving`) — e lo passa al gateway.
+ * Fino al 14/12/2026 c'erano anche «Consenti», «No» e «Sempre»: le domande le ha
+ * prese il moderatore (`jenny/security/moderator.py`).
  *
  * Non esportato nel manifest e senza intent-filter, come `ReplyReceiver`: un
  * broadcast fabbricato da un'altra app non arriva. Lo raggiunge il nostro
  * `PendingIntent`, che è **immutabile** — azione e identificativo li abbiamo
  * scritti noi e nessuno li cambia —, ma chi lo tiene in mano può comunque
  * **mandarlo**: un'app con l'accesso alle notifiche vede le azioni e può
- * premere «Consenti» al posto dell'utente, e il suo `send()` non passa dallo
+ * premere «Annulla» al posto dell'utente, e il suo `send()` non passa dallo
  * sblocco che `setAuthenticationRequired` chiede al dito. Il confine vero è
  * quindi l'accesso alle notifiche, che l'utente concede app per app;
  * `exported="false"` chiude solo il resto.
@@ -36,7 +38,7 @@ class PeerActionReceiver : BroadcastReceiver() {
             Log.w(TAG, "Peer action dropped: malformed extras")
             return
         }
-        // I pulsanti d'azione non si auto-cancellano: senza, «Consenti» resta in
+        // I pulsanti d'azione non si auto-cancellano: senza, «Annulla» resta in
         // tendina dopo essere stato premuto, e si può premere di nuovo.
         NotifierBridge.cancelPeerNotice(appContext, kind, ident)
 
@@ -52,10 +54,8 @@ class PeerActionReceiver : BroadcastReceiver() {
         } catch (e: Exception) {
             // Il service non partirà, quindi nessuno rilascerà il lock.
             PowerBridge.releaseHandoffLock()
-            // Il tocco è perso: un «Consenti» perso non fa uscire niente (la
-            // conferma resta senza risposta, e scade lato Python); un
-            // «Annulla» perso lascia la richiesta fatta, e lo dice solo questa
-            // riga.
+            // Il tocco è perso: un «Annulla» perso lascia la richiesta fatta,
+            // e lo dice solo questa riga.
             Log.e(TAG, "Could not hand the peer action to the gateway service", e)
         }
     }
@@ -68,29 +68,21 @@ class PeerActionReceiver : BroadcastReceiver() {
         /** Extra con l'azione del pulsante: uno di `ACTION_*`. */
         internal const val EXTRA_ACTION = "com.flagdizero.jenny.peer.ACTION"
 
-        /** Extra con il `cid` (conferma) o il `qid` (richiesta fatta). */
+        /** Extra con il `qid` (richiesta fatta) o l'id della guida. */
         internal const val EXTRA_IDENT = "com.flagdizero.jenny.peer.IDENT"
 
-        /** Le tre azioni. Valori di protocollo, gemelli di `PEER_ACTIONS` in
+        /** Le due azioni. Valori di protocollo, gemelli di `PEER_ACTIONS` in
          *  `jenny/runtime/native_input.py`: Python rifiuta tutto il resto. */
-        internal const val ACTION_ALLOW = "allow"
-        internal const val ACTION_DENY = "deny"
         internal const val ACTION_UNDO = "undo"
-
-        /** Le due azioni delle mani di Jenny (`jenny/phone/consent.py`), che
-         *  passano dalla stessa porta: «Sempre per quest'app» su una domanda,
-         *  «Ferma» mentre sta usando il telefono. */
-        internal const val ACTION_ALWAYS = "always"
         internal const val ACTION_STOP = "stop"
 
-        /** `cid` e `qid` sono `uuid4().hex`: la stessa forma che Python esige. */
+        /** `qid` e l'id della guida sono `uuid4().hex`: la forma che Python esige. */
         private val IDENT = Regex("[0-9a-f]{32}")
 
         internal fun isValidIdent(ident: String): Boolean = IDENT.matches(ident)
 
         /** Il tipo di notifica da cui viene *action*, o `null` se non è nostra. */
         private fun kindOf(action: String?): String? = when (action) {
-            ACTION_ALLOW, ACTION_DENY, ACTION_ALWAYS -> NotifierBridge.PEER_KIND_CONFIRM
             ACTION_UNDO, ACTION_STOP -> NotifierBridge.PEER_KIND_DONE
             else -> null
         }

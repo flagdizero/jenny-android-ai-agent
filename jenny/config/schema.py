@@ -648,7 +648,6 @@ class PeerPermissionsUpdate(Base):
 
     can_ask: bool | None = None
     send_files: bool | None = None
-    phone_confirm: bool | None = None
     line: bool | None = None
     line_trace: bool | None = None
     act: Literal["off", "confirm", "free"] | None = None

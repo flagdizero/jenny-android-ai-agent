@@ -1,6 +1,6 @@
 """Le notifiche dell'altra Jenny: da Python alla tendina, e il tocco di ritorno.
 
-Andata: ``notifier.post_peer_confirm``/``post_peer_done``/``clear_peer_notice``
+Andata: ``notifier.post_peer_done``/``post_peer_undone``/``clear_peer_notice``
 chiamano il ``NotifierBridge`` Kotlin (qui finto). Ritorno:
 ``native_input.on_native_peer_action``, che Kotlin chiama da un thread JNI e
 che porta il tocco sul loop del gateway. In mezzo c'è Kotlin, che in CI non
@@ -31,10 +31,6 @@ QID = "fedcba9876543210fedcba9876543210"
 class _FakeBridge:
     def __init__(self) -> None:
         self.calls: list[tuple[Any, ...]] = []
-
-    def postPeerConfirm(self, cid: str, title: str, body: str) -> bool:  # noqa: N802
-        self.calls.append(("postPeerConfirm", cid, title, body))
-        return True
 
     def postPeerDone(self, qid: str, title: str, body: str) -> bool:  # noqa: N802
         self.calls.append(("postPeerDone", qid, title, body))
@@ -70,14 +66,13 @@ class TestNoticesWithoutAndroid:
 
     async def test_all_three_are_noops(self, monkeypatch):
         monkeypatch.setattr(notifier, "get_android_context", lambda: None)
-        assert notifier.post_peer_confirm(CID, "t", "b") is None
         assert notifier.post_peer_done(QID, "t", "b") is None
-        assert notifier.clear_peer_notice("confirm", CID) is None
+        assert notifier.post_peer_undone(QID, "t", "b") is None
+        assert notifier.clear_peer_notice("done", QID) is None
         assert not notifier._TASKS
 
     def test_noops_without_a_running_loop(self, bridge):
         # Da un contesto sincrono, senza loop: niente da accodare, e non solleva.
-        notifier.post_peer_confirm(CID, "t", "b")
         notifier.post_peer_done(QID, "t", "b")
         notifier.clear_peer_notice("done", QID)
         assert not notifier._TASKS
@@ -90,18 +85,11 @@ class TestNoticesWithoutAndroid:
             raise RuntimeError("no bridge")
 
         monkeypatch.setattr(notifier, "_get_bridge", broken)
-        notifier.post_peer_confirm(CID, "t", "b")
+        notifier.post_peer_done(QID, "t", "b")
         await _drain()
 
 
 class TestNoticesThroughTheBridge:
-    async def test_confirm(self, bridge):
-        notifier.post_peer_confirm(CID, "Jenny di lavoro", "Aprire https://example.org?")
-        await _drain()
-        assert bridge.calls == [
-            ("postPeerConfirm", CID, "Jenny di lavoro", "Aprire https://example.org?"),
-        ]
-
     async def test_done(self, bridge):
         notifier.post_peer_done(QID, "Fatto", "Ho aggiunto la nota.")
         await _drain()
@@ -112,14 +100,13 @@ class TestNoticesThroughTheBridge:
         await _drain()
         assert bridge.calls == [("postPeerUndone", QID, "Fatto", "Annullato.")]
 
-    @pytest.mark.parametrize("kind, ident", [("confirm", CID), ("done", QID)])
-    async def test_clear(self, bridge, kind, ident):
-        notifier.clear_peer_notice(kind, ident)
+    async def test_clear(self, bridge):
+        notifier.clear_peer_notice("done", QID)
         await _drain()
-        assert bridge.calls == [("clearPeerNotice", kind, ident)]
+        assert bridge.calls == [("clearPeerNotice", "done", QID)]
 
     async def test_title_is_one_line_and_text_is_capped(self, bridge):
-        notifier.post_peer_confirm(CID, "  Jenny\n di   lavoro ", "x" * 5000)
+        notifier.post_peer_done(QID, "  Jenny\n di   lavoro ", "x" * 5000)
         await _drain()
         _, _, title, body = bridge.calls[0]
         assert title == "Jenny di lavoro"
@@ -128,14 +115,16 @@ class TestNoticesThroughTheBridge:
     @pytest.mark.parametrize("ident", ["", "ABCDEF0123456789ABCDEF0123456789", CID[:-1], CID + "0",
                                        "../" + CID[3:], None])
     async def test_malformed_ident_never_reaches_the_bridge(self, bridge, ident):
-        notifier.post_peer_confirm(ident, "t", "b")
         notifier.post_peer_done(ident, "t", "b")
-        notifier.clear_peer_notice("confirm", ident)
+        notifier.post_peer_undone(ident, "t", "b")
+        notifier.clear_peer_notice("done", ident)
         await _drain()
         assert bridge.calls == []
 
-    async def test_unknown_kind_is_not_cleared(self, bridge):
-        notifier.clear_peer_notice("alert", CID)
+    @pytest.mark.parametrize("kind", ["alert", "confirm"])
+    async def test_unknown_kind_is_not_cleared(self, bridge, kind):
+        # ``confirm`` c'era fino al 14/12/2026: la domanda «Consenti».
+        notifier.clear_peer_notice(kind, CID)
         await _drain()
         assert bridge.calls == []
 
@@ -150,17 +139,19 @@ def peer_input():
 @pytest.mark.usefixtures("peer_input")
 class TestPeerActionIn:
     async def test_without_bind_or_handler_says_no_and_does_not_raise(self):
-        assert ni.on_native_peer_action("allow", CID) is False
+        assert ni.on_native_peer_action("undo", QID) is False
         assert ni.bind_native_input(FakeBus()) is True
         # Agganciato ma senza gestore: ancora un no, da riprovare.
-        assert ni.on_native_peer_action("allow", CID) is False
+        assert ni.on_native_peer_action("undo", QID) is False
 
-    @pytest.mark.parametrize("action", ["", "ALLOW", "approve", "allow ", None])
+    # ``allow``/``deny``/``always`` erano le risposte alle domande, fino al 14/12/2026.
+    @pytest.mark.parametrize("action", ["", "UNDO", "approve", "undo ", None,
+                                        "allow", "deny", "always"])
     async def test_unknown_action_is_rejected(self, action):
         ni.bind_native_input(FakeBus())
         seen: list[tuple[str, str]] = []
         ni.set_peer_action_handler(lambda a, i: seen.append((a, i)))
-        assert ni.on_native_peer_action(action, CID) is False
+        assert ni.on_native_peer_action(action, QID) is False
         await asyncio.sleep(0)
         assert seen == []
 
@@ -169,11 +160,11 @@ class TestPeerActionIn:
         ni.bind_native_input(FakeBus())
         seen: list[tuple[str, str]] = []
         ni.set_peer_action_handler(lambda a, i: seen.append((a, i)))
-        assert ni.on_native_peer_action("deny", ident) is False
+        assert ni.on_native_peer_action("undo", ident) is False
         await asyncio.sleep(0)
         assert seen == []
 
-    @pytest.mark.parametrize("action, ident", [("allow", CID), ("deny", CID), ("undo", QID)])
+    @pytest.mark.parametrize("action, ident", [("stop", CID), ("undo", QID)])
     async def test_from_a_jni_thread_the_handler_runs_on_the_loop(self, action, ident):
         ni.bind_native_input(FakeBus())
         loop_thread = threading.get_ident()
@@ -211,7 +202,7 @@ class TestPeerActionIn:
         ni.set_peer_action_handler(lambda a, i: None)
         ni.reset_native_input()
         ni.bind_native_input(FakeBus())
-        assert ni.on_native_peer_action("allow", CID) is False
+        assert ni.on_native_peer_action("undo", QID) is False
 
     async def test_a_closed_loop_says_no(self):
         ni.set_peer_action_handler(lambda a, i: None)
@@ -226,7 +217,6 @@ class TestBoundaryWithKotlin:
 
     def test_python_calls_bridge_methods_that_exist(self):
         src = read_source(ANDROID_SRC / "NotifierBridge.kt")
-        assert "fun postPeerConfirm(cid: String, title: String, body: String): Boolean" in src
         assert "fun postPeerDone(qid: String, title: String, body: String): Boolean" in src
         assert "fun postPeerUndone(qid: String, title: String, body: String): Boolean" in src
         assert "fun clearPeerNotice(kind: String, ident: String): Boolean" in src
@@ -267,5 +257,5 @@ class TestBoundaryWithKotlin:
     @pytest.mark.parametrize("folder", ["values", "values-it"])
     def test_button_labels_are_localized(self, folder):
         strings = (Path(ANDROID_MAIN) / "res" / folder / "strings.xml").read_text("utf-8")
-        for key in ("peer_allow_label", "peer_deny_label", "peer_undo_label"):
+        for key in ("peer_undo_label", "phone_stop_label"):
             assert re.search(rf'<string name="{key}">[^<]+</string>', strings), (folder, key)

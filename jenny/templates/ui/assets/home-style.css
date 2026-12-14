@@ -7537,43 +7537,7 @@ button.home-journey-row:active { background: var(--active); }
 .home-places-row.is-done .home-places-name { color: var(--text-muted); font-weight: 500; }
 .home-places-chev { color: var(--text-faint); font-size: 18px; }
 
-/* «Usa il telefono» (`home-phone.js`): «Tutte» / «Nessuna» accanto al titolo
-   dell'elenco, e l'icona di ogni app. */
-.home-phone-apps-head {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.home-phone-apps-head:active { background: var(--active); }
-.home-phone-apps-title { font-weight: 600; }
-.home-phone-apps-count { flex: none; color: var(--text-muted); font-size: 13px; }
-.home-phone-apps-chev {
-  flex: none;
-  margin-left: 8px;
-  color: var(--text-faint);
-  font-size: 18px;
-  transition: transform .15s ease;
-}
-.home-phone-apps-head[aria-expanded="true"] .home-phone-apps-chev { transform: rotate(90deg); }
-.home-phone-bulk-row { display: flex; gap: 6px; padding: 4px 0 8px; }
-.home-phone-bulk {
-  flex: none;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 13px;
-}
-.home-phone-bulk:active { background: var(--active); }
-.home-phone-bulk:disabled { opacity: .45; }
-.home-phone-app { gap: 12px; }
-.home-phone-app-icon { flex: none; width: 28px; height: 28px; border-radius: 6px; }
+/* «Usa il telefono» (`home-phone.js`): la nota che dice cosa manca. */
 .home-card-note.is-warn { color: var(--warning); }
 
 
@@ -7987,7 +7951,6 @@ button.home-journey-row:active { background: var(--active); }
 /* Una domanda dell'altra Jenny nel filo della linea: la frase e i suoi tasti. */
 .home-line-keys { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .home-line-keys .home-line-key { padding: 7px 14px; font-size: 14px; }
-.home-line-ask-goal { font-size: 13px; color: var(--text-muted); }
 
 /* La linea passata, con la chat sul velo: il nome dell'altra nel suo colore. */
 .home-over-head.is-line .home-over-title .home-path-name { color: var(--peer); }
