@@ -17,12 +17,13 @@ Segue il pattern lazy-bridge di ``jenny.webui.android_apps_api``: la classe
 Kotlin è risolta via Chaquopy alla prima chiamata; senza contesto Android
 (desktop/test) ogni chiamata è un no-op silenzioso.
 
-**Le notifiche dell'altra Jenny** (``post_peer_confirm``, ``post_peer_done``,
-``post_peer_undone``, ``clear_peer_notice``) passano dallo stesso bridge ma non sono alert: hanno
-pulsanti («Consenti»/«No», «Annulla») e non tacciono con la chat a schermo,
-perché sono una decisione da prendere o un'azione da poter disfare, non un
-messaggio da leggere. Il tocco su un pulsante torna da
-``jenny.runtime.native_input.on_native_peer_action``.
+**Le notifiche con pulsanti** (``post_peer_done``, ``post_peer_undone``,
+``post_phone_driving``, ``clear_peer_notice``) passano dallo stesso bridge ma non
+sono alert: hanno un pulsante («Annulla», «Ferma») e non tacciono con la chat a
+schermo, perché sono un'azione da poter disfare o fermare, non un messaggio da
+leggere. Il tocco torna da ``jenny.runtime.native_input.on_native_peer_action``.
+Fino al 14/12/2026 c'erano anche le domande «Consenti»/«No» e «Sempre»/«Ok»: ora
+decide il moderatore (``jenny/security/moderator.py``).
 """
 
 from __future__ import annotations
@@ -283,10 +284,10 @@ def notify_alarm(text: str, label: str) -> None:
 
 # --- Notifiche dell'altra Jenny ------------------------------------------------
 
-# I due tipi di notifica con pulsanti, e il nome con cui Kotlin ne deriva il tag
-# (``NotifierBridge.peerTag``). Valori di protocollo: un tipo che diverge
+# Il tipo di notifica con pulsanti, e il nome con cui Kotlin ne deriva il tag
+# (``NotifierBridge.peerTag``). Valore di protocollo: un tipo che diverge
 # lascerebbe in tendina una notifica che ``clear_peer_notice`` non trova.
-PEER_NOTICE_KINDS = frozenset({"confirm", "done"})
+PEER_NOTICE_KINDS = frozenset({"done"})
 
 # ``cid``/``qid``: 32 cifre esadecimali minuscole, la stessa forma che
 # ``native_input.on_native_peer_action`` esige al ritorno. Si controlla anche
@@ -294,8 +295,8 @@ PEER_NOTICE_KINDS = frozenset({"confirm", "done"})
 _PEER_IDENT = re.compile(r"[0-9a-f]{32}")
 
 _PEER_TITLE_MAX_CHARS = 120
-# Più lungo del corpo di un alert: chi deve dire «Consenti» deve poter leggere
-# che cosa esce dal telefono (l'indirizzo intero, non i suoi primi 200 caratteri).
+# Più lungo del corpo di un alert: chi può annullare deve poter leggere che cosa
+# è stato fatto (un indirizzo intero, non i suoi primi 200 caratteri).
 _PEER_BODY_MAX_CHARS = 600
 
 
@@ -335,39 +336,6 @@ def _peer_text(title: str, body: str) -> tuple[str, str]:
     clean_title = clip(" ".join(str(title or "").split()), _PEER_TITLE_MAX_CHARS)
     clean_body = clip(str(body or "").strip(), _PEER_BODY_MAX_CHARS)
     return clean_title or current_bot_name(), clean_body
-
-
-def post_peer_confirm(cid: str, title: str, body: str) -> None:
-    """Posta la domanda «Consenti»/«No» per la conferma *cid*. Mai solleva.
-
-    Il tocco torna da ``native_input.on_native_peer_action("allow"|"deny", cid)``.
-    Ripostare con lo stesso *cid* sostituisce la notifica.
-    """
-    try:
-        if not _peer_ident_ok(cid):
-            logger.warning("Peer confirm notice not posted: malformed cid")
-            return
-        title, body = _peer_text(title, body)
-        _peer_fire("postPeerConfirm", cid, title, body)
-    except Exception:  # noqa: BLE001 — mai un'eccezione al chiamante
-        logger.opt(exception=True).warning("Peer confirm notice failed")
-
-
-def post_phone_ask(cid: str, title: str, body: str, *, always: bool) -> None:
-    """Posta la domanda delle mani di Jenny per *cid*: «No», «Ok» e — con
-    *always* — «Sempre». Mai solleva.
-
-    Il tocco torna da ``native_input.on_native_peer_action`` come
-    ``"allow"``/``"always"``/``"deny"``. Si toglie con ``clear_peer_notice("confirm", cid)``.
-    """
-    try:
-        if not _peer_ident_ok(cid):
-            logger.warning("Phone question not posted: malformed cid")
-            return
-        title, body = _peer_text(title, body)
-        _peer_fire("postPhoneAsk", cid, title, body, bool(always))
-    except Exception:  # noqa: BLE001 — mai un'eccezione al chiamante
-        logger.opt(exception=True).warning("Phone question notice failed")
 
 
 def post_phone_driving(ident: str, title: str, body: str) -> None:
@@ -418,8 +386,8 @@ def post_peer_undone(qid: str, title: str, body: str) -> None:
 
 
 def clear_peer_notice(kind: str, ident: str) -> None:
-    """Toglie la notifica postata da ``post_peer_confirm`` (*kind* ``"confirm"``)
-    o da ``post_peer_done`` (``"done"``) per *ident*. Mai solleva."""
+    """Toglie la notifica postata da ``post_peer_done`` o ``post_phone_driving``
+    (*kind* ``"done"``) per *ident*. Mai solleva."""
     try:
         if kind not in PEER_NOTICE_KINDS or not _peer_ident_ok(ident):
             logger.warning("Peer notice not cleared: bad kind {!r} or ident", kind)

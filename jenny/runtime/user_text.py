@@ -159,6 +159,12 @@ _TEXT: dict[str, dict[str, str]] = {
             "`/gardener` is gone: Jenny now puts a place in order by herself when the "
             "conversation goes quiet. `/dream` does it now."
         ),
+        "drafts_gone.notice": (
+            "Since this update I no longer leave drafts for you to install: what I write, "
+            "I write, and you can undo it like everything else. These were still waiting, "
+            "and I discarded them: {files}. If you still want one, ask me again."
+        ),
+        "drafts_gone.more": " and {n} more",
         "changed.notice": (
             "Since this update I keep your things in a simpler way.\n\n"
             "- What you tell me I write down at once, where it belongs, and I say where.\n"
@@ -302,9 +308,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "plan.stopped_personal": "I stopped the plan. What it did so far stays as it is now.",
         "plan.stopped_planning": "I stopped preparing the plan.",
         # Le note di un passo chiuso dalle bozze decise dall'utente (``PlanDriver``).
-        "plan.drafts_installed": "change installed",
         "plan.drafts_discarded": "change discarded",
-        "plan.drafts_resolved": "changes decided",
         # La riga di sistema in coda al diario del quaderno dopo un ritorno.
         "plan.journal_rolled_back": "[system] notebook restored to before the plan «{title}»",
         "plan.journal_rollback_undone": (
@@ -337,29 +341,25 @@ _TEXT: dict[str, dict[str, str]] = {
         "retry.gave_up": "Model request failed after {attempts} attempts, giving up.",
         # Le richieste di fare da un'altra Jenny (``jenny.peers.acting``): le
         # notifiche su questo telefono.
-        "phone.ok": "Ok",
-        "phone.always": "Always",
-        "phone.no": "No",
-        "phone.too_late": "That question is closed.",
         "phone.driving_title": "{name} is using the phone",
-        "phone.ask_title": "{name} is about to use {app}",
-        "phone.ask_body": "«{goal}»\nOk lets her go on for this request.",
-        "phone.costly_title": "{name} is about to tap «{what}» in {app}",
-        "phone.costly_body": "«{goal}»\nThis cannot be undone.",
-        "phone.blind_what": "a point with no name",
-        "phone.peer_ask_title": "{peer}: {name} is about to use {app}",
-        "peer.confirm_title": "{peer} wants to {what}",
+        # Il moderatore (``security/moderator.py``): la riga in fondo alla risposta.
+        "moderator.stopped": "I stopped before: {what}. If I should do it, tell me.",
+        "moderator.ask": ("The moderator isn't answering, so I haven't done it yet: {what}. "
+                          "Shall I? Answer «yes»."),
+        "moderator.kind.web": "opening {what}",
+        "moderator.kind.page": "filling in or sending the page {what}",
+        "moderator.kind.app": "using {what}",
+        "moderator.kind.costly": "tapping «{what}»",
+        "moderator.kind.ssh": "running on a server: {what}",
+        "moderator.kind.app_send": "running the app action {what}",
+        "moderator.kind.app_live": "putting in use an app that reaches {what} by itself",
+        "moderator.kind.settings": "changing my settings ({what})",
+        "moderator.kind.update": "installing an update ({what})",
         "peer.line_opened": "From now you are writing to {peer}. /torna to come back.",
         "peer.line_closed": "You are back with your Jenny. The line with {peer} is closed.",
         "peer.line_moved": "Now in: {place}",
-        "peer.what_open": "open {target}",
-        "peer.what_download": "download from {target}",
-        "peer.what_browser": "use the open web page",
-        "peer.what_ssh": "run commands on your server {target}",
-        "peer.what_app": "run the app action {target}",
         # Il corpo ripete cosa e dove: è il solo punto della notifica che va a
         # capo, il titolo Android lo taglia a una riga.
-        "peer.confirm_body": "{peer} wants to {what}.\nIt is part of a request from {peer}. Allow it?",
         "peer.done_title": "{peer} asked me something",
         "peer.done_body": "«{text}» — done",
         "peer.working_body": "«{text}» — still working on it",
@@ -496,6 +496,12 @@ _TEXT: dict[str, dict[str, str]] = {
             "`/gardener` non c'è più: ora Jenny mette in ordine un posto da sola quando la "
             "conversazione tace. `/dream` lo fa adesso."
         ),
+        "drafts_gone.notice": (
+            "Da questo aggiornamento non lascio più bozze da installare: quel che scrivo lo "
+            "scrivo, e lo puoi annullare come tutto il resto. Queste erano ancora in attesa, "
+            "e le ho scartate: {files}. Se ne vuoi ancora una, chiedimela di nuovo."
+        ),
+        "drafts_gone.more": " e altre {n}",
         "changed.notice": (
             "Da questo aggiornamento tengo le tue cose in un modo più semplice.\n\n"
             "- Quello che mi dici lo scrivo subito, dove va, e ti dico dove.\n"
@@ -638,9 +644,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "plan.stopped": "Ho fermato il piano. Il quaderno resta com'è adesso.",
         "plan.stopped_personal": "Ho fermato il piano. Quello che ha fatto finora resta com'è.",
         "plan.stopped_planning": "Ho smesso di preparare il piano.",
-        "plan.drafts_installed": "modifica installata",
         "plan.drafts_discarded": "modifica scartata",
-        "plan.drafts_resolved": "modifiche decise",
         "plan.journal_rolled_back": "[system] quaderno riportato a prima del piano «{title}»",
         "plan.journal_rollback_undone": (
             "[system] quaderno di nuovo come l'ha lasciato il piano «{title}» "
@@ -668,27 +672,22 @@ _TEXT: dict[str, dict[str, str]] = {
         ),
         "retry.stopped": "Smetto di riprovare: {count} errori uguali di fila.",
         "retry.gave_up": "Il modello non ha risposto dopo {attempts} tentativi: mi fermo.",
-        "phone.ok": "Ok",
-        "phone.always": "Sempre",
-        "phone.no": "No",
-        "phone.too_late": "Quella domanda è chiusa.",
         "phone.driving_title": "{name} sta usando il telefono",
-        "phone.ask_title": "{name} sta per usare {app}",
-        "phone.ask_body": "«{goal}»\nCon Ok va avanti per questa richiesta.",
-        "phone.costly_title": "{name} sta per toccare «{what}» in {app}",
-        "phone.costly_body": "«{goal}»\nNon si può annullare.",
-        "phone.blind_what": "un punto senza nome",
-        "phone.peer_ask_title": "{peer}: {name} sta per usare {app}",
-        "peer.confirm_title": "{peer} vuole {what}",
+        "moderator.stopped": "Mi sono fermata prima di: {what}. Se devo farlo, dimmelo.",
+        "moderator.ask": ("Il moderatore non risponde, quindi non l'ho ancora fatto: {what}. "
+                          "Lo faccio? Rispondimi «sì»."),
+        "moderator.kind.web": "aprire {what}",
+        "moderator.kind.page": "compilare o inviare la pagina {what}",
+        "moderator.kind.app": "usare {what}",
+        "moderator.kind.costly": "toccare «{what}»",
+        "moderator.kind.ssh": "eseguire su un server: {what}",
+        "moderator.kind.app_send": "eseguire l'azione dell'app {what}",
+        "moderator.kind.app_live": "mettere in uso un'app che raggiunge da sola {what}",
+        "moderator.kind.settings": "cambiare le mie impostazioni ({what})",
+        "moderator.kind.update": "installare un aggiornamento ({what})",
         "peer.line_opened": "Da qui scrivi a {peer}. /torna per tornare.",
         "peer.line_closed": "Sei di nuovo con la tua Jenny. La linea con {peer} è chiusa.",
         "peer.line_moved": "Ora in: {place}",
-        "peer.what_open": "aprire {target}",
-        "peer.what_download": "scaricare da {target}",
-        "peer.what_browser": "usare la pagina web aperta",
-        "peer.what_ssh": "eseguire comandi sul tuo server {target}",
-        "peer.what_app": "eseguire l'azione dell'app {target}",
-        "peer.confirm_body": "{peer} vuole {what}.\nFa parte di una sua richiesta. Lo consenti?",
         "peer.done_title": "{peer} mi ha chiesto una cosa",
         "peer.done_body": "«{text}» — fatto",
         "peer.working_body": "«{text}» — ci sto ancora lavorando",

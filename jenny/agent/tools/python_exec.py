@@ -46,10 +46,8 @@ from jenny.agent.tools.schema import (
 )
 from jenny.config.paths import get_workspace_path
 from jenny.config.tool_schemas import PythonExecConfig  # re-export (def in config.tool_schemas)
-from jenny.security.subagent_policy import StagedWriteRequiredError
 from jenny.security.subagent_policy import check_read as _check_subagent_read
 from jenny.security.subagent_policy import check_write as _check_subagent_write
-from jenny.security.subagent_policy import must_stage as _must_stage_subagent_write
 from jenny.security.subagent_policy import note_move as _note_subagent_move
 from jenny.security.subagent_policy import note_write as _note_subagent_write
 from jenny.security.workspace_access import refuse_other_place_write
@@ -1071,12 +1069,7 @@ def _checked_socket_address(family: int, address: Any) -> Any:
     import socket as _socket_mod
 
     from jenny.security.network import is_blocked_ip
-    from jenny.security.subagent_policy import socket_egress_refusal
-
-    # J1: all'incrocio un socket aperto a mano non ha un URL da confrontare con
-    # il compito; passa solo ciò che ``http_get``/``http_post`` hanno approvato.
-    if refusal := socket_egress_refusal():
-        raise SocketEgressError(refusal)
+    from jenny.security.subagent_policy import code_egress_refusal
 
     if family not in (_socket_mod.AF_INET, _socket_mod.AF_INET6):
         raise SocketEgressError(
@@ -1088,6 +1081,10 @@ def _checked_socket_address(family: int, address: Any) -> Any:
     host, port = address[0], address[1]
     if isinstance(host, bytes):
         host = host.decode("idna", "replace")
+    # Un socket aperto a mano esce come ``http_get``: passa dal moderatore, per
+    # host. Quel che ``http_get``/``http_post`` hanno già fatto guardare passa.
+    if refusal := code_egress_refusal(str(host), f"{host}:{port}"):
+        raise SocketEgressError(refusal)
     try:
         infos = _socket_mod.getaddrinfo(host, port, family, _socket_mod.SOCK_STREAM)
     except OSError as exc:
@@ -1186,11 +1183,6 @@ def _refuse_guarded_write(path: Any, *, tree: bool = False) -> None:
     # *tree*: la scrittura toglie o sposta una cartella intera (``rmtree``, una
     # rinomina), e il registro dell'annulla ne annota il contenuto.
     _check_subagent_write(path, tree=tree)
-    # Un file che Jenny carica da sola, in un lavoro non fidato: da qui non si
-    # può mettere in bozza (un ``open`` può appendere, rinominare, troncare),
-    # quindi si rimanda ai tool dei file, che la bozza la fanno.
-    if _must_stage_subagent_write(path):
-        raise StagedWriteRequiredError(os.path.basename(str(path)))
     # Un lavoro non fidato contamina ciò che scrive. Qui non si sa se la
     # scrittura è completa (``open(..., 'a')`` passa di qui come ``'w'``), quindi
     # si registra soltanto e non si pulisce mai: pulire è di ``write_file``.

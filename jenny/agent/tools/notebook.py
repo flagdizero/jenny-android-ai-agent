@@ -48,7 +48,6 @@ from jenny.agent.tools.schema import (
 )
 from jenny.board import notebook_ops as ops
 from jenny.security.subagent_policy import check_write as check_subagent_write
-from jenny.security.subagent_policy import must_stage as must_stage_subagent_write
 from jenny.security.subagent_policy import note_write as note_subagent_write
 from jenny.security.workspace_access import READONLY_TOOL_REFUSAL, current_turn_is_readonly
 from jenny.security.workspace_policy import (
@@ -472,11 +471,6 @@ def _fenced(root: Path, target: Path) -> Path:
     resolved = resolve_allowed_path(target, allowed_root=root)
     refuse_board_write(resolved)
     check_subagent_write(resolved)
-    if must_stage_subagent_write(resolved):
-        # Una cancellazione non si mette in bozza: un lavoro non fidato non tocca
-        # i file che Jenny carica da sola.
-        raise PermissionError(f"{target.name} is loaded by Jenny on her own: this job "
-                              "cannot change it")
     return resolved
 
 

@@ -8,6 +8,8 @@ from collections.abc import Callable
 from copy import deepcopy
 from typing import Any, TypeVar
 
+from jenny.security.actions import Action
+
 if typing.TYPE_CHECKING:
     from jenny.agent.tools.context import ToolContext
 
@@ -164,6 +166,17 @@ class Tool(ABC):
     def exclusive(self) -> bool:
         """Whether this tool should run alone even if concurrency is enabled."""
         return False
+
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        """Le azioni di questa chiamata che non si annullano e passano dal moderatore.
+
+        Il runner le chiede prima di eseguire (``agent/tool_execution.py`` →
+        ``security/moderator.py``). Vuoto, il default, per tutto ciò che si
+        annulla o non esce dal telefono: lo strumento parte senza chiedere niente.
+        Chi dichiara ``outside_undo`` dichiara anche questo, o sta nell'elenco dei
+        liberi di ``tests/security/test_moderator_triggers.py``.
+        """
+        return []
 
     def outside_undo(self, params: dict[str, Any]) -> dict[str, str] | None:
         """Cosa ha fatto questa chiamata che il registro dell'annulla non può rimettere.

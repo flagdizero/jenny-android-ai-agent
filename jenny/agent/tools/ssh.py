@@ -53,6 +53,7 @@ from jenny.agent.tools.ssh_transport import (
 )
 from jenny.runtime.power import keep_awake
 from jenny.runtime.where import path as house_path
+from jenny.security.actions import Action
 from jenny.security.subagent_policy import journal_touch
 from jenny.security.workspace_access import (
     READONLY_TOOL_REFUSAL,
@@ -157,6 +158,15 @@ def _render_exec(result: SshExecResult) -> str:
 
 
 class _SshToolMixin:
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        """Quel che parte sul server (``outside_undo`` lo dice): vale per quel server."""
+        found = self.outside_undo(params)  # type: ignore[attr-defined]
+        if not found:
+            return []
+        host = " ".join(str(params.get("host") or "").split())[:80]
+        return [Action(tool=self.name, kind="ssh", target=host or "server",  # type: ignore[attr-defined]
+                       detail=str(found.get("label") or ""), names=(host,) if host else ())]
+
     """Gate di attivazione, risoluzione dell'alias e config fresca, condivisi.
 
     Sta davanti a ``Tool`` nell'MRO di ogni tool: ``Tool`` definisce già

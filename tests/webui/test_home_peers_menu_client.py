@@ -91,7 +91,7 @@ rows()[0].click();
 await tick(10);
 assert.equal(path(), pageOf('Lavoro'));
 assert.ok(body().querySelector('.home-peers-hero'), 'manca la testa della pagina');
-assert.equal(body().querySelectorAll('.home-switch').length, 4);
+assert.equal(body().querySelectorAll('.home-switch').length, 3);
 
 // Indietro fa un passo dentro la stanza, poi esce.
 assert.equal($('home-back').getAttribute('aria-label'), P.back.list);
@@ -130,17 +130,14 @@ byText(P.perm.line).querySelector('.home-switch').click();
 await tick(10);
 assert.deepEqual(rpcs('peer.permissions').slice(1), [{ id: 'p1', line: false }]);
 
-// Le due piu' fini: la conferma dell'uso del
-// telefono (spenta finche' non la accendi) e le due righe di riassunto (accese).
+// La piu' fine: le due righe di riassunto (accese). La conferma dell'uso del
+// telefono da li' non c'e' piu' (14/12/2026): decide il moderatore.
 const sw = (label) => byText(label).querySelector('.home-switch');
-assert.equal(sw(P.perm.phone).getAttribute('aria-checked'), 'false');
+assert.equal(byText('Confermare da lì'), undefined);
 assert.equal(sw(P.perm.trace).getAttribute('aria-checked'), 'true');
-sw(P.perm.phone).click();
-await tick(10);
 sw(P.perm.trace).click();
 await tick(10);
-assert.deepEqual(rpcs('peer.permissions').slice(2),
-  [{ id: 'p1', phone_confirm: true }, { id: 'p1', line_trace: false }]);
+assert.deepEqual(rpcs('peer.permissions').slice(2), [{ id: 'p1', line_trace: false }]);
 assert.equal(byText(P.perm.line).querySelector('.home-switch')
   .getAttribute('aria-checked'), 'false');
 app.peersRoom.close();

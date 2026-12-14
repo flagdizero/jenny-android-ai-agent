@@ -30,11 +30,10 @@ from jenny.agent.tools.result import ToolResult, is_error_text, render_for_model
 from jenny.agent.turn_work import note_tool as note_outside_undo
 from jenny.config.runtime_env import tool_timeout_s
 from jenny.peers.gate import before_tool as peer_gate_before_tool
-from jenny.phone.consent import before_tool as phone_consent_before_tool
 from jenny.providers.base import ToolCallRequest
+from jenny.security import moderator
 from jenny.security.subagent_policy import (
     policy_after_tool,
-    policy_before_tool,
     settle_writes,
 )
 from jenny.utils.file_edit_events import (
@@ -391,6 +390,39 @@ class ToolExecutionMixin:
             spec, budget, tool_name=tool_name, detail=detail, boundary=True,
         )
 
+    async def _moderate(
+        self, spec: Any, tool: Any, name: str, params: Any,
+    ) -> tuple[str | None, str]:
+        """Il rifiuto per questa chiamata e la sua etichetta, o ``(None, "")``.
+
+        Due regole fisse di una richiesta di un'altra Jenny (``peers.gate``), poi le
+        azioni che lo strumento dichiara (``Tool.to_moderate``) al moderatore. Uno
+        strumento che non sa dire che cosa toccherà non parte: un no è il lato sicuro.
+        """
+        fixed = peer_gate_before_tool(name, params)
+        if fixed is not None:
+            return fixed, "peer request"
+        if tool is None:
+            getter = getattr(spec.tools, "get", None)
+            tool = getter(name) if callable(getter) else None
+        # Solo uno strumento vero dice che cosa toccherà: un doppio dei test no.
+        from jenny.agent.tools.base import Tool
+
+        if not isinstance(tool, Tool):
+            return None, ""
+        try:
+            actions = await tool.to_moderate(params if isinstance(params, dict) else {})
+        except Exception as exc:  # noqa: BLE001
+            logger.opt(exception=True).warning("moderator: {} could not say what it does", name)
+            return (
+                f"Stopped before it ran: I could not tell what {name} would do "
+                f"({type(exc).__name__}). This is not an error of yours; tell the user."
+            ), "moderator"
+        if not actions:
+            return None, ""
+        refusal = await moderator.check(actions)
+        return (refusal, "moderator") if refusal is not None else (None, "")
+
     async def _emit_tool_result(
         self,
         spec: AgentRunSpec,
@@ -506,37 +538,16 @@ class ToolExecutionMixin:
                 detail=prep_error,
                 legacy_exc=RuntimeError(prep_error),
             )
-        # J1 (``security.subagent_policy``): un subagent che ha letto contenuto
-        # non fidato e dati personali non manda più niente fuori, tranne verso i
-        # siti del compito. Il rifiuto torna come risultato normale e accreditato:
-        # non è un errore del modello, e contarlo chiuderebbe il lavoro.
-        refusal = policy_before_tool(tool_call.name, params)
+        # Prima che parta, quel che non si annulla passa dal moderatore
+        # (``security.moderator``), e una richiesta di un'altra Jenny dalle sue due
+        # regole fisse (``peers.gate``). Un no torna come risultato normale e
+        # accreditato: non è un errore del modello, e contarlo chiuderebbe il lavoro.
+        refusal, why = await self._moderate(spec, tool, tool_call.name, params)
         if refusal is not None:
             budget.credit()
             await self._emit_tool_result(spec, tool_call, params, started, result=refusal)
             return refusal, {
-                "name": tool_call.name, "status": "ok", "detail": "refused: junction",
-            }, None
-        # Il cancello di una richiesta di un'altra Jenny (``jenny.peers.gate``):
-        # un'uscita dal telefono può aspettare il «Consenti» dell'utente. Sta
-        # prima del tetto di tempo dello strumento, che l'attesa non consuma.
-        refusal = await peer_gate_before_tool(tool_call.name, params)
-        if refusal is not None:
-            budget.credit()
-            await self._emit_tool_result(spec, tool_call, params, started, result=refusal)
-            return refusal, {
-                "name": tool_call.name, "status": "ok", "detail": "refused: peer request",
-            }, None
-        # Il consenso alle mani di Jenny (``jenny.phone.consent``): prima di
-        # toccare un'app può aspettare l'«Ok» dell'utente. Stesso posto e stessa
-        # ragione del cancello qui sopra: l'attesa non consuma il tetto dello
-        # strumento, e un no è una risposta, non un errore del modello.
-        refusal = await phone_consent_before_tool(tool_call.name, params)
-        if refusal is not None:
-            budget.credit()
-            await self._emit_tool_result(spec, tool_call, params, started, result=refusal)
-            return refusal, {
-                "name": tool_call.name, "status": "ok", "detail": "refused: phone consent",
+                "name": tool_call.name, "status": "ok", "detail": f"refused: {why}",
             }, None
         emit_file_edit_events = (
             spec.progress_callback is not None
@@ -699,6 +710,8 @@ class ToolExecutionMixin:
         # fidato (web, browser) o privato (posizione, log): v.
         # ``security.subagent_policy``. Fuori da un subagent è una no-op.
         policy_after_tool(tool_call.name, params)
+        # Gli indirizzi scritti nel risultato: riaprirli tali e quali è navigazione.
+        moderator.note_seen(result if isinstance(result, str) else str(result)[:200_000])
         # Quel che lo strumento ha fatto e il registro non rimette (un messaggio,
         # una ricerca, un comando su un server), nella riga del turno: «Ho fatto».
         note_outside_undo(tool, params)

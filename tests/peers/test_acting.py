@@ -8,7 +8,6 @@ con un'autorità finta.
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -22,7 +21,6 @@ from jenny.agent.write_journal import journal_for, journal_key
 from jenny.config.loader import load_config, save_config
 from jenny.peers import gate
 from jenny.peers.acting import PeerActs
-from jenny.peers.confirm import Confirmations
 from jenny.peers.questions import PeerQuestions
 from jenny.session.keys import is_internal_session_key, is_peer_act_session_key
 from tests.peers.harness import Jenny, pair
@@ -95,8 +93,7 @@ def _wire(j: Jenny, agent: Any = None) -> tuple[PeerQuestions, PeerActs, list[An
         delivered.append(msg)
 
     q = PeerQuestions(j.link, j.workspace, get_agent=lambda: agent, deliver=deliver)
-    acts = PeerActs(j.link, j.workspace, get_agent=lambda: agent,
-                    confirmations=Confirmations(ttl_s=2))
+    acts = PeerActs(j.link, j.workspace, get_agent=lambda: agent)
     acts.deliver_card = q._deliver_card
     q.acts = acts
     j.link.acts = acts
@@ -143,7 +140,7 @@ async def test_a_request_runs_in_its_own_session_and_lists_what_it_touched(two):
     assert "readonly" not in call["metadata"]
     assert "tools" not in call
     assert "BEGIN QUESTION\nSalvami" in call["prompt"]
-    assert "waits for the user of this phone" in call["prompt"]
+    assert "a moderator checks it" in call["prompt"]
     # Sui due emulatori, al risultato dell'aiutante Lavoro rispose solo «fatto»,
     # senza il titolo chiesto.
     assert "give what the request asked for" in call["prompt"]
@@ -339,10 +336,8 @@ async def test_undo_waits_for_the_helpers(two):
 
 
 class FakeAuthority:
-    def __init__(self, level: str = "confirm", answer: bool = True) -> None:
+    def __init__(self, level: str = "confirm") -> None:
         self._level = level
-        self.answer = answer
-        self.asked: list[tuple[str, str]] = []
         self.notes: list[dict[str, Any]] = []
 
     def level(self, peer_id: str) -> str:
@@ -350,10 +345,6 @@ class FakeAuthority:
 
     def name(self, peer_id: str) -> str:
         return "Personale"
-
-    async def confirm(self, peer_id: str, qid: str, action: str, target: str) -> bool:
-        self.asked.append((action, target))
-        return self.answer
 
     def note(self, peer_id: str, qid: str, item: dict[str, Any]) -> None:
         self.notes.append(item)
@@ -364,58 +355,21 @@ ACT = {"peer": "a" * 32, "qid": "b" * 32}
 
 async def test_outside_a_request_the_gate_does_nothing():
     gate.install(FakeAuthority(level="off"))
-    assert await gate.before_tool("web_fetch", {"url": "https://x.example"}) is None
+    assert gate.before_tool("web_fetch", {"url": "https://x.example"}) is None
     assert gate.network_refusal() is None
 
 
-async def test_confirm_asks_once_per_host_and_refuses_on_no():
-    auth = FakeAuthority(level="confirm", answer=True)
+@pytest.mark.parametrize("level", ["confirm", "free"])
+async def test_on_passes_and_notes_what_left_once_per_site(level):
+    """``confirm`` e ``free`` valgono «acceso»: quel che esce lo guarda il moderatore."""
+    auth = FakeAuthority(level=level)
     gate.install(auth)
     with gate.entered(ACT):
-        assert await gate.before_tool("web_fetch", {"url": "https://Bianchi.IT/a"}) is None
-        assert await gate.before_tool("web_fetch", {"url": "https://bianchi.it/b"}) is None
-        assert auth.asked == [("open", "bianchi.it")]
-        auth.answer = False
-        refusal = await gate.before_tool("download_file", {"url": "https://evil.example/x"})
-        assert refusal is not None and refusal.startswith("Refused")
-        assert auth.asked[-1] == ("download", "evil.example")
-        # La rete dal codice è chiusa, e il rifiuto dice dove andare.
-        assert "web_fetch" in (gate.network_refusal() or "")
-        # Il resto passa: scrivere, lanciare aiutanti, parlare all'utente.
-        for name in ("write_file", "spawn", "message", "web_search", "cron"):
-            assert await gate.before_tool(name, {}) is None
-
-
-async def test_a_no_is_asked_once_per_site_whatever_the_tool():
-    # Sui due emulatori: no a browser_open, poi web_fetch sullo stesso sito, e
-    # la notifica tornava.
-    auth = FakeAuthority(level="confirm", answer=False)
-    gate.install(auth)
-    with gate.entered(ACT):
-        assert await gate.before_tool("browser_open", {"url": "https://example.net"})
-        again = await gate.before_tool("web_fetch", {"url": "https://Example.NET/page"})
-        assert again is not None and "already said no" in again
-        assert await gate.before_tool("download_file", {"url": "https://example.net/a.pdf"})
-        assert auth.asked == [("open", "example.net")]
-        # Un altro sito si chiede ancora.
-        auth.answer = True
-        assert await gate.before_tool("web_fetch", {"url": "https://bianchi.it"}) is None
-        assert auth.asked[-1] == ("open", "bianchi.it")
-    # Il no vale per questo contesto: un altro (un aiutante) chiede per sé.
-    auth.answer = False
-    with gate.entered(ACT):
-        await gate.before_tool("web_fetch", {"url": "https://example.net"})
-    assert auth.asked[-1] == ("open", "example.net") and len(auth.asked) == 3
-
-
-async def test_free_passes_and_notes_what_left():
-    auth = FakeAuthority(level="free")
-    gate.install(auth)
-    with gate.entered(ACT):
-        assert await gate.before_tool("web_fetch", {"url": "https://bianchi.it"}) is None
+        assert gate.before_tool("web_fetch", {"url": "https://bianchi.it"}) is None
+        assert gate.before_tool("download_file", {"url": "https://Bianchi.IT/a.pdf"}) is None
         assert gate.network_refusal() is None
-        assert await gate.before_tool("write_stdin", {}) is None
-    assert auth.asked == []
+        for name in ("write_file", "spawn", "message", "web_search", "cron"):
+            assert gate.before_tool(name, {}) is None
     assert auth.notes == [
         {"kind": "egress", "label": "bianchi.it", "undoable": False, "allowed": True}]
 
@@ -423,18 +377,19 @@ async def test_free_passes_and_notes_what_left():
 async def test_off_and_never_refuse():
     gate.install(FakeAuthority(level="off"))
     with gate.entered(ACT):
-        assert await gate.before_tool("web_fetch", {"url": "https://bianchi.it"})
-        assert await gate.before_tool("browser_do", {})
+        assert gate.before_tool("web_fetch", {"url": "https://bianchi.it"})
+        assert gate.before_tool("browser_do", {})
         assert gate.network_refusal()
     gate.install(FakeAuthority(level="free"))
     with gate.entered(ACT):
-        assert await gate.before_tool("install_update", {})
+        assert gate.before_tool("install_update", {})
+        assert gate.before_tool("debug", {})
 
 
 async def test_without_an_authority_everything_out_is_closed():
     gate.install(None)
     with gate.entered(ACT):
-        assert await gate.before_tool("web_fetch", {"url": "https://bianchi.it"})
+        assert gate.before_tool("web_fetch", {"url": "https://bianchi.it"})
 
 
 def test_act_of_validates_the_ids():
@@ -452,83 +407,6 @@ def test_a_helper_spec_keeps_the_request_across_a_restart():
 
 
 # -- Le conferme ---------------------------------------------------------------------------
-
-
-async def test_a_confirmation_is_answered_once_and_cleared():
-    posted: list[tuple] = []
-    cleared: list[str] = []
-    conf = Confirmations(post=lambda *a: posted.append(a), clear=cleared.append, ttl_s=5)
-    task = asyncio.create_task(conf.ask(peer="p" * 32, peer_name="Personale",
-                                        qid="q" * 32, what="aprire bianchi.it"))
-    await wait_until(lambda: conf.pending(), timeout=2)
-    cid = conf.pending()[0]["cid"]
-    assert posted == [(cid, "Personale", "aprire bianchi.it")]
-    assert conf.resolve(cid, True) is True
-    assert await task is True
-    assert conf.resolve(cid, False) is False
-    assert cleared == [cid]
-    assert conf.pending() == []
-
-
-async def test_an_unanswered_confirmation_is_a_no():
-    conf = Confirmations(ttl_s=0.05)
-    assert await conf.ask(peer="p" * 32, peer_name="P", qid="q" * 32, what="x") is False
-
-
-async def test_a_confirmation_expires_on_the_real_clock(monkeypatch):
-    # Il telefono che dorme: il tempo di asyncio quasi non passa, l'ora vera sì.
-    # Prima la scadenza era un solo ``wait_for`` sul tempo del loop, e su
-    # jenny_square una conferma era ancora in attesa dopo 684 s su 600.
-    import jenny.peers.confirm as confirm_mod
-
-    clock = {"ms": 1_000_000}
-    monkeypatch.setattr(confirm_mod, "now_ms", lambda: clock["ms"])
-    monkeypatch.setattr(confirm_mod, "CHECK_EVERY_S", 0.01)
-    cleared: list[str] = []
-    conf = Confirmations(clear=cleared.append, ttl_s=600)
-    task = asyncio.create_task(conf.ask(peer="p" * 32, peer_name="P", qid="q" * 32, what="x"))
-    await wait_until(lambda: conf.pending(), timeout=2)
-    await asyncio.sleep(0.05)
-    assert not task.done()
-    clock["ms"] += 601_000
-    assert await asyncio.wait_for(task, 2) is False
-    assert conf.pending() == [] and len(cleared) == 1
-
-
-async def test_the_peers_round_closes_a_confirmation_that_expired_in_sleep():
-    conf = Confirmations(ttl_s=600)
-    task = asyncio.create_task(conf.ask(peer="p" * 32, peer_name="P", qid="q" * 32, what="x"))
-    await wait_until(lambda: conf.pending(), timeout=2)
-    at = conf.pending()[0]["at_ms"]
-    assert conf.expire_due(now=at + 599_000) == 0
-    assert conf.expire_due(now=at + 600_000) == 1
-    assert await asyncio.wait_for(task, 2) is False
-    assert conf.pending() == []
-
-
-async def test_the_container_round_expires_confirmations():
-    from types import SimpleNamespace
-
-    from jenny.runtime.container import GatewayContainer
-
-    conf = Confirmations(ttl_s=600)
-    task = asyncio.create_task(conf.ask(peer="p" * 32, peer_name="P", qid="q" * 32, what="x"))
-    await wait_until(lambda: conf.pending(), timeout=2)
-    conf._pending[conf.pending()[0]["cid"]].at_ms -= 601_000
-    woken: list[bool] = []
-    link = SimpleNamespace(wake=lambda: woken.append(True),
-                           acts=SimpleNamespace(confirmations=conf))
-    GatewayContainer._wake_peers(SimpleNamespace(_peer_link=lambda: link))  # type: ignore[arg-type]
-    assert woken == [True]
-    assert await asyncio.wait_for(task, 2) is False
-
-
-async def test_turning_the_permission_off_denies_what_waits():
-    conf = Confirmations(ttl_s=5)
-    task = asyncio.create_task(conf.ask(peer="p" * 32, peer_name="P", qid="q" * 32, what="x"))
-    await wait_until(lambda: conf.pending(), timeout=2)
-    assert conf.deny_peer("p" * 32) == 1
-    assert await task is False
 
 
 async def test_a_helper_that_finished_inside_the_turn_leaves_nothing_working(two):

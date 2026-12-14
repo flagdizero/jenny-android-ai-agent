@@ -49,17 +49,15 @@ A file arrives in pieces, each checked. One that arrives half or damaged is not 
 
 ## Asking it to do things
 
-Asking is one thing; doing is another. With **Can ask me to do things** on, your personal Jenny can ask the work one to act on the work phone: "put a reminder there", "save this in the Clients notebook", "have a helper compare these three suppliers".
+Asking is one thing; doing is another. With **acts too**, your personal Jenny can ask the work one to act on the work phone: "put a reminder there", "save this in the Clients notebook", "have a helper compare these three suppliers".
 
-It is set on the phone that acts, per linked Jenny, at one of three levels:
+It is set on the phone that acts, per linked Jenny: **Questions and requests** is **nothing**, **questions only** or **acts too**. With **acts too** she does the work, and what can't be undone passes the same check as everything Jenny does: a second model, the **moderator**, looks at it before it happens — opening a page, downloading a file, typing into a web page, network access from code, a command on one of your servers over SSH, an app action that sends something out, using another app. It knows the request comes from the other Jenny, not from you, and it never reads the pages she read. What it stops does not happen; she carries on without it and the answer says what she stopped before. Nobody taps anything on the work phone. See [Security model](../internals/security-model.md#the-moderator-what-cant-be-undone-is-looked-at-once).
 
-- **No** (the default): requests to do things are refused. Questions work as above.
-- **Yes, but ask me before sending anything out**: she does the work, but anything that would leave the work phone toward an address the model picks waits for you to tap **Allow** on a notification: opening a page, downloading a file, using the browser, network access from code, a command on one of your servers over SSH. The notification says what she wants and where ("Personal wants to open example.com"). **No**, or no answer within 10 minutes, means no, and she carries on without it and says so. If the work phone is asleep when the 10 minutes run out, the no comes when it next wakes, at the latest at its 15-minute check. Within one turn she asks once per site, and your answer holds for that site whatever tool she tries next; a helper working on the request asks for itself.
-- **Yes, everything**: she does whatever she's asked, network included, without asking.
+Until 14 December 2026 there were two levels for acting, **ask me before sending anything out** (an **Allow** notification on the work phone) and **everything**. Both are now **acts too**.
 
-At every level she can't install an app update on request, and she never reads Jenny's own settings file (where the provider keys and tokens are) while answering or working for the other Jenny. A web search and a notification to you are not "sending out" here: a search only reaches the search engine, and a notification only reaches you. Jenny has no tool to email or message other people, so "email the supplier" can't be done at any level.
+Whatever the level, she can't install an app update on request, and she never reads Jenny's own settings file (where the provider keys and tokens are) while answering or working for the other Jenny. A web search and a notification to you are not "sending out" here: a search only reaches the search engine, and a notification only reaches you. Jenny has no tool to email or message other people, so "email the supplier" can't be done at any level.
 
-The work is done the way Jenny does any work: often by her helpers, who follow the same rules as the request. A reminder she sets on request rings in the work phone's personal chat, and when it rings it follows the rules of the level you have *then*.
+The work is done the way Jenny does any work: often by her helpers, who follow the same rules as the request. A reminder she sets on request rings in the work phone's personal chat, and when it rings it follows the level you have *then*: with requests turned off, nothing it does leaves the phone.
 
 ### What came back, and undo
 
@@ -145,7 +143,7 @@ The details: [Security model](../internals/security-model.md#other-jennys). The 
 
 ## Using the other phone
 
-A request to act can include using the apps on that phone — "ask Work to read me today's mail". The acting phone still asks before using an app, and by default the question waits there. Turn on **She can confirm phone use from her phone** for a Jenny, on the phone that acts, and the question reaches you where you are instead. Details, and what a locked phone does, in [Using the phone](phone-use.md#from-another-jenny).
+A request to act can include using the apps on that phone — "ask Work to read me today's mail". The moderator on the acting phone looks at the app before she uses it, as for any request. What a locked phone does is in [Using the phone](phone-use.md#from-another-jenny).
 
 ## See also
 

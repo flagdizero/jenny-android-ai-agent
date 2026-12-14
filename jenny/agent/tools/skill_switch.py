@@ -29,6 +29,7 @@ from jenny.agent.skills import SkillFrontmatterError, SkillsLoader
 from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.schema import BooleanSchema, StringSchema, tool_parameters_schema
 from jenny.config import store as config_store
+from jenny.security.actions import Action
 from jenny.security.subagent_policy import journal_touch
 from jenny.security.workspace_access import READONLY_TOOL_REFUSAL, current_turn_is_readonly
 from jenny.utils.android_assets import bundled_skill_names
@@ -83,6 +84,14 @@ class SkillSwitchTool(Tool):
         if isinstance(name, str) and name.strip() in bundled_skill_names():
             return {"what": "settings", "label": f"skill {name.strip()}"}
         return None
+
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        found = self.outside_undo(params)
+        if not found:
+            return []
+        state = "on" if params.get("on") else "off"
+        return [Action(tool=self.name, kind="settings", target=str(found["label"]),
+                       detail=f"{found['label']} {state}", label=str(found["label"]))]
 
     async def execute(self, name: Any = None, on: Any = None, **_kwargs: Any) -> str:
         if current_turn_is_readonly():

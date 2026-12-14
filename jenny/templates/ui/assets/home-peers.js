@@ -44,18 +44,19 @@ const tw = (key, params) => i18n.t(`settings.peers.${key}`, params);
 const POLL_MS = 4000;
 const QR_SRC = '/html-mobile/assets/vendor/qrcode-generator@1.4.4/qrcode.min.js';
 
-/** I quattro livelli di «Domande e richieste», dal piu' chiuso: cosa accendono. */
+/** I tre livelli di «Domande e richieste», dal piu' chiuso: cosa accendono.
+ *  Fino al 14/12/2026 «fa» ne erano due, «chiede prima» e «fa tutto»: quel che
+ *  non si annulla ora lo guarda il moderatore, e restano spento e acceso. Una
+ *  collegata salvata con ``confirm`` vale come accesa (``askLevel``). */
 export const ASK_LEVELS = [
   { id: 'none', can_ask: false, act: 'off' },
   { id: 'ask', can_ask: true, act: 'off' },
-  { id: 'confirm', can_ask: true, act: 'confirm' },
-  { id: 'free', can_ask: true, act: 'free' },
+  { id: 'act', can_ask: true, act: 'free' },
 ];
 
 /** Il livello di una collegata, dai suoi due permessi. */
 export function askLevel(peer) {
-  if (peer?.act === 'free') return 'free';
-  if (peer?.act === 'confirm') return 'confirm';
+  if (peer?.act === 'free' || peer?.act === 'confirm') return 'act';
   return peer?.can_ask ? 'ask' : 'none';
 }
 
@@ -630,14 +631,7 @@ export class HomePeers {
           on: Boolean(p.send_files),
           toggle: (on) => this._run(() => rpc.peer('permissions', { id: p.id, send_files: on })),
         }),
-        /* Le due piu' fini:
-           dire di si' all'uso del telefono dal suo, e le due righe che le
-           restano quando una linea si chiude. */
-        this._row({
-          glyph: 'ti-device-mobile-check', label: t('perm.phone'), sub: t('perm.phoneSub'),
-          on: Boolean(p.phone_confirm),
-          toggle: (on) => this._run(() => rpc.peer('permissions', { id: p.id, phone_confirm: on })),
-        }),
+        /* La piu' fine: le due righe che le restano quando una linea si chiude. */
         this._row({
           glyph: 'ti-notes', label: t('perm.trace'), sub: t('perm.traceSub'),
           on: p.line_trace !== false,

@@ -123,12 +123,6 @@ export const rpc = {
     return send(`turn.${method}`, params);
   },
 
-  /** Le bozze che aspettano un tuo tocco (`staged.list`, `staged.install`,
-   *  `staged.discard`): `jenny/webui/staged_commands.py`. */
-  staged(method, params = {}) {
-    return send(`staged.${method}`, params);
-  },
-
   /** I quaderni che hanno scritto mentre non c'eri (`inbox.list`,
    *  `inbox.seen`): `jenny/webui/inbox_commands.py`. */
   inbox(method, params = {}) {

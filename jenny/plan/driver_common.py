@@ -36,10 +36,6 @@ OPEN_GAPS_PATH = "raw/notes/open-gaps.md"
 _GAPS_LISTED = "gaps_listed"
 
 
-class _DraftsUnreadableError(Exception):
-    """Le bozze del quaderno non si leggono: chi decide una chiusura rifiuta e riprova."""
-
-
 # Il controllo a macchina del passo ``check`` (``jenny/plan/audit.py``),
 # nell'``extra`` del passo: il giro (1 all'apertura, 2 dopo il primo rifiuto),
 # cosa ha trovato, e alla chiusura cosa resta. Nell'``extra`` del piano, la base:
@@ -82,19 +78,16 @@ PENDING_UNDO_KEY = "pending_undo"
 _MAX_NOTE = 500
 
 
-# Nell'``extra`` di un passo fermo sulle sue bozze: come il modello l'ha chiuso
-# (``done``/``skipped``) e la sua nota, per chiuderlo così quando l'utente ha
-# deciso; e cosa ha deciso per ogni bozza, per la nota scritta dal codice.
+# Nell'``extra`` di un passo fermo sulle sue bozze, fino al 14/12/2026: come il
+# modello l'aveva chiuso (``done``/``skipped``) e la sua nota. Li legge solo
+# ``PlanDriver.release_drafts_block``, per un piano di prima.
 _PENDING_OUTCOME = "pending_outcome"
 
 
 _PENDING_NOTE = "pending_note"
 
 
-_DRAFT_OUTCOMES = "draft_outcomes"
-
-
-# Una domanda che aspetta dietro le bozze del passo, e il suo motivo.
+# Una domanda che aspettava dietro le bozze del passo, e il suo motivo.
 _PENDING_QUESTION = "pending_question"
 
 
@@ -104,10 +97,6 @@ _PENDING_REASON = "pending_reason"
 # Lo stato a cui tornare quando il blocco si scioglie: ``pausing`` se l'utente
 # aveva chiesto la Pausa prima del blocco, o durante.
 _RESUME_TO = "resume_to"
-
-
-# Nell'``extra`` del piano: l'istante dell'Approva in millisecondi.
-_APPROVED_MS = "approved_ms"
 
 
 class PlanCommandError(PlanError):
@@ -138,27 +127,6 @@ class PlanHost(Protocol):
     def notebook_root(self, notebook: str) -> Path | None: ...
 
     def append_note(self, session_key: str, text: str) -> None: ...
-
-    def notebook_drafts(self, notebook: str) -> list[dict[str, Any]]:
-        """Le bozze in attesa (``staged_writes``) con il file da cambiare nel quaderno.
-
-        Ognuna con ``id``, ``target`` (relativo alla radice delle bozze, come lo
-        mostra ``staged.list``) e ``created_ms``.
-        """
-        ...
-
-    def journal_drafts(self, keys: frozenset[str]) -> list[dict[str, Any]]:
-        """Le bozze in attesa scritte sotto uno dei registri dell'annulla *keys*.
-
-        Dove il piano non ha una cartella sua (la chat personale) una bozza è
-        del piano se l'ha scritta chi lavorava per lui: la bozza porta la chiave
-        del registro di chi l'ha scritta. Stessa forma di ``notebook_drafts``.
-        """
-        ...
-
-    def discard_draft(self, draft_id: str) -> bool:
-        """Butta una bozza in attesa. ``True`` se c'era."""
-        ...
 
 
 @dataclass

@@ -107,7 +107,6 @@ class AnnounceMixin:
         # le fonti, e i metadati lo dicono a chi lo salva nella sessione.
         policy = self._run_policies.get(task_id)
         taint = policy.taint_sources() if policy is not None else ()
-        staged_ids = list(policy.staged.values()) if policy is not None else []
         live = self._task_statuses.get(task_id)
         resolved_lineage = (
             lineage_id
@@ -138,7 +137,6 @@ class AnnounceMixin:
             silent=silent,
             untrusted=bool(taint),
             sources=", ".join(taint),
-            staged_count=len(staged_ids),
             budget=status == "budget",
             resumable=resumable,
             interrupted=interrupted,
@@ -203,8 +201,6 @@ class AnnounceMixin:
         if taint:
             metadata["subagent_tainted"] = True
             metadata["subagent_taint_sources"] = list(taint)
-        if staged_ids:
-            metadata["subagent_staged_ids"] = staged_ids
         msg = InboundMessage(
             channel="system",
             sender_id="subagent",

@@ -396,19 +396,11 @@
       "title": "Usa il telefono",
       "hint": {
         "off": "{name} non apre e non tocca le altre app.",
-        "on": "{name} apre le app, legge lo schermo, tocca e scrive al posto tuo. Puoi fermarla in ogni momento, e toccando lo schermo si mette in pausa."
+        "on": "{name} apre le app, legge lo schermo, tocca e scrive al posto tuo. Prima di usare un'app che non le hai nominato, o di pagare, comprare, eliminare o trasferire, guarda il moderatore; le password non le scrive mai. Puoi fermarla in ogni momento, e toccando lo schermo si mette in pausa."
       },
       "serviceOff": "Manca un passo: in Accessibilità attiva «Jenny — usa il telefono». Se Android la dice un'impostazione con restrizioni, sbloccala dalle info dell'app (⋮ → Consenti impostazioni con restrizioni).",
       "unsupported": "Su questo telefono non si può: serve Android 14.",
-      "openService": "Apri Accessibilità",
-      "apps": {
-        "title": "App in automatico",
-        "all": "Tutte",
-        "none": "Nessuna",
-        "note": "Le app accese {name} le usa senza chiederti; per le altre chiede prima (Sempre accende l'app qui). Prima di pagare, comprare, eliminare o trasferire chiede comunque, e non scrive mai le password. Un promemoria usa solo le app accese.",
-        "count": "{on} su {total}",
-        "countOn": "{on} accese"
-      }
+      "openService": "Apri Accessibilità"
     }
   },
   "common": {
@@ -762,24 +754,6 @@
       "label": "Annotato in «{notebook}»",
       "where": "«{notebook}»"
     },
-    "staged": {
-      "title": "Da approvare · {count}",
-      "file": "Modifica a {path}",
-      "newFile": "Nuovo file: {path}",
-      "why": "Un lavoro di Jenny che ha letto contenuti da fuori ({sources}) vuole cambiare un file che lei usa da sola. Non è ancora scritto.",
-      "unknownSource": "fonte sconosciuta",
-      "toolResults": "risultati salvati dai suoi strumenti",
-      "moreSources": "{list} e altre {count}",
-      "showDiff": "Mostra le modifiche",
-      "hideDiff": "Nascondi le modifiche",
-      "truncated": "Le modifiche sono più lunghe: qui c'è solo l'inizio.",
-      "install": "Installa",
-      "discard": "Scarta",
-      "installed": "Fatto: {path} è aggiornato.",
-      "discarded": "Scartata: il file è rimasto com'era.",
-      "conflict": "Il file è cambiato nel frattempo: niente è stato scritto. Riguarda le modifiche.",
-      "failed": "Non ci sono riuscita. Riprova."
-    },
     "plan": {
       "offer": {
         "text": "Per un lavoro lungo come questo c'è il piano a passi: te lo propongo, lo approvi, e lo porto avanti un passo alla volta.",
@@ -821,18 +795,6 @@
       "assume": {
         "title": "Decido io · {count}",
         "sub": "Approvando il piano approvi anche queste."
-      },
-      "drafts": {
-        "questionOne": "Jenny vuole cambiare {file}: guarda la modifica, poi installala o scartala.",
-        "questionMany": "Jenny vuole cambiare {count} file: guarda le modifiche, poi installale o scartale.",
-        "note": "Il piano riparte da solo appena decidi.",
-        "file": "Modifica a {path}",
-        "newFile": "Nuovo file: {path}",
-        "why": "Viene da un lavoro che ha letto contenuti da fuori ({sources}): per questo aspetta te.",
-        "loading": "Rileggo la bozza…",
-        "gone": "Già decisa: il piano riparte da solo.",
-        "failed": "Non sono riuscita a leggere la bozza.",
-        "retry": "Riprova"
       },
       "untitled": "Piano",
       "steps": "{count} passi",
@@ -938,7 +900,6 @@
       "strip": {
         "title": "Piano · {title}",
         "blocked": "Piano fermo: ti serve una risposta",
-        "drafts": "Piano fermo: una modifica da approvare",
         "paused": "Piano in pausa · {title}",
         "step": "Passo {n} · {title}",
         "resumeFrom": "riparte dal passo {n}",
@@ -1788,14 +1749,7 @@
       "stubAt": "Hai parlato con {name} · {from}–{to}",
       "traceBy": "Riassunto scritto da {name}",
       "inOpen": "{name} ha la linea · dalle {time}",
-      "inClose": "{name} ha chiuso la linea · {time}",
-      "ask": {
-        "app": "Per farlo {name} deve usare {app} sul suo telefono. Posso?",
-        "costly": "{name} sta per toccare «{what}» in {app}: non si può annullare. Vado avanti?",
-        "ok": "Ok",
-        "always": "Sempre per questa app",
-        "no": "No"
-      }
+      "inClose": "{name} ha chiuso la linea · {time}"
     },
     "memory": {
       "title": "Cosa ricorda di te",
@@ -1963,14 +1917,12 @@
       "level": {
         "none": "niente",
         "ask": "solo domande",
-        "confirm": "chiede prima",
-        "free": "fa tutto"
+        "act": "fa anche"
       },
       "levelSub": {
         "none": "Non risponde alle sue domande.",
         "ask": "Risponde guardando, senza toccare niente.",
-        "confirm": "Può anche fare, ma quel che esce dal telefono aspetta il tuo sì.",
-        "free": "Può fare tutto senza chiedere."
+        "act": "Può anche fare. Quel che non si annulla lo guarda prima il moderatore."
       },
       "state": {
         "repair": "da ricollegare",
@@ -2012,8 +1964,6 @@
         "line": "Passare la linea qui",
         "files": "Ricevere file da qui",
         "filesSub": "Solo quelli che questa Jenny allega",
-        "phone": "Confermare da lì l'uso del telefono",
-        "phoneSub": "La domanda «sto per usare…, ok?» arriva anche sul suo",
         "trace": "Ricevere due righe di riassunto",
         "traceSub": "Quando una linea si chiude, su cosa si è detto"
       },

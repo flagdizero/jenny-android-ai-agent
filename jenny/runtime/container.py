@@ -40,8 +40,7 @@ class GatewayContainer:
         # Le domande fra Jenny (``jenny.peers.questions``): nascono col
         # collegamento, cioè col canale WebSocket, e si legano all'agente.
         self._peer_questions: Any = None
-        # Le domande in attesa delle mani di Jenny (``jenny.phone.consent``).
-        self._phone_asks: Any = None
+        # I compiti lanciati dalla guida delle mani di Jenny (``jenny.phone.drive``).
         self._phone_tasks: set[asyncio.Task[Any]] = set()
         self.onboarding_event = asyncio.Event()
 
@@ -298,11 +297,6 @@ class GatewayContainer:
         if link is None:
             return
         link.wake()
-        # Il giro passa anche da telefono addormentato: è qui che una conferma
-        # scaduta nel sonno diventa un no (``Confirmations.expire_due``).
-        acts = getattr(link, "acts", None)
-        if acts is not None:
-            acts.confirmations.expire_due()
 
     def _register_peers_job(self, config: Config) -> None:
         from jenny.cron.types import CronJob, CronPayload, CronSchedule
@@ -452,14 +446,9 @@ class GatewayContainer:
         """Gli avvisi «la casa è cambiata» vanno sulla WebUI (``runtime/ui_events``).
 
         Una scrittura che non viene dalla bacheca o dallo schermo stesso — l'editore,
-        un'app posata, una passata di Dream, una funzione che ricalcola, le
-        bozze di un subagent — ridisegna quel che è aperto. L'avviso delle bozze
-        può arrivare da un thread (le RPC fanno il disco fuori dal loop), quindi
-        rientra nel loop con ``call_soon_threadsafe``.
+        un'app posata, una passata di Dream, una funzione che ricalcola — ridisegna
+        quel che è aperto.
         """
-        import asyncio
-
-        from jenny.agent.staged_writes import StagedChange, add_change_listener
         from jenny.bus.events import OutboundMessage
         from jenny.runtime import ui_events
 
@@ -471,22 +460,6 @@ class GatewayContainer:
             ))
 
         ui_events.set_publisher(publish)
-        try:
-            gateway_loop: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
-        except RuntimeError:  # ``build()`` chiamata fuori dal loop (i test)
-            gateway_loop = None
-
-        def staged(change: StagedChange) -> None:
-            event = {"_staged_changed": True, "count": change.count}
-            try:
-                asyncio.get_running_loop().create_task(ui_events.emit(event))
-            except RuntimeError:
-                if (target := gateway_loop) is not None:
-                    target.call_soon_threadsafe(
-                        lambda: target.create_task(ui_events.emit(event))
-                    )
-
-        add_change_listener(staged)
 
     def _prepare_apps(self) -> None:
         """Le app prima dell'agente: le schede-app prendono la taglia della loro striscia.
@@ -975,10 +948,8 @@ class GatewayContainer:
 
         from jenny.peers import gate
         from jenny.peers.acting import PeerActs
-        from jenny.peers.confirm import Confirmations
         from jenny.peers.questions import PeerQuestions
-        from jenny.runtime import native_input, notifier, ui_events
-        from jenny.runtime.user_text import say
+        from jenny.runtime import native_input, notifier
 
         questions = PeerQuestions(
             link,
@@ -987,23 +958,6 @@ class GatewayContainer:
             deliver=self._deliver_to_channel,
         )
 
-        def confirmations_changed() -> None:
-            # La stanza «Altre Jenny» si ridisegna: una conferma è arrivata o è finita.
-            try:
-                asyncio.get_running_loop().create_task(ui_events.emit({"_peer_changed": True}))
-            except RuntimeError:
-                pass
-
-        confirmations = Confirmations(
-            post=lambda cid, name, what: notifier.post_peer_confirm(
-                cid, say("peer.confirm_title", peer=name, what=what),
-                # Cosa e dove anche nel corpo, che va a capo: nel titolo un nome
-                # lungo si taglia, e resta in vista solo il suo inizio.
-                say("peer.confirm_body", peer=name, what=what),
-            ),
-            clear=lambda cid: notifier.clear_peer_notice("confirm", cid),
-            on_change=confirmations_changed,
-        )
         acts = PeerActs(
             link,
             Path(config.workspace_path),
@@ -1012,19 +966,16 @@ class GatewayContainer:
             notify_done=notifier.post_peer_done,
             clear_done=lambda qid: notifier.clear_peer_notice("done", qid),
             notify_undone=notifier.post_peer_undone,
-            confirmations=confirmations,
         )
         acts.deliver_card = questions._deliver_card
         questions.acts = acts
         link.acts = acts
-        # Il cancello sulle uscite chiede a loro: livelli, conferme, cosa è uscito.
+        # Il cancello sulle uscite chiede a loro: livelli e cosa è uscito.
         gate.install(acts, root=Path(config.workspace_path))
 
         def on_peer_action(action: str, ident: str) -> None:
             # Un tasto di una notifica (``PeerActionReceiver``), già sul loop.
-            if action in ("allow", "deny"):
-                confirmations.resolve(ident, action == "allow")
-            elif action == "undo":
+            if action == "undo":
                 acts.undo_from_notice(ident)
 
         native_input.set_peer_action_handler(on_peer_action)
@@ -1119,101 +1070,20 @@ class GatewayContainer:
         native_input.set_wear_note_handler(on_wear_note)
 
     def _wire_phone(self) -> None:
-        """Le mani di Jenny: lega il consenso (``jenny.phone.consent``) alle
-        scelte dell'utente in ``config.json`` e ai posti in cui la domanda
-        compare. Sempre, anche senza altre Jenny: il cancello legge la
-        modalità a ogni azione, e con ``off`` risponde col motivo."""
-        from jenny.phone import consent, drive
+        """Le mani di Jenny: la guida visibile (pillola e notifica con «Ferma»).
+
+        Se un'azione si fa lo decide il moderatore, prima che parta
+        (``security/moderator.py``); fino al 14/12/2026 qui si legavano anche le
+        domande di consenso, con le loro tre vie (pillola, Telegram, l'altra Jenny).
+        """
+        from jenny.phone import drive
         from jenny.runtime import native_input, notifier
-        from jenny.runtime import phone as phone_runtime
         from jenny.runtime.user_text import current_bot_name, say
-
-        settings = consent.ConfigSettings()
-        asks = consent.PhoneAsks(ttl_s=settings.ask_timeout_s)
-
-        def notice(ask: consent.Ask) -> None:
-            name = current_bot_name()
-            if ask.kind == "costly":
-                title = say("phone.costly_title", name=name, what=ask.what, app=ask.app)
-                body = say("phone.costly_body", goal=ask.goal)
-            else:
-                title = say("phone.ask_title", name=name, app=ask.app)
-                body = say("phone.ask_body", goal=ask.goal)
-            notifier.post_phone_ask(ask.cid, title, body, always="always" in ask.options)
 
         def spawn(coro: Any) -> None:
             task = asyncio.get_running_loop().create_task(coro)
             self._phone_tasks.add(task)
             task.add_done_callback(self._phone_tasks.discard)
-
-        def pill(ask: consent.Ask) -> None:
-            # Sopra l'app, per chi è davanti al telefono. La notifica resta
-            # comunque: la pillola non c'è a schermo spento.
-            name = current_bot_name()
-            if ask.kind == "costly":
-                title = say("phone.costly_title", name=name, what=ask.what, app=ask.app)
-            else:
-                title = say("phone.ask_title", name=name, app=ask.app)
-            spawn(phone_runtime.pill_ask(
-                ask.cid, title, f"«{ask.goal}»" if ask.goal else "",
-                always="always" in ask.options, where=ask.where,
-            ))
-
-        telegram_messages: dict[str, int] = {}
-
-        def telegram_channel() -> Any:
-            return (getattr(self.channels, "channels", None) or {}).get("telegram")
-
-        def telegram(ask: consent.Ask) -> None:
-            # Chi ha chiesto da Telegram non è davanti al telefono: la domanda
-            # gli arriva lì, con gli stessi tasti.
-            channel = telegram_channel()
-            if ask.origin != "telegram" or channel is None:
-                return
-            name = current_bot_name()
-            if ask.kind == "costly":
-                text = say("phone.costly_title", name=name, what=ask.what, app=ask.app)
-                text += "\n" + say("phone.costly_body", goal=ask.goal)
-            else:
-                text = say("phone.ask_title", name=name, app=ask.app)
-                text += "\n" + say("phone.ask_body", goal=ask.goal)
-            labels = {"no": say("phone.no"), "always": say("phone.always"), "ok": say("phone.ok")}
-            buttons = [
-                (labels[c], f"ph:{ask.cid}:{c}") for c in ("no", "always", "ok")
-                if c in ask.options
-            ]
-
-            async def send() -> None:
-                message_id = await channel.send_buttons(text, buttons)
-                if message_id is not None:
-                    telegram_messages[ask.cid] = message_id
-
-            spawn(send())
-
-        def telegram_clear(ask: consent.Ask) -> None:
-            channel = telegram_channel()
-            message_id = telegram_messages.pop(ask.cid, None)
-            if channel is not None and message_id is not None:
-                spawn(channel.clear_buttons(message_id))
-
-        async def telegram_button(data: str) -> str | None:
-            kind, _, rest = data.partition(":")
-            cid, _, choice = rest.partition(":")
-            if kind != "ph" or not asks.resolve(cid, choice):
-                return say("phone.too_late")
-            return None
-
-        if self.channels is not None:
-            self.channels.telegram_on_button = telegram_button
-        channel = telegram_channel()
-        if channel is not None:
-            channel.on_button = telegram_button
-
-        asks.posters.extend([notice, pill, telegram])
-        asks.clearers.append(telegram_clear)
-        asks.clearers.append(lambda ask: notifier.clear_peer_notice("confirm", ask.cid))
-        asks.clearers.append(lambda ask: spawn(phone_runtime.pill_ask_done()))
-        consent.install(settings, asks)
 
         async def stop_turn(driving: drive.Drive) -> None:
             # La stessa strada di chi scrive «/stop» in quella chat.
@@ -1232,56 +1102,14 @@ class GatewayContainer:
             clear=lambda ident: notifier.clear_peer_notice("done", ident),
         )
 
-        # Le domande che attraversano il collegamento con un'altra Jenny: chi
-        # ha chiesto da lontano risponde dal suo telefono, se qui gli è concesso.
-        peer_phone: Any = None
-        link = self._peer_link()
-        if link is not None:
-            from jenny.peers.phone_consent import PeerPhoneConsent
-
-            def show_remote(cid: str, peer_name: str, ask: dict[str, Any]) -> None:
-                name = current_bot_name()
-                title = say("phone.peer_ask_title", peer=peer_name or "Jenny", name=name,
-                            app=ask["app"])
-                if ask["kind"] == "costly":
-                    body = say("phone.costly_title", name=name, what=ask["what"], app=ask["app"])
-                    body += "\n" + say("phone.costly_body", goal=ask["goal"])
-                else:
-                    body = say("phone.ask_body", goal=ask["goal"])
-                always = "always" in ask["options"]
-                notifier.post_phone_ask(cid, title, body, always=always)
-                spawn(phone_runtime.pill_ask(cid, title, f"«{ask['goal']}»", always=always))
-
-            def hide_remote(cid: str) -> None:
-                notifier.clear_peer_notice("confirm", cid)
-                spawn(phone_runtime.pill_ask_done())
-
-            peer_phone = PeerPhoneConsent(
-                link, asks, show=show_remote, hide=hide_remote, spawn=spawn,
-            )
-            # La stessa domanda anche nel filo della linea, se è da lì che
-            # l'utente sta scrivendo a quella Jenny.
-            lines = getattr(link, "lines", None)
-            if lines is not None:
-                peer_phone.line_show = lines.show_ask
-                peer_phone.line_hide = lines.hide_ask
-
         def on_phone_action(action: str, ident: str) -> bool:
-            # Un tasto della pillola o di una notifica, già sul loop. Vero se era nostro.
-            if action == "stop":
-                if not any(d.ident == ident for d in drive.active()):
-                    return False
-                spawn(drive.stop(ident))
-                return True
-            choice = {"allow": "ok", "always": "always", "deny": "no"}.get(action)
-            if choice is None:
+            # «Ferma» della pillola o della notifica, già sul loop. Vero se era nostro.
+            if action != "stop" or not any(d.ident == ident for d in drive.active()):
                 return False
-            if asks.resolve(ident, choice):
-                return True
-            return peer_phone is not None and peer_phone.answer(ident, choice)
+            spawn(drive.stop(ident))
+            return True
 
         native_input.set_phone_action_handler(on_phone_action)
-        self._phone_asks = asks
 
     def _wire_plan_driver(self, agent: Any, config: Config) -> None:
         """Il driver dei piani a lista: nasce con l'agente, perché lo guida.
@@ -1313,9 +1141,6 @@ class GatewayContainer:
             driver.refresh_index()
         agent.attach_plan_driver(driver)
         set_plan_probe(driver)
-        # Le bozze di un passo fermo: decise sulla scheda, il passo si chiude da
-        # solo (``PlanDriver.watch_drafts``).
-        driver.watch_drafts()
         # Il cancello di scrittura dei tool: un quaderno tenuto da un piano si
         # scrive solo dalla sua conversazione (``workspace_access``).
         set_held_notebook_probe(driver.held_notebook_roots)
