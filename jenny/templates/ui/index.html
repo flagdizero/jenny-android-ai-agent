@@ -318,21 +318,62 @@
     <section class="home-you" id="home-you">
       <div class="home-you-scroll">
 
-        <!-- Il tema non apre una stanza: si tocca e c'e'. E' l'unica impostazione
-             della casa il cui effetto e' tutto a schermo, e mandarla a scegliere
-             altrove vorrebbe dire sceglierla senza vederla. -->
-        <div class="home-card">
+        <!-- «Aspetto» (14/12/2026): tutto quel che cambia come si vede la casa,
+             in una scheda. Il tema non apre una stanza: si tocca e c'e'. E'
+             un'impostazione il cui effetto e' tutto a schermo, e mandarla a
+             sceglierla altrove vorrebbe dire sceglierla senza vederla. Lo stesso
+             vale per lei: se si vede, quanto e' grande, come e' vestita. Fino al
+             14/12 queste tre righe stavano nella stanza «Jenny»; i loro id sono
+             gli stessi, e le muove ancora `home-jenny.js`. -->
+        <div class="home-card home-look">
           <div class="home-card-head">
             <i class="ti ti-palette" aria-hidden="true"></i>
-            <span class="home-card-label" id="home-theme-label"></span>
+            <span class="home-card-label" id="home-look-label"></span>
+          </div>
+          <div class="home-look-sub">
+            <span class="home-look-sub-label" id="home-theme-label"></span>
             <span class="home-card-value" id="home-theme-value"></span>
           </div>
           <div class="home-themes" id="home-themes" role="radiogroup"></div>
           <div class="home-card-note" id="home-theme-desc"></div>
+          <div class="home-look-sub home-look-sub-jenny">
+            <span class="home-look-sub-label" id="home-look-jenny-label"></span>
+          </div>
+          <!-- Mostrarla o no, in casa (25/11/2026). Da nascosta la chat si apre
+               dalla chiave in testa (`#home-chat-key`) e, nei quaderni, dal tasto
+               tondo in basso (`#home-chat-fab`); la nota lo dice. La taglia e il
+               costume restano scelti anche da nascosta: valgono per la flottante. -->
+          <div class="home-row" id="home-jenny-visible-row">
+            <span class="home-row-label" id="home-jenny-visible-label"></span>
+            <button class="home-switch" id="home-jenny-visible" type="button" role="switch"
+                    aria-labelledby="home-jenny-visible-label">
+              <span class="home-switch-knob"></span>
+            </button>
+          </div>
+          <div class="home-card-note" id="home-jenny-visible-note" hidden></div>
+          <div class="home-row home-row-stack">
+            <span class="home-row-label" id="home-jenny-size-label"></span>
+            <div class="home-seg" id="home-jenny-size" role="radiogroup"></div>
+          </div>
+          <!-- Il costume (12/12/2026): la riga apre il cassetto a carosello
+               (`home-costume.js`). Vale anche per la mascotte flottante. Dal
+               14/12/2026 e' un ritratto: la miniatura da 30 px non si notava. -->
+          <button class="home-row home-costume-row" id="home-jenny-costume-row" type="button">
+            <span class="home-costume-face">
+              <img class="home-costume-thumb" id="home-jenny-costume-thumb" alt="" draggable="false">
+            </span>
+            <span class="home-costume-text">
+              <span class="home-costume-kicker" id="home-jenny-costume-label"></span>
+              <span class="home-costume-name" id="home-jenny-costume-value"></span>
+              <span class="home-costume-hint" id="home-jenny-costume-hint"></span>
+            </span>
+            <i class="ti ti-chevron-right home-row-go" aria-hidden="true"></i>
+          </button>
         </div>
 
-        <!-- Lei. La riga dice come sta adesso — «piccola · flottante» — perche'
-             una riga che non porta il suo valore e' un collegamento. -->
+        <!-- Le righe dicono come sta adesso — quella di lei «flottante ·
+             posizione», cioe' cosa le hai concesso — perche' una riga che non
+             porta il suo valore e' un collegamento. -->
         <div class="home-rows">
           <!-- Chi risponde. La riga porta la **marca**, non l'id del modello:
                un id sta fra i venti e i trenta caratteri e in questa riga ci
@@ -519,7 +560,10 @@
 
 
   <!-- ── La quinta stanza: «Jenny» ────────────────────────────────────────
-       Com'e' fatta — quanto e' grande, se si vede, se sta sopra le altre app.
+       Chi e' — il nome, le regole che le hai dato — e cosa puo' fare: stare
+       sopra le altre app, leggere lo schermo, usare il telefono, sapere dove
+       sei. Com'e' fatta (se si vede, quanto e' grande, il costume) sta in
+       Impostazioni → Aspetto dal 14/12/2026.
        La classe e' `home-jenny-room` e non `home-jenny`: quella e' lo sprite
        di lei, che vive nel guscio da prima di questa stanza. -->
   <section class="home-jenny-room" id="home-jenny-room">
@@ -543,30 +587,29 @@
         <div class="home-card-note" id="home-name-note"></div>
       </div>
 
-      <div class="home-rows">
-        <!-- Mostrarla o no, in casa (25/11/2026). Da nascosta la chat si apre
-             dalla chiave in testa (`#home-chat-key`), e la nota lo dice. La
-             taglia resta scelta anche da nascosta: vale per la flottante. -->
-        <div class="home-row" id="home-jenny-visible-row">
-          <span class="home-row-label" id="home-jenny-visible-label"></span>
-          <button class="home-switch" id="home-jenny-visible" type="button" role="switch"
-                  aria-labelledby="home-jenny-visible-label">
-            <span class="home-switch-knob"></span>
-          </button>
+      <!-- Chi e'. Non e' `SOUL.md` intero: e' **la tua parte** di quel file.
+           Il resto lo tiene Dream, che lo riscrive circa una volta al giorno
+           (misurato, v. `agent/soul_rules.py`) — quindi quel che scrivi qui
+           vive altrove, in un file che nessuna passata puo' toccare, e dentro
+           `SOUL.md` ne resta una copia rifatta dopo ogni passata. -->
+      <div class="home-card">
+        <div class="home-card-head">
+          <i class="ti ti-quote" aria-hidden="true"></i>
+          <span class="home-card-label" id="home-rules-label"></span>
+          <button class="home-save" id="home-rules-save" type="button" hidden></button>
         </div>
-        <div class="home-card-note" id="home-jenny-visible-note" hidden></div>
-        <div class="home-row home-row-stack">
-          <span class="home-row-label" id="home-jenny-size-label"></span>
-          <div class="home-seg" id="home-jenny-size" role="radiogroup"></div>
-        </div>
-        <!-- Il costume (12/12/2026): la riga apre il cassetto a carosello
-             (`home-costume.js`). Vale anche per la mascotte flottante. -->
-        <button class="home-row" id="home-jenny-costume-row" type="button">
-          <span class="home-row-label" id="home-jenny-costume-label"></span>
-          <img class="home-costume-thumb" id="home-jenny-costume-thumb" alt="" draggable="false">
-          <span class="home-row-value" id="home-jenny-costume-value"></span>
-          <i class="ti ti-chevron-right home-row-go" aria-hidden="true"></i>
-        </button>
+        <textarea class="home-rules" id="home-rules" rows="4" maxlength="2000"
+                  autocapitalize="sentences" spellcheck="false"></textarea>
+        <div class="home-card-note" id="home-rules-note"></div>
+      </div>
+
+      <!-- «Cosa puo' fare» (14/12/2026): quel che le concedi, in una scheda
+           sola. Prima erano tre schede sparse fra le righe del suo aspetto,
+           che ora sta in Impostazioni → Aspetto. Il telefono e la posizione
+           restano parti con il loro id: `home-phone.js` e `home-location.js`
+           le nascondono intere dove non esistono. -->
+      <div class="home-jenny-sec" id="home-jenny-powers-label"></div>
+      <div class="home-rows home-powers">
         <!-- La finestra che sta sopra le altre app. Fuori da Android non puo'
              esistere, e la riga non c'e': `available` lo dice il server. -->
         <div class="home-row" id="home-jenny-floating-row" hidden>
@@ -596,54 +639,37 @@
           </button>
         </div>
         <div class="home-card-note" id="home-jenny-screen-note" hidden></div>
-      </div>
-
-      <!-- «Usa il telefono»: le mani di Jenny sulle altre app (`home-phone.js`).
-           Fuori da Android non c'e' un telefono da usare, e la sezione non
-           compare: `phone.available` lo dice il server. -->
-      <div class="home-rows" id="home-jenny-phone" hidden>
-        <div class="home-row">
-          <span class="home-row-label" id="home-jenny-phone-label"></span>
-          <button class="home-switch" id="home-jenny-phone-switch" type="button" role="switch"
-                  aria-labelledby="home-jenny-phone-label">
-            <span class="home-switch-knob"></span>
-          </button>
+        <!-- «Usa il telefono»: le mani di Jenny sulle altre app (`home-phone.js`).
+             Fuori da Android non c'e' un telefono da usare, e la sezione non
+             compare: `phone.available` lo dice il server. -->
+        <div class="home-powers-part" id="home-jenny-phone" hidden>
+          <div class="home-row">
+            <span class="home-row-label" id="home-jenny-phone-label"></span>
+            <button class="home-switch" id="home-jenny-phone-switch" type="button" role="switch"
+                    aria-labelledby="home-jenny-phone-label">
+              <span class="home-switch-knob"></span>
+            </button>
+          </div>
+          <div class="home-card-note" id="home-jenny-phone-note"></div>
+          <!-- Il servizio si accende da una pagina di sistema: il bottone porta
+               li', e c'e' solo quando serve. -->
+          <button class="home-save home-note-action" id="home-jenny-phone-allow" type="button"
+                  hidden></button>
         </div>
-        <div class="home-card-note" id="home-jenny-phone-note"></div>
-        <!-- Il servizio si accende da una pagina di sistema: il bottone porta
-             li', e c'e' solo quando serve. -->
-        <button class="home-save home-note-action" id="home-jenny-phone-allow" type="button"
-                hidden></button>
-      </div>
 
-      <!-- «Posizione»: se lei puo' sapere dove sei (`home-location.js`). Accanto
-           a «Usa il telefono»: sono le due cose del telefono che le si concedono. -->
-      <div class="home-rows" id="home-jenny-location" hidden>
-        <div class="home-row" id="home-jenny-location-row">
-          <span class="home-row-label" id="home-jenny-location-label"></span>
-          <button class="home-switch" id="home-jenny-location-toggle" type="button" role="switch"
-                  aria-checked="false"><span class="home-switch-knob"></span></button>
+        <!-- «Posizione»: se lei puo' sapere dove sei (`home-location.js`). Accanto
+             a «Usa il telefono»: sono le due cose del telefono che le si concedono. -->
+        <div class="home-powers-part" id="home-jenny-location" hidden>
+          <div class="home-row" id="home-jenny-location-row">
+            <span class="home-row-label" id="home-jenny-location-label"></span>
+            <button class="home-switch" id="home-jenny-location-toggle" type="button" role="switch"
+                    aria-checked="false"><span class="home-switch-knob"></span></button>
+          </div>
+          <div class="home-card-note" id="home-jenny-location-note"></div>
+          <div class="home-card-note is-warn" id="home-jenny-location-denied" hidden></div>
+          <button class="home-save home-note-action" id="home-jenny-location-allow" type="button"
+                  hidden></button>
         </div>
-        <div class="home-card-note" id="home-jenny-location-note"></div>
-        <div class="home-card-note is-warn" id="home-jenny-location-denied" hidden></div>
-        <button class="home-save home-note-action" id="home-jenny-location-allow" type="button"
-                hidden></button>
-      </div>
-
-      <!-- Chi e'. Non e' `SOUL.md` intero: e' **la tua parte** di quel file.
-           Il resto lo tiene Dream, che lo riscrive circa una volta al giorno
-           (misurato, v. `agent/soul_rules.py`) — quindi quel che scrivi qui
-           vive altrove, in un file che nessuna passata puo' toccare, e dentro
-           `SOUL.md` ne resta una copia rifatta dopo ogni passata. -->
-      <div class="home-card">
-        <div class="home-card-head">
-          <i class="ti ti-quote" aria-hidden="true"></i>
-          <span class="home-card-label" id="home-rules-label"></span>
-          <button class="home-save" id="home-rules-save" type="button" hidden></button>
-        </div>
-        <textarea class="home-rules" id="home-rules" rows="4" maxlength="2000"
-                  autocapitalize="sentences" spellcheck="false"></textarea>
-        <div class="home-card-note" id="home-rules-note"></div>
       </div>
     </div>
   </section>
@@ -817,6 +843,18 @@
       </div>
     </div>
   </section>
+
+  <!-- La porta della chat nei quaderni quando Jenny e' nascosta (14/12/2026):
+       un tasto tondo dove starebbe lei, in basso a destra. Prima era la chiave
+       in testa, un'icona senza nome fra +, lente ed elenco, e non la trovava
+       nessuno. Vale per la bacheca, il cassetto e le pagine (`NOTEBOOK_ROOMS`);
+       le altre stanze tengono la chiave. Il pallino e' quello che starebbe su di
+       lei: una risposta che non hai ancora visto. Sta dopo le stanze e prima del
+       velo, senza z-index: sopra le pagine, sotto la chat aperta. -->
+  <button class="home-chat-fab" id="home-chat-fab" type="button" hidden>
+    <i class="ti ti-message-circle" aria-hidden="true"></i>
+    <span class="home-chat-fab-dot" id="home-chat-fab-dot" aria-hidden="true" hidden></span>
+  </button>
 
   <!-- Il velo: la chat sopra la pagina. Dal 05/10/2026 Jenny e' la porta della
        conversazione: toccata dove la chat non c'e', la chat vera (`#home-chat`,

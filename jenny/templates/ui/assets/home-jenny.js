@@ -1,10 +1,14 @@
-/** La casa — «Jenny»: com'e' fatta.
+/** La casa — «Jenny»: chi e' e cosa puo' fare.
  *
- *  Quanto e' grande, se si vede, se sta sopra le altre app. Tre cose che
- *  esistono gia' tutte: la taglia e la visibilita' vivono in
- *  `shared/mascot.js` (localStorage), la finestra flottante vive nel config,
- *  perche' a montarla e' il `GatewayService` all'avvio e un service non ha una
- *  WebView da cui leggere il `localStorage`.
+ *  La stanza tiene il nome, le regole che le hai dato e quel che le concedi:
+ *  stare sopra le altre app, leggere lo schermo (qui), usare il telefono e
+ *  sapere dove sei (`home-phone.js`, `home-location.js`). Com'e' fatta — se si
+ *  vede, quanto e' grande, il costume — sta dal 14/12/2026 in Impostazioni →
+ *  Aspetto, accanto al tema; quei comandi li muove ancora questa classe, con gli
+ *  stessi id, e la casa li dipinge aprendo Impostazioni (`paintLook`). La taglia
+ *  e la visibilita' vivono in `shared/mascot.js` (localStorage), la finestra
+ *  flottante vive nel config, perche' a montarla e' il `GatewayService`
+ *  all'avvio e un service non ha una WebView da cui leggere il `localStorage`.
  *
  *  **`enabled` e `active` non sono la stessa cosa**, ed e' l'unica cosa
  *  delicata di questa stanza. `enabled` e' quel che hai chiesto; `active` e'
@@ -15,7 +19,7 @@
  *  perche', e' peggio di un interruttore che manca.
  *
  *  Il nome della stanza e' «Jenny» e non «Mascotte» di proposito: qui dentro
- *  c'e' anche chi e', e `SOUL.md` decide come parla dappertutto — in chat, nel
+ *  c'e' chi e', e `SOUL.md` decide come parla dappertutto — in chat, nel
  *  fumetto, nella tendina, su Telegram. Sotto un'etichetta che dice «mascotte»
  *  quel testo sembrerebbe una preferenza di disegno.
  */
@@ -26,9 +30,9 @@ import { botName } from './shared/bot-name.js';
 import { rpc } from './shared/rpc-client.js';
 import { showToast } from './shared/utils.js';
 import {
-  MASCOT_SIZES, mascotCostume, mascotHidden, mascotSize, setMascotHidden, setMascotSize,
+  MASCOT_SIZES, mascotHidden, mascotSize, setMascotHidden, setMascotSize,
 } from './shared/mascot.js';
-import { HomeCostume, costumeName } from './home-costume.js';
+import { HomeCostume } from './home-costume.js';
 
 /* Dove stanno le parole dell'utente. La stessa costante di
    `jenny/agent/soul_rules.py`, e l'unico posto da cui la casa le legge: la
@@ -45,21 +49,23 @@ export const SIZE_KEYS = {
   lg: 'settings.mascotSizeLarge',
 };
 
-/** La riga che si legge senza entrare: «piccola · Jennilla · flottante».
+/** La riga che si legge senza entrare: cosa le hai concesso, «flottante ·
+ *  telefono · posizione».
  *
- *  Nascosta vince sulla taglia — dire «media» di una Jenny che non si vede e'
- *  vero e inutile. La finestra flottante invece si aggiunge anche a quella:
- *  sono due posti diversi, e lei puo' stare sopra le altre app mentre dentro la
- *  casa non c'e'.
+ *  Dal 14/12/2026 la riga di Impostazioni porta alla stanza di chi e' e cosa
+ *  puo' fare: com'e' fatta si vede gia' nella scheda Aspetto, sopra. Ognuno dei
+ *  tre e' `true`, `false` o `null` — non si sa, o qui non esiste (la finestra e
+ *  il telefono fuori da Android). Niente di noto: la riga resta vuota, che e'
+ *  meglio di un «solo la chat» detto prima di aver letto il server.
  */
-export function jennyValue({ hidden = false, size, floating, costume = 'jenny' }) {
+export function jennyValue({ floating = null, phone = null, location = null } = {}) {
+  const known = [floating, phone, location].some((v) => v === true || v === false);
+  if (!known) return '';
   const parts = [];
-  parts.push(hidden ? i18n.t('home.jenny.hidden') : i18n.t(SIZE_KEYS[size] || SIZE_KEYS.sm));
   if (floating) parts.push(i18n.t('home.jenny.floatingShort'));
-  const line = parts.join(' · ').toLowerCase();
-  /* Il costume si dice solo quando non e' quello di sempre, e col suo nome
-     com'e' scritto: «Jennilla» e' un nome, non si abbassa. */
-  return costume && costume !== 'jenny' ? `${line} · ${costumeName(costume)}` : line;
+  if (phone) parts.push(i18n.t('home.jenny.phoneShort'));
+  if (location) parts.push(i18n.t('home.jenny.locationShort'));
+  return parts.length ? parts.join(' · ').toLowerCase() : i18n.t('home.jenny.nothingOn');
 }
 
 export class HomeJenny {
@@ -95,6 +101,10 @@ export class HomeJenny {
     this.rulesLabel = document.getElementById('home-rules-label');
     this.rulesNote = document.getElementById('home-rules-note');
     this.rulesSave = document.getElementById('home-rules-save');
+    /* Le due intestazioni: «Jenny» dentro la scheda Aspetto (il nome di lei)
+       e «Cosa puo' fare» qui nella stanza. */
+    this.lookLabel = document.getElementById('home-look-jenny-label');
+    this.powersLabel = document.getElementById('home-jenny-powers-label');
 
     this._onChange = onChange;
     this._onFloating = onFloating;
@@ -134,14 +144,21 @@ export class HomeJenny {
   }
 
   open() {
-    this._paintSizes();
-    this.costume.paintRow();
-    this._mark();
+    this.paintLook();
     /* Il «Salva» del nome parte nascosto anche nel markup, ma affidare a un
        attributo HTML l'unica garanzia che non compaia prima di sapere come si
        chiama vuol dire perderla al primo ritocco della pagina. */
     this._markName();
     this._loadRules();
+  }
+
+  /** I comandi del suo aspetto, nella scheda Aspetto di Impostazioni: la casa
+   *  li dipinge ogni volta che apre la pagina, la stanza ogni volta che si apre
+   *  (`_mark` porta anche la finestra flottante). */
+  paintLook() {
+    this._paintSizes();
+    this.costume.paintRow();
+    this._mark();
   }
 
   /** Come si chiama, secondo il server.
@@ -197,6 +214,8 @@ export class HomeJenny {
   }
 
   applyTranslations() {
+    if (this.lookLabel) this.lookLabel.textContent = botName.get();
+    if (this.powersLabel) this.powersLabel.textContent = i18n.t('home.jenny.powers');
     if (this.visibleLabel) this.visibleLabel.textContent = i18n.t('settings.mascotVisible');
     if (this.visibleNote) this.visibleNote.textContent = i18n.t('home.jenny.hiddenHint');
     if (this.sizeLabel) this.sizeLabel.textContent = i18n.t('settings.mascotSize');
@@ -220,14 +239,12 @@ export class HomeJenny {
     this._sayScreen();
   }
 
-  /** Il valore da scrivere sulla riga di «Tu e Jenny». */
-  value() {
-    return jennyValue({
-      hidden: mascotHidden(),
-      size: mascotSize(),
-      floating: !!this.floating?.enabled,
-      costume: mascotCostume(),
-    });
+  /** Il valore da scrivere sulla riga di «Tu e Jenny». Il telefono e la
+   *  posizione li sa la casa (`home-phone.js`, `home-location.js`): li passa
+   *  lei, `null` dove non si sa. */
+  value({ phone = null, location = null } = {}) {
+    const floating = this.floating?.available ? !!this.floating.enabled : null;
+    return jennyValue({ floating, phone, location });
   }
 
   /** Mostra o nasconde Jenny in casa. La chiave della chat in testa la

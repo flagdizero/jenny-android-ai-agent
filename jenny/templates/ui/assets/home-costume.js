@@ -1,4 +1,8 @@
-/** La casa — «Jenny» → Costume: la riga e il cassetto a carosello.
+/** La casa — Impostazioni → Aspetto → Costume: la riga e il cassetto a carosello.
+ *
+ *  La riga e' un ritratto (14/12/2026): il viso del costume addosso in un
+ *  quadrato da 64 px, il nome in grande e cosa fa il tocco. Prima era una
+ *  miniatura da 30 px in fondo a una riga, e non la notava nessuno.
  *
  *  Il cassetto si apre sul costume che indossa adesso, **da solo**: gli altri
  *  si vedono appena, trasparenti e piu' piccoli ai lati, e mezzo secondo dopo
@@ -54,6 +58,7 @@ export class HomeCostume {
     this.label = document.getElementById('home-jenny-costume-label');
     this.value = document.getElementById('home-jenny-costume-value');
     this.thumb = document.getElementById('home-jenny-costume-thumb');
+    this.hint = document.getElementById('home-jenny-costume-hint');
     this.sheet = document.getElementById('home-costume-sheet');
     this._onChange = onChange;
     this._timers = [];
@@ -64,10 +69,11 @@ export class HomeCostume {
 
   applyTranslations() {
     if (this.label) this.label.textContent = i18n.t('home.costume.title');
+    if (this.hint) this.hint.textContent = i18n.t('home.costume.rowHint');
     this.paintRow();
   }
 
-  /** La riga: la faccina del costume addosso e il suo nome. */
+  /** La riga: il ritratto del costume addosso e il suo nome. */
   paintRow() {
     const id = mascotCostume();
     if (this.value) this.value.textContent = costumeName(id);

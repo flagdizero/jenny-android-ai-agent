@@ -46,17 +46,31 @@ def test_hidden_she_leaves_no_room_at_the_bottom() -> None:
 
 
 def test_the_chat_has_another_door_when_she_is_hidden() -> None:
-    """La chiave in testa apre il velo come il tocco su di lei, e porta il suo
+    """La chiave in testa — e nei quaderni il tasto tondo in basso, dove starebbe
+    lei (14/12/2026) — apre il velo come il tocco su di lei, e porta il suo
     pallino; nel velo la freccia per chiuderlo c'e' sempre."""
     html = (UI / "index.html").read_text(encoding="utf-8")
     assert 'id="home-chat-key"' in html
     assert 'id="home-chat-key-dot"' in html
-    assert 'id="home-jenny-visible"' in html, "manca l'interruttore nella stanza Jenny"
+    assert 'id="home-chat-fab"' in html
+    assert 'id="home-chat-fab-dot"' in html
+    # Il tasto sta dopo le stanze e prima del velo: niente z-index, e la chat
+    # aperta gli passa sopra.
+    assert html.index('id="home-reader"') < html.index('id="home-chat-fab"') < html.index(
+        'id="home-over"'
+    )
+    assert 'id="home-jenny-visible"' in html, "manca l'interruttore di lei (Impostazioni → Aspetto)"
     app = (ASSETS / "home-app.js").read_text(encoding="utf-8")
     assert "this.chatKey?.addEventListener('click', () => this.openChatOver());" in app
-    assert "this.chatKey.hidden = !mascotHidden() || this.view === 'chat';" in app
+    assert "this.chatFab?.addEventListener('click', () => this.openChatOver());" in app
+    assert (
+        "if (this.chatKey) this.chatKey.hidden = !hidden || this.view === 'chat' || notebook;"
+        in app
+    )
+    assert "this.chatFab.hidden = !hidden || !notebook || editing;" in app
     assert "if (mascotHidden() && this.overBack) this.overBack.hidden = false;" in app
     assert "if (this.chatKeyDot) this.chatKeyDot.hidden = !on;" in app
+    assert "if (this.chatFabDot) this.chatFabDot.hidden = !on;" in app
 
 
 def test_the_first_paint_knows_she_is_hidden() -> None:

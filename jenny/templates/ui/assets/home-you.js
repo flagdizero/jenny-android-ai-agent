@@ -51,6 +51,9 @@ export class HomeYou {
   constructor({ onWorkshop, onJenny, onModel, onUpdates, onBackup, onPeers, onReminders, onMemory } = {}) {
     this.el = document.getElementById('home-you');
     this.themesEl = document.getElementById('home-themes');
+    /* La scheda «Aspetto»: il tema in cima, sotto i comandi di lei (quelli li
+       muove `home-jenny.js`). */
+    this.lookLabel = document.getElementById('home-look-label');
     this.themeLabel = document.getElementById('home-theme-label');
     this.themeValue = document.getElementById('home-theme-value');
     this.themeDesc = document.getElementById('home-theme-desc');
@@ -164,6 +167,7 @@ export class HomeYou {
   }
 
   applyTranslations() {
+    if (this.lookLabel) this.lookLabel.textContent = i18n.t('home.look.title');
     if (this.themeLabel) this.themeLabel.textContent = i18n.t('settings.themeLabel');
     if (this.workshopName) this.workshopName.textContent = i18n.t('home.workshop');
     if (this.workshopHint) this.workshopHint.textContent = i18n.t('home.you.workshopHint');

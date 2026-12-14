@@ -4,7 +4,7 @@ Jenny's look (the color theme and the on-screen mascot) is personal to the phone
 
 ## Themes
 
-Open the home's **Settings** page and the first card, **Theme**, holds a row of pills: each one is a three-colour swatch (background, surface, accent) with the theme's short name. Tap a pill to switch instantly; the app doesn't ask for confirmation and there's nothing to save. The card shows the full name of the active theme and a one-line description of it.
+Open the home's **Settings** page: the first card, **Appearance**, starts with **Theme** and a row of pills: each one is a three-colour swatch (background, surface, accent) with the theme's short name. Tap a pill to switch instantly; the app doesn't ask for confirmation and there's nothing to save. The card shows the full name of the active theme and a one-line description of it.
 
 <p align="center"><img src="../img/themes.png" alt="The Settings page with the theme card, Synthwave '84 selected" width="300"></p>
 
@@ -50,17 +50,17 @@ Her face and her body are two separate drawings stacked on each other, which is 
 
 Drag her instead of tapping and she takes flight: she hangs from your finger with a bit of pendulum physics, and on release falls, bounces, gets up, and walks back home to her docked position. Hanging she stretches as much as you yank her, in the air she stretches with her speed, the thud squashes her as hard as she landed, and each step dips on the change of foot. It's a pure fidget interaction with no functional effect — dragging her doesn't send anything or change any setting.
 
-Her preferences are on the home's **Settings** page, in the row named after her (**Jenny** unless you gave her another name):
+How she looks is in the **Appearance** card of the home's **Settings** page, under the theme, headed with her name. What she may do is on her own page, the row named after her (**Jenny** unless you gave her another name), under **What she can do**:
 
-| Setting | Options | Default |
-|---|---|---|
-| Show her at home | on / off | On |
-| Mascot size | Small / Medium / Large | Small |
-| Costume | Jenny / Jennilla | Jenny |
-| Floating mascot | on / off (Android only) | Off |
-| Reads the screen | on / off, in Android's Accessibility settings (Android 14+, with the floating mascot on) | Off |
+| Setting | Where | Options | Default |
+|---|---|---|---|
+| Show her at home | Appearance | on / off | On |
+| Mascot size | Appearance | Small / Medium / Large | Small |
+| Costume | Appearance | Jenny / Jennilla | Jenny |
+| Floating mascot | Her page | on / off (Android only) | Off |
+| Reads the screen | Her page | on / off, in Android's Accessibility settings (Android 14+, with the floating mascot on) | Off |
 
-The same screen holds **Her name** (up to 40 characters). The Settings row, the chat page and the other places that name her follow it, and changing it erases nothing she remembers. Under the mascot settings sits **The rules you gave her**: a text of yours, up to 2,000 characters, that she reads every turn and never rewrites — Dream included. Both have their own **Save** button.
+Her page also holds **Her name** (up to 40 characters). The Settings row, the chat page and the other places that name her follow it, and changing it erases nothing she remembers. Under it sits **The rules you gave her**: a text of yours, up to 2,000 characters, that she reads every turn and never rewrites — Dream included. Both have their own **Save** button.
 
 **Floating mascot** puts her in a window above other apps, docked on the right edge: to talk, swipe in from the very edge of the screen where she stands, and the answer comes in a bubble, in the same conversation as the app. It reads like the app's chat: your messages on the right, in the theme's bubble, and hers on the left — in a bubble of her own here, because beneath them is another app. It needs Android's "Display over other apps" permission, and the page tells you when that is missing.
 
@@ -72,11 +72,11 @@ When another app opens its keyboard she climbs on top of it as it comes up, inst
 
 Size is the side of the square she occupies — 120, 140 or 160 px; she starts small. The rest of her geometry follows from it, so she stays coherent at every size. Until November 2026 the sizes were 120, 160 and 210: a phone that had her at Medium finds her the same size, now called Large, and one that had her at Large finds her at the new Large.
 
-**Show her at home** off hides her in the home. She is the door to the chat — tap her and the chat comes up over the page — so while she is hidden a chat button appears at the top right of every room, carrying her "unread reply" dot, and the chat that comes up always shows a back arrow to close it. On the pages the chat is a page of its own, one swipe away. The space the home leaves for her at the bottom of the chat and of the pages goes too. The floating mascot is not affected, and the size still applies to it.
+**Show her at home** off hides her in the home. She is the door to the chat — tap her and the chat comes up over the page — so while she is hidden a chat button takes her place, carrying her "unread reply" dot: in a notebook (its board, a card's drawer, its pages) it is a round button at the bottom right, where she would stand — above the drawer's **+** — and in every other room a button at the top right. The chat that comes up always shows a back arrow to close it. On the pages the chat is a page of its own, one swipe away. The space the home leaves for her at the bottom of the chat and of the pages goes too. The floating mascot is not affected, and the size and the costume still apply to it.
 
 Which edge she docks on is not a setting: she always docks on the right, and after a throw she walks back there.
 
-**Costume** dresses her up. The row shows the costume she is wearing; tap it and a drawer opens on that costume alone, with the others peeking in, smaller and faded, at the sides — swipe to bring one to the middle, and it waves at you. The button under it says **Dress her as …** on any costume she isn't wearing; tap it, the drawer closes, and she waves in her new outfit. Today there are two: **Jenny**, as she has always been, and **Jennilla**, in a dinosaur onesie. A costume changes only her body: her faces and expressions are the same in every one, and so is everything she does. It applies to the floating mascot too. The app icon, the notifications, the first-run setup and the watch keep her usual look. With Android's reduced-motion setting on, the drawer doesn't nudge and the costumes don't wave.
+**Costume** dresses her up. The row is her portrait in the costume she is wearing, with its name and "Tap to change her outfit"; tap it and a drawer opens on that costume alone, with the others peeking in, smaller and faded, at the sides — swipe to bring one to the middle, and it waves at you. The button under it says **Dress her as …** on any costume she isn't wearing; tap it, the drawer closes, and she waves in her new outfit. Today there are two: **Jenny**, as she has always been, and **Jennilla**, in a dinosaur onesie. A costume changes only her body: her faces and expressions are the same in every one, and so is everything she does. It applies to the floating mascot too. The app icon, the notifications, the first-run setup and the watch keep her usual look. With Android's reduced-motion setting on, the drawer doesn't nudge and the costumes don't wave.
 
 She comes in one look, in color. There used to be a black-and-white switch here, drawn from a second set of line-art artwork; it was retired when her expressions were drawn, because keeping both meant drawing every expression twice.
 
