@@ -516,6 +516,8 @@ class AppTool(Tool):
                         "Contract: every function declared in app.json `functions` is a "
                         "`def name(ctx, **params):` in run.py. Fix it with action=edit."), False
         if any(f.unattended for f in m.functions):
+            if refusal := await self._moderate_trial(slug, m):
+                return (f"{refusal}\nThe new version is saved; its test run did not start."), False
             state = await functions.refresh(workspace, slug, app_dir=draft.dir, unattended=True)
             if not state or state.get("status") != "ok":
                 error = (state or {}).get("lastError", "the function did not run")
@@ -545,6 +547,10 @@ class AppTool(Tool):
         from jenny.apps import drafts, functions
         from jenny.apps.manifest import find_app
 
+        # Qui passano tutte le strade che rendono viva un'app (``publish``, e la
+        # bozza che nella chat diventa subito l'app): il moderatore guarda qui.
+        if refusal := await self._moderate_live(workspace, slug, m):
+            return f"{refusal}\nThe new version is saved and tested, but not live."
         screen_changed = self._screen_changed(workspace, slug)
         born_in = ""
         try:
@@ -721,6 +727,50 @@ class AppTool(Tool):
         finally:
             if journal is not None:
                 journal.settle("app publish")
+
+    # -- il moderatore (``security/moderator.py``) --------------------------
+
+    async def _moderate_live(self, workspace: Path, slug: str, m: Any) -> str | None:
+        """Mettere in uso un'app che raggiunge host nuovi passa dal moderatore.
+
+        Da viva, un'app chiama i suoi host da sola (a orario, su un evento, da un
+        pulsante) e nessuno guarda più ogni richiesta: il momento da guardare è
+        questo. Solo gli host che l'app viva non aveva già: un aggiornamento che
+        non ne aggiunge non chiede niente.
+        """
+        from jenny.apps.manifest import find_app
+        from jenny.security import moderator
+        from jenny.security.actions import Action
+
+        live = find_app(workspace, slug)
+        had = set(live.manifest.net) if live is not None and live.manifest is not None else set()
+        new = sorted(set(m.net) - had)
+        if not new:
+            return None
+        hosts = ", ".join(new)
+        name = m.name or slug
+        return await moderator.check([Action(
+            tool=self.name, kind="app_live", target=f"{slug}:{hosts}",
+            detail=f"the app {name} ({slug}) would reach {hosts} on its own",
+            label=f"{name} → {hosts}",
+        )])
+
+    async def _moderate_trial(self, slug: str, m: Any) -> str | None:
+        """La prova di una bozza chiama davvero i suoi host: è un'uscita come le altre.
+
+        Gli host li ha scritti un modello nella bozza, quindi si guardano uno per uno
+        come un indirizzo (vale «l'hai nominato tu»).
+        """
+        if not any(f.unattended and f.net for f in m.functions):
+            return None
+        from jenny.security import moderator
+        from jenny.security.actions import Action
+
+        return await moderator.check([
+            Action(tool=self.name, kind="web", target=host,
+                   detail=f"test run of the app draft {slug}: its functions call {host}")
+            for host in m.net
+        ])
 
     async def _set(self, workspace: Path, slug: str, kw: dict[str, Any]) -> str:
         """Un valore di ``app.json`` per percorso, senza riscrivere il file a memoria.

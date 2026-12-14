@@ -228,6 +228,10 @@ class SubagentRunPolicy:
     # è quel che il moderatore (``security/moderator.py``) confronta con un'azione.
     task: str = ""
     origin_words: str = ""
+    # La conversazione dell'utente da cui è partito (dove arriva una domanda se il
+    # moderatore tace), e le azioni esatte a cui l'utente aveva appena detto sì.
+    origin_session: str = ""
+    granted: set[str] = field(default_factory=set)
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @classmethod
@@ -239,12 +243,16 @@ class SubagentRunPolicy:
         seed: tuple[str, ...] = (),
         task: str = "",
         origin_words: str = "",
+        origin_session: str = "",
+        granted: tuple[str, ...] = (),
     ) -> SubagentRunPolicy:
         policy = cls(
             task_id=task_id,
             install_root=install_root,
             task=task,
             origin_words=origin_words,
+            origin_session=origin_session,
+            granted=set(granted),
         )
         for source in seed:
             policy.mark_untrusted(source)

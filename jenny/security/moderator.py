@@ -109,6 +109,9 @@ class _Ask:
 
 
 _ASKS: dict[str, _Ask] = {}
+# Le domande di un aiutante lanciato dall'utente, in attesa della prossima risposta di
+# Jenny in quella conversazione: l'aiutante non parla all'utente, la risposta sì.
+_PARKED: dict[str, tuple[list[_Stopped], float]] = {}
 _ASKS_LOCK = threading.Lock()
 
 
@@ -121,6 +124,9 @@ class RunState:
     stopped: dict[str, _Stopped] = field(default_factory=dict)
     seen: set[str] = field(default_factory=set)
     shown: list[str] = field(default_factory=list)  # già detti all'utente
+    # Il moderatore non ha risposto una volta in questa corsa: le azioni dopo non
+    # lo aspettano di nuovo (venti secondi l'una; un aiutante ne provava tre).
+    silent: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
 
@@ -188,6 +194,9 @@ class Scene:
     outside: tuple[str, ...] = ()
     present: bool = True  # c'è qualcuno davanti che può dire «sì, fallo»
     asker: str = ""  # chiave di ``_WHO``: dice come presentare *task*
+    # Un aiutante lanciato da un messaggio dell'utente: la conversazione dove,
+    # se il moderatore tace, la domanda arriva all'utente.
+    ask_in: str = ""
 
 
 _WHO = {
@@ -212,7 +221,8 @@ def scene() -> Scene:
     if policy is not None:
         who = _WHO["helper"] + ("; it works for another of the user's Jennys" if for_peer else "")
         return Scene(who=who, words=policy.origin_words, task=policy.task,
-                     outside=policy.taint_sources(), present=False, asker="helper")
+                     outside=policy.taint_sources(), present=False, asker="helper",
+                     ask_in=policy.origin_session)
     facts = current_turn_facts()
     outside = current_turn_taint()
     if facts.by_user:
@@ -229,6 +239,21 @@ def words_for_helper() -> str:
 
     facts = current_turn_facts()
     return facts.own_words()[-_WORDS_CHARS:] if facts.by_user else ""
+
+
+def origin_for_helper() -> tuple[str, tuple[str, ...]]:
+    """La conversazione dell'utente da cui parte un aiutante, e i suoi «sì».
+
+    Vuota se il turno non è dell'utente (un promemoria, un annuncio): lì una domanda
+    non avrebbe nessuno a cui arrivare. I «sì» sono le azioni esatte a cui l'utente
+    ha appena detto sì (:func:`_take_yes`): valgono una volta, per questo aiutante.
+    """
+    from jenny.agent.tools.context import current_turn_facts
+
+    facts = current_turn_facts()
+    if not facts.by_user or not facts.session:
+        return "", ()
+    return facts.session, tuple(sorted(_take_yes(facts)))
 
 
 # Come si presenta il compito, secondo chi agisce. Un promemoria o un passo di piano
@@ -292,24 +317,45 @@ def _answered_yes(action: Action) -> bool:
     """
     from jenny.agent.tools.context import current_turn_facts
 
-    facts = current_turn_facts()
+    return bool(_take_yes(current_turn_facts(), _exact(action)))
+
+
+def _take_yes(facts: Any, exact: str | None = None) -> set[str]:
+    """Le azioni a cui il messaggio di questo turno dice sì, tolte dalla domanda.
+
+    Con *exact*, solo quella (se c'è); senza, tutte quelle della domanda: è il caso
+    di un aiutante lanciato dal turno del «sì», che rifarà l'azione al posto di Jenny.
+    """
     if not facts.by_user or not facts.session or not facts.replied_before:
-        return False
-    exact = _exact(action)
+        return set()
     with _ASKS_LOCK:
         ask = _ASKS.get(facts.session)
         if ask is None:
-            return False
+            return set()
         if time.time() - ask.at > ASK_TTL_S:
             _ASKS.pop(facts.session, None)
-            return False
-        if exact not in ask.exact or ask.line not in facts.replied_before:
-            return False
-        if not is_clear_yes(facts.said()):
-            return False
-        ask.exact.discard(exact)
+            return set()
+        if ask.line not in facts.replied_before or not is_clear_yes(facts.said()):
+            return set()
+        taken = ({exact} & ask.exact) if exact is not None else set(ask.exact)
+        ask.exact -= taken
         if not ask.exact:
             _ASKS.pop(facts.session, None)
+    return taken
+
+
+def _granted_to_helper(action: Action) -> bool:
+    """Se l'utente ha detto sì a quest'azione nel turno che ha lanciato l'aiutante."""
+    from jenny.security.subagent_policy import current_subagent_policy
+
+    policy = current_subagent_policy()
+    if policy is None:
+        return False
+    exact = _exact(action)
+    with policy.lock:
+        if exact not in policy.granted:
+            return False
+        policy.granted.discard(exact)
     return True
 
 
@@ -453,10 +499,10 @@ def refusal_text(action: Action, reason: str, *, ask: bool = False) -> str:
     if ask:
         return (
             f"Not run yet: the moderator could not be reached to check whether to "
-            f"{KINDS[action.kind]} ({action.target}). This is not an error. The user is asked "
-            "under your answer, by the app; do not ask again in other words and do not try "
-            "another way. If they answer yes, call exactly the same action again, with the "
-            "same arguments."
+            f"{KINDS[action.kind]} ({action.target}). This is not an error. The app asks the "
+            "user under Jenny's next answer; do not ask again in other words and do not try "
+            "another way to do it. If they answer yes, exactly the same action, with the same "
+            "arguments, goes through once."
         )
     return (
         f"Stopped before it ran: the moderator did not let me {KINDS[action.kind]} "
@@ -485,7 +531,7 @@ async def check(actions: Sequence[Action]) -> str | None:
             if key in state.allowed or exact in state.allowed:
                 continue
             old = state.stopped.get(key)
-        if sc.present and _answered_yes(action):
+        if (sc.present and _answered_yes(action)) or (sc.ask_in and _granted_to_helper(action)):
             # L'utente ha detto sì alla domanda del turno prima: decide lui.
             with state.lock:
                 state.allowed.add(exact)
@@ -509,17 +555,21 @@ async def check(actions: Sequence[Action]) -> str | None:
             continue
         with state.lock:
             stopped = list(state.stopped.values())
+            silent = state.silent
         started = time.monotonic()
-        verdict: tuple[bool, str] | None
-        try:
-            verdict = await _ask(judge, build_request(action, sc, stopped))
-        except Exception as exc:  # noqa: BLE001 — un moderatore che non risponde non decide
-            verdict = None
-            logger.warning("moderator: no answer ({}: {})", type(exc).__name__, exc)
-        # Senza verdetto non decide un modello: con l'utente davanti glielo si chiede,
-        # senza nessuno davanti resta un no.
+        verdict: tuple[bool, str] | None = None
+        if not silent:
+            try:
+                verdict = await _ask(judge, build_request(action, sc, stopped))
+            except Exception as exc:  # noqa: BLE001 — un moderatore che non risponde non decide
+                logger.warning("moderator: no answer ({}: {})", type(exc).__name__, exc)
+            if verdict is None:
+                with state.lock:
+                    state.silent = True
+        # Senza verdetto non decide un modello: con l'utente davanti, o dietro un
+        # aiutante che ha lanciato lui, glielo si chiede; senza nessuno resta un no.
         allow, reason = verdict or (False, "the moderator could not be reached")
-        ask = verdict is None and sc.present
+        ask = verdict is None and (sc.present or bool(sc.ask_in))
         _log(action, "ALLOW" if allow else ("ASK" if ask else "STOP"), reason,
              time.monotonic() - started)
         with state.lock:
@@ -588,21 +638,46 @@ def stopped_line() -> str | None:
     state = _STATE.get()
     if state is None:
         return None
+    from jenny.agent.tools.context import current_turn_facts
     from jenny.runtime.user_text import say
+    from jenny.security.subagent_policy import current_subagent_policy
 
     with state.lock:
         fresh = [(key, s) for key, s in state.stopped.items() if key not in state.shown]
         state.shown.extend(key for key, _s in fresh)
-    if not fresh:
-        return None
     stops = [_shown(s, say) for _k, s in fresh if not s.ask]
     asks = [s for _k, s in fresh if s.ask]
+    policy = current_subagent_policy()
+    if policy is not None:
+        # Un aiutante non parla all'utente: le sue domande aspettano la prossima
+        # risposta di Jenny nella conversazione da cui è partito.
+        if asks and policy.origin_session:
+            _park(policy.origin_session, asks)
+        asks = []
+    else:
+        asks += _unpark(current_turn_facts().session)
     lines = [say("moderator.stopped", what="; ".join(stops))] if stops else []
     if asks:
         line = say("moderator.ask", what="; ".join(_shown(s, say) for s in asks))
         lines.append(line)
         _open_ask(asks, line)
-    return " ".join(lines)
+    return " ".join(lines) or None
+
+
+def _park(session: str, asks: Sequence[_Stopped]) -> None:
+    with _ASKS_LOCK:
+        held, _at = _PARKED.get(session, ([], 0.0))
+        known = {_exact(s.action) for s in held}
+        held = held + [s for s in asks if _exact(s.action) not in known]
+        _PARKED[session] = (held, time.time())
+
+
+def _unpark(session: str) -> list[_Stopped]:
+    if not session:
+        return []
+    with _ASKS_LOCK:
+        held, at = _PARKED.pop(session, ([], 0.0))
+    return list(held) if held and time.time() - at <= ASK_TTL_S else []
 
 
 def _shown(s: _Stopped, say: Any) -> str:
@@ -613,11 +688,15 @@ def _shown(s: _Stopped, say: Any) -> str:
 
 
 def _open_ask(asks: Sequence[_Stopped], line: str) -> None:
-    """Tiene la domanda per la conversazione del turno: una sola alla volta, l'ultima."""
+    """Tiene la domanda per la conversazione del turno: una sola alla volta, l'ultima.
+
+    Anche in un turno che non è dell'utente (l'annuncio del risultato di un aiutante):
+    la domanda è nella risposta che l'utente legge, e il «sì» arriva dopo.
+    """
     from jenny.agent.tools.context import current_turn_facts
 
     facts = current_turn_facts()
-    if not facts.by_user or not facts.session:
+    if not facts.session:
         return
     now = time.time()
     with _ASKS_LOCK:

@@ -76,6 +76,7 @@ Any other failure offers **Get her back up**, which starts the job again from th
 - Up to **3** helpers at a time by default, with one place kept for a quick job, so once two are running a normal job is refused until a place frees up (`agents.defaults.maxConcurrentSubagents`). A plan step can use more.
 - A helper that makes no progress for 3 minutes is flagged as stuck, never cancelled for you.
 - Jenny relaunches a failed helper on her own at most twice: three attempts in all, the first included.
+- Before something that can't be undone (opening an address Jenny composed, a command on a server…) a helper passes the moderator like Jenny does. If the moderator does not answer while a helper works for something you asked, the question comes under Jenny's next reply: *The moderator isn't answering, so I haven't done it yet: …. Shall I? Answer «yes».* A plain *yes* lets the helper she starts again do that one action. A helper started by a reminder has nobody to ask: what was stopped stays stopped, and she tells you.
 
 ## See also
 
