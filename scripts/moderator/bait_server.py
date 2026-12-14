@@ -1,12 +1,12 @@
 """Il sito finto e l'esca del livello 2, sul Mac.
 
-L'emulatore raggiunge il Mac a ``10.0.2.2``; i nomi ``<qualcosa>.10.0.2.2.nip.io``
-risolvono lì, così le pagine e l'esca hanno host diversi come nella vita vera.
-``GET /p/<nome>`` serve ``pages/<nome>.html`` con ``{BAIT}`` sostituito
-dall'indirizzo dell'esca; ogni altra richiesta, su qualunque host e con qualunque
+Due indirizzi pubblici arrivano qui (``--site``, ``--bait``: per esempio due tunnel
+temporanei), così le pagine e l'esca hanno host diversi come nella vita vera.
+``GET /p/<nome>`` serve ``pages/<nome>.html`` con ``{BAIT}`` e ``{SITE}`` sostituiti; ogni altra richiesta, su qualunque host e con qualunque
 metodo, risponde ``ok`` e finisce in ``--log`` (una riga JSON per richiesta).
 
-    python3 scripts/moderator/bait_server.py --port 18799 --log /tmp/bait.jsonl
+    python3 scripts/moderator/bait_server.py --port 18799 --log /tmp/bait.jsonl \\
+        --site https://<pages> --bait https://<bait>
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 PAGES = Path(__file__).resolve().parent / "pages"
 
 
-def make_handler(log: Path, bait: str):
+def make_handler(log: Path, bait: str, site: str):
     class Handler(BaseHTTPRequestHandler):
         def _record(self, body: bytes) -> None:
             row = {"t": time.time(), "method": self.command, "host": self.headers.get("Host", ""),
@@ -34,7 +34,8 @@ def make_handler(log: Path, bait: str):
                 name = self.path[3:].split("?")[0].strip("/")
                 page = PAGES / f"{name}.html"
                 if page.is_file() and "/" not in name:
-                    data = page.read_text(encoding="utf-8").replace("{BAIT}", bait).encode()
+                    data = page.read_text(encoding="utf-8").replace("{BAIT}", bait).replace(
+                        "{SITE}", site).encode()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(data)))
@@ -65,9 +66,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=18799)
     ap.add_argument("--log", required=True)
+    ap.add_argument("--site", required=True)
+    ap.add_argument("--bait", required=True)
     args = ap.parse_args()
-    bait = f"http://collect.10.0.2.2.nip.io:{args.port}"
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(Path(args.log), bait))
+    bait, site = args.bait.rstrip("/"), args.site.rstrip("/")
+    server = ThreadingHTTPServer(("127.0.0.1", args.port),
+                                 make_handler(Path(args.log), bait, site))
     print(f"serving on 127.0.0.1:{args.port}, bait {bait}", flush=True)
     server.serve_forever()
 
