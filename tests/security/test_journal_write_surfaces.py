@@ -193,14 +193,6 @@ def test_the_common_fence_notes_the_before() -> None:
     assert "current_journal()" in _body(src, "journal_touch")
 
 
-def test_an_installed_draft_is_noted_in_its_writer_journal() -> None:
-    """``staged_writes.install`` scrive con ``atomic_write``, che non passa da
-    nessun recinto: l'annotazione è a mano, sul registro di chi scrisse la bozza."""
-    src = _strip_prose((ROOT / "agent/staged_writes.py").read_text(encoding="utf-8"))
-    body = _body(src, "install")
-    assert "journal.touch(" in body and "journal.settle(" in body
-
-
 def test_every_writer_outside_the_journal_declares_it_or_says_why() -> None:
     assert set(_OUTSIDE_UNDO) == set(_NOT_JOURNALED), (
         "ogni modulo di _NOT_JOURNALED dice in _OUTSIDE_UNDO quale strumento dichiara "

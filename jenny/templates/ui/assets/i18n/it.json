@@ -762,24 +762,6 @@
       "label": "Annotato in «{notebook}»",
       "where": "«{notebook}»"
     },
-    "staged": {
-      "title": "Da approvare · {count}",
-      "file": "Modifica a {path}",
-      "newFile": "Nuovo file: {path}",
-      "why": "Un lavoro di Jenny che ha letto contenuti da fuori ({sources}) vuole cambiare un file che lei usa da sola. Non è ancora scritto.",
-      "unknownSource": "fonte sconosciuta",
-      "toolResults": "risultati salvati dai suoi strumenti",
-      "moreSources": "{list} e altre {count}",
-      "showDiff": "Mostra le modifiche",
-      "hideDiff": "Nascondi le modifiche",
-      "truncated": "Le modifiche sono più lunghe: qui c'è solo l'inizio.",
-      "install": "Installa",
-      "discard": "Scarta",
-      "installed": "Fatto: {path} è aggiornato.",
-      "discarded": "Scartata: il file è rimasto com'era.",
-      "conflict": "Il file è cambiato nel frattempo: niente è stato scritto. Riguarda le modifiche.",
-      "failed": "Non ci sono riuscita. Riprova."
-    },
     "plan": {
       "offer": {
         "text": "Per un lavoro lungo come questo c'è il piano a passi: te lo propongo, lo approvi, e lo porto avanti un passo alla volta.",
@@ -821,18 +803,6 @@
       "assume": {
         "title": "Decido io · {count}",
         "sub": "Approvando il piano approvi anche queste."
-      },
-      "drafts": {
-        "questionOne": "Jenny vuole cambiare {file}: guarda la modifica, poi installala o scartala.",
-        "questionMany": "Jenny vuole cambiare {count} file: guarda le modifiche, poi installale o scartale.",
-        "note": "Il piano riparte da solo appena decidi.",
-        "file": "Modifica a {path}",
-        "newFile": "Nuovo file: {path}",
-        "why": "Viene da un lavoro che ha letto contenuti da fuori ({sources}): per questo aspetta te.",
-        "loading": "Rileggo la bozza…",
-        "gone": "Già decisa: il piano riparte da solo.",
-        "failed": "Non sono riuscita a leggere la bozza.",
-        "retry": "Riprova"
       },
       "untitled": "Piano",
       "steps": "{count} passi",
@@ -938,7 +908,6 @@
       "strip": {
         "title": "Piano · {title}",
         "blocked": "Piano fermo: ti serve una risposta",
-        "drafts": "Piano fermo: una modifica da approvare",
         "paused": "Piano in pausa · {title}",
         "step": "Passo {n} · {title}",
         "resumeFrom": "riparte dal passo {n}",

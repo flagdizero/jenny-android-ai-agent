@@ -88,7 +88,6 @@ class UndoMixin:
             # I registri che i piani nominano ancora: il ritorno di un piano
             # toglie anche il lavoro degli aiutanti dei suoi passi.
             from jenny.agent import turn_work
-            from jenny.agent.staged_writes import pending_journal_keys
             from jenny.plan.work import kept_journal_keys
 
             # I turni ordinari: prima le righe scadute (che lasciano andare i
@@ -98,10 +97,7 @@ class UndoMixin:
             helper_prefix = journal_key(HELPER, "")
             keep |= {k.removeprefix(helper_prefix) for k in turn_work.kept_journal_keys(root)
                      if k.startswith(helper_prefix)}
-            # E quelli delle bozze in attesa: installata, una bozza è lavoro di
-            # chi l'ha scritta, e il suo annulla la deve poter togliere.
-            removed = sweep_orphan_journals(
-                root, keep, kept_journal_keys(root) | pending_journal_keys(root))
+            removed = sweep_orphan_journals(root, keep, kept_journal_keys(root))
             if removed:
                 logger.info("Swept {} orphan subagent journal(s)", removed)
         except Exception as e:  # noqa: BLE001 — vedi docstring

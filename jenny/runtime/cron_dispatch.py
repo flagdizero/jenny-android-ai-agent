@@ -201,6 +201,7 @@ class CronDispatcher:
         # Chi viene da prima di «una sola Jenny» lo viene a sapere al primo job
         # con un agente: v. ``jenny/runtime/changed_notice.py``.
         self._changed_notice_checked = False
+        self._drafts_gone_checked = False
         # Le app nel formato di prima, dette una volta: v. ``runtime/old_apps_notice.py``.
         self._old_apps_checked = False
         self._crash_notice_checked = False
@@ -255,6 +256,9 @@ class CronDispatcher:
         if not self._changed_notice_checked:
             self._changed_notice_checked = True
             await self._announce_what_changed(agent)
+        if not self._drafts_gone_checked:
+            self._drafts_gone_checked = True
+            await self._announce_drafts_gone(agent)
         if not self._old_apps_checked:
             self._old_apps_checked = True
             await self._announce_old_apps(agent)
@@ -316,6 +320,20 @@ class CronDispatcher:
             await announce_what_changed(agent, workspace, self._cron)
         except Exception:
             logger.exception("one-jenny: change notice failed, retried at the next start")
+
+    async def _announce_drafts_gone(self, agent: "CronCapableAgent") -> None:
+        """L'avviso una tantum sulle bozze scartate (``runtime/drafts_gone``). Non ferma il job."""
+        from pathlib import Path
+
+        from jenny.runtime.drafts_gone import announce_drafts_gone
+
+        workspace = getattr(self._config, "workspace_path", None)
+        if not isinstance(workspace, Path):
+            return
+        try:
+            await announce_drafts_gone(agent, workspace)
+        except Exception:
+            logger.exception("drafts: discard notice failed, retried at the next start")
 
     async def _announce_old_apps(self, agent: "CronCapableAgent") -> None:
         """L'avviso sulle app nel formato di prima. Non ferma il job."""

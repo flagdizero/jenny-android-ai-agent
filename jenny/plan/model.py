@@ -72,9 +72,9 @@ STEP_KINDS: tuple[str, ...] = ("research", "write", "delete", "check", "other")
 # chiede in chat *prima*), ``leave`` resta scoperta, con il perché.
 COVERAGE_STRATEGIES: tuple[str, ...] = ("notebook", "web", "ask", "leave")
 
-# I due motivi di un blocco: una domanda del modello, o le bozze di un passo che
-# aspettano l'utente (``staged_writes``). Un blocco scritto prima di ``kind`` è
-# una domanda.
+# I motivi di un blocco: una domanda del modello o, fino al 14/12/2026, le bozze
+# di un passo che aspettavano l'utente (le libera ``PlanDriver.release_drafts_block``).
+# Un blocco scritto prima di ``kind`` è una domanda.
 BLOCK_KINDS: tuple[str, ...] = ("question", "drafts")
 
 # Le transizioni ammesse. Una tabella e non una catena di ``if`` perché la

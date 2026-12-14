@@ -150,6 +150,12 @@ _TEXT: dict[str, dict[str, str]] = {
             "`/gardener` is gone: Jenny now puts a place in order by herself when the "
             "conversation goes quiet. `/dream` does it now."
         ),
+        "drafts_gone.notice": (
+            "Since this update I no longer leave drafts for you to install: what I write, "
+            "I write, and you can undo it like everything else. These were still waiting, "
+            "and I discarded them: {files}. If you still want one, ask me again."
+        ),
+        "drafts_gone.more": " and {n} more",
         "changed.notice": (
             "Since this update I keep your things in a simpler way.\n\n"
             "- What you tell me I write down at once, where it belongs, and I say where.\n"
@@ -490,6 +496,12 @@ _TEXT: dict[str, dict[str, str]] = {
             "`/gardener` non c'è più: ora Jenny mette in ordine un posto da sola quando la "
             "conversazione tace. `/dream` lo fa adesso."
         ),
+        "drafts_gone.notice": (
+            "Da questo aggiornamento non lascio più bozze da installare: quel che scrivo lo "
+            "scrivo, e lo puoi annullare come tutto il resto. Queste erano ancora in attesa, "
+            "e le ho scartate: {files}. Se ne vuoi ancora una, chiedimela di nuovo."
+        ),
+        "drafts_gone.more": " e altre {n}",
         "changed.notice": (
             "Da questo aggiornamento tengo le tue cose in un modo più semplice.\n\n"
             "- Quello che mi dici lo scrivo subito, dove va, e ti dico dove.\n"

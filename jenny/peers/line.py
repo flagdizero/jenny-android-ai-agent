@@ -970,7 +970,7 @@ _NOT_A_FINAL = (
     "_progress", "_stream_delta", "_stream_end", "_reasoning_delta", "_reasoning_end",
     "_retry_wait", "_turn_end", "_file_edit_events", "_goal_status",
     "_runtime_model_updated", "_app_data_changed", "_board_changed", "_apps_list_changed",
-    "_staged_changed", "_plan_changed", "_user_echo", "_subagent_status",
+    "_plan_changed", "_user_echo", "_subagent_status",
     "_subagent_activity", "_mirror", "_tool_hint", "_notebook_inbox_changed",
 )
 

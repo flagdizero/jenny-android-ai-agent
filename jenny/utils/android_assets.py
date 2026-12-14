@@ -236,7 +236,6 @@ _UI_MANIFEST = [
     "assets/home-photo-viewer.js",
     "assets/home-board-blocks.js",
     "assets/home-apps-trash.js",
-    "assets/home-staged.js",
     "assets/home-inbox.js",
     "assets/home-plan.js",
     "assets/home-journey.js",

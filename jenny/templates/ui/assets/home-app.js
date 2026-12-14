@@ -75,7 +75,6 @@ import { rpc } from './shared/rpc-client.js';
 import { clearSelection, releaseSelectionOnBlur } from './shared/selection.js';
 import { i18n, tr } from './shared/i18n.js';
 import { HomeAppsTrash } from './home-apps-trash.js';
-import { HomeStaged } from './home-staged.js';
 import { HomePlan } from './home-plan.js';
 import { HomeJourney } from './home-journey.js';
 import { HomePlaces } from './home-places.js';
@@ -230,16 +229,6 @@ class HomeApp {
         api.getSubagentActivity(taskId, since, { sessionKey: sessionManager.currentKey }),
       onStop: (taskId) => this.work.openStop(taskId),
     });
-    /* Le bozze di un subagent che ha letto qualcosa da fuori: una scheda nel
-       posto live, con Installa / Scarta (v. `home-staged.js`). */
-    this.staged = new HomeStaged(this.chat.live, {
-      onChange: () => this.chat.liveChanged(),
-      /* Le bozze di un passo fermo stanno nella scheda del piano (v.
-         `HomePlan._draftsBox`): li' si rilegge con l'elenco nuovo, e qui non
-         si ripetono finche' quella scheda e' a schermo. */
-      onItems: () => this.plan?.stagedChanged(),
-      hidden: () => this.plan?.draftIds() || null,
-    });
     this.empty = document.getElementById('home-empty');
     this.emptyText = document.getElementById('home-empty-text');
     this.wire = document.getElementById('home-wire');
@@ -297,10 +286,6 @@ class HomeApp {
       sendText: (text, extra) => this._sendText(text, [], [], extra),
       appendOwn: (text) => this.chat.appendOwn(text, []),
       turnRunning: () => Boolean(this._running),
-      stagedItems: () => this.staged.items,
-      stagedFailed: () => this.staged.failed,
-      refreshStaged: () => this.staged.refresh(),
-      onDraftsChange: () => this.staged.redraw(),
       helpers: () => this.work?.helpers || [],
     });
     /* La storia riletta entra davanti al posto vivo: la scheda di un piano
@@ -815,7 +800,6 @@ class HomeApp {
       this.watch.handleFrame(e.detail);
       this._readBoardChanged(e.detail);
       this._readRuntimeModel(e.detail);
-      this.staged.handleFrame(e.detail);
       this.inbox.handleFrame(e.detail);
       this.plan.handleFrame(e.detail);
       this.places?.handleFrame(e.detail);
@@ -3382,7 +3366,6 @@ class HomeApp {
        transizioni avvenute a socket chiuso non le ridice nessuno. */
     this.work.loadSubagents();
     this.watch?.wireOpened();
-    this.staged?.refresh();
     this.inbox?.refresh();
     this.plan?.refresh();
     this.plan?.refreshList();
@@ -3599,7 +3582,6 @@ class HomeApp {
     this.you?.sayMemory(this.memoryRoom?.value());
     this.you?.sayReminders(this.remindersRoom?.value());
     this._appsTrash?.applyTranslations();
-    this.staged?.applyTranslations();
     this.inbox?.applyTranslations();
     this.plan?.applyTranslations();
     this.composeMenu?.applyTranslations();

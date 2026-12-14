@@ -446,14 +446,9 @@ class GatewayContainer:
         """Gli avvisi «la casa è cambiata» vanno sulla WebUI (``runtime/ui_events``).
 
         Una scrittura che non viene dalla bacheca o dallo schermo stesso — l'editore,
-        un'app posata, una passata di Dream, una funzione che ricalcola, le
-        bozze di un subagent — ridisegna quel che è aperto. L'avviso delle bozze
-        può arrivare da un thread (le RPC fanno il disco fuori dal loop), quindi
-        rientra nel loop con ``call_soon_threadsafe``.
+        un'app posata, una passata di Dream, una funzione che ricalcola — ridisegna
+        quel che è aperto.
         """
-        import asyncio
-
-        from jenny.agent.staged_writes import StagedChange, add_change_listener
         from jenny.bus.events import OutboundMessage
         from jenny.runtime import ui_events
 
@@ -465,22 +460,6 @@ class GatewayContainer:
             ))
 
         ui_events.set_publisher(publish)
-        try:
-            gateway_loop: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
-        except RuntimeError:  # ``build()`` chiamata fuori dal loop (i test)
-            gateway_loop = None
-
-        def staged(change: StagedChange) -> None:
-            event = {"_staged_changed": True, "count": change.count}
-            try:
-                asyncio.get_running_loop().create_task(ui_events.emit(event))
-            except RuntimeError:
-                if (target := gateway_loop) is not None:
-                    target.call_soon_threadsafe(
-                        lambda: target.create_task(ui_events.emit(event))
-                    )
-
-        add_change_listener(staged)
 
     def _prepare_apps(self) -> None:
         """Le app prima dell'agente: le schede-app prendono la taglia della loro striscia.
@@ -1142,9 +1121,6 @@ class GatewayContainer:
             driver.refresh_index()
         agent.attach_plan_driver(driver)
         set_plan_probe(driver)
-        # Le bozze di un passo fermo: decise sulla scheda, il passo si chiude da
-        # solo (``PlanDriver.watch_drafts``).
-        driver.watch_drafts()
         # Il cancello di scrittura dei tool: un quaderno tenuto da un piano si
         # scrive solo dalla sua conversazione (``workspace_access``).
         set_held_notebook_probe(driver.held_notebook_roots)

@@ -11,13 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from jenny.agent.memory_search import similarity
-from jenny.security.subagent_policy import (
-    StagedWriteRequiredError,
-    current_subagent_policy,
-    must_stage,
-    note_write,
-)
 from jenny.security.subagent_policy import check_write as check_subagent_write
+from jenny.security.subagent_policy import current_subagent_policy, note_write
 from jenny.security.workspace_access import current_place
 from jenny.security.workspace_policy import refuse_board_write, resolve_allowed_path
 from jenny.session.places import Place, main_place, notebook_place
@@ -86,14 +81,11 @@ def fenced_path(root: Path, target: Path) -> Path:
 
     Gli stessi di ``_FsTool._resolve_write``: il confine del posto, la bacheca e
     il codice delle app, il quaderno tenuto da un piano, i file segreti e di
-    sistema per un aiutante. Un file che Jenny carica da sola non si cambia da
-    qui in un lavoro non fidato: quelli passano dalle bozze.
+    sistema per un aiutante.
     """
     resolved = resolve_allowed_path(target, allowed_root=root)
     refuse_board_write(resolved)
     check_subagent_write(resolved)
-    if must_stage(resolved):
-        raise StagedWriteRequiredError(target.name)
     return resolved
 
 

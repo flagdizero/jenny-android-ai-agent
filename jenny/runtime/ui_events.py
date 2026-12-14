@@ -2,11 +2,10 @@
 
 Un avviso è un frame senza testo sul WebSocket, coi suoi metadati
 (``{"_board_changed": True, "notebook": …}``): la bacheca aperta si ridisegna,
-lo schermo di un'app si rilegge, il contatore delle bozze si aggiorna. Il
+lo schermo di un'app si rilegge. Il
 gateway registra qui come spedirlo (``GatewayContainer._wire_ui_events``);
 senza, non succede niente. Il vocabolario degli avvisi resta a chi li manda:
-:func:`jenny.board.notify.board_changed`, :func:`jenny.apps.notify.data_changed`
-e le bozze dei subagent (``agent.staged_writes``).
+:func:`jenny.board.notify.board_changed` e :func:`jenny.apps.notify.data_changed`.
 
 Prima erano due moduli gemelli, ognuno col suo notificatore, e tre funzioni di
 cablaggio nel container.

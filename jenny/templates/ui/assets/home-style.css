@@ -576,55 +576,6 @@ body.home {
 }
 .home-work[hidden] { display: none; }
 
-/* Le bozze in attesa (v. `home-staged.js`): la stessa bolla di vetro del
-   lavoro, ma si seleziona il testo (si legge una diff) e il bordo e' quello
-   dell'attenzione, non dell'esito. */
-.home-staged {
-  user-select: text;
-  -webkit-user-select: text;
-  border-color: color-mix(in oklab, var(--accent) 55%, var(--border-strong));
-}
-.home-staged-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  /* Un percorso lungo e senza spazi (una fonte, un file in fondo a tre
-     cartelle) andava oltre il bordo della scheda: va a capo dove serve.
-     `min-width: 0` perche' una riga flessibile non si stringe sotto il suo
-     contenuto da sola. */
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding-top: 8px;
-  border-top: 0.5px solid var(--border);
-}
-.home-staged-file { font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.home-staged-why { font-size: 12.5px; color: var(--text-muted); }
-.home-staged-toggle {
-  align-self: flex-start;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.home-staged-toggle:active { opacity: .6; }
-.home-staged-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.home-staged-diff {
-  margin: 0;
-  max-height: 260px;
-  overflow: auto;
-  padding: 8px;
-  border-radius: 8px;
-  background: var(--surface-2, rgba(0, 0, 0, 0.06));
-  font-size: 11.5px;
-  line-height: 1.4;
-  white-space: pre;
-}
-.home-staged-actions { display: flex; gap: 8px; }
-
 /* ── Il piano a lista (`home-plan.js`) ──
    La stessa bolla di vetro del lavoro, larga come la chat: e' una lista da
    leggere e da spuntare, non una riga di stato. Il bordo dice lo stato del
@@ -832,20 +783,6 @@ body.home {
 }
 .home-plan-question-more:active { opacity: .6; }
 .home-plan-question-more:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-
-/* Le bozze di un passo fermo: la stessa riga della scheda delle bozze,
-   dentro la domanda del passo. */
-.home-plan-draft {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding-top: 8px;
-  border-top: .5px solid color-mix(in oklab, var(--warning) 35%, transparent);
-}
-.home-plan-draft-file { font-weight: 650; color: var(--heading); }
-.home-plan-draft-why { font-size: 12.5px; color: var(--text-muted); }
 
 /* La copertura e «Decido io» della proposta. */
 .home-plan-cover,

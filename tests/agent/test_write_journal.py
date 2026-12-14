@@ -555,24 +555,6 @@ def test_orphan_journals_are_swept(ws: Path) -> None:
     assert len(saved()) == 2
 
 
-def test_a_pending_drafts_journal_is_not_swept(ws: Path) -> None:
-    """Il record dell'aiutante scade in 7 giorni, la bozza no: finché aspetta,
-    il registro di chi l'ha scritta resta, o il suo annulla non la toglierebbe."""
-    from jenny.agent import staged_writes
-
-    policy = _helper(ws, "scrittore", "t9")
-    with _at_work(policy):
-        _write(ws / "wikis/piante/wiki/acero.md", "x")
-        staged_writes.stage(ws, "USER.md", b"y", sources=("web_search",), task_id="t9")
-    keys = staged_writes.pending_journal_keys(ws)
-    assert keys == {journal_key(HELPER, "scrittore")}
-    assert sweep_orphan_journals(ws, keep=set(), keep_keys=keys) == 0
-    assert _entries(ws, "scrittore")
-
-
-# -- il giro intero, con il manager ------------------------------------------
-
-
 def _writer_provider(paths: list[str]):
     """Un aiutante che scrive *paths* con ``write_file``, poi risponde."""
     calls = [
@@ -846,28 +828,6 @@ def test_several_journals_need_a_journal_of_their_own(ws: Path) -> None:
 
 
 # -- le bozze ----------------------------------------------------------------
-
-
-def test_an_installed_draft_is_undone_with_whoever_wrote_it(ws: Path) -> None:
-    """La bozza la scrive l'aiutante, la installa l'utente dalla casa (fuori dal
-    suo lavoro): conta lo stesso come lavoro dell'aiutante."""
-    from jenny.agent import staged_writes
-
-    page = ws / "wikis/piante/wiki/acero.md"
-    original = page.read_text()
-    helper = _helper(ws)
-    with _at_work(helper):
-        ref = staged_writes.stage(ws, "wikis/piante/wiki/acero.md", b"dalla bozza",
-                                  sources=("web",), task_id="t1")
-    meta, _content = staged_writes.read_staged(ws, ref.id)
-    assert meta["journal"] == helper.journal.key
-    assert staged_writes.install(ws, ref.id, staged_writes.sha256_of(page)) == "installed"
-    assert page.read_text() == "dalla bozza"
-    report = WriteJournal(ws, helper.journal.key).undo()
-    assert report.kept == [] and page.read_text() == original
-
-
-# -- lasciar andare e togliere un registro (i turni, ``agent.turn_work``) -----
 
 
 def test_a_released_journal_is_read_again_from_the_database(ws: Path) -> None:

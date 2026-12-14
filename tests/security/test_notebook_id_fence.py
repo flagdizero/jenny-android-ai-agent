@@ -5,26 +5,22 @@ due ``id:`` della frontmatter tenendo quello sbagliato. La bozza e' arrivata
 all'utente senza dirlo, e' stata installata, e al riavvio la migrazione ha dato
 al quaderno un id nuovo: da li' ogni turno della sua chat rifiutato.
 
-Gli strumenti dell'agente **rifiutano** (al modello il rifiuto insegna, e la
-bozza non nasce); l'editor della WebUI e l'installazione di una bozza
-**rimettono** l'id (il file e' dell'utente, e un cancello li' non protegge
-niente).
+Gli strumenti dell'agente **rifiutano** (al modello il rifiuto insegna); l'editor
+della WebUI **rimette** l'id (il file e' dell'utente, e un cancello li' non
+protegge niente).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 
-from jenny.agent import staged_writes
 from jenny.agent.tools.apply_patch import ApplyPatchTool
 from jenny.agent.tools.filesystem import EditFileTool, WriteFileTool
 from jenny.security import taint_ledger
 from jenny.security.subagent_policy import SubagentRunPolicy, enter_subagent_policy
 from jenny.utils.wiki_paths import wiki_id
-from jenny.webui.staged_commands import staged_install, staged_list
 from jenny.webui.workspace_files import write_file as webui_write_file
 
 ID = "097d8ba49406"
@@ -39,10 +35,8 @@ def ws(tmp_path: Path) -> Path:
     (notebook / "wiki" / "index.md").write_text("# indice\n", encoding="utf-8")
     (notebook / "AGENTS.md").write_text(AGENTS, encoding="utf-8")
     taint_ledger._LEDGERS.clear()
-    staged_writes.clear_change_listeners()
     yield root
     taint_ledger._LEDGERS.clear()
-    staged_writes.clear_change_listeners()
 
 
 def _agents(ws: Path) -> Path:
@@ -126,15 +120,14 @@ async def test_an_agents_md_outside_a_notebook_is_not_fenced(ws: Path) -> None:
     assert out.startswith("Successfully wrote"), out
 
 
-async def test_an_untrusted_helper_is_refused_before_any_draft(ws: Path) -> None:
-    """Il caso del Titan: ``AGENTS.md`` e' un file CONTROL, e la scrittura di un
-    aiutante non fidato andava in bozza. Il rifiuto arriva prima: nessuna scheda
-    da approvare che tolga l'id senza dirlo."""
+async def test_an_untrusted_helper_is_refused_too(ws: Path) -> None:
+    """Il caso del Titan: un aiutante che aveva letto da fuori. Dal 14/12/2026
+    le sue scritture vanno dritte, e il recinto dell'id vale anche per lui."""
     with enter_subagent_policy(_untrusted(ws)):
         out = await _tool(WriteFileTool, ws).execute(
             path=str(_agents(ws)), content="---\nid: piante\n---\n\n# Piante\n")
     assert out.startswith("Error: not written"), out
-    assert staged_writes.list_staged(ws) == []
+    assert _agents(ws).read_text(encoding="utf-8") == AGENTS
 
 
 # -- le scritture dell'utente: l'id si rimette ---------------------------------
@@ -151,17 +144,3 @@ def test_the_webui_editor_leaves_other_files_as_written(ws: Path) -> None:
     webui_write_file(page, "---\nid: piante\n---\n")
     assert page.read_text(encoding="utf-8") == "---\nid: piante\n---\n"
 
-
-async def test_a_draft_made_before_the_fence_installs_with_the_id(ws: Path) -> None:
-    """Una bozza nata prima di questo recinto (o prima dell'id): l'utente l'ha
-    approvata, quindi si installa — con l'id."""
-    staged_writes.stage(
-        ws, "wikis/piante/AGENTS.md", b"---\nscope: nuova\n---\n\n# Piante\n",
-        sources=("web_fetch:x",), task_id="t1",
-    )
-    ctx = MagicMock()
-    ctx.get_workspace_root.return_value = ws
-    [item] = (await staged_list(ctx, {}))["staged"]
-    await staged_install(ctx, {"id": item["id"], "target_sha256": item["target_sha256"]})
-    text = _agents(ws).read_text(encoding="utf-8")
-    assert text == f"---\nid: {ID}\nscope: nuova\n---\n\n# Piante\n"
