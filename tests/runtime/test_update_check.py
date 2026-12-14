@@ -599,3 +599,122 @@ class TestTheInstalledVersionCode:
         )
 
         assert await _check(monkeypatch, _MANIFEST) is None
+
+
+_PLAY = {
+    "apk_url": (
+        "https://github.com/flagdizero/jenny-android-ai-agent/releases/download/"
+        "v0.7.0/jenny-0.7.0-play.apk"
+    ),
+    "sha256": "b" * 64,
+    "size": 48611328,
+}
+
+
+class TestTheApkOfThisBuild:
+    """Un manifest con ``variants`` dà a ogni build il suo APK.
+
+    Senza, un telefono ``play`` che si aggiornava dall'app riceveva l'APK ``foss``
+    (l'unico nel manifest) e perdeva in silenzio il codice che solo ``play`` ha.
+    """
+
+    def test_a_play_build_gets_the_play_apk(self, monkeypatch) -> None:
+        monkeypatch.setattr(update_check, "_build_variant", lambda: "play")
+        validated = update_check.validate_manifest(_manifest(variants={"play": _PLAY}))
+        assert validated is not None
+
+        info = update_check._to_info(validated, "it")
+
+        assert (info.apk_url, info.sha256, info.size) == (
+            _PLAY["apk_url"], _PLAY["sha256"], _PLAY["size"]
+        )
+        assert info.version_code == _MANIFEST["version_code"]
+
+    @pytest.mark.parametrize("variant", ["foss", None, "beta"])
+    def test_any_other_build_gets_the_main_apk(self, monkeypatch, variant) -> None:
+        monkeypatch.setattr(update_check, "_build_variant", lambda: variant)
+        validated = update_check.validate_manifest(_manifest(variants={"play": _PLAY}))
+        assert validated is not None
+
+        info = update_check._to_info(validated, "it")
+
+        assert (info.apk_url, info.sha256, info.size) == (
+            _MANIFEST["apk_url"], _MANIFEST["sha256"], _MANIFEST["size"]
+        )
+
+    def test_a_manifest_without_variants_is_the_same_as_before(self, monkeypatch) -> None:
+        monkeypatch.setattr(update_check, "_build_variant", lambda: "play")
+        validated = update_check.validate_manifest(_manifest())
+        assert validated is not None
+        assert "variants" not in validated
+
+        assert update_check._to_info(validated, "it").apk_url == _MANIFEST["apk_url"]
+
+    async def test_the_cached_update_installs_what_was_announced(self, monkeypatch) -> None:
+        """L'installer legge ``cached_update``: deve arrivargli lo stesso APK annunciato."""
+        monkeypatch.setattr(update_check, "_build_variant", lambda: "play")
+        live = await _check(monkeypatch, _manifest(variants={"play": _PLAY}))
+
+        cached = update_check.cached_update()
+
+        assert live is not None and live.apk_url == _PLAY["apk_url"]
+        assert cached == live
+
+    @pytest.mark.parametrize(
+        "variants",
+        [
+            "play",
+            ["play"],
+            {"Play!": _PLAY},
+            {"play": "x"},
+            {"play": {**_PLAY, "apk_url": "http://example.com/a.apk"}},
+            {"play": {**_PLAY, "sha256": "zz"}},
+            {"play": {**_PLAY, "size": 0}},
+            {"play": {**_PLAY, "size": True}},
+            {f"v{i}": _PLAY for i in range(9)},
+        ],
+    )
+    def test_a_broken_variant_rejects_the_whole_manifest(self, variants) -> None:
+        """Mai ricadere sull'APK principale per una voce scritta male: è la
+        stessa perdita silenziosa che ``variants`` esiste per evitare."""
+        assert update_check.validate_manifest(_manifest(variants=variants)) is None
+
+
+class TestTheBuildVariant:
+    def _context(self, *, res_id: int = 7, value: Any = "play") -> Any:
+        resources = SimpleNamespace(
+            getIdentifier=lambda name, kind, pkg: (
+                res_id if (name, kind, pkg) == ("jenny_build_variant", "string",
+                                                "com.flagdizero.jenny") else 0
+            ),
+            getString=lambda _id: value,
+        )
+        return SimpleNamespace(
+            getResources=lambda: resources, getPackageName=lambda: "com.flagdizero.jenny"
+        )
+
+    def test_it_reads_the_resource_gradle_writes(self, monkeypatch) -> None:
+        monkeypatch.setattr(update_check, "get_android_context", lambda: self._context())
+        assert update_check._build_variant() == "play"
+
+    def test_off_android_it_does_not_know(self, monkeypatch) -> None:
+        monkeypatch.setattr(update_check, "get_android_context", lambda: None)
+        assert update_check._build_variant() is None
+
+    def test_a_build_without_the_resource_does_not_know(self, monkeypatch) -> None:
+        monkeypatch.setattr(update_check, "get_android_context", lambda: self._context(res_id=0))
+        assert update_check._build_variant() is None
+
+    def test_a_strange_value_is_not_believed(self, monkeypatch) -> None:
+        monkeypatch.setattr(
+            update_check, "get_android_context", lambda: self._context(value="Play Store")
+        )
+        assert update_check._build_variant() is None
+
+    def test_an_android_error_does_not_reach_the_check(self, monkeypatch) -> None:
+        def explode() -> Any:
+            raise RuntimeError("no resources")
+
+        context = SimpleNamespace(getResources=explode, getPackageName=lambda: "x")
+        monkeypatch.setattr(update_check, "get_android_context", lambda: context)
+        assert update_check._build_variant() is None

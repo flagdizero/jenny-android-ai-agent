@@ -88,6 +88,10 @@ _HOST_FALLBACK_VERSION_CODE = 0
 _UNKNOWN_ANDROID_VERSION_CODE = 2**31 - 1
 
 _SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+# Il nome di una build nel manifest (``variants``): quello di un flavor Gradle.
+_VARIANT_RE = re.compile(r"\A[a-z][a-z0-9_-]{0,31}\Z")
+# Due flavor oggi: un tetto basso dice subito che il manifest non è il nostro.
+_MAX_VARIANTS = 8
 
 
 @dataclass(frozen=True)
@@ -139,6 +143,31 @@ def _android_version_code() -> int | None:
             "update until the PackageManager answers again"
         )
         return _UNKNOWN_ANDROID_VERSION_CODE
+
+
+def _build_variant() -> str | None:
+    """Il flavor Gradle di questa build (``foss``, ``play``), o ``None`` se non si sa.
+
+    Lo scrive Gradle come risorsa (``R.string.jenny_build_variant``, v.
+    ``android/app/build.gradle.kts``). Serve a una cosa sola: scegliere nel manifest
+    l'APK della stessa build (``variants``). Non saperlo non è un guasto: vale
+    l'APK principale del manifest, com'era prima che il manifest ne avesse più d'uno.
+    """
+    context = get_android_context()
+    if context is None:
+        return None
+    try:
+        resources = context.getResources()
+        res_id = resources.getIdentifier(
+            "jenny_build_variant", "string", context.getPackageName()
+        )
+        if not res_id:
+            return None
+        name = str(resources.getString(res_id)).strip()
+    except Exception:
+        logger.opt(exception=True).warning("Could not read the build variant on Android")
+        return None
+    return name if _VARIANT_RE.match(name) else None
 
 
 def installed_version_code() -> int:
@@ -295,7 +324,8 @@ def validate_manifest(data: Any) -> dict[str, Any] | None:
 
     La severità è deliberatamente asimmetrica. I campi che governano una
     *decisione* o la *sicurezza* — ``schema``, ``version_code``, ``apk_url``,
-    ``sha256``, ``size``, ``min_supported_code``, ``rollout``, ``critical`` —
+    ``sha256``, ``size``, ``min_supported_code``, ``rollout``, ``critical``,
+    ``variants`` —
     devono essere del tipo giusto o l'intero manifest viene scartato: su questi
     "indovinare" significa proporre l'APK sbagliato o saltare il gate. I campi
     di sola *presentazione* (``notes_url``, i sommari) degradano invece a vuoto:
@@ -352,9 +382,13 @@ def validate_manifest(data: Any) -> dict[str, Any] | None:
     if notes_url and not notes_url.lower().startswith("https://"):
         notes_url = ""
 
+    variants = _validate_variants(data.get("variants"))
+    if variants is None:
+        return None
+
     # Solo i campi noti sopravvivono: quello che il manifest porta in più non
     # entra nello stato e non raggiunge nessun consumatore.
-    return {
+    result = {
         "schema": schema,
         "version_code": version_code,
         "version_name": version_name,
@@ -368,6 +402,42 @@ def validate_manifest(data: Any) -> dict[str, Any] | None:
         "rollout": rollout,
         "critical": critical,
     }
+    # Solo se c'è: un manifest senza ``variants`` resta quello di prima, campo per campo.
+    if variants:
+        result["variants"] = variants
+    return result
+
+
+def _validate_variants(value: Any) -> dict[str, dict[str, Any]] | None:
+    """L'APK di ogni altra build della stessa release, o ``None`` per scartare tutto.
+
+    ``variants`` è facoltativo (``{}`` se manca) e lo schema resta 1: un client che
+    non lo conosce lo ignora e prende l'APK principale, che è quello ``foss``. Ma
+    quando c'è decide quale APK si installa, quindi vale la severità dei campi di
+    decisione: una voce scritta male scarta il manifest intero, invece di far
+    ricadere in silenzio un telefono ``play`` sull'APK ``foss``.
+    """
+    if value is None:
+        return {}
+    if not isinstance(value, dict) or len(value) > _MAX_VARIANTS:
+        return _reject("invalid 'variants'")
+    variants: dict[str, dict[str, Any]] = {}
+    for name, entry in value.items():
+        if not isinstance(name, str) or not _VARIANT_RE.match(name):
+            return _reject("invalid variant name in 'variants'")
+        if not isinstance(entry, dict):
+            return _reject(f"variant {name!r} is not an object")
+        apk_url = _as_text(entry.get("apk_url"), _MAX_URL_CHARS)
+        if not apk_url.lower().startswith("https://"):
+            return _reject(f"variant {name!r}: 'apk_url' must be an https URL")
+        sha256 = _as_text(entry.get("sha256"), 64).lower()
+        if not _SHA256_RE.match(sha256):
+            return _reject(f"variant {name!r}: 'sha256' must be 64 hex characters")
+        size = _as_int(entry.get("size"))
+        if size is None or not 0 < size <= _MAX_APK_BYTES:
+            return _reject(f"variant {name!r}: missing or out-of-range 'size'")
+        variants[name] = {"apk_url": apk_url, "sha256": sha256, "size": size}
+    return variants
 
 
 # --------------------------------------------------------------------------
@@ -476,13 +546,27 @@ def _pick_summary(manifest: dict[str, Any], language: str | None) -> str:
     return fallback if isinstance(fallback, str) else ""
 
 
+def _apk_for_this_build(manifest: dict[str, Any]) -> dict[str, Any]:
+    """L'APK da installare qui: quello della stessa build, se il manifest lo porta.
+
+    Un posto solo, usato dal controllo e (tramite ``cached_update``) dall'installer:
+    così quello annunciato e quello scaricato sono sempre lo stesso file.
+    """
+    variants = manifest.get("variants") or {}
+    variant = _build_variant()
+    if variant and variant in variants:
+        return variants[variant]
+    return manifest
+
+
 def _to_info(manifest: dict[str, Any], language: str | None) -> UpdateInfo:
+    apk = _apk_for_this_build(manifest)
     return UpdateInfo(
         version_code=manifest["version_code"],
         version_name=manifest["version_name"],
-        apk_url=manifest["apk_url"],
-        sha256=manifest["sha256"],
-        size=manifest["size"],
+        apk_url=apk["apk_url"],
+        sha256=apk["sha256"],
+        size=apk["size"],
         notes_url=manifest["notes_url"],
         summary=_pick_summary(manifest, language),
         critical=manifest["critical"],

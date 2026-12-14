@@ -93,6 +93,11 @@ android {
     // Stesso `applicationId`: è la stessa app, distribuita in due posti.
     flavorDimensions += "store"
     productFlavors {
+        // Il nome del flavor come risorsa (`R.string.jenny_build_variant`): l'updater
+        // lo legge per scegliere, nel manifest, l'APK della sua stessa build
+        // (`update_check._build_variant`). Senza, un telefono `play` che si aggiorna
+        // dall'app riceverebbe l'APK `foss` e perderebbe il codice che solo `play` ha.
+        configureEach { resValue("string", "jenny_build_variant", name) }
         create("foss") { dimension = "store" }
         create("play") { dimension = "store" }
     }

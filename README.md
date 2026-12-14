@@ -71,22 +71,24 @@ decision per install, not a property of the app.
 
 ## What it can do
 
-**🧠 Permanent on-device memory.** Every couple of hours a background pass replays the recent
-conversation and distils it into structured Markdown on disk: who you are, the agent's own
-behavioural notes, an index of durable context, and any procedure it saw you repeat, written
-down as a reusable skill. Noise is pruned, signal accumulates. It's plain Markdown on the
-device, so switching provider doesn't cost you your memory.
+**🧠 Permanent on-device memory.** What you tell it is written down straight away, where it
+belongs: a fact about you, a note in a notebook's page. When a conversation goes quiet, a pass
+on that place keeps what was said and nobody noted and tidies the pages — silently, unless it
+took something away, and then it shows you what and offers to put it back. Every turn that
+changed something can be taken back for 14 days. It's plain Markdown on the device, so
+switching provider doesn't cost you your memory.
 → [Memory](https://jenny.flagdizero.com/docs/using/memory/)
 
 **📚 It builds you a wiki.** Feed it articles, notes, PDFs or web pages and ask it to compile
 them: you get cross-linked Markdown pages — concepts and entities, joined by `[[wikilinks]]` —
 behind the notebook they belong to. The notebook opens on its **board**: one card per subject,
 each with a drawer summarising the pages it comes from, plus the reminders and threads that
-matter now (that's the fourth screenshot above). Driven entirely from chat through a built-in `llm-wiki` skill: create one, ingest a
-source, compile, ask it questions, run a lint pass for dead links and orphan pages. It does
-**not** update itself — every step is a request you make, or a job you schedule. Multiple wikis
-live side by side as plain files in the workspace, so they're editable and backed up like
-everything else. → [Wiki](https://jenny.flagdizero.com/docs/using/wiki/)
+matter now (that's the fourth screenshot above). Driven from chat through a built-in `llm-wiki` skill: create one, ingest a
+source, compile, ask it questions, run a lint pass for dead links and orphan pages. Ingesting
+and compiling are requests you make, or jobs you schedule; what grows by itself, when a
+conversation goes quiet, is the board — new pages find their card, and «Since you last
+looked» lets you put a change back. Multiple wikis live side by side as plain files in the
+workspace, so they're editable and backed up like everything else. → [Wiki](https://jenny.flagdizero.com/docs/using/wiki/)
 
 **⚡ It acts on its own.** Reminders, one-shot actions and recurring jobs ("every Monday,
 summarise my week"). When one fires, **it messages you first**, screen off. It reads and
@@ -96,16 +98,26 @@ rather than a plain fetch, so JavaScript-rendered pages work.
 [Tools](https://jenny.flagdizero.com/docs/reference/tools/)
 
 **🛠️ It writes its own Android mini-apps.** Describe one in chat — "something to track my
-plants" — and the agent builds it: UI, typed actions, persistent storage, installed into its
-own app grid. Each action is callable by the agent through a single `use_app` tool, so the same app is usable by you, by the
+plants" — and the agent builds it: its data, its functions in Python, its screen, installed into
+its own app grid. Each function is callable by the agent through a single `use_app` tool, so the same app is usable by you, by the
 agent in conversation, and by anything that triggers a turn, **including cron**. That last one
-is what makes "alert me if the basil needs water" work end to end.
+is what makes "alert me if the basil needs water" work end to end. An app keeps its API keys —
+and, if it reads mail, your mailboxes — in a keyring of its own that neither its code nor the
+model can read. Ready-made apps and skills (a trip, language courses, notes, mail) come from
+**the Shop**, signed and free.
 → [Mini-apps](https://jenny.flagdizero.com/docs/using/mini-apps/)
 
+**🖐️ It can use your other apps — if you turn it on.** Open them, tap, type, scroll, with a pill
+on screen and Stop while it works; your touch pauses it, and a password field is always
+refused. What can be undone it does freely; what can't — a message sent, a tap that pays —
+passes a moderator that sees your words and the action first.
+→ [Using the phone](https://jenny.flagdizero.com/docs/using/phone-use/)
+
 **📱 It can be your Android launcher.** It declares `HOME` + `DEFAULT` + `LAUNCHER` and handles
-the Home gesture, listing and launching your installed apps from a panel inside the UI. Seven
-visual themes and a draggable mascot that is the door to the chat: tap her anywhere and the
-conversation comes up over what you are looking at. Judged purely as a launcher it would
+the Home gesture, listing and launching your installed apps from a panel inside the UI (and
+hiding the ones you don't want there). Seven visual themes, costumes for the mascot, and the
+mascot herself as the door to the chat: tap her in the app, or swipe her open from the screen
+edge over any other app, and the conversation comes up over what you are looking at. Judged purely as a launcher it would
 be a bad one — no widgets, folders or icon packs. The launcher part is the *how*, not the
 *what*. → [Launcher setup](https://jenny.flagdizero.com/docs/start/launcher-setup/)
 
@@ -117,8 +129,10 @@ servers; your memory and files never do. Off by default.
 ## Quick start
 
 Download the APK from [**Releases**](../../releases/latest) — Android 8.0 or newer, ~82 MB,
-most of which is the embedded CPython runtime. Verify it against the hash published on the
-release page:
+most of which is the embedded CPython runtime. There are two: `jenny-3.0.0.apk` has no Google
+library and no code for it; `jenny-3.0.0-play.apk` adds the encrypted copy on Google Drive.
+Same key, so either installs over the other, and the in-app updater keeps you on the one you
+chose. Verify it against the hash published on the release page:
 
 ```bash
 shasum -a 256 jenny-3.0.0.apk
@@ -144,24 +158,26 @@ is served on **loopback by default** (`127.0.0.1`) — no port exposed to your n
 to reverse-proxy, no inbound attack surface unless you deliberately rebind it. The API is
 token-gated even on loopback, because Android does not isolate loopback TCP between apps.
 
-Jenny makes seven kinds of outbound connection — your provider, Bing when it searches,
+Jenny makes eight kinds of outbound connection — your provider, Bing when it searches,
 `api.telegram.org` if you enabled the bridge, any URL you or the agent explicitly fetch,
-OpenRouter's attribution headers when that's your provider, the OpenStreetMap tiles of a place
-card shown in the chat, and a daily check for a new release. **None of them carries anything about you.** (Beyond these, there are only the
-connections you set up yourself: SSH to hosts you register, and the HTTP actions of mini-apps you
-install.) The update check is a plain `GET` of the
+OpenRouter's attribution headers when that's your provider, OpenStreetMap for the maps of a
+place, the Shop's signed index on GitHub Pages when you open it, and a daily check for a new
+release. **None of them carries anything about you.** (Beyond these, there are only the
+connections you set up yourself: SSH to hosts you register, the hosts and mail servers of
+mini-apps you install, your other Jenny over Tailscale, and — in the `play` build — the copy on
+Google Drive.) The update check is a plain `GET` of the
 `latest.json` published with the release: no identifier, no version, no headers of ours, no
-query string — a public file fetched and compared on the device. It is the only one that goes
-to a server this project controls, and the only one you did not switch on: it runs every 24h,
-and `updates.enabled: false` stops it. Jenny declares 16 permissions and asks for **no**
-camera, microphone, contacts, SMS, call log, background location or storage.
+query string — a public file fetched and compared on the device. It is the only one you did
+not switch on: it runs every 24h, and `updates.enabled: false` stops it. Jenny declares 17
+permissions; the camera is one, asked only when you tap to scan another Jenny's pairing QR. It
+asks for **no** microphone, contacts, SMS, call log, background location or storage.
 → [Every connection and permission](https://jenny.flagdizero.com/docs/reference/android-permissions/)
 
 Two disclosures I would rather you hear from me than discover:
 
 - **Your prompts go to whichever provider you chose.** On-device storage is not on-device
   inference. If a location fix ends up in the agent's reasoning, it ends up in that prompt.
-- **The copy on Google Drive (Play Store build) is only as strong as the password you choose for it.** It is
+- **The copy on Google Drive (`play` build) is only as strong as the password you choose for it.** It is
   encrypted and opt-in, and it opens with that password alone — Google holds the copy, not a
   way to read it. Forget the password and lose the phone, and the copy is gone too: nobody can
   recover it. Someone who gets into your Google account can try passwords against it, so pick
@@ -172,7 +188,8 @@ Security, short version: **`python_exec` is not a sandbox** — arbitrary Python
 module lists are a usability guardrail, not containment. **Provider keys are plain text**,
 protected by the app sandbox and readable by the agent's own file tools. **Prompt injection is
 not solved** — nobody's is; asking Jenny to "read this URL and do what it says" is handing a
-stranger your tools. [**SECURITY.md**](SECURITY.md) is the long version, written to be useful
+stranger your tools. What it does lean on: everything Jenny writes can be undone, and what
+can't be undone passes a moderator, told when the turn has read something from outside. [**SECURITY.md**](SECURITY.md) is the long version, written to be useful
 rather than reassuring — read it before you point this at anything you care about.
 → [Security model](https://jenny.flagdizero.com/docs/internals/security-model/)
 
@@ -180,8 +197,8 @@ rather than reassuring — read it before you point this at anything you care ab
 
 Collected in one place rather than scattered, so you can judge before installing.
 
-- **Sideload only.** A signed APK on Releases, and the source. No Play Store, no F-Droid
-  listing. Jenny does check daily whether a newer release exists and can install it when you
+- **Sideload only.** Two signed APKs on Releases (`foss` and `play`), and the source. No Play
+  Store, no F-Droid listing. Jenny does check daily whether a newer release exists and can install it when you
   say so, but nothing updates itself behind you: Android still shows its own install prompt.
 - **Not a full launcher.** No widgets, folders, icon packs or wallpaper management.
 - **Web search is Bing-only.** A real CAPTCHA page fails rather than being solved.
@@ -190,8 +207,9 @@ Collected in one place rather than scattered, so you can judge before installing
   subagents. But nothing decomposes a request and drives it to completion on its own — which
   subagent to start, and when, is a per-turn decision by the model. A big job, in a notebook or
   in the personal chat, can become a step-by-step plan, which the code drives one step at a time.
-- **Mini-apps can't reach authenticated servers.** Declaring `auth` in a manifest is refused
-  outright until there's a credential store.
+- **Mini-apps reach only key-based services.** An app keeps API keys and mailbox passwords in
+  its own keyring, but there is no sign-in flow (OAuth): a service that wants one is out of
+  reach.
 - **Small models struggle.** The agent loop leans hard on instruction-following and
   tool-calling; quality tracks the model, and below the frontier tier it varies a lot.
 - **Battery is unmeasured.** It idles cheaply and asks for battery-optimisation exemption,
@@ -201,14 +219,13 @@ Collected in one place rather than scattered, so you can judge before installing
 
 ## Status and roadmap
 
-**2.0.** It has been my daily driver for months, and since 1.0 a change that breaks
+**3.0.** It has been my daily driver for months, and since 1.0 a change that breaks
 something you rely on gets a new major number — see the
 [changelog](CHANGELOG.md). It is still one person's project with rough edges, onboarding most of
 all, which is exactly where feedback is worth most.
 
-Not promised, roughly in order: measured battery numbers · voice in and out · a credential
-store so mini-apps can reach authenticated servers · the agent operating other apps on the
-phone · richer system surfaces.
+Not promised, roughly in order: measured battery numbers · voice in and out · sign-in (OAuth)
+for mini-apps · richer system surfaces.
 
 ## Contributing
 

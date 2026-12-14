@@ -671,3 +671,96 @@ def test_the_kill_switch_beats_critical_too(
     assert (validated["rollout"], validated["critical"]) == (0, True)
     for install in ("a", "b", "c", "d", "e", "f", "g", "h"):
         assert update_check._installable(validated, install=install, language="it") is None
+
+
+# --------------------------------------------------------------------------
+# Due APK: foss (principale) e play (``variants``)
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture
+def play_apk(tmp_path: Path) -> Path:
+    """APK finto della build ``play``: le estensioni nel Python e nel dex."""
+    return _fake_apk(
+        tmp_path / "app-play-release.apk",
+        python=("jenny/__init__.pyc", "jenny_extensions/drive/cloud.pyc"),
+        dex=b"dex\nLcom/flagdizero/jenny/DriveBridge;",
+    )
+
+
+def test_the_play_apk_becomes_a_variant(
+    repo: Path, apk: Path, play_apk: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    manifest = _roundtrip(repo, apk, out, "--play-apk", str(play_apk))
+
+    assert list(manifest)[-1] == "variants"
+    assert manifest["variants"] == {
+        "play": {
+            "apk_url": (
+                "https://github.com/flagdizero/jenny-android-ai-agent/releases/download/"
+                "v0.7.0/jenny-0.7.0-play.apk"
+            ),
+            "sha256": hashlib.sha256(play_apk.read_bytes()).hexdigest(),
+            "size": play_apk.stat().st_size,
+        }
+    }
+    # L'APK principale resta quello foss: è quello dei client che non conoscono
+    # ``variants``.
+    assert manifest["sha256"] == hashlib.sha256(apk.read_bytes()).hexdigest()
+    assert (out / "jenny-0.7.0-play.apk").read_bytes() == play_apk.read_bytes()
+    assert (out / "jenny-0.7.0.apk").read_bytes() == apk.read_bytes()
+
+
+def test_without_a_play_apk_the_manifest_has_no_variants(
+    repo: Path, apk: Path, tmp_path: Path
+) -> None:
+    assert "variants" not in _roundtrip(repo, apk, tmp_path / "out")
+
+
+def test_a_foss_apk_is_refused_as_the_play_one(
+    repo: Path, apk: Path, tmp_path: Path, capsys
+) -> None:
+    other = _fake_apk(tmp_path / "other-foss.apk")
+    argv = _manifest_argv(apk, tmp_path / "out", "--play-apk", str(other))
+    assert _run(repo, "0.7.0", *argv) == 1
+    assert "not the play build" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_play_apk_alone_is_refused(repo: Path, play_apk: Path, capsys) -> None:
+    assert _run(repo, "0.7.0", "--play-apk", str(play_apk)) == 1
+    assert "--play-apk needs --apk" in capsys.readouterr().err
+    assert 'version = "0.6.6"' in _files(repo)["pyproject"]
+
+
+def test_the_notes_name_both_apks_with_their_hashes(
+    repo: Path, apk: Path, play_apk: Path, tmp_path: Path, capsys
+) -> None:
+    argv = _manifest_argv(apk, tmp_path / "out", "--play-apk", str(play_apk))
+    assert _run(repo, "0.7.0", *argv) == 0
+    stdout = capsys.readouterr().out
+
+    assert "jenny-0.7.0-play.apk" in stdout.split("--repo")[0], "play APK not in gh create"
+    assert hashlib.sha256(play_apk.read_bytes()).hexdigest() in stdout
+    assert hashlib.sha256(apk.read_bytes()).hexdigest() in stdout
+    assert "## Two APKs, same version" in stdout
+
+
+def test_each_build_gets_its_apk_from_the_generated_manifest(
+    repo: Path, apk: Path, play_apk: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """La giunzione vera: il manifest dello script, il validatore e la scelta del client."""
+    manifest = _roundtrip(repo, apk, tmp_path / "out", "--play-apk", str(play_apk))
+    monkeypatch.setattr(update_check, "installed_version_code", lambda: 8)
+    validated = update_check.validate_manifest(manifest)
+    assert validated == manifest
+
+    monkeypatch.setattr(update_check, "_build_variant", lambda: "play")
+    play = update_check._installable(validated, install="x", language="it")
+    monkeypatch.setattr(update_check, "_build_variant", lambda: "foss")
+    foss = update_check._installable(validated, install="x", language="it")
+
+    assert play is not None and play.apk_url.endswith("/jenny-0.7.0-play.apk")
+    assert play.sha256 == hashlib.sha256(play_apk.read_bytes()).hexdigest()
+    assert foss is not None and foss.apk_url.endswith("/jenny-0.7.0.apk")

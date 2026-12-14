@@ -7,6 +7,17 @@ breaks something you rely on gets a new major number.
 Releases before 1.0 are described only on their
 [GitHub release pages](https://github.com/flagdizero/jenny-android-ai-agent/releases).
 
+## Unreleased
+
+### Fixed
+
+- **A phone with the Drive build updates to the Drive build.** Each GitHub release now carries
+  two APKs — `jenny-X.Y.Z.apk` (no Google code) and `jenny-X.Y.Z-play.apk` (with the copy on
+  Google Drive) — and the in-app updater installs the one of the build it runs in. Before, it
+  only knew one APK, so a phone with the Drive build that updated from inside the app got the
+  other build and lost the Drive copy without a word. It works from the version after this one:
+  a phone that is updating from 3.0.0 or earlier still receives the build without Google code.
+
 ## [3.0.0] — 2026-12-14
 
 The Shop, apps that run a notebook, and one rule instead of many questions: what can be undone
