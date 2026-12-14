@@ -61,7 +61,7 @@ def tell_lines(workspace: Path, notebook: str | None) -> list[str]:
         try:
             app = find_app(Path(workspace), slug)
             if app is None or app.broken or app.manifest is None \
-                    or app.manifest.net or not lives_in_notebook(app):
+                    or app.manifest.goes_out or not lives_in_notebook(app):
                 continue
             home = readings_dir(Path(workspace), app, notebook)
             value = read_tell(home) if home is not None else ""
@@ -121,7 +121,8 @@ def personal_lines(workspace: Path) -> list[str]:
         seen.add(key)
         try:
             app = find_app(Path(workspace), key[1])
-            if app is None or app.broken or app.manifest is None or app.manifest.net:
+            if app is None or app.broken or app.manifest is None \
+                    or app.manifest.goes_out:
                 continue
             fn = app.manifest.function(HERE_FN)
             home = readings_dir(Path(workspace), app, key[0])

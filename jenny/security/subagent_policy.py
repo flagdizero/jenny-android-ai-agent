@@ -410,7 +410,7 @@ def policy_after_tool(name: str, params: object) -> None:
         elif name == APP_TOOL and _app_goes_out(args):
             # Una funzione d'app che va in rete riporta testo da fuori, come una
             # pagina: il turno di Jenny lo sa.
-            note_turn_taint([f"app:{str(args.get('app') or '').strip()}"])
+            note_turn_taint([_app_source(None, args)])
         return
     # Due ``if`` e non un ``elif``: un tool può stare in entrambi (``debug``).
     if name in UNTRUSTED_TOOLS:
@@ -420,7 +420,7 @@ def policy_after_tool(name: str, params: object) -> None:
     elif name == APP_TOOL and app_action_kind(policy.install_root, args) in _APP_NET:
         # La risposta di un server o di un dispositivo viene da fuori: dopo, il lavoro
         # è contaminato come dopo una pagina web.
-        policy.mark_untrusted(f"app:{str(args.get('app') or '').strip()}")
+        policy.mark_untrusted(_app_source(policy.install_root, args))
 
 
 def _untrusted_source(name: str, args: dict) -> str:
@@ -441,20 +441,16 @@ def mark_untrusted(source: str) -> None:
 # Le app di un aiutante
 # ---------------------------------------------------------------------------
 #
-# Fino al 02/12/2026 ``use_app`` l'aveva solo il turno di Jenny. Un aiutante lo
-# riceve come lei (``subagent_toolbox._add_app_tools``), ma un aiutante spesso
-# legge il web: un'azione d'app si giudica da cosa fa, letta dal manifest.
+# Un'azione d'app si giudica da cosa fa, letta dal manifest (:func:`app_action_kind`).
+# Dal 14/12/2026 qui non si rifiuta più niente: quel che si annulla (i dati dell'app)
+# è libero, e una funzione che manda fuori (``net: "send"``) passa dal moderatore
+# (``UseAppTool.to_moderate``). Il tipo serve a segnare il lavoro:
 #
-# - lettura (una ``query``, una funzione Python senza ``writes`` né ``net``): sempre.
-#   I dati di un'app sono dell'utente.
-# - scrittura (``add``/``set``/``update``/``delete``, una funzione con ``writes``): non da un lavoro
-#   che ha letto contenuto non fidato. Le scritture nelle app non hanno bozze né
-#   annulla: le fa Jenny.
-# - rete che legge (``net: "read"``): non all'incrocio (è un'uscita, e i parametri
-#   vanno nell'indirizzo);
-#   altrimenti sì, e dopo il lavoro è contaminato (:func:`policy_after_tool`).
-# - rete che manda (``net: "send"``: comandare un dispositivo, mandare a un server): non da un
-#   lavoro contaminato.
+# - rete (``net``) o posta (``"mail": "read"``): dopo, il lavoro ha letto testo
+#   scritto da altri (:func:`policy_after_tool`), e la fonte dice quale
+#   (``app:<slug>`` o ``mail:<slug>``, :func:`_app_source`);
+# - ``APP_HTTP_SEND`` lo legge anche il cancello delle richieste di un'altra Jenny
+#   (``peers/gate.py``), per l'elenco di quel che la richiesta ha toccato.
 #
 # La sola lettura e la posa sulla bacheca restano quelle dell'esecutore
 # (``apps/executor.py``, ``apps/permissions.py``), che leggono lo scope legato.
@@ -486,6 +482,11 @@ def app_action_kind(install_root: Path, params: object) -> str | None:
         fn = resolve_function(app, fn_name)
     except Exception:  # noqa: BLE001 — un'app rotta la racconta l'esecutore
         return None
+    if fn.mail:
+        # La posta si legge come una pagina: testo scritto da chiunque. Non è
+        # un'uscita: il server è quello che l'utente ha scritto con la password, e
+        # quel che si cerca va solo lì, anche se la funzione poi scrive i suoi dati.
+        return APP_HTTP_SEND if fn.sends else APP_HTTP_GET
     if fn.net:
         # Una funzione che in rete solo legge *e* scrive i dati dell'app si giudica
         # come una che manda: ha tutte e due le cose che un lavoro contaminato non fa.
@@ -494,6 +495,32 @@ def app_action_kind(install_root: Path, params: object) -> str | None:
 
 
 _APP_NET = frozenset({APP_HTTP_GET, APP_HTTP_SEND})
+
+
+def _app_source(install_root: Path | None, args: dict) -> str:
+    """Da dove viene il testo che una funzione d'app ha riportato: ``app:<slug>``, o
+    ``mail:<slug>`` per la posta dell'utente.
+
+    È la fonte che il moderatore legge fra le cose «già lette da fuori»
+    (``security/moderator.py::Scene.outside``): sapere che era posta — testo scritto
+    da chiunque *e* dati dell'utente insieme — lo rende più attento a quel che il
+    lavoro vuole mandare fuori dopo.
+    """
+    slug = str(args.get("app") or "").strip()
+    try:
+        from jenny.apps.executor import resolve_function
+        from jenny.apps.manifest import find_app
+
+        if install_root is None:
+            from jenny.config.paths import get_workspace_path
+
+            install_root = get_workspace_path()
+        app = find_app(Path(install_root), slug)
+        if app is not None and resolve_function(app, str(args.get("fn") or "").strip()).mail:
+            return f"mail:{slug}"
+    except Exception:  # noqa: BLE001 — un'app rotta la racconta l'esecutore
+        pass
+    return f"app:{slug}"
 
 
 def _app_goes_out(args: dict) -> bool:

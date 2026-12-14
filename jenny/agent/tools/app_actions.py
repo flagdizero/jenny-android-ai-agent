@@ -59,6 +59,8 @@ def _what(fn: AppFunction) -> str:
     parts = []
     if fn.net:
         parts.append("sends to its server" if fn.sends else "asks its server")
+    if fn.mail:
+        parts.append("reads the user's mail")
     if fn.changes_data:
         parts.append("changes data")
     if fn.background:

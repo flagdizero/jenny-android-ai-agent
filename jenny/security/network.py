@@ -330,6 +330,49 @@ def validate_ssh_target(host: str) -> tuple[bool, str]:
     return True, ""
 
 
+def mail_target_addresses(host: str, port: int) -> list[tuple]:
+    """Gli indirizzi di un server di posta, già controllati: le righe di ``getaddrinfo``.
+
+    Il server di una casella lo scrive l'utente, come un host SSH, e si giudica con
+    le reti delle Jenny App (``_APP_SERVER_BLOCKED_NETWORKS``): di casa e tailnet sì,
+    il telefono stesso e link-local no. Torna le righe e non un sì: chi si collega
+    (``jenny/apps/mail.py``) apre il socket verso **questi** indirizzi, così un nome
+    che fra il controllo e la connessione cambia destinazione non porta altrove.
+
+    ``ValueError`` col motivo, se il nome non si risolve o un indirizzo è bloccato.
+    """
+    hostname = (host or "").strip().rstrip(".")
+    if not hostname:
+        raise ValueError("Missing host")
+    try:
+        infos = socket.getaddrinfo(hostname, port, socket.AF_UNSPEC, socket.SOCK_STREAM)
+    except socket.gaierror:
+        raise ValueError(f"Cannot resolve hostname: {hostname}") from None
+    rows: list[tuple] = []
+    for info in infos:
+        try:
+            addr = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            continue
+        if is_the_phone(addr):
+            raise ValueError(f"Blocked: {hostname} resolves to the phone itself ({addr})")
+        if _is_blocked(addr, _APP_SERVER_BLOCKED_NETWORKS):
+            raise ValueError(f"Blocked: {hostname} resolves to {addr}")
+        rows.append(info)
+    if not rows:
+        raise ValueError(f"Cannot resolve hostname: {hostname}")
+    return rows
+
+
+def validate_mail_target(host: str, port: int = 993) -> tuple[bool, str]:
+    """:func:`mail_target_addresses` come le altre policy: ``(ok, errore)``."""
+    try:
+        mail_target_addresses(host, port)
+    except ValueError as exc:
+        return False, str(exc)
+    return True, ""
+
+
 # ── Variante asincrona: il DNS non deve bloccare il loop ────────────────────
 #
 # Le tre policy risolvono il nome con ``socket.getaddrinfo``, che è bloccante:

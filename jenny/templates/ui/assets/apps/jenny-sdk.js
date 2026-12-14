@@ -254,6 +254,8 @@
       // Prima il dialog più in alto, poi la schermata: l'ordine è quello della
       // catena dei livelli della SPA, che qui dentro non arriva a guardare.
       if (!closeTopDialog()) back();
+    } else if (msg.type === 'jenny:secret-result') {
+      settleSecret(msg);
     } else if (msg.type === 'jenny:ui-query') {
       // Jenny chiede cosa mostra questa app: l'app ha pieno accesso al proprio
       // DOM e lo rimanda al parent (che lo pota). Nonce per correlare.
@@ -334,7 +336,62 @@
       + (notebook ? '&notebook=' + encodeURIComponent(notebook) : '');
   }
 
-  window.jenny = { slug, notebook, page, theme, lang, accent: null, house: null, call, action, discuss, openStore, navigate, back, media };
+  /* ── I segreti dell'app ─────────────────────────────────────────────────
+     Il `.env` dell'app, tenuto da Jenny (`jenny/apps/keyring.py`). La schermata
+     chiede un segreto all'utente e lo **consegna**; da lì in poi lo usa il gateway
+     per conto dell'app (`ctx.http`, `ctx.mail`) e qui non torna più: `list` dice
+     quali ci sono e, per la posta, le caselle senza password.
+
+     Il segreto non viaggia su `/api/…`: quell'HTTP è solo GET, e un valore
+     finirebbe nell'indirizzo. Va alla casa con un messaggio, e la casa lo gira sul
+     WebSocket con lo slug **dell'app aperta**, non con uno scritto qui. Il
+     messaggio parte solo verso l'origine del gateway: un'app incorniciata da
+     qualcun altro non gli consegna niente. */
+  const gateway = new URL(location.href).origin;
+  const pendingSecrets = new Map();
+  let secretSeq = 0;
+
+  function askSecrets(op, fields) {
+    return new Promise((resolve, reject) => {
+      const req = 's' + (++secretSeq) + '.' + Math.random().toString(36).slice(2, 10);
+      const timer = setTimeout(() => {
+        pendingSecrets.delete(req);
+        reject(new Error('secrets: Jenny did not answer'));
+      }, 60000);
+      pendingSecrets.set(req, { resolve, reject, timer });
+      window.parent.postMessage({ type: 'jenny:secret', op, req, ...fields }, gateway);
+    });
+  }
+
+  function settleSecret(msg) {
+    const wait = pendingSecrets.get(msg.req);
+    if (!wait) return;
+    pendingSecrets.delete(msg.req);
+    clearTimeout(wait.timer);
+    if (msg.ok) wait.resolve(Array.isArray(msg.secrets) ? msg.secrets : []);
+    else {
+      const err = new Error(String(msg.error || 'secrets: refused'));
+      err.code = String(msg.code || '');
+      wait.reject(err);
+    }
+  }
+
+  const secrets = {
+    /** I segreti che l'app chiede e se ci sono: `[{name, label, mail, set, items?}]`. */
+    list: () => askSecrets('list', {}),
+    /** Consegna un segreto. Per un segreto di posta, *fields* è la casella:
+     *  `{address, host, port?, user?, label?}`; il gateway prova a entrare prima di
+     *  salvarla. Torna la lista aggiornata. */
+    set: (name, value, fields) => askSecrets('set', {
+      name: String(name || ''),
+      value: String(value == null ? '' : value),
+      fields: fields && typeof fields === 'object' ? { ...fields } : {},
+    }),
+    /** Toglie un segreto; con *id*, una sola casella di un segreto di posta. */
+    remove: (name, id) => askSecrets('remove', { name: String(name || ''), id: id ? String(id) : '' }),
+  };
+
+  window.jenny = { slug, notebook, page, theme, lang, accent: null, house: null, call, action, discuss, openStore, navigate, back, media, secrets };
   applyTokens(qs.get('tokens'));
   applyAccent(qs.get('accent'), qs.get('onAccent'));
   applyHouse(qs.get('house'));

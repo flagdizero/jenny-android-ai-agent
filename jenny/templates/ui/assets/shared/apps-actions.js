@@ -427,6 +427,10 @@ export class AppsActions {
       open.depth = Number.isFinite(depth) ? Math.min(99, Math.max(1, depth)) : 1;
       return;
     }
+    if (msg.type === 'jenny:secret') {
+      this._onAppSecret(open, msg);
+      return;
+    }
     if (msg.type === 'jenny:discuss') {
       const app = this.source.jennyApps.find(a => a.slug === open.slug);
       const name = app?.name || open.slug;
@@ -582,7 +586,7 @@ export class AppsActions {
         ? [{ icon: 'ti-layout-board', label: i18n.t('apps.place'), action: 'place' }] : []),
       /* Le chiavi che l'app chiede per il suo server (`secrets` nel manifest): le
          scrive l'utente, qui, e da nessun'altra parte. */
-      ...(app.secrets?.length
+      ...(app.secrets?.some(k => !k.mail)
         ? [{ icon: 'ti-key', label: i18n.t('apps.keys'), action: 'keys' }] : []),
       { icon: 'ti-edit', label: i18n.t('apps.edit'), action: 'edit' },
       { icon: 'ti-trash', label: i18n.t('common.delete'), action: 'delete', danger: true },
@@ -654,12 +658,58 @@ export class AppsActions {
     }
   }
 
+  /** Un'app aperta consegna, elenca o toglie un suo segreto (`jenny.secrets`
+   *  nell'SDK). Lo slug è quello dell'app aperta, mai uno scritto nel messaggio, e
+   *  la risposta torna solo a quel frame: un'app non tocca i segreti di un'altra.
+   *  La risposta porta lo stato (`apps.secret.*`), mai un valore. Niente
+   *  interfaccia qui: la domanda all'utente la fa la schermata dell'app. */
+  async _onAppSecret(open, msg) {
+    const reply = (payload) => open.iframe.contentWindow?.postMessage(
+      { type: 'jenny:secret-result', req: String(msg.req || ''), ...payload }, '*');
+    /* Una vista esterna è una pagina di un altro sito dietro il proxy: non è la
+       schermata dell'app, e ai segreti dell'app non arriva. */
+    if (open.external) {
+      reply({ ok: false, code: 'forbidden', error: 'secrets: not from an external view' });
+      return;
+    }
+    const name = typeof msg.name === 'string' ? msg.name : '';
+    try {
+      let res;
+      if (msg.op === 'list') {
+        res = await rpc.apps('secret.status', { slug: open.slug });
+      } else if (msg.op === 'set') {
+        const f = msg.fields && typeof msg.fields === 'object' ? msg.fields : {};
+        const box = {};
+        for (const k of ['address', 'host', 'port', 'user', 'label']) {
+          if (typeof f[k] === 'string' || typeof f[k] === 'number') box[k] = f[k];
+        }
+        res = await rpc.apps('secret.set', {
+          ...box, slug: open.slug, name, value: typeof msg.value === 'string' ? msg.value : '',
+        });
+      } else if (msg.op === 'remove') {
+        res = await rpc.apps('secret.clear', {
+          slug: open.slug, name, id: typeof msg.id === 'string' ? msg.id : '',
+        });
+      } else {
+        reply({ ok: false, code: 'bad_request', error: 'unknown operation' });
+        return;
+      }
+      reply({ ok: true, secrets: res?.secrets || [] });
+      /* Il foglio «Chiavi» e la lista delle app leggono lo stato da qui. */
+      if (msg.op !== 'list') this.source.loadJennyApps?.();
+    } catch (err) {
+      reply({ ok: false, code: String(err?.code || ''), error: String(err?.message || err || '') });
+    }
+  }
+
   /** «Chiavi»: una domanda per ogni chiave che l'app chiede. Il valore va al
    *  portachiavi del gateway (`apps.secret.set`) e non torna più indietro: né
    *  qui né a Jenny. Un campo lasciato vuoto non cambia la chiave che c'è. */
   async _editKeys(app) {
     let saved = 0;
-    for (const key of app.secrets || []) {
+    /* Solo le chiavi HTTP: le caselle di posta le chiede la schermata dell'app,
+       che sa chiedere indirizzo e server insieme alla password. */
+    for (const key of (app.secrets || []).filter(k => !k.mail)) {
       const value = await promptDialog(
         i18n.t('apps.keyPrompt', { name: key.label || key.name, host: key.host }),
         { hint: i18n.t(key.set ? 'apps.keyHintSet' : 'apps.keyHintUnset', { host: key.host }) });

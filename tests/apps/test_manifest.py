@@ -184,7 +184,7 @@ def test_the_old_blocks_are_named_when_refused(tmp_path: Path, gone: str) -> Non
     (("net",), ["https://hub.example.com/x"], "host names only"),
     (("net",), ["a.it", "b.it", "c.it", "d.it", "e.it"], "at most 4 hosts"),
     (("secrets", "HUB_TOKEN", "host"), "altro.example.com", "one of the hosts in net"),
-    (("secrets", "HUB_TOKEN", "query"), "key", "exactly one of 'header' or 'query'"),
+    (("secrets", "HUB_TOKEN", "query"), "key", "exactly one of 'header', 'query' or 'mail'"),
     (("secrets",), {"hub_token": {"host": "hub.example.com", "header": "X"}}, "UPPER_CASE"),
     (("state", "key"), "umidita", "must name a text field"),
     (("state", "fields"), {}, "declare the fields"),
@@ -207,6 +207,54 @@ def test_a_network_function_cannot_wake_jenny(tmp_path: Path) -> None:
     bad = _with(("functions", "annaffia"), {
         "description": "x", "net": "send", "background": True, "wake": True})
     assert "cannot wake Jenny" in _error(tmp_path, bad)
+
+
+MAIL = {
+    "format": 3, "name": "Posta", "description": "Reads the mail.",
+    "secrets": {"MAILBOX": {"mail": True, "label": "Mailbox"}},
+    "functions": {"cerca": {"description": "Search", "mail": "read"}},
+}
+MAIL_RUN = "def cerca(ctx):\n    return {}\n"
+
+
+def test_an_app_that_reads_mail(tmp_path: Path) -> None:
+    app = load_app(_write(tmp_path, "posta", MAIL, run=MAIL_RUN))
+    assert not app.broken, app.error
+    cerca = app.manifest.function("cerca")
+    secret = app.manifest.secrets["MAILBOX"]
+    assert secret.mail and secret.host == "" and secret.label == "Mailbox"
+    assert app.manifest.mail_secret is secret
+    assert app.manifest.mail and app.manifest.goes_out and not app.manifest.net
+    assert cerca.mail and cerca.goes_out and not cerca.net and not cerca.sends
+
+
+@pytest.mark.parametrize("change, fragment", [
+    ({"mail": True}, "not a top-level key"),
+    ({"secrets": {}}, "has no mail secret"),
+    ({"net": ["api.example.com"]}, "cannot also declare hosts in 'net'"),
+    ({"says": {"hi": "Hello."}, "lives": "notebook"}, "cannot have 'says'"),
+    ({"functions": {"cerca": {"description": "x", "mail": True}}}, "false or \"read\""),
+    ({"functions": {"cerca": {"description": "x", "mail": "send"}}}, "false or \"read\""),
+    ({"functions": {"cerca": {"description": "x", "mail": "read", "background": True,
+                              "wake": True}}}, "cannot wake Jenny"),
+    ({"secrets": {"MAILBOX": {"mail": True, "host": "imap.example.com"}}},
+     "has no 'host' or 'prefix'"),
+    ({"secrets": {"MAILBOX": {"mail": True, "header": "X-Key"}}}, "exactly one of"),
+    ({"secrets": {"MAILBOX": {"mail": "yes"}}}, "'mail' is true"),
+    ({"secrets": {"A": {"mail": True}, "B": {"mail": True}}}, "at most one mail secret"),
+])
+def test_the_rules_of_an_app_that_reads_mail(tmp_path: Path, change: dict,
+                                             fragment: str) -> None:
+    app = load_app(_write(tmp_path, "posta", {**MAIL, **change}, run=MAIL_RUN))
+    assert app.broken and fragment in app.error, app.error
+
+
+def test_a_secret_has_exactly_one_use(tmp_path: Path) -> None:
+    both = {**MAIL, "secrets": {}, "functions": {}, "net": ["api.example.com"]}
+    both["secrets"] = {"KEY": {"host": "api.example.com", "header": "X-Key", "query": "k"}}
+    assert "exactly one of 'header', 'query' or 'mail'" in _error(tmp_path, both, run=None)
+    none = {**both, "secrets": {"KEY": {"host": "api.example.com"}}}
+    assert "exactly one of 'header', 'query' or 'mail'" in _error(tmp_path, none, run=None)
 
 
 def test_python_functions_need_run_py(tmp_path: Path) -> None:

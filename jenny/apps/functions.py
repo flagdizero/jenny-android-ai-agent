@@ -12,6 +12,8 @@ l'orologio (``every``), un evento (``on``), un flusso.
   ``replace`` per scrivere, se la funzione dichiara quella collezione in ``writes``;
 - ``ctx.http`` — richieste verso gli host di ``net``, se la funzione dichiara
   ``net``; le chiavi del portachiavi le aggiunge Jenny (``jenny/apps/keyring.py``);
+- ``ctx.mail`` — le caselle del segreto ``mail`` dell'app, se la funzione dichiara
+  ``"mail": "read"``; il login lo fa Jenny (``jenny/apps/mail.py``);
 - ``ctx.state`` — l'ultimo stato salvato; ``ctx.now``, ``ctx.notebook``,
   ``ctx.wanted`` (i parametri delle pose), ``ctx.events(kind, since)``;
 - ``ctx.event`` — perché la funzione gira, quando non l'ha chiamata nessuno:
@@ -260,6 +262,8 @@ class AppContext:
     notebook: str | None
     state: dict[str, Any] | None
     http: Any
+    # La posta dell'utente (``jenny/apps/mail.py``), per una funzione con ``mail``.
+    mail: Any = None
     wanted: list[dict[str, Any]] = field(default_factory=list)
     data: Callable[[str], Collection] = field(default=lambda _c: Collection(_c, list, "no data"))
     # Gli eventi del quaderno del giro (``jenny/apps/events.py``): ``events("turn", since)``
@@ -584,6 +588,15 @@ def _http_budget(fn: AppFunction) -> int:
     return max(mc.MAX_HTTP_REQUESTS, int(fn.timeout_s / mc.RUN_TIMEOUT_S * mc.MAX_HTTP_REQUESTS))
 
 
+def _mail_budget(fn: AppFunction) -> int:
+    """Quanti comandi al server di posta per chiamata: in proporzione al ``timeout``."""
+    from jenny.apps import mail as mail_mod
+    from jenny.board import micro as mc
+
+    return max(mail_mod.MAX_COMMANDS,
+               int(fn.timeout_s / mc.RUN_TIMEOUT_S * mail_mod.MAX_COMMANDS))
+
+
 def _place_known(workspace: Path, app: LoadedApp, notebook: str | None, name: Any,
                  near: Any) -> dict[str, Any] | None:
     """``ctx.place``: quel che il registro dei posti dell'app nel quaderno sa di *name*.
@@ -629,6 +642,7 @@ async def call(workspace: Path, app: LoadedApp, fn: AppFunction, params: dict[st
         _path_guard_bypass,
     )
     from jenny.apps import keyring, pylib
+    from jenny.apps import mail as mail_mod
     from jenny.apps import wants as wants_mod
     from jenny.board import micro as mc
     from jenny.security.workspace_access import build_workspace_scope, enter_workspace_scope
@@ -675,6 +689,10 @@ async def call(workspace: Path, app: LoadedApp, fn: AppFunction, params: dict[st
     if fn.net:
         http = mc.MicroHttp(manifest.net, secrets=keyring.values_for(workspace, app.slug, manifest),
                             max_requests=_http_budget(fn))
+    mail: Any = mail_mod._NoMail()
+    if fn.mail:
+        mail = mail_mod.MicroMail(keyring.mail_for_run(workspace, app.slug, manifest),
+                                  max_commands=_mail_budget(fn))
     user_tz = wants_mod.user_tz()
 
     def place(name: Any, near: Any = None) -> dict[str, Any] | None:
@@ -701,7 +719,7 @@ async def call(workspace: Path, app: LoadedApp, fn: AppFunction, params: dict[st
         local=current.astimezone(user_tz).replace(tzinfo=None).isoformat(timespec="seconds"),
         zone=getattr(user_tz, "key", None), place=place,
         now=stamp, notebook=notebook if in_notebook else None,
-        state=dict(readings[-1]) if readings else None, http=http,
+        state=dict(readings[-1]) if readings else None, http=http, mail=mail,
         wanted=wanted_params(workspace, app.slug, notebook if in_notebook else None),
         data=data, events=events, event=dict(event) if event else None,
         language=_language(workspace, app, notebook if in_notebook else None),
@@ -735,6 +753,9 @@ async def call(workspace: Path, app: LoadedApp, fn: AppFunction, params: dict[st
         finally:
             done[0] = True
             ns.forget_session(session)
+            if fn.mail:
+                # Le connessioni di posta non sopravvivono alla chiamata.
+                mail.close()
 
     scope = build_workspace_scope(Path(workspace), "restricted").without_write_access()
     with enter_workspace_scope(scope):
@@ -818,9 +839,9 @@ def _outcome(workspace: Path, app: LoadedApp, fn: AppFunction, out: Any,
         raw = result.pop(TELL_KEY)
         if raw is not None and not isinstance(raw, str):
             return Outcome("error", at=stamp, error="`tell` must be a line of text")
-        if manifest.net:
+        if manifest.goes_out:
             return Outcome("error", at=stamp, error="`tell` is not for an app that goes on the "
-                           "network: return the text in the result instead")
+                           "network or reads mail: return the text in the result instead")
         tell = raw or ""
     try:
         wants, guide, say, ring = _asks(manifest, fn, result, notebook=notebook,

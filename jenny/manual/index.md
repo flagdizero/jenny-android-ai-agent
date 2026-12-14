@@ -15,6 +15,7 @@ The guide pages are the user documentation and the internals.
 - maps/delivery — Failure map: messages that do not arrive
 - maps/dream — Failure map: Dream (putting a place in order)
 - maps/helpers — Failure map: helpers (subagents)
+- maps/mail — Failure map: mail (apps that read a mailbox)
 - maps/model — Failure map: the model (provider)
 - maps/moderator — Failure map: the moderator
 - maps/other-jennys — Failure map: other Jennys
