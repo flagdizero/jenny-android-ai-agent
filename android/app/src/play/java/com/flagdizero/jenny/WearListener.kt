@@ -6,7 +6,8 @@ import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 
 /**
- * Riceve dal Data Layer le domande dette al polso e le porta al gateway.
+ * Riceve dal Data Layer le domande dette al polso e le porta al gateway, e
+ * così le note rapide (`kind` = [WearProtocol.KIND_NOTE]), con la loro sorgente.
  *
  * Solo nel flavor `play` (il Data Layer è codice Google). La consegna vera è in
  * `GatewayService.deliverWearText`, che non sa niente di Google: qui si legge
@@ -33,6 +34,9 @@ class WearListener : WearableListenerService() {
             ask.version != WearProtocol.VERSION -> WearProtocol.ERR_VERSION
             ask.text.isBlank() -> WearProtocol.ERR_MALFORMED
             ask.text.length > WearProtocol.MAX_TEXT_CHARS -> WearProtocol.ERR_TOO_LONG
+            // Un tipo di un orologio più nuovo: meglio dirlo che indovinare.
+            ask.kind != WearProtocol.KIND_ASK && ask.kind != WearProtocol.KIND_NOTE ->
+                WearProtocol.ERR_MALFORMED
             else -> null
         }
         if (error != null) {
@@ -40,8 +44,14 @@ class WearListener : WearableListenerService() {
             ack(node, ask.id, false, error)
             return
         }
-        Log.i(TAG, "Question from the watch (chars=${ask.text.length})")
-        GatewayService.deliverWearText(this, ask.text.trim(), "$node/${ask.id}") { ok ->
+        Log.i(TAG, "Question from the watch (kind=${ask.kind} chars=${ask.text.length})")
+        // Una nota non diventa un turno: Python la scrive nell'app Note.
+        val source = if (ask.kind == WearProtocol.KIND_NOTE) {
+            GatewayService.NATIVE_SOURCE_WEAR_NOTE
+        } else {
+            GatewayService.NATIVE_SOURCE_WEAR
+        }
+        GatewayService.deliverWearText(this, ask.text.trim(), "$node/${ask.id}", source) { ok ->
             ack(node, ask.id, ok, if (ok) null else WearProtocol.ERR_UNREACHABLE)
         }
     }

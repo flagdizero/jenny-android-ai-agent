@@ -54,6 +54,7 @@ The guide pages are the user documentation and the internals.
 - using/telegram — Telegram bridge
 - using/themes-mascot — Themes and mascot
 - using/troubleshooting — Troubleshooting
+- using/watch — The watch
 - using/webui-tour — Tour of the WebUI
 - using/wiki — Wiki
 

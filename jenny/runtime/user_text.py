@@ -25,6 +25,15 @@ _TEXT: dict[str, dict[str, str]] = {
     "en": {
         # /stop
         "stop.done": "I stopped.",
+        # La nota rapida dal polso (``jenny/runtime/wear_note.py``): le prime due
+        # tornano all'orologio, la terza resta nella chat personale.
+        "wear_note.saved": "Noted in Notes.",
+        "wear_note.in_chat_watch": "I put it in the chat on your phone: install Notes to keep them there.",
+        "wear_note.in_chat": (
+            "From your watch: «{text}»\n\n"
+            "Notes from the watch go into the Notes app, once it is installed:\n\n"
+            "[Notes](jenny://store/jenny.note)"
+        ),
         # Le app che aspettano un momento (``jenny/apps/voice.py``).
         "apps.event_failed": (
             "The app «{app}» did not answer when its moment came ({what}). I tried again "
@@ -358,6 +367,13 @@ _TEXT: dict[str, dict[str, str]] = {
     },
     "it": {
         "stop.done": "Mi sono fermata.",
+        "wear_note.saved": "Annotato in Note.",
+        "wear_note.in_chat_watch": "L'ho messa nella chat sul telefono: installa Note per tenerle lì.",
+        "wear_note.in_chat": (
+            "Dal polso: «{text}»\n\n"
+            "Le note dall'orologio vanno nell'app Note, quando è installata:\n\n"
+            "[Note](jenny://store/jenny.note)"
+        ),
         "apps.event_failed": (
             "L'app «{app}» non ha risposto quando toccava a lei ({what}). Ho riprovato e "
             "non è andata: apri l'app, o chiedimi di guardare cosa non va."

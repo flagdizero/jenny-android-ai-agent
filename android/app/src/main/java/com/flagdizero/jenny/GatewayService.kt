@@ -92,12 +92,18 @@ class GatewayService : Service() {
         const val NATIVE_SOURCE_NOTIFICATION = "notification"
         const val NATIVE_SOURCE_FLOATING = "floating"
         const val NATIVE_SOURCE_WEAR = "wear"
+        /** Una nota rapida dal polso (la voce «Jenny · Nota»): Python la scrive
+         *  nell'app Note senza farne un turno, e risponde all'orologio come per
+         *  una domanda (`jenny/runtime/wear_note.py`). */
+        const val NATIVE_SOURCE_WEAR_NOTE = "wear_note"
 
         /** Testo detto al polso e il suo indirizzo di ritorno (`<nodo>/<id>`),
          *  quando la domanda deve prima alzare il service. Li mette
          *  [deliverWearText]. */
         const val EXTRA_WEAR_TEXT = "com.flagdizero.jenny.extra.WEAR_TEXT"
         const val EXTRA_WEAR_ADDRESS = "com.flagdizero.jenny.extra.WEAR_ADDRESS"
+        /** [NATIVE_SOURCE_WEAR] o [NATIVE_SOURCE_WEAR_NOTE]; assente vale la prima. */
+        const val EXTRA_WEAR_SOURCE = "com.flagdizero.jenny.extra.WEAR_SOURCE"
 
         /** Le domande dal polso che aspettano di sapere se sono entrate, per
          *  indirizzo. Servono solo alla strada che deve alzare il service:
@@ -281,6 +287,8 @@ class GatewayService : Service() {
 
         /**
          * Consegna una domanda detta al polso. *onResult* dice se è entrata.
+         * *source* è [NATIVE_SOURCE_WEAR] per una domanda, [NATIVE_SOURCE_WEAR_NOTE]
+         * per una nota rapida.
          *
          * Lo chiama il ricevitore del Data Layer, che sta nel flavor `play`
          * perché il Data Layer è codice Google; qui non c'è niente di Google,
@@ -303,12 +311,13 @@ class GatewayService : Service() {
             context: Context,
             text: String,
             address: String,
+            source: String,
             onResult: (Boolean) -> Unit,
         ) {
             val app = context.applicationContext
             PowerBridge.acquireHandoffLock(app)
             if (isRunning) {
-                deliverWearInBackground(text, address, onResult)
+                deliverWearInBackground(text, address, source, onResult)
                 return
             }
             pendingWear[address] = onResult
@@ -316,6 +325,7 @@ class GatewayService : Service() {
                 val service = Intent(app, GatewayService::class.java)
                     .putExtra(EXTRA_WEAR_TEXT, text)
                     .putExtra(EXTRA_WEAR_ADDRESS, address)
+                    .putExtra(EXTRA_WEAR_SOURCE, source)
                 app.startForegroundService(service)
                 Log.i(TAG, "Wear text handed to the gateway service (chars=${text.length})")
             } catch (e: Exception) {
@@ -332,11 +342,12 @@ class GatewayService : Service() {
         private fun deliverWearInBackground(
             text: String,
             address: String,
+            source: String,
             onResult: (Boolean) -> Unit,
         ) {
             thread(name = "jenny-wear-text") {
                 val ok = try {
-                    deliverWithRetry(text, NATIVE_SOURCE_WEAR, address, WEAR_DELIVERY_BUDGET_MS)
+                    deliverWithRetry(text, source, address, WEAR_DELIVERY_BUDGET_MS)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                     Log.i(TAG, "Wear text delivery interrupted")
@@ -562,7 +573,10 @@ class GatewayService : Service() {
         val wearAddress = intent?.getStringExtra(EXTRA_WEAR_ADDRESS)
         if (!wearText.isNullOrBlank() && !wearAddress.isNullOrBlank()) {
             val onResult = pendingWear.remove(wearAddress) ?: { _: Boolean -> }
-            deliverWearInBackground(wearText, wearAddress, onResult)
+            // Solo i due valori noti: un extra sconosciuto non diventa una sorgente.
+            val wearSource = intent?.getStringExtra(EXTRA_WEAR_SOURCE)
+                ?.takeIf { it == NATIVE_SOURCE_WEAR_NOTE } ?: NATIVE_SOURCE_WEAR
+            deliverWearInBackground(wearText, wearAddress, wearSource, onResult)
         }
         return START_STICKY
     }

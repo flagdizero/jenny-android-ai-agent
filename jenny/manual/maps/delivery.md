@@ -8,7 +8,8 @@ dispatcher retries, merges streaming text and routes progress.
 in `state.sqlite`; Telegram's pairing in `config.json`.
 
 **Names in the logs.** `jenny.channels.dispatcher`, `jenny.channels.websocket`,
-`jenny.channels.telegram`, `jenny.runtime.delivery`, `jenny.runtime.notifier`.
+`jenny.channels.telegram`, `jenny.runtime.delivery`, `jenny.runtime.notifier`,
+`jenny.runtime.wear_note`.
 
 | Symptom | Look for | Likely cause | Tell the user |
 |---|---|---|---|
@@ -17,4 +18,5 @@ in `state.sqlite`; Telegram's pairing in `config.json`.
 | Telegram silent | `Telegram: giving up on chunk after retries`, `Telegram: error handling update` | Network, a revoked bot token, or the bot blocked | Check the bot in the workshop's Telegram settings |
 | Telegram media missing | `Telegram: media send failed for <file>` | File too large or unreadable | Send it from the app |
 | Nothing at all | `Outbound dispatcher: dropping message after unexpected error` | A bug in delivery; the traceback is next to it | Say a reply was lost and repeat it |
+| A quick note from the watch is not in Notes | `Watch note saved in Notes`, `Watch note kept in chat: <reason>`, `Watch note handler failed` | **Not a loss.** Without the Notes app (or with it in the trash, broken, or refusing the write: the reason is in the line) the note goes to the personal chat as «From your watch», with the Notes card; if even that failed, it went in as a question from the watch | Where it is: the personal chat; install Notes from the shop for the next ones. Notes in the chat are not moved |
 | A proactive message (reminder) never notified | the phone line: notifications off | Notifications turned off | Turn them on |

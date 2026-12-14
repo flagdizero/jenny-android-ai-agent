@@ -41,6 +41,9 @@ from jenny.utils.errors import StatusError
 BY_JENNY = "jenny"
 BY_SCREEN = "screen"
 BY_NOTEBOOK = "notebook"
+# L'utente, con la nota rapida dal polso (``jenny/runtime/wear_note.py``): un suo
+# gesto come un tasto, quindi senza journal di annullamento.
+BY_WATCH = "watch"
 
 
 class AppFunctionError(StatusError):

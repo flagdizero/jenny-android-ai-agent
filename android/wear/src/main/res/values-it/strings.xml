@@ -30,4 +30,7 @@
     <string name="opening_app">Apro %1$s.</string>
     <string name="navigating">Ti porto a: %1$s.</string>
     <string name="finding_place">Cerco «%1$s» sulla mappa.</string>
+    <string name="note_entry">Jenny · Nota</string>
+    <string name="note_hello">Detta la nota.</string>
+    <string name="noting">ANNOTO</string>
 </resources>
