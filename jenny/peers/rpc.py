@@ -93,19 +93,13 @@ async def _act_command(link: PeerLink, method: str, params: dict[str, Any]) -> d
     acts = link.acts
     if acts is None:
         raise CommandError("unavailable", "requests to act are not running")
-    if method == "peer.confirm":
-        cid = params.get("cid")
-        allow = params.get("allow")
-        if not is_id(cid) or not isinstance(allow, bool):
-            raise CommandError("bad_request", "cid and allow are required")
-        return {"resolved": acts.confirmations.resolve(cid, allow)}
     if method == "peer.undo":
         return {"undo": await acts.undo(_peer_id(params), _qid(params))}
     if method == "peer.undo_remote":
         await acts.request_undo(_peer_id(params), _qid(params))
         return {"asked": True}
     peer_id = _peer_id(params)
-    return {"acts": await acts.history(peer_id), "pending": acts.pending(peer_id)}
+    return {"acts": await acts.history(peer_id)}
 
 
 async def _line_command(link: PeerLink, method: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -127,13 +121,6 @@ async def _line_command(link: PeerLink, method: str, params: dict[str, Any]) -> 
         # linea non diventa un messaggio per Jenny: chi chiama lo sa dal rifiuto.
         if not await lines.route(_LINE_CHANNEL, _LINE_CHAT, _text(params, "text", limit=8000)):
             raise PeerError("no_line")
-    elif method == "peer.line.answer":
-        # Il tocco su una domanda dell'altra Jenny disegnata nel filo.
-        cid, choice = params.get("cid"), params.get("choice")
-        consent = link.phone_consent
-        if not is_id(cid) or choice not in ("ok", "always", "no") or consent is None:
-            raise CommandError("bad_request", "cid and choice are required")
-        return {"answered": bool(consent.answer(cid, choice))}
     elif method == "peer.line.chats":
         return {"chats": await lines.chats(_peer_id(params))}
     return {"line": await lines.status(_LINE_CHANNEL, _LINE_CHAT)}

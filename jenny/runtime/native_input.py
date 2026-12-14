@@ -148,10 +148,9 @@ _PEER_IDENT = re.compile(r"[0-9a-f]{32}")
 # ragione di ``_LOOP``: Kotlin arriva qui col solo nome del modulo.
 _PEER_HANDLER: Callable[[str, str], None] | None = None
 
-# Le domande delle mani di Jenny (``jenny.phone.consent``) usano la stessa
-# notifica e la stessa porta: il loro gestore viene interpellato per primo e
-# dice se il tocco era suo. ``always`` («Sempre per quest'app») e ``stop``
-# («Ferma») sono solo suoi.
+# La guida delle mani di Jenny (``jenny.phone.drive``) usa la stessa porta per
+# «Ferma» (``stop``): il suo gestore viene interpellato per primo e dice se il
+# tocco era suo.
 _PHONE_HANDLER: Callable[[str, str], bool] | None = None
 
 

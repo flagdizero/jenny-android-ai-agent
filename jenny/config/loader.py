@@ -280,6 +280,12 @@ PARKED_KEY_PATHS: frozenset[str] = frozenset({
     "agents.defaults.dream.soul_budget_chars",
     "agents.defaults.dream.reviewEveryRuns",
     "agents.defaults.dream.review_every_runs",
+    # Il consenso alle mani di Jenny, ritirato il 14/12/2026: ora guarda il
+    # moderatore (``security/moderator.py``).
+    "tools.phone.trustedApps",
+    "tools.phone.trusted_apps",
+    "tools.phone.askTimeoutS",
+    "tools.phone.ask_timeout_s",
 })
 
 

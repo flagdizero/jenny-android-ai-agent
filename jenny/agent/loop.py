@@ -956,9 +956,8 @@ class AgentLoop(
             if peer_act_session and name == "install_update":
                 return True
             # Le mani sul telefono: da una conversazione dell'utente, dai suoi
-            # promemoria e su richiesta di un'altra Jenny. Se in quel turno si
-            # possa davvero lo decide il consenso (``jenny.phone.consent``), che
-            # risponde col motivo.
+            # promemoria e su richiesta di un'altra Jenny. Quel che toccano lo
+            # guarda il moderatore (``security.moderator``) prima che parta.
             if name in ("phone_snapshot", "phone_do"):
                 return not (user_chat or personal_cron or peer_act_session)
             return False

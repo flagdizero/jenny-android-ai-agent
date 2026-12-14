@@ -618,15 +618,13 @@ class PeerConfig(Base):
     # di default: è il punto in cui un documento lascia questo telefono.
     send_files: bool = False
     # ``act``: le richieste di *fare* di quella Jenny (``jenny.peers.acting``).
-    # ``off`` le rifiuta; ``confirm`` le fa, ma ciò che manderebbe fuori dal
-    # telefono (una pagina da aprire, la rete dal codice) aspetta un «Consenti»
-    # dell'utente di qui; ``free`` fa tutto senza chiedere. Spento di default.
+    # ``off`` le rifiuta; ``confirm`` e ``free`` (i due valori di prima) le fanno,
+    # e quel che non si annulla passa dal moderatore (``security/moderator.py``).
+    # Spento di default.
     act: Literal["off", "confirm", "free"] = "off"
-    # ``phone_confirm``: quando quella Jenny chiede di usare questo telefono
-    # (le mani, ``jenny.phone``), la domanda «sto per usare Gmail, ok?» può
-    # avere risposta dal *suo* telefono, dove sta l'utente
-    # (``jenny.peers.phone_consent``). Spento di default: senza, risponde solo
-    # chi ha in mano questo telefono.
+    # ``phone_confirm``: fino al 14/12/2026 la domanda «sto per usare Gmail, ok?»
+    # poteva avere risposta dal telefono di quella Jenny. Le domande non ci sono
+    # più: il campo resta solo perché è scritto nei file, e non si legge.
     phone_confirm: bool = False
     # ``line``: quella Jenny può **passare la linea** qui (``jenny.peers.line``):
     # l'utente, dal suo telefono, scrive direttamente a questa Jenny, con i

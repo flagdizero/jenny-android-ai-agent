@@ -773,10 +773,11 @@ GUIDA_RUN = ("def start(ctx):\n    return {'state': {'step': 'one'}, 'guide': ['
              "def go_to(ctx, phase, copy=None):\n    raise ctx.Refuse('no')\n")
 
 
-async def test_an_app_with_sentences_for_jenny_is_not_published_from_a_tainted_turn(
+async def test_an_app_with_sentences_for_jenny_is_published_even_from_a_tainted_turn(
         notebook_chat: Path) -> None:
-    """Le frasi di ``says`` diventano istruzioni a ogni turno: non le pubblica un turno
-    che ha davanti una pagina web, o il rientro di un aiutante che l'ha letta."""
+    """Dal 14/12/2026 un turno con una pagina web in vista pubblica come gli altri:
+    pubblicare si annulla col turno, e quel che l'app farà fuori dal telefono passa
+    dal moderatore."""
     from jenny.agent.tools.app_tool import AppPublishTool
     from jenny.security.subagent_policy import TurnTaint, enter_turn_taint
 
@@ -786,9 +787,5 @@ async def test_an_app_with_sentences_for_jenny_is_not_published_from_a_tainted_t
     publisher = AppPublishTool()
     with enter_turn_taint(TurnTaint(sources=["web:evil.example"])):
         out = await publisher.execute(action="publish", slug="guida")
-    assert "is not published" in out and "web:evil.example" in out, out
-    assert find_app(ws, "guida") is None
-    assert (ws / "apps" / ".drafts" / "guida" / "app.json").is_file(), "la bozza resta"
-    out = await publisher.execute(action="publish", slug="guida")
     assert "`guida` is live" in out, out
     assert find_app(ws, "guida").manifest.conducts

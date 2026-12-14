@@ -544,19 +544,7 @@ class AppTool(Tool):
         """La bozza provata diventa l'app, e il primo giro sui dati veri conta."""
         from jenny.apps import drafts, functions
         from jenny.apps.manifest import find_app
-        from jenny.security.subagent_policy import current_turn_taint
 
-        if m.says and (sources := current_turn_taint()):
-            # Le frasi di ``says`` diventano istruzioni per Jenny a ogni turno del
-            # quaderno, e possono svegliarla: non le scrive un turno che ha davanti
-            # contenuto arrivato da fuori (una pagina web, il rientro di un aiutante che
-            # l'ha letta). La bozza resta dov'è.
-            return (f"`{slug}` is not published. It carries sentences for you (`says`): they "
-                    "become your instructions in every turn of its notebook, so they cannot "
-                    "be published from a conversation that has outside content in view ("
-                    + ", ".join(sources[:3]) + "). The new version stays in the draft. Show the "
-                    "user the sentences and tell them it can be published once this "
-                    "conversation no longer carries that content.")
         screen_changed = self._screen_changed(workspace, slug)
         born_in = ""
         try:

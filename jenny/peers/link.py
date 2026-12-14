@@ -191,9 +191,6 @@ class PeerLink:
         self.acts: Any = None
         # Le linee (``jenny.peers.line.PeerLines``), legate allo stesso modo.
         self.lines: Any = None
-        # Il consenso alle mani che attraversa il collegamento
-        # (``jenny.peers.phone_consent.PeerPhoneConsent``): si lega da sé.
-        self.phone_consent: Any = None
         # Un messaggio che l'altra ha rifiutato per sempre (``nack`` che non è
         # «riprova»): chi l'aveva mandato può volerlo sapere (tipo, motivo).
         self.on_nack: Callable[[str, str, str], Awaitable[None]] | None = None
@@ -324,13 +321,10 @@ class PeerLink:
                 **state,
             })
         pairing = self._live_pairing()
-        # Le conferme che aspettano l'utente di qui (le richieste di fare).
-        pending = self.acts.pending() if self.acts is not None else []
         return {
             "enabled": cfg.enabled,
             "self_id": self.self_id(),
             "peers": peers,
-            "pending": pending,
             "pairing": (
                 {"code": auth.format_pair_code(pairing.code), "expires_ms": pairing.expires_ms}
                 if pairing is not None

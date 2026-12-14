@@ -1071,12 +1071,7 @@ def _checked_socket_address(family: int, address: Any) -> Any:
     import socket as _socket_mod
 
     from jenny.security.network import is_blocked_ip
-    from jenny.security.subagent_policy import socket_egress_refusal
-
-    # J1: all'incrocio un socket aperto a mano non ha un URL da confrontare con
-    # il compito; passa solo ciò che ``http_get``/``http_post`` hanno approvato.
-    if refusal := socket_egress_refusal():
-        raise SocketEgressError(refusal)
+    from jenny.security.subagent_policy import code_egress_refusal
 
     if family not in (_socket_mod.AF_INET, _socket_mod.AF_INET6):
         raise SocketEgressError(
@@ -1088,6 +1083,10 @@ def _checked_socket_address(family: int, address: Any) -> Any:
     host, port = address[0], address[1]
     if isinstance(host, bytes):
         host = host.decode("idna", "replace")
+    # Un socket aperto a mano esce come ``http_get``: passa dal moderatore, per
+    # host. Quel che ``http_get``/``http_post`` hanno già fatto guardare passa.
+    if refusal := code_egress_refusal(str(host), f"{host}:{port}"):
+        raise SocketEgressError(refusal)
     try:
         infos = _socket_mod.getaddrinfo(host, port, family, _socket_mod.SOCK_STREAM)
     except OSError as exc:

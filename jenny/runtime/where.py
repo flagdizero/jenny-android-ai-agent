@@ -70,9 +70,8 @@ SWITCHES: dict[str, Switch] = {
     "web": Switch((*_WORKSHOP, "settings.webAccess.enable"), applies="chat_next_start"),
     # La pagina che porta il nome di Jenny (``home-jenny.js``, ``home-phone.js``,
     # ``home-location.js``).
-    # ``phone.consent`` legge il modo a ogni ``phone_do``.
+    # ``phone.checks`` legge il modo a ogni ``phone_do``.
     "phone": Switch((*_JENNY, "settings.phone.title"), applies="now"),
-    "phone_apps": Switch((*_JENNY, "settings.phone.title", "settings.phone.apps.title")),
     "screen": Switch((*_JENNY, "settings.screenEnabled")),
     "location": Switch((*_JENNY, "settings.location.enable")),
 }

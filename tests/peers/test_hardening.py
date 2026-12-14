@@ -32,7 +32,6 @@ from jenny.peers.acting import PeerActs
 from jenny.peers.link import HANDLER_RETRIES, PeerLink
 from jenny.peers.questions import PeerQuestions
 from jenny.peers.store import now_ms
-from jenny.runtime.user_text import say
 from jenny.security.subagent_policy import PeerSecretError, check_read, is_secret_path
 from tests.peers.harness import Jenny, pair
 from tests.support.aio import wait_until
@@ -63,10 +62,8 @@ def _link(j: Jenny) -> PeerLink:
 class FakeAuthority:
     """L'autorità del cancello: un livello, e cosa le è stato chiesto."""
 
-    def __init__(self, level: str, answer: bool = True) -> None:
+    def __init__(self, level: str) -> None:
         self._level = level
-        self.answer = answer
-        self.asked: list[tuple[str, str]] = []
         self.notes: list[dict[str, Any]] = []
 
     def level(self, peer_id: str) -> str:
@@ -74,10 +71,6 @@ class FakeAuthority:
 
     def name(self, peer_id: str) -> str:
         return "Personale"
-
-    async def confirm(self, peer_id: str, qid: str, action: str, target: str) -> bool:
-        self.asked.append((action, target))
-        return self.answer
 
     def note(self, peer_id: str, qid: str, item: dict[str, Any]) -> None:
         self.notes.append(item)
@@ -103,72 +96,21 @@ async def test_a_permission_turned_down_in_the_panel_reaches_the_gate(two):
     assert acts.level(peer) == "off"
     with gate.entered({"peer": peer, "qid": QID}):
         assert gate.network_refusal() is not None
-        assert await gate.before_tool("web_fetch", {"url": "https://example.org/x"}) is not None
-
-
-async def test_turning_the_permission_off_denies_what_is_waiting(two):
-    a, b = two
-    await pair(a, b)
-    peer = b.peers()[0].id
-    _set_peer(b, act="confirm")
-    acts = PeerActs(_link(b), b.workspace, get_agent=lambda: None)
-    _link(b).acts = acts
-    await acts.refresh()
-    waiting = asyncio.ensure_future(acts.confirm(peer, QID, "open", "example.org"))
-    await wait_until(lambda: bool(acts.pending(peer)))
-
-    await _link(b).set_permissions(peer, act="off")
-
-    assert await asyncio.wait_for(waiting, timeout=5) is False
-
-
-# -- SSH sotto conferma -----------------------------------------------------------
-
-
-@pytest.mark.parametrize("tool", sorted(gate.SSH_TOOLS))
-async def test_with_confirm_a_server_command_waits_for_allow(tool):
-    authority = FakeAuthority("confirm", answer=True)
-    gate.install(authority)
-    with gate.entered({"peer": "0" * 32, "qid": QID}):
-        assert await gate.before_tool(tool, {"host": "casa", "command": "uptime"}) is None
-        # Lo stesso server, nello stesso lavoro: non si chiede due volte.
-        assert await gate.before_tool(tool, {"host": "casa", "command": "ls"}) is None
-    assert authority.asked == [("ssh", "ssh:casa")]
-
-
-async def test_a_no_to_a_server_holds_and_is_not_a_no_to_a_site_of_that_name():
-    authority = FakeAuthority("confirm", answer=False)
-    gate.install(authority)
-    with gate.entered({"peer": "0" * 32, "qid": QID}):
-        first = await gate.before_tool("ssh_exec", {"host": "casa", "command": "uptime"})
-        again = await gate.before_tool("ssh_transfer", {"host": "casa"})
-        assert first is not None and again is not None
-        assert authority.asked == [("ssh", "ssh:casa")]
-        # Un sito che si chiama come l'alias è un'altra destinazione.
-        await gate.before_tool("web_fetch", {"url": "https://casa/"})
-    assert authority.asked == [("ssh", "ssh:casa"), ("open", "casa")]
+        assert gate.before_tool("web_fetch", {"url": "https://example.org/x"}) is not None
 
 
 async def test_a_server_command_is_refused_when_the_permission_is_off_and_noted_when_free():
     gate.install(FakeAuthority("off"))
     with gate.entered({"peer": "0" * 32, "qid": QID}):
-        assert await gate.before_tool("ssh_exec", {"host": "casa"}) is not None
+        assert gate.before_tool("ssh_exec", {"host": "casa"}) is not None
     free = FakeAuthority("free")
     gate.install(free)
     with gate.entered({"peer": "0" * 32, "qid": QID}):
-        assert await gate.before_tool("ssh_exec", {"host": "casa"}) is None
-    assert free.asked == []
+        assert gate.before_tool("ssh_exec", {"host": "casa"}) is None
+        assert gate.before_tool("ssh_job", {"host": "casa"}) is None
     assert free.notes == [
         {"kind": "egress", "label": "ssh:casa", "undoable": False, "allowed": True}
     ]
-
-
-def test_the_ssh_confirmation_says_the_alias_in_both_languages():
-    for language in ("en", "it"):
-        assert "casa" in say("peer.what_ssh", language, target="casa")
-
-
-# -- I file di configurazione --------------------------------------------------------
 
 
 def test_a_turn_answering_another_jenny_cannot_read_the_config(tmp_path: Path):
@@ -463,16 +405,3 @@ async def test_an_answer_whose_card_could_not_be_shown_is_shown_on_the_next_arri
     # E da qui un altro arrivo è un doppione.
     await asking._on_answer(peer, dict(answer))
     assert len(shown) == 1
-
-
-# -- La notifica «Consenti» --------------------------------------------------------------
-
-
-@pytest.mark.parametrize("language", ["en", "it"])
-def test_the_confirmation_says_the_whole_address_in_its_body(language: str):
-    host = "www.banca-esempio.it." + "accesso-sicuro." * 8 + "evil.example"
-    what = say("peer.what_open", language, target=host)
-    body = say("peer.confirm_body", language, peer="Personale", what=what)
-    # Il titolo Android è una riga: il sito intero sta nel corpo, che va a capo.
-    assert host in body
-    assert "Personale" in body

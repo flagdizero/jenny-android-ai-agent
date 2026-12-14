@@ -138,7 +138,7 @@ class WebSocketDispatcher:
         logger.info("WebSocket channel enabled")
 
     #: Il gestore dei tasti in linea di Telegram, legato da chi costruisce il
-    #: gateway (le domande di ``jenny.phone.consent``). ``None``: nessuno.
+    #: gateway. ``None``: nessuno.
     telegram_on_button: Any = None
 
     def _init_telegram(self) -> None:

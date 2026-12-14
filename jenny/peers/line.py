@@ -663,26 +663,6 @@ class PeerLines:
                 return row
         return None
 
-    async def show_ask(self, peer_id: str, cid: str, ask: dict[str, Any]) -> None:
-        """Una domanda dell'altra Jenny («sto per usare Gmail, ok?») nel filo della linea.
-
-        La stessa che arriva come notifica (``jenny.peers.phone_consent``): qui
-        ha i suoi tasti dove l'utente sta scrivendo. La scrive il codice, non
-        il modello dell'altra.
-        """
-        row = await self._out_of_peer(peer_id)
-        if row is None:
-            return
-        channel, chat_id = _split_key(row["key"])
-        await self._emit(channel, chat_id, {"kind": "ask", "ask": {"cid": cid, **ask}})
-
-    async def hide_ask(self, peer_id: str, cid: str) -> None:
-        row = await self._out_of_peer(peer_id)
-        if row is None:
-            return
-        channel, chat_id = _split_key(row["key"])
-        await self._emit(channel, chat_id, {"kind": "ask_closed", "cid": cid})
-
     async def _on_nack(self, peer_id: str, kind: str, reason: str) -> None:
         """L'altra non conosce i messaggi della linea (una versione prima)."""
         if kind == KIND_LINE_OPEN and reason == "unsupported":
