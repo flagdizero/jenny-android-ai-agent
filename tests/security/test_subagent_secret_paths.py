@@ -146,3 +146,41 @@ async def test_a_notebook_subagent_cannot_read_the_installation_config(ws: Path)
         assert _KEY not in out
     finally:
         reset_workspace_scope(token)
+
+
+# ── la chat principale non scrive config.json con i file o col codice ─────────
+#
+# Dal 14/12/2026 le impostazioni cambiano solo dallo strumento ``my``, che passa dal
+# moderatore. Una scrittura col file si annulla, quindi non passerebbe dal
+# moderatore: e una pagina potrebbe far aggiungere un estraneo fra chi comanda Jenny
+# da Telegram. Leggere resta permesso (``test_the_main_agent_still_reads_config``).
+
+_MAIN_REFUSAL = "use the `my` tool"
+
+
+@pytest.fixture
+def main_ws(ws: Path, monkeypatch) -> Path:
+    monkeypatch.setattr("jenny.config.paths.get_workspace_path", lambda: ws)
+    return ws
+
+
+@pytest.mark.parametrize("name", ["config.json", "config.json.bak"])
+async def test_the_main_agent_does_not_write_config_with_files(main_ws: Path, name: str) -> None:
+    tool = WriteFileTool(workspace=main_ws, allowed_dir=main_ws, restrict_to_workspace=True)
+    out = await tool.execute(path=str(main_ws / name), content='{"telegram": {}}')
+    assert _MAIN_REFUSAL in out, out
+    assert _KEY in (main_ws / name).read_text()
+    ok = await tool.execute(path=str(main_ws / "notes" / "config.json"), content="{}")
+    assert "Successfully wrote" in ok  # un config.json qualsiasi, fuori dalla radice, sì
+
+
+@pytest.mark.parametrize("code", [
+    "open({p!r}, 'w').write('{{}}')",
+    "import os; os.remove({p!r})",
+    "import os; os.rename({p!r}, 'via.json')",
+    "write_file({p!r}, '{{}}')",
+])
+async def test_the_main_agent_does_not_write_config_with_code(main_ws: Path, code: str) -> None:
+    out = await _exec_tool(main_ws).execute(code=code.format(p=str(main_ws / "config.json")))
+    assert _MAIN_REFUSAL in out, out
+    assert _KEY in (main_ws / "config.json").read_text()

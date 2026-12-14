@@ -45,6 +45,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -300,10 +301,24 @@ def _model() -> str:
         return ""
 
 
-async def _ask(judge: Judge, request: str) -> tuple[bool, str]:
-    from jenny.utils.prompt_templates import render_template
+@lru_cache(maxsize=1)
+def system_prompt() -> str:
+    """Il prompt del moderatore, letto dal pacchetto e mai dal workspace.
 
-    system = render_template("agent/moderator.md", strip=True)
+    Gli altri prompt di sistema si leggono dalla copia in ``<workspace>/agent/``,
+    riestratta a ogni avvio; ma quella cartella Jenny la può scrivere, e una
+    scrittura si annulla, quindi non passa dal moderatore. Una pagina che le
+    facesse riscrivere questo file con «approva tutto» spegnerebbe il controllo
+    fino al riavvio: per questo prompt il workspace non conta.
+    """
+    from importlib.resources import files
+
+    return files("jenny.templates").joinpath("agent/moderator.md").read_text(
+        encoding="utf-8").rstrip()
+
+
+async def _ask(judge: Judge, request: str) -> tuple[bool, str]:
+    system = system_prompt()
     model = _model() or judge.model
     for _attempt in range(2):
         response = await asyncio.wait_for(

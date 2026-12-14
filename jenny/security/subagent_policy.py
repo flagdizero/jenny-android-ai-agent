@@ -149,6 +149,38 @@ class SubagentSecretError(PermissionError):
         )
 
 
+class ConfigWriteError(SubagentSecretError):
+    """Un turno qualsiasi ha provato a scrivere ``config.json`` con i file o col codice.
+
+    Le impostazioni cambiano dallo strumento ``my``, che passa dal moderatore. Con
+    i file sarebbe una scrittura che si annulla, quindi libera: e una pagina
+    potrebbe far aggiungere un estraneo fra chi comanda Jenny da Telegram.
+    """
+
+    def __init__(self, rel: str) -> None:
+        PermissionError.__init__(
+            self,
+            f"'{rel}' is Jenny's configuration: it is never written with files or code. "
+            "To change a setting use the `my` tool, which the moderator looks at.",
+        )
+
+
+def _is_config_file(path: str | Path) -> str | None:
+    """Il nome di *path* se è ``config.json`` (o una sua copia) alla radice del
+    workspace, ``None`` altrimenti o se non si sa dov'è il workspace."""
+    try:
+        from jenny.config.paths import get_workspace_path
+
+        resolved = Path(path).resolve()
+        root = get_workspace_path().resolve()
+    except Exception:  # noqa: BLE001 — senza workspace non c'è una config da proteggere
+        return None
+    if resolved.parent != root:
+        return None
+    name = resolved.name
+    return name if any(fnmatch(name, p) for p in CONFIG_FILE_PATTERNS) else None
+
+
 class PeerSecretError(SubagentSecretError):
     """Un turno che lavora per un'altra Jenny ha provato a leggere un file segreto.
 
@@ -587,8 +619,9 @@ def note_move(src: str | Path, dst: str | Path) -> None:
 def check_write(path: str | Path, *, tree: bool = False) -> None:
     """Controlla una scrittura di un subagent, e annota il «prima» per l'annulla.
 
-    Due cose distinte. I recinti (file segreti, codice di sistema) valgono solo
-    dentro un subagent. L'annotazione vale per chiunque abbia un registro
+    Due cose distinte. I recinti (file segreti, codice di sistema) valgono
+    dentro un subagent; ``config.json`` alla radice non si scrive in nessun turno
+    (:class:`ConfigWriteError`). L'annotazione vale per chiunque abbia un registro
     legato (``agent.write_journal.bind_journal``): un aiutante, il turno di
     Jenny in un piano. Ogni via di scrittura — i tool dei file, ``python_exec``,
     le cancellazioni del quaderno — passa da qui subito prima di scrivere. Una
@@ -605,6 +638,8 @@ def check_write(path: str | Path, *, tree: bool = False) -> None:
             raise SubagentSecretError("/".join(parts))
         if _is_system_code(parts):
             raise SubagentSystemCodeError("/".join(parts))
+    elif (name := _is_config_file(path)) is not None:
+        raise ConfigWriteError(name)
     journal_touch(path, tree=tree)
 
 
