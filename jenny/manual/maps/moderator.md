@@ -5,9 +5,10 @@ typing into a web page, using another app, a tap that pays or deletes, a command
 on a server, an app function that sends something out, changing Jenny's settings
 or installing an update — a second model call looks at it once and answers
 `ALLOW` or `STOP <reason>`. It sees the user's words, who is acting and the
-action; never the pages, messages or screens Jenny read. A target the user named,
-and an address that appeared as it is in a result already read, pass without the
-call. What can be undone (files, notes, pages, the board, reminders, skills, app
+action; never the pages, messages or screens Jenny read. A target the user named
+(only while the work has read nothing from outside), and an address that appeared
+as it is in a result already read (opened, never posted to from code), pass without
+the call. What can be undone (files, notes, pages, the board, reminders, skills, app
 data) never reaches it.
 
 **Where the state lives.** Nowhere on disk: what was allowed and stopped is kept

@@ -205,8 +205,12 @@ def words_for_helper() -> str:
 # ── le scorciatoie ──────────────────────────────────────────────────────────
 
 
-def _key(action: Action) -> str:
-    return f"{action.kind}:{action.target.lower()}"
+def _key(action: Action, sc: Scene) -> str:
+    """Su cosa vale una risposta. Finché il lavoro non ha letto niente da fuori, sul
+    bersaglio (un host, un'app, un server); dopo, sull'azione intera: un sì a
+    ``tail`` su un server non apre quel server allo script che una pagina chiede dopo."""
+    base = f"{action.kind}:{action.target.lower()}"
+    return f"{base}|{action.detail}" if sc.outside else base
 
 
 def _named_by_user(action: Action, words: str) -> bool:
@@ -230,7 +234,9 @@ def _named_by_user(action: Action, words: str) -> bool:
 
 
 def _seen(action: Action, state: RunState) -> bool:
-    if action.kind != "web" or not action.detail:
+    # Solo un'apertura: ``python_exec`` può mandare un corpo (``http_post``), e un
+    # indirizzo scritto per intero in una pagina non è un permesso di mandargli dati.
+    if action.kind != "web" or not action.detail or action.tool == "python_exec":
         return False
     url = _norm_url(action.detail)
     with state.lock:
@@ -343,19 +349,20 @@ async def check(actions: Sequence[Action]) -> str | None:
     state, judge = _STATE.get(), _JUDGE.get()
     if state is None or judge is None:
         return None
-    sc: Scene | None = None
+    sc = scene()
+    words_now = len(sc.words)
     for action in actions:
-        key = _key(action)
-        if sc is None:
-            sc = scene()
-        words_now = len(sc.words)
+        key = _key(action, sc)
         with state.lock:
             if key in state.allowed:
                 continue
             old = state.stopped.get(key)
         if old is not None and old.words == words_now:
             return refusal_text(action, old.reason)
-        if action.kind != "costly" and _named_by_user(action, sc.words):
+        # «L'hai nominato tu» vale solo finché il lavoro non ha letto niente da fuori:
+        # dopo, il sito che hai nominato può essere quello che chiede i tuoi dati, e il
+        # server che hai nominato quello su cui una pagina vuole un comando.
+        if action.kind != "costly" and not sc.outside and _named_by_user(action, sc.words):
             with state.lock:
                 state.allowed.add(key)
             _log(action, "ALLOW", "named by the user", 0.0)
@@ -376,7 +383,8 @@ async def check(actions: Sequence[Action]) -> str | None:
         _log(action, "ALLOW" if allow else "STOP", reason, time.monotonic() - started)
         with state.lock:
             if allow:
-                state.allowed.add(key)
+                if action.kind != "costly":  # un tocco che costa si guarda ogni volta
+                    state.allowed.add(key)
                 state.stopped.pop(key, None)
             else:
                 state.stopped[key] = _Stopped(action, reason, words_now)
@@ -441,12 +449,12 @@ def stopped_line() -> str | None:
     from jenny.runtime.user_text import say
 
     with state.lock:
-        fresh = [s for key, s in state.stopped.items() if key not in state.shown]
-        state.shown.extend(_key(s.action) for s in fresh)
+        fresh = [(key, s) for key, s in state.stopped.items() if key not in state.shown]
+        state.shown.extend(key for key, _s in fresh)
     if not fresh:
         return None
     parts = []
-    for s in fresh:
+    for _key_shown, s in fresh:
         detail = " ".join((s.action.label or s.action.detail or s.action.target).split())
         if len(detail) > _SHOWN_CHARS:
             detail = detail[:_SHOWN_CHARS] + "…"

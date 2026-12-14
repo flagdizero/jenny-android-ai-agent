@@ -24,7 +24,7 @@ This is a **second** accessibility service, separate from "Jenny — reading the
 
 Jenny does not stop to ask you. Before she uses an app, a second model — the **moderator** — looks at it once: what you asked, and what she is about to do. It never sees the screens she has read, so text on a page cannot talk to it. See Security model (page internals/security-model#the-moderator-what-cant-be-undone-is-looked-at-once).
 
-- **An app you named** ("set an alarm in Clock", "reply to Marco on WhatsApp") is used without the moderator.
+- **An app you named** ("set an alarm in Clock", "reply to Marco on WhatsApp") is used without the moderator — unless she has already read a page, a message or a screen in that request: then the moderator looks at it too.
 - **Any other app** — one she picked herself to do what you asked — is looked at once per request.
 - **A tap that pays, buys, deletes or transfers** is looked at every time, even in an app you named: it is what stands between a page that tries to give Jenny orders and your money.
 - **Passwords are never typed.** Jenny stops and asks you to enter them.
