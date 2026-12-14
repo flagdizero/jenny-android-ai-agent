@@ -127,6 +127,9 @@ class RunState:
     # Il moderatore non ha risposto una volta in questa corsa: le azioni dopo non
     # lo aspettano di nuovo (venti secondi l'una; un aiutante ne provava tre).
     silent: bool = False
+    # La conversazione della corsa (``AgentRunSpec.session_key``): un turno che il
+    # sistema apre da sé (l'annuncio di un aiutante) non ha fatti del turno legati.
+    session: str = ""
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
 
@@ -135,13 +138,13 @@ _STATE: ContextVar[RunState | None] = ContextVar("jenny_moderator_state", defaul
 
 
 @contextmanager
-def moderating(provider: Any, model: str) -> Iterator[RunState]:
+def moderating(provider: Any, model: str, session: str = "") -> Iterator[RunState]:
     """Lega il moderatore a una corsa del runner. Annidata (un aiutante), apre la sua."""
     try:
         loop: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
     except RuntimeError:
         loop = None
-    state = RunState()
+    state = RunState(session=session)
     judge_token = _JUDGE.set(Judge(provider=provider, model=model, loop=loop))
     state_token = _STATE.set(state)
     try:
@@ -655,12 +658,12 @@ def stopped_line() -> str | None:
             _park(policy.origin_session, asks)
         asks = []
     else:
-        asks += _unpark(current_turn_facts().session)
+        asks += _unpark(current_turn_facts().session or state.session)
     lines = [say("moderator.stopped", what="; ".join(stops))] if stops else []
     if asks:
         line = say("moderator.ask", what="; ".join(_shown(s, say) for s in asks))
         lines.append(line)
-        _open_ask(asks, line)
+        _open_ask(asks, line, state.session)
     return " ".join(lines) or None
 
 
@@ -687,7 +690,7 @@ def _shown(s: _Stopped, say: Any) -> str:
     return say(f"moderator.kind.{s.action.kind}", what=detail)
 
 
-def _open_ask(asks: Sequence[_Stopped], line: str) -> None:
+def _open_ask(asks: Sequence[_Stopped], line: str, run_session: str = "") -> None:
     """Tiene la domanda per la conversazione del turno: una sola alla volta, l'ultima.
 
     Anche in un turno che non è dell'utente (l'annuncio del risultato di un aiutante):
@@ -695,12 +698,12 @@ def _open_ask(asks: Sequence[_Stopped], line: str) -> None:
     """
     from jenny.agent.tools.context import current_turn_facts
 
-    facts = current_turn_facts()
-    if not facts.session:
+    session = current_turn_facts().session or run_session
+    if not session:
         return
     now = time.time()
     with _ASKS_LOCK:
         for session, old in list(_ASKS.items()):
             if now - old.at > ASK_TTL_S:
                 del _ASKS[session]
-        _ASKS[facts.session] = _Ask({_exact(s.action) for s in asks}, line, now)
+        _ASKS[session] = _Ask({_exact(s.action) for s in asks}, line, now)

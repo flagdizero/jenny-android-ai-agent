@@ -356,9 +356,10 @@ async def test_a_helper_launched_by_the_user_asks_them_through_jennys_answer(
         refusal = await moderator.check(_web(ip))
         assert refusal is not None and refusal.startswith("Not run yet")
         assert moderator.stopped_line() is None
-    # La risposta di Jenny dopo il resoconto, nella conversazione d'origine, la porta.
-    bind_turn_facts(TurnFacts(origin="system", session="s1"))
-    with moderator.moderating(FakeProvider(), "m"):
+    # La risposta di Jenny dopo il resoconto, nella conversazione d'origine, la porta:
+    # è un turno che il sistema apre da sé, senza fatti del turno, e conta la corsa.
+    bind_turn_facts(None)
+    with moderator.moderating(FakeProvider(), "m", session="s1"):
         line = moderator.stopped_line()
     assert line is not None and line.startswith("Il moderatore non risponde")
     assert "api.ipify.example" in line
