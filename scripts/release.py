@@ -279,13 +279,8 @@ def hash_apk(path: Path) -> tuple[str, int]:
     return digest.hexdigest(), size
 
 
-def ensure_foss_apk(path: Path) -> None:
-    """L'APK di GitHub dev'essere la build libera: niente estensioni, niente Google.
-
-    Il controllo vero e' ``scripts/check_foss_apk.py``; qui lo si chiama perche'
-    allegare per sbaglio l'APK ``play`` a una release GitHub lo manderebbe a tutti
-    gli utenti dell'updater interno.
-    """
+def _inspect_apk(path: Path) -> dict[str, list[str]]:
+    """Cosa c'è delle estensioni nell'APK, con ``scripts/check_foss_apk.py``."""
     import importlib.util
     import zipfile
 
@@ -296,9 +291,19 @@ def ensure_foss_apk(path: Path) -> None:
     checker = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checker)
     try:
-        found = checker.inspect(path)
+        return checker.inspect(path)
     except (zipfile.BadZipFile, KeyError) as exc:
         raise ReleaseError(f"not an APK built by Gradle: {path} ({exc})") from None
+
+
+def ensure_foss_apk(path: Path) -> None:
+    """L'APK principale dev'essere la build libera: niente estensioni, niente Google.
+
+    Il controllo vero e' ``scripts/check_foss_apk.py``; qui lo si chiama perche'
+    l'APK principale del manifest e' quello che ogni updater senza ``variants``
+    installa: se fosse ``play`` arriverebbe a tutti.
+    """
+    found = _inspect_apk(path)
     leaks = [item for items in found.values() for item in items]
     if leaks:
         raise ReleaseError(
@@ -307,9 +312,23 @@ def ensure_foss_apk(path: Path) -> None:
         )
 
 
-def apk_asset_name(version: str) -> str:
-    """Nome con cui l'APK va allegato alla release."""
-    return f"jenny-{version}.apk"
+def ensure_play_apk(path: Path) -> None:
+    """L'APK ``play`` dev'esserlo davvero: con le estensioni, nel Python e nel dex.
+
+    Il controllo opposto di :func:`ensure_foss_apk`: un APK ``foss`` passato qui
+    farebbe perdere ai telefoni ``play`` proprio quello che li distingue.
+    """
+    found = _inspect_apk(path)
+    missing = [where for where in ("python", "dex") if not found[where]]
+    if missing:
+        raise ReleaseError(
+            f"{path} is not the play build: no extension code in {', '.join(missing)}"
+        )
+
+
+def apk_asset_name(version: str, variant: str | None = None) -> str:
+    """Nome con cui l'APK va allegato alla release (``jenny-X.Y.Z-play.apk`` per ``play``)."""
+    return f"jenny-{version}-{variant}.apk" if variant else f"jenny-{version}.apk"
 
 
 def build_manifest(
@@ -324,11 +343,18 @@ def build_manifest(
     rollout: int,
     critical: bool,
     repo: str,
+    variants: dict[str, tuple[str, int]] | None = None,
 ) -> dict[str, Any]:
-    """Costruisce il dizionario del manifest nell'ordine dello schema."""
+    """Costruisce il dizionario del manifest nell'ordine dello schema.
+
+    *variants* mappa il nome di un'altra build (``play``) al suo ``(sha256, size)``:
+    diventa ``variants`` nel manifest, che un updater di quella build preferisce
+    all'APK principale. Lo schema resta 1: un client che non conosce il campo lo
+    ignora e prende l'APK principale, che è ``foss``.
+    """
     tag = f"v{version}"
     base = f"https://github.com/{repo}/releases"
-    return {
+    manifest: dict[str, Any] = {
         "schema": MANIFEST_SCHEMA,
         "version_code": version_code,
         "version_name": version,
@@ -342,6 +368,16 @@ def build_manifest(
         "rollout": rollout,
         "critical": critical,
     }
+    if variants:
+        manifest["variants"] = {
+            name: {
+                "apk_url": f"{base}/download/{tag}/{apk_asset_name(version, name)}",
+                "sha256": digest,
+                "size": length,
+            }
+            for name, (digest, length) in variants.items()
+        }
+    return manifest
 
 
 def resolve_min_supported_code(explicit: int | None, manifest_path: Path) -> int:
@@ -385,7 +421,9 @@ def _print_header(title: str) -> None:
     print(f"\n== {title}")
 
 
-def verification_block(*, version: str, sha256: str, size: int) -> str:
+def verification_block(
+    *, version: str, sha256: str, size: int, others: dict[str, tuple[str, int]] | None = None
+) -> str:
     """Il blocco di verifica da pubblicare nel corpo della release.
 
     Il README dice "verify it against the hash published on the release page":
@@ -399,15 +437,20 @@ def verification_block(*, version: str, sha256: str, size: int) -> str:
     farebbe sembrare cresciuto un APK che non è cresciuto.
     """
     apk = apk_asset_name(version)
-    mib = size / (1024 * 1024)
+    apks = [(apk, sha256, size)] + [
+        (apk_asset_name(version, name), digest, length)
+        for name, (digest, length) in (others or {}).items()
+    ]
+    hashes = ""
+    for name, digest, length in apks:
+        mib = length / (1024 * 1024)
+        if len(apks) > 1:
+            hashes += f"`{name}`\n\n"
+        hashes += f"```\nsha256  {digest}\nsize    {length} bytes ({mib:.1f} MB)\n```\n\n"
     return (
         "## Verify what you downloaded\n"
         "\n"
-        "```\n"
-        f"sha256  {sha256}\n"
-        f"size    {size} bytes ({mib:.1f} MB)\n"
-        "```\n"
-        "\n"
+        f"{hashes}"
         "```bash\n"
         f"shasum -a 256 {apk}\n"
         "```\n"
@@ -425,6 +468,21 @@ def verification_block(*, version: str, sha256: str, size: int) -> str:
     )
 
 
+def two_apks_block(version: str) -> str:
+    """Le due righe che dicono quale APK è quale, quando la release ne ha due."""
+    return (
+        "## Two APKs, same version\n"
+        "\n"
+        f"- **`{apk_asset_name(version)}`** — the open-source build: no Google library and no "
+        "code for it.\n"
+        f"- **`{apk_asset_name(version, 'play')}`** — the same code plus the encrypted backup "
+        "copy on Google Drive.\n"
+        "\n"
+        "Both are signed with the same key and replace each other in place; Jenny's in-app "
+        "updater installs the one of the build it runs in.\n"
+    )
+
+
 def print_publish_commands(
     *,
     version: str,
@@ -434,14 +492,24 @@ def print_publish_commands(
     summary_en: str,
     sha256: str,
     size: int,
+    play: tuple[Path, str, int] | None = None,
 ) -> None:
-    """Stampa i comandi ``gh``, che restano da eseguire a mano."""
+    """Stampa i comandi ``gh``, che restano da eseguire a mano.
+
+    *play* è ``(percorso, sha256, size)`` dell'APK ``play``, se la release lo porta.
+    """
     tag = f"v{version}"
     quoted_apk = shlex.quote(str(apk_path))
+    if play is not None:
+        quoted_apk += f" \\\n    {shlex.quote(str(play[0]))}"
     quoted_manifest = shlex.quote(str(manifest_path))
     quoted_repo = shlex.quote(repo)
-    block = verification_block(version=version, sha256=sha256, size=size)
-    notes = f"{summary_en}\n\n{block}"
+    others = {"play": (play[1], play[2])} if play is not None else None
+    block = verification_block(version=version, sha256=sha256, size=size, others=others)
+    notes = f"{summary_en}\n\n"
+    if play is not None:
+        notes += f"{two_apks_block(version)}\n"
+    notes += block
 
     _print_header("Publish (run these yourself — this script never publishes)")
     print(
@@ -480,6 +548,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--apk",
         type=Path,
         help="path to the signed release APK; generates the manifest when given",
+    )
+    parser.add_argument(
+        "--play-apk",
+        type=Path,
+        help="path to the signed play APK, attached next to the foss one (needs --apk)",
     )
     parser.add_argument(
         "--manifest-only",
@@ -541,6 +614,10 @@ def run(args: argparse.Namespace) -> int:
     # bump di versione a meta'.
     if args.apk is not None:
         ensure_foss_apk(args.apk)
+    if args.play_apk is not None:
+        if args.apk is None:
+            raise ReleaseError("--play-apk needs --apk: the foss APK is the manifest's main one")
+        ensure_play_apk(args.play_apk)
 
     files = VersionFiles.under(args.repo_root)
     current = read_current_state(files)
@@ -579,12 +656,16 @@ def run(args: argparse.Namespace) -> int:
     # -- fase 2: manifest --------------------------------------------------
     if args.apk is None:
         _print_header("Next steps")
-        print("1. Build and sign the GitHub APK (foss) and the Play Store bundle (play):")
-        print("     (cd android && ./gradlew app:assembleFossRelease app:bundlePlayRelease)")
-        print("2. Generate the manifest on the signed foss APK:")
+        print("1. Build and sign the two GitHub APKs (foss and play) and the Play Store bundle:")
+        print(
+            "     (cd android && ./gradlew app:assembleFossRelease app:assemblePlayRelease "
+            "app:bundlePlayRelease)"
+        )
+        print("2. Generate the manifest on the two signed APKs:")
         print(
             f"     python3 scripts/release.py {version} --manifest-only \\\n"
             "         --apk android/app/build/outputs/apk/foss/release/app-foss-release.apk \\\n"
+            "         --play-apk android/app/build/outputs/apk/play/release/app-play-release.apk \\\n"
             '         --summary-it "..." --summary-en "..."'
         )
         print("3. Upload the bundle to the Play Store by hand:")
@@ -604,6 +685,12 @@ def run(args: argparse.Namespace) -> int:
             f"{version_code}: nobody would be allowed to update"
         )
 
+    play: tuple[Path, str, int] | None = None
+    if args.play_apk is not None:
+        play_sha256, play_size = hash_apk(args.play_apk)
+        play_staged = manifest_path.parent / apk_asset_name(version, "play")
+        play = (play_staged, play_sha256, play_size)
+
     manifest = build_manifest(
         version=version,
         version_code=version_code,
@@ -615,6 +702,7 @@ def run(args: argparse.Namespace) -> int:
         rollout=args.rollout,
         critical=args.critical,
         repo=args.repo,
+        variants={"play": (play[1], play[2])} if play is not None else None,
     )
 
     # L'asset deve chiamarsi jenny-<version>.apk: GitHub usa il nome del file
@@ -631,6 +719,12 @@ def run(args: argparse.Namespace) -> int:
     if staged_apk != apk_source:
         verb = "would stage" if dry_run else "staged"
         print(f"{verb} as: {staged_apk}  (asset name must be {asset_name})")
+    if play is not None:
+        verb = "would stage" if dry_run else "staged"
+        print(f"play apk: {args.play_apk}")
+        print(f"sha256:   {play[1]}")
+        print(f"size:     {play[2]} bytes")
+        print(f"{verb} as: {play[0]}")
     verb = "would write" if dry_run else "wrote"
     print(f"{verb}:  {manifest_path}")
 
@@ -638,6 +732,8 @@ def run(args: argparse.Namespace) -> int:
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
         if staged_apk != apk_source:
             shutil.copy2(apk_source, staged_apk)
+        if play is not None and args.play_apk.resolve() != play[0].resolve():
+            shutil.copy2(args.play_apk, play[0])
         manifest_path.write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
@@ -653,6 +749,7 @@ def run(args: argparse.Namespace) -> int:
         summary_en=args.summary_en,
         sha256=sha256,
         size=size,
+        play=play,
     )
     return 0
 

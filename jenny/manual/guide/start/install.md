@@ -15,17 +15,21 @@ The source builds Jenny in two flavors:
 
 | | `foss` | `play` |
 |---|---|---|
-| Where it comes from | GitHub Releases, or your own build | The Play Store build (not published yet) |
+| Where it comes from | GitHub Releases (`jenny-X.Y.Z.apk`), or your own build | GitHub Releases (`jenny-X.Y.Z-play.apk`), or your own build |
 | Google libraries | None | Google Play Services, for sign-in to Drive |
 | Encrypted copy on Google Drive | Not there — not even its code | Yes, opt-in (Backup and restore (page using/backup#copy-on-google-drive)) |
 
-Everything else is the same app. It is also the same Android package, signed by different
-keys, so Android won't install one over the other: switching means uninstalling, which erases
-Jenny's data. Export a `.jbk` backup first and restore it after.
+Everything else is the same app, and the same Android package. The two APKs of a GitHub
+release are signed with the same key, so either installs over the other and keeps Jenny's
+data; the in-app updater then keeps you on the build you have. A build signed with another
+key — the Play Store's own, or one you signed yourself — won't install over them: switching
+means uninstalling, which erases Jenny's data. Export a `.jbk` backup first and restore it
+after.
 
 ## Download the APK
 
-Grab it from [**Releases**](https://github.com/flagdizero/jenny-android-ai-agent/releases/latest). It targets Android 8.0 or newer and is
+Grab it from [**Releases**](https://github.com/flagdizero/jenny-android-ai-agent/releases/latest): `jenny-X.Y.Z.apk` is the `foss`
+build, `jenny-X.Y.Z-play.apk` the one with the Drive copy. It targets Android 8.0 or newer and is
 about 82 MB, most of which is the embedded CPython runtime.
 
 Verify what you downloaded before installing it. The expected hash is published on the

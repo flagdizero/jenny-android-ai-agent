@@ -18,17 +18,19 @@ start offering updates to herself.
 # 1. bump every place the version lives
 python3 scripts/release.py 0.7.0
 
-# 2. build and sign the GitHub APK (foss) and the Play Store bundle (play)
-cd android && ./gradlew app:assembleFossRelease app:bundlePlayRelease && cd ..
+# 2. build and sign the two GitHub APKs (foss and play) and the Play Store bundle
+cd android && ./gradlew app:assembleFossRelease app:assemblePlayRelease app:bundlePlayRelease && cd ..
 
-# 3. check it is the foss build, hash it and generate the manifest
+# 3. check each APK is the build it claims, hash them and generate the manifest
 python3 scripts/release.py 0.7.0 --manifest-only \
     --apk android/app/build/outputs/apk/foss/release/app-foss-release.apk \
+    --play-apk android/app/build/outputs/apk/play/release/app-play-release.apk \
     --summary-it "Aggiornamenti automatici e correzioni varie." \
     --summary-en "Automatic updates and assorted fixes."
 
 # 4. publish — the script printed this command, it never runs it for you
-gh release create v0.7.0 dist/release/jenny-0.7.0.apk dist/release/latest.json \
+gh release create v0.7.0 dist/release/jenny-0.7.0.apk dist/release/jenny-0.7.0-play.apk \
+    dist/release/latest.json \
     --repo flagdizero/jenny-android-ai-agent \
     --title "Jenny 0.7.0" --notes "Automatic updates and assorted fixes."
 ```
@@ -101,15 +103,15 @@ know its real size — step 3 prints it.
 ### 2. Build and sign
 
 The same code builds two flavors (see [Install](../start/install.md#two-builds-from-the-same-code)).
-GitHub — and the in-app updater, which reads GitHub — gets `foss`, the build with no Google
-library and no code for the Drive copy. The Play Store gets `play`, as a bundle:
+A GitHub release carries both as APKs: `foss`, the build with no Google library and no code for
+the Drive copy, and `play`, which has it. The Play Store gets `play` as a bundle:
 
 ```bash
-cd android && ./gradlew app:assembleFossRelease app:bundlePlayRelease
+cd android && ./gradlew app:assembleFossRelease app:assemblePlayRelease app:bundlePlayRelease
 ```
 
-The APK lands in `android/app/build/outputs/apk/foss/release/app-foss-release.apk`, the bundle in
-`android/app/build/outputs/bundle/playRelease/app-play-release.aab`. The bundle is uploaded to
+The APKs land in `android/app/build/outputs/apk/{foss,play}/release/app-{foss,play}-release.apk`,
+the bundle in `android/app/build/outputs/bundle/playRelease/app-play-release.aab`. The bundle is uploaded to
 the Play Console by hand; nothing below touches it. If the build prints
 a warning about missing signing credentials, stop — an unsigned APK is not installable, and
 publishing one means everybody who tries to update gets an error.
@@ -124,17 +126,25 @@ fixed by publishing a corrected release.
 ```bash
 python3 scripts/release.py 0.7.0 --manifest-only \
     --apk android/app/build/outputs/apk/foss/release/app-foss-release.apk \
+    --play-apk android/app/build/outputs/apk/play/release/app-play-release.apk \
     --summary-it "…" --summary-en "…"
 ```
 
 `--manifest-only` skips the bump (already done in step 1) and reuses the `versionCode` that is
-in the tree. Before anything else the script opens the APK and refuses it unless it is the
-`foss` build — no `jenny_extensions` in its Python, no Drive or Google classes in its dex
-(`scripts/check_foss_apk.py`, which you can also run on its own). Attaching the `play` APK to a
-GitHub release would send it to everyone who updates from inside the app. The script then hashes the APK, writes `dist/release/latest.json`, and stages a copy of
-the APK named `jenny-0.7.0.apk`, because GitHub names an asset after the file you upload and the
-manifest's `apk_url` has to match it exactly. `dist/` is gitignored, so nothing it stages ends
-up in a commit.
+in the tree. Before anything else the script opens both APKs and refuses them unless each is the
+build it is passed as: `--apk` must be `foss` — no `jenny_extensions` in its Python, no Drive or
+Google classes in its dex — and `--play-apk` must be `play`, with both
+(`scripts/check_foss_apk.py`, and `--play` for the opposite check, which you can also run on
+their own). The `foss` APK is the manifest's main one, the one every updater that doesn't know
+`variants` installs; the `play` APK goes under `variants.play`, where an updater running in a
+`play` build finds it. Swapping them would move every phone to the other build on its next
+update. The script then hashes the APKs, writes `dist/release/latest.json`, and stages copies
+named `jenny-0.7.0.apk` and `jenny-0.7.0-play.apk`, because GitHub names an asset after the
+file you upload and the manifest's URLs have to match it exactly. `dist/` is gitignored, so
+nothing it stages ends up in a commit.
+
+`--play-apk` is optional: without it the manifest has no `variants`, and a `play` build that
+updates from inside the app gets the `foss` APK — and loses the Drive copy.
 
 The two summaries are one-liners shown inside the app when the update is offered — write them
 for the person holding the phone, not for the changelog. Both are required: Jenny picks one
@@ -144,8 +154,8 @@ past 400 characters is truncated, so keep them to a line.
 
 ### 4. Publish
 
-Run the `gh release create` command the script printed. It attaches **both** the APK and
-`latest.json` to the tag.
+Run the `gh release create` command the script printed. It attaches the APKs and `latest.json`
+to the tag.
 
 The `--notes` it printed already contain the **verification block** — sha256, exact size, and the
 `shasum` and `apksigner` commands. Keep it in the body when you expand the notes by hand: the
@@ -240,7 +250,14 @@ Jenny has already stopped being able to tell you.
   "summary_en": "Automatic updates and assorted fixes.",
   "min_supported_code": 0,
   "rollout": 100,
-  "critical": false
+  "critical": false,
+  "variants": {
+    "play": {
+      "apk_url": "https://github.com/flagdizero/jenny-android-ai-agent/releases/download/v0.7.0/jenny-0.7.0-play.apk",
+      "sha256": "9c0e1f…",
+      "size": 2101248
+    }
+  }
 }
 ```
 
@@ -257,6 +274,7 @@ Jenny has already stopped being able to tell you.
 | `min_supported_code` | Oldest `versionCode` still allowed to take this update automatically. See below. |
 | `rollout` | Percentage of devices offered this update, 0–100. `0` stops everyone, `critical` included. See below. |
 | `critical` | Whether the client is allowed to insist. See below. |
+| `variants` | Optional. The APK of each other build of the same release, by flavor name (`play`): its own `apk_url`, `sha256` and `size`, checked as strictly as the main ones — one malformed entry discards the whole manifest, rather than letting a `play` phone fall back to the `foss` APK. A client reads its flavor from the build (`R.string.jenny_build_variant`, written by Gradle) and takes its entry if there is one, the main APK otherwise. `schema` stays 1: a client that predates the field ignores it and takes the main APK. |
 
 Everything except `rollout`, `critical`, `min_supported_code` and the two summaries is computed
 from the APK and the version — you do not hand-write a manifest, and you should not hand-edit
@@ -372,7 +390,8 @@ new `version_code`, which would lock out literally everyone.
 | Option | Effect |
 |---|---|
 | `VERSION` (positional) | The new version, `X.Y.Z`. Required. |
-| `--apk PATH` | Path to the signed APK. Generates the manifest; without it the script only bumps. |
+| `--apk PATH` | Path to the signed `foss` APK. Generates the manifest; without it the script only bumps. |
+| `--play-apk PATH` | Path to the signed `play` APK, attached next to the `foss` one and listed under `variants.play`. Needs `--apk`. |
 | `--manifest-only` | Skip the bump; the files must already be at `VERSION`. |
 | `--summary-it` / `--summary-en` | The in-app one-liners. Required whenever `--apk` is given. |
 | `--rollout N` | Percentage of devices offered the update, 0–100. Default `100`. |
