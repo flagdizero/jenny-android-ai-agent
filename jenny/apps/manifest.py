@@ -52,6 +52,9 @@ STATE_COLLECTION = "readings"
 MAX_SLUG_LEN = 32
 MAX_NET_HOSTS = 4
 MAX_SECRETS = 4
+# Quante caselle può tenere il segreto ``mail`` di un'app: le aggiunge l'utente
+# dalla schermata dell'app, non il manifest (``jenny/apps/keyring.py``).
+MAX_MAILBOXES = 8
 # Quanto può durare una funzione: il default è quello di un giro dell'orologio,
 # il tetto quello di ``python_exec``. Una funzione che l'orologio o un evento
 # fanno girare da soli resta corta: gira in un gruppo di due thread, per tutte.
@@ -129,6 +132,9 @@ class AppFunction:
     net: bool = False
     # py: in rete può anche cambiare qualcosa (un dispositivo, un server), non solo leggere
     sends: bool = False
+    # py: legge la posta delle caselle del segreto ``mail`` (``ctx.mail``,
+    # ``jenny/apps/mail.py``). Per ora solo in lettura.
+    mail: bool = False
     timeout_s: float = DEFAULT_TIMEOUT_S
     # py: torna subito e finisce da sola; alla fine può svegliare Jenny
     background: bool = False
@@ -149,20 +155,32 @@ class AppFunction:
         return self.changes_data or self.sends
 
     @property
+    def goes_out(self) -> bool:
+        """Esce dal telefono: verso gli host di ``net``, o verso un server di posta."""
+        return self.net or self.mail
+
+    @property
     def unattended(self) -> bool:
         return self.every is not None or bool(self.on)
 
 
 @dataclass
 class AppSecret:
-    """Una chiave del portachiavi: a quale host va, e come (``jenny/apps/keyring.py``)."""
+    """Un segreto del portachiavi dell'app (``jenny/apps/keyring.py``), e come si usa.
+
+    Due usi. Con ``header``/``query`` va in una richiesta HTTPS verso ``host``, che
+    scrive l'autore nel manifest. Con ``mail`` è la password di una casella di posta:
+    il server lo scrive l'utente insieme a lei, perché l'autore non sa qual è il suo
+    fornitore; ``host`` resta vuoto e un segreto così tiene più caselle.
+    """
 
     name: str
-    host: str
+    host: str = ""
     header: str | None = None
     query: str | None = None
     prefix: str = ""
     label: str = ""
+    mail: bool = False
 
 
 @dataclass
@@ -221,6 +239,21 @@ class AppManifest:
     @property
     def has_python(self) -> bool:
         return any(f.kind == "py" for f in self.functions)
+
+    @property
+    def mail_secret(self) -> AppSecret | None:
+        """Il segreto che tiene le caselle di posta dell'app, se ne ha uno."""
+        return next((s for s in self.secrets.values() if s.mail), None)
+
+    @property
+    def mail(self) -> bool:
+        """L'app legge la posta: ha un segreto ``mail``."""
+        return self.mail_secret is not None
+
+    @property
+    def goes_out(self) -> bool:
+        """Porta dentro testo scritto da altri: dalla rete (``net``) o dalla posta."""
+        return bool(self.net) or self.mail
 
     def listening(self, event: str) -> list[AppFunction]:
         return [f for f in self.functions if event in f.on]
@@ -444,15 +477,17 @@ def _parse_secrets(raw: object, net: tuple[str, ...]) -> dict[str, AppSecret]:
     """Il blocco ``secrets``: quali chiavi l'app chiede all'utente, e dove vanno.
 
     ``{"API_KEY": {"host": "api.example.com", "header": "Authorization",
-    "prefix": "Bearer "}}`` (o ``"query": "key"`` al posto di ``header``). Il valore
-    non sta mai qui: lo scrive l'utente nelle impostazioni dell'app e lo tiene il
-    portachiavi (``jenny/apps/keyring.py``), che lo aggiunge alle richieste verso
-    quell'host. Il Python dell'app e il modello non lo vedono.
+    "prefix": "Bearer "}}`` (o ``"query": "key"`` al posto di ``header``), oppure
+    ``{"MAILBOX": {"mail": true}}`` per le password delle caselle di posta. Il valore
+    non sta mai qui: lo scrive l'utente (dalla schermata dell'app o dal foglio
+    «Chiavi») e lo tiene il portachiavi (``jenny/apps/keyring.py``), che lo usa per
+    conto dell'app. Il Python dell'app e il modello non lo vedono.
     """
     if raw is None:
         return {}
     if not isinstance(raw, dict):
-        raise ValueError("app.json: 'secrets' must map NAME to {host, header|query}")
+        raise ValueError("app.json: 'secrets' must map NAME to {host, header|query} "
+                         "or {mail: true}")
     if len(raw) > MAX_SECRETS:
         raise ValueError(f"app.json: at most {MAX_SECRETS} secrets")
     out: dict[str, AppSecret] = {}
@@ -461,13 +496,29 @@ def _parse_secrets(raw: object, net: tuple[str, ...]) -> dict[str, AppSecret]:
         if not isinstance(name, str) or not SECRET_NAME_RE.match(name):
             raise ValueError(f"{where}: the name must be UPPER_CASE")
         if not isinstance(spec, dict):
-            raise ValueError(f"{where}: must be an object {{host, header|query}}")
+            raise ValueError(f"{where}: must be an object {{host, header|query}} "
+                             "or {mail: true}")
+        label = spec.get("label")
+        label = label.strip() if isinstance(label, str) else ""
+        uses = [k for k in ("header", "query", "mail") if spec.get(k) not in (None, False)]
+        if len(uses) != 1:
+            raise ValueError(f"{where}: give exactly one of 'header', 'query' or 'mail'")
+        if uses == ["mail"]:
+            if spec.get("mail") is not True:
+                raise ValueError(f"{where}: 'mail' is true")
+            if "host" in spec or "prefix" in spec:
+                # Il server della posta lo scrive l'utente con la password: uno scritto
+                # qui sarebbe di uno solo dei fornitori, e lo deciderebbe l'autore.
+                raise ValueError(f"{where}: a mail secret has no 'host' or 'prefix' — the "
+                                 "user gives the server with the password")
+            if any(s.mail for s in out.values()):
+                raise ValueError(f"{where}: an app has at most one mail secret")
+            out[name] = AppSecret(name=name, label=label, mail=True)
+            continue
         host = spec.get("host")
         if not isinstance(host, str) or host.strip().lower() not in net:
             raise ValueError(f"{where}: 'host' must be one of the hosts in net {list(net)}")
         header, query = spec.get("header"), spec.get("query")
-        if (header is None) == (query is None):
-            raise ValueError(f"{where}: give exactly one of 'header' or 'query'")
         if header is not None and (not isinstance(header, str) or not _HEADER_RE.match(header)):
             raise ValueError(f"{where}: 'header' must be a header name")
         if query is not None and (not isinstance(query, str)
@@ -476,14 +527,13 @@ def _parse_secrets(raw: object, net: tuple[str, ...]) -> dict[str, AppSecret]:
         prefix = spec.get("prefix", "")
         if not isinstance(prefix, str) or len(prefix) > 32 or "\n" in prefix or "\r" in prefix:
             raise ValueError(f"{where}: 'prefix' must be a short text")
-        label = spec.get("label")
         out[name] = AppSecret(name=name, host=host.strip().lower(), header=header, query=query,
-                              prefix=prefix, label=label.strip() if isinstance(label, str) else "")
+                              prefix=prefix, label=label)
     return out
 
 
 def _parse_function(name: object, raw: object, *, data: dict[str, dict],
-                    net: tuple[str, ...], strict: bool) -> AppFunction:
+                    net: tuple[str, ...], strict: bool, mail: bool = False) -> AppFunction:
     """Una voce di ``functions``: una funzione Python di ``run.py``."""
     where = f"functions.{name}"
     if not isinstance(name, str) or not FUNCTION_NAME_RE.match(name):
@@ -524,6 +574,17 @@ def _parse_function(name: object, raw: object, *, data: dict[str, dict],
     if goes_out and not net:
         raise ValueError(f"{where}: net is true but the app declares no hosts in 'net'")
 
+    # ``mail``: false o "read" (cerca e legge le caselle del segreto ``mail``). Una
+    # parola e non ``true``: quando arriveranno le funzioni che cambiano la casella
+    # (segnare, spostare, cestinare) avranno la loro.
+    mail_raw = raw.get("mail", False)
+    if mail_raw is not False and mail_raw != "read":
+        raise ValueError(f"{where}: 'mail' must be false or \"read\"")
+    uses_mail = mail_raw == "read"
+    if uses_mail and not mail:
+        raise ValueError(f"{where}: mail is set but the app has no mail secret "
+                         "(\"secrets\": {\"MAILBOX\": {\"mail\": true}})")
+
     every = raw.get("every")
     if every is not None:
         if isinstance(every, bool) or not isinstance(every, int):
@@ -563,12 +624,12 @@ def _parse_function(name: object, raw: object, *, data: dict[str, dict],
     if wake and not background:
         raise ValueError(f"{where}: 'wake' is for a background function (it wakes Jenny "
                          "when the function ends)")
-    if wake and goes_out:
+    if wake and (goes_out or uses_mail):
         raise ValueError(f"{where}: a function that goes on the network cannot wake Jenny "
                          "by itself")
     return AppFunction(
         name=name, description=description.strip(), kind="py", params=params,
-        required=required, writes=writes, net=goes_out, sends=sends,
+        required=required, writes=writes, net=goes_out, sends=sends, mail=uses_mail,
         timeout_s=float(timeout),
         background=background, wake=wake, every=every, on=on,
     )
@@ -682,12 +743,22 @@ def _parse_manifest(data: object, *, strict: bool = False) -> AppManifest:
 
     net = _parse_net(data.get("net"))
     secrets = _parse_secrets(data.get("secrets"), net)
+    if "mail" in data:
+        raise ValueError("app.json: 'mail' is not a top-level key — declare a mail secret "
+                         "(\"secrets\": {\"MAILBOX\": {\"mail\": true}})")
+    mail = any(s.mail for s in secrets.values())
+    if mail and net:
+        # Il codice che legge la posta parla solo coi server di posta: con un altro
+        # host accanto, quel che legge avrebbe una strada per uscire da solo.
+        raise ValueError("app.json: an app with a mail secret cannot also declare hosts "
+                         "in 'net'")
     collections, functions = _parse_data(data.get("data"))
     raw_functions = data.get("functions") or {}
     if not isinstance(raw_functions, dict):
         raise ValueError("app.json: 'functions' must map function names to their spec")
     for fname, raw in raw_functions.items():
-        functions.append(_parse_function(fname, raw, data=collections, net=net, strict=strict))
+        functions.append(_parse_function(fname, raw, data=collections, net=net, strict=strict,
+                                         mail=mail))
 
     if "summary" in data:
         raise ValueError("app.json: 'summary' is from before components — list what the "
@@ -720,6 +791,10 @@ def _parse_manifest(data: object, *, strict: bool = False) -> AppManifest:
         # ci va non ha frasi sue, e non conduce.
         raise ValueError("app.json: an app that goes on the network ('net') cannot have "
                          "'says' or 'conducts'")
+    if (says or conducts) and mail:
+        # Lo stesso per la posta: l'ha scritta chiunque.
+        raise ValueError("app.json: an app with a mail secret cannot have 'says' or "
+                         "'conducts'")
     if (says or conducts) and lives != "notebook":
         raise ValueError("app.json: 'says' and 'conducts' are for an app that lives in a "
                          "notebook (\"lives\": \"notebook\")")

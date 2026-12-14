@@ -273,7 +273,8 @@ async def test_the_key_travels_and_the_code_never_sees_it(net_app) -> None:
     assert "s3cr3t-value" not in json.dumps(out)
     assert out["result"]["body"] == "echo Bearer <secret>"
     assert keyring.status(workspace, "meteo", app.manifest) == [
-        {"name": "API_KEY", "host": "api.example.com", "label": "", "set": True}]
+        {"name": "API_KEY", "host": "api.example.com", "label": "", "mail": False,
+         "set": True}]
     # La chiave sta fuori dal workspace.
     assert not list(workspace.rglob("*s3cr3t*"))
     assert "s3cr3t-value" not in "".join(

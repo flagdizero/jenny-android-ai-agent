@@ -111,11 +111,15 @@ Python functions:
 | Result | 200 KB |
 | Parameters from the screen (GET, ~6 KB budget) | Calls with a larger encoded parameter payload fail with HTTP 413 |
 
-### An app for a server of yours: keys
+### An app for a server of yours: keys and passwords
 
-An app can be the client of a service — yours, or one you have an account on. If the service wants a key, the app **asks you for it**: long-press the app in the **App** page and choose **Keys**. You type the key once; from then on Jenny adds it to the app's requests to that one server, over HTTPS only.
+An app can be the client of a service — yours, or one you have an account on. If the service wants a key, the app **asks you for it**: in its own screen, usually the first time you open it, or — for an older app — when you long-press it in the **App** page and choose **Keys**. You type the key once; from then on Jenny adds it to the app's requests to that one server, over HTTPS only.
 
-The key is not written in the app, Jenny never reads it, and the app's own code never sees it either — it is added to the request after the code has built it, and taken out of what comes back. It is kept on the phone outside the workspace, so it is in no snapshot, no backup and no Drive copy: after restoring Jenny on a new phone you type it again. Never paste a key in chat for Jenny to "put in the app": she will tell you to type it under **Keys** instead.
+An app can also **read your mail**. Then it asks for a mailbox in its own screen: the address, the server (your provider's IMAP server, for example `imaps.aruba.it`) and the password. Jenny tries the login before saving it, so a wrong password shows up right away, and the password goes only to the server you typed with it. An app can hold up to 8 mailboxes. Reading never marks a message as read, and an app that reads mail cannot talk to any other server.
+
+Whichever way you type it, the key or the password is kept by Jenny, not by the app: the app's code never receives it, Jenny never reads it, and the app's screen sees it only while you type it — there is no way for it to read it back. It is kept on the phone outside the workspace, so it is in no snapshot, no backup and no Drive copy: after restoring Jenny on a new phone you type it again. Never paste a key or a password in chat for Jenny to "put in the app": she will tell you to type it in the app instead.
+
+This keeps the password out of the app's code, its data, the chat and the model. It is not a wall: the app's code runs inside Jenny, so an app written on purpose to look for it in memory could find it while it is working. Give a password only to an app you trust — one you made, or one from the Shop.
 
 ## Apps whose screen is a server: external views
 
