@@ -32,10 +32,11 @@ cd android
 
 ### Two flavors
 
-The same code builds two flavors: `foss` (GitHub, F-Droid-ready: no Google library) and `play`
-(the Play Store build, which adds the encrypted copy on Google Drive). `installPlayDebug`
-builds and installs the second. The two are the same app signed by different keys in release,
-so on a device you switch between them by uninstalling.
+The same code builds two flavors: `foss` (F-Droid-ready: no Google library) and `play`
+(which adds the encrypted copy on Google Drive). Each GitHub release carries both, signed with
+the same key, so they install over each other; the Play Store app is the `play` flavor signed
+by Google's key, so switching between it and a GitHub APK means uninstalling.
+`installPlayDebug` builds and installs the second; the two debug builds share the debug key.
 
 What a flavor adds lives outside the core, so the `foss` build doesn't contain its code at all:
 

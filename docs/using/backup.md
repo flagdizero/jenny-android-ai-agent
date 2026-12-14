@@ -2,7 +2,7 @@
 
 Jenny keeps three safety nets for your workspace: automatic local snapshots, an automatic encrypted copy on your Google Drive, and an encrypted backup file you export yourself. They solve different problems, and only the last two protect you against losing the phone.
 
-The copy on Google Drive is only in the **Play Store build** of Jenny. The build from GitHub and F-Droid contains no Google library and no code for it — not switched off, absent — so there you have the other two. See [Install](../start/install.md) for the two builds.
+The copy on Google Drive is only in the **`play` build** of Jenny — the one on the Play Store, and `jenny-X.Y.Z-play.apk` on GitHub Releases. The `foss` build (`jenny-X.Y.Z.apk`) contains no Google library and no code for it — not switched off, absent — so there you have the other two. See [Install](../start/install.md#two-builds-from-the-same-code) for the two builds.
 
 ## Three different things, don't confuse them
 
@@ -13,15 +13,15 @@ The copy on Google Drive is only in the **Play Store build** of Jenny. The build
 | Survives uninstalling the app or losing the phone | **No** | Yes | Yes |
 | What you have to remember | Nothing | A password you choose, needed only on a new phone, unrecoverable if lost | A passphrase, unrecoverable if lost |
 | Created automatically | Yes | Yes, once a day on Wi-Fi (or mobile data, if you allow it) | No, you trigger it manually |
-| In which build | Every build | Play Store build only, with Google Play Services | Every build |
+| In which build | Every build | `play` build only, with Google Play Services | Every build |
 
-If you only care about undoing something Jenny (or you) did to a file, snapshots already cover you. If you want to survive a lost phone, an uninstall or a phone upgrade without thinking about it, turn on the **copy on Google Drive**. The `.jbk` export is the manual alternative, and the only one in the GitHub and F-Droid build or on a phone without Google services.
+If you only care about undoing something Jenny (or you) did to a file, snapshots already cover you. If you want to survive a lost phone, an uninstall or a phone upgrade without thinking about it, turn on the **copy on Google Drive**. The `.jbk` export is the manual alternative, and the only one in the `foss` build or on a phone without Google services.
 
-They are all on the home's **Settings → Backup** page. In the GitHub and F-Droid build the page is three rows, all open: the file export, restoring from a file, and the local history. In the Play Store build the Drive copy sits at the top and those rows move under **More options** (closed), together with the copy's password and turning the Drive copy off; on a phone without Google services, More options opens by itself. The local snapshots can be browsed and restored right there, under **Local history**, and also **Settings → Backup → Local history**, which is where they are turned on or off and created by hand. See the [Settings reference](../reference/settings.md#backup).
+They are all on the home's **Settings → Backup** page. In the `foss` build the page is three rows, all open: the file export, restoring from a file, and the local history. In the `play` build the Drive copy sits at the top and those rows move under **More options** (closed), together with the copy's password and turning the Drive copy off; on a phone without Google services, More options opens by itself. The local snapshots can be browsed and restored right there, under **Local history**, and also **Settings → Backup → Local history**, which is where they are turned on or off and created by hand. See the [Settings reference](../reference/settings.md#backup).
 
 ## Copy on Google Drive
 
-*Play Store build only.*
+*`play` build only.*
 
 **Settings → Backup → Turn on the Drive copy.** Google asks once which account to use and whether Jenny may keep its own files in your Drive; then you choose **the copy's password** — at least 8 characters, typed twice — and Jenny makes the first copy straight away. That's all the setup there is. You'll need the password only on a new phone. If you forget it, the copy can't be opened: neither Jenny nor Google can recover it.
 
@@ -86,15 +86,15 @@ The format is documented at the top of `jenny_extensions/drive/cloud.py`.
 
 This is disaster recovery: a single file containing your whole workspace — memory, conversation history, settings, API keys, mini-apps, wiki content — plus the full local snapshot history, all encrypted. It's meant to leave the device.
 
-**When the file gets old.** Where the file is your only defence against a lost phone — the GitHub and F-Droid build, or the Play Store build with the Drive copy off — the home says when it is more than 30 days old. The **Backup** row in Settings turns amber with a dot and reads in days ("47 days ago"); inside the room a notice on top says how old the file is, how many local snapshots came after it (those would be lost with the phone), and offers **Make a file now**. There is no notification. With the Drive copy on, the notice stays quiet: the phone copies itself every night.
+**When the file gets old.** Where the file is your only defence against a lost phone — the `foss` build, or the `play` build with the Drive copy off — the home says when it is more than 30 days old. The **Backup** row in Settings turns amber with a dot and reads in days ("47 days ago"); inside the room a notice on top says how old the file is, how many local snapshots came after it (those would be lost with the phone), and offers **Make a file now**. There is no notification. With the Drive copy on, the notice stays quiet: the phone copies itself every night.
 
 **One thing it does not contain: your SSH keys.** The private key for each registered host, and the `known_hosts` file holding the fingerprints you accepted, live in `<filesDir>/ssh` — *beside* the workspace, not inside it, so that the agent's file tools cannot reach them. Export and snapshot both walk the workspace root only, so neither ever sees them. The host list itself is in `config.json`, which *is* in the workspace, so a restore brings your hosts back looking complete — with no key behind them. See [After a restore, SSH is not restored](#after-a-restore-ssh-is-not-restored) below.
 
 ### Exporting
 
-The **Backup** row on the Settings page says when you last exported a file ("never" until you do; in the Play Store build with the Drive copy off, "only on this phone"); the **Copy to a file** row adds "Last file: …".
+The **Backup** row on the Settings page says when you last exported a file ("never" until you do; in the `play` build with the Drive copy off, "only on this phone"); the **Copy to a file** row adds "Last file: …".
 
-1. Open **Settings → Backup** (in the Play Store build, then **More options**) and tap **Copy to a file**.
+1. Open **Settings → Backup** (in the `play` build, then **More options**) and tap **Copy to a file**.
 2. Choose a passphrase and type it twice to confirm.
 3. Jenny takes a `pre-export` snapshot, encrypts everything, and hands the file to Android's Storage Access Framework (SAF) "save as" picker — you can save it to Google Drive, an SD card, or any location the picker offers. No storage permission is requested; SAF handles it.
 4. The suggested filename is `jenny-backup-YYYYMMDD-HHMMSS.jbk`.
@@ -127,7 +127,7 @@ The export/import picker uses Android's standard document APIs, so Drive should 
 
 ### Importing
 
-1. From **Settings → Backup** (in the Play Store build, **More options**), tap **Restore from a file** (worded as "Restore from backup" during onboarding — see below).
+1. From **Settings → Backup** (in the `play` build, **More options**), tap **Restore from a file** (worded as "Restore from backup" during onboarding — see below).
 2. Pick the `.jbk` file with Android's file picker. The picker has no MIME filter for `.jbk` (it isn't a registered file type), so it shows up as a generic file — just pick it by name.
 3. Enter the passphrase. There is no separate confirmation after this: the warning is the line under the row, *"Replaces everything with what's in the file, then restarts."* This is not a merge of your current workspace and the backup — it's a full replacement.
 4. Jenny decrypts and validates the backup first, **then** takes a `pre-restore` snapshot of your **current** state, and finally shows a non-cancellable **"Restore ready"** dialog with a single **Restart now** button. You cannot back out of this dialog with the Android back button.
@@ -197,7 +197,7 @@ And, as covered above, the SSH key directory is outside the workspace entirely, 
 
 ### Restoring from a snapshot
 
-Open **Settings → Backup → Local history** in the home (under **More options** in the Play Store build) — it opens the list in place, newest first, eight at a time with **Show the others** below — or **Settings → Backup → Local history**, and tap any entry. You'll be asked to confirm: *"Bring Jenny back to its state from {date}? A snapshot of the current state is saved first, so you can undo this."* Like the `.jbk` import, this applies at the next app restart, and — because the snapshot history lives outside the workspace — a restore from a snapshot is always reversible: you can always step forward again afterward.
+Open **Settings → Backup → Local history** in the home (under **More options** in the `play` build) — it opens the list in place, newest first, eight at a time with **Show the others** below — or **Settings → Backup → Local history**, and tap any entry. You'll be asked to confirm: *"Bring Jenny back to its state from {date}? A snapshot of the current state is saved first, so you can undo this."* Like the `.jbk` import, this applies at the next app restart, and — because the snapshot history lives outside the workspace — a restore from a snapshot is always reversible: you can always step forward again afterward.
 
 ## APK updates, uninstalling, and signature mismatches
 
