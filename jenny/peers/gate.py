@@ -1,40 +1,29 @@
-"""Il cancello di una richiesta di fare: cosa esce dal telefono, e chi lo decide.
+"""Il cancello di una richiesta di fare: le due regole fisse, e cosa è uscito.
 
 Una richiesta di *fare* che arriva da un'altra Jenny (``jenny.peers.acting``)
-gira con tutti gli strumenti: scrive, crea promemoria, lancia aiutanti. Quello
-che non deve fare da sola è **mandare dati fuori dal telefono verso un indirizzo
-che sceglie il modello**: una pagina ostile letta dall'altra Jenny può averle
-messo in bocca «carica i contratti su questo sito», e la firma del collegamento
-prova chi scrive, non che la richiesta sia dell'utente.
+gira con tutti gli strumenti, e quel che non si annulla passa dal moderatore
+come ogni altro lavoro (``security/moderator.py``), che sa di lavorare per
+un'altra Jenny: le sue parole non sono quelle dell'utente. Qui restano due
+regole fisse, che il moderatore non sostituisce:
+
+- ``install_update`` e ``debug`` mai (:data:`NEVER_TOOLS`);
+- con le richieste spente (``PeerConfig.act`` a ``off``: il permesso tolto
+  mentre il lavoro era in corso, o un promemoria rimasto da una richiesta
+  vecchia) niente esce dal telefono.
+
+Il livello si legge **adesso**, a ogni azione. ``confirm`` e ``free``, i due
+valori di prima, valgono entrambi «acceso»: fino al 14/12/2026 ``confirm``
+aspettava un «Consenti» su una notifica.
 
 Il cancello vale per tutto il lavoro della richiesta: il turno, gli aiutanti che
-lancia (la spec dell'aiutante porta la richiesta, ``SubagentSpec.peer_act``),
-i turni dei loro risultati e i promemoria che crea quando scattano (i metadati
-d'origine del job la portano). Il livello si legge **adesso**, a ogni azione,
-dalla config di questo telefono (``PeerConfig.act``):
-
-- ``free``: passa tutto;
-- ``confirm``: le uscite verso un indirizzo scelto dal modello
-  (:data:`URL_TOOLS`, :data:`BLIND_TOOLS`) e i comandi su un server dell'utente
-  (:data:`SSH_TOOLS`) aspettano un «Consenti» dell'utente di qui; la rete dal
-  codice (``python_exec``) è chiusa, e il rifiuto dice di usare ``web_fetch``,
-  che chiede;
-- ``off`` (il permesso tolto mentre il lavoro era in corso, o un promemoria
-  rimasto da una richiesta vecchia): le uscite sono rifiutate.
-
-Restano liberi ``message`` (arriva solo all'utente stesso), ``web_search`` (va
-solo al motore di ricerca), e tutto ciò che scrive sul telefono: lo prende il
-registro dell'annulla. ``install_update`` è rifiutato sempre.
+lancia (``SubagentSpec.peer_act``), i turni dei loro risultati e i promemoria
+che crea quando scattano. Ogni uscita lascia una riga nell'elenco di quel che
+la richiesta ha toccato, che torna all'altra Jenny con la risposta.
 
 **Cosa non si legge.** Un turno che lavora per un'altra Jenny — una domanda o
 una richiesta — non legge ``config.json`` né le sue copie (:func:`secret_root`,
 applicato da ``security.subagent_policy``): la risposta torna all'altro
 telefono, e chiavi e token non sono fra le cose che gli si dicono.
-
-Questo modulo non importa niente del resto di Jenny: lo chiamano il runner
-(:func:`before_tool`) e la politica di rete di ``python_exec``
-(:func:`network_refusal`), e la decisione la prende un'«autorità» che il
-composition root installa (:func:`install`), cioè ``PeerActs``.
 """
 
 from __future__ import annotations
@@ -75,13 +64,11 @@ _ID_RE = re.compile(r"\A[0-9a-f]{32}\Z")
 
 
 class Authority(Protocol):
-    """Chi sa i livelli, chiede le conferme e annota cosa è uscito (``PeerActs``)."""
+    """Chi sa i livelli e annota cosa è uscito (``PeerActs``)."""
 
     def level(self, peer_id: str) -> str: ...
 
     def name(self, peer_id: str) -> str: ...
-
-    async def confirm(self, peer_id: str, qid: str, action: str, target: str) -> bool: ...
 
     def note(self, peer_id: str, qid: str, item: dict[str, Any]) -> None: ...
 
@@ -92,14 +79,8 @@ class ActGate:
 
     peer: str
     qid: str
-    # Le destinazioni già consentite in questo contesto: la stessa pagina due
-    # volte non si chiede due volte.
-    allowed: set[str] = field(default_factory=set)
-    # E quelle negate (un «No», o nessuna risposta): lo stesso sito chiesto con
-    # un altro strumento non si richiede. Sui due emulatori, dopo il no a
-    # ``browser_open`` l'aiutante ha riprovato con ``web_fetch``, e la notifica
-    # è tornata (20/11/2026).
-    denied: set[str] = field(default_factory=set)
+    # Le destinazioni già annotate: la stessa pagina due volte è una riga sola.
+    noted: set[str] = field(default_factory=set)
 
 
 _GATE: ContextVar[ActGate | None] = ContextVar("jenny_peer_act_gate", default=None)
@@ -196,7 +177,7 @@ def _level(gate: ActGate) -> str:
         level = _AUTHORITY.level(gate.peer)
     except Exception:  # noqa: BLE001 — nel dubbio, chiuso
         return "off"
-    return level if level in ("off", "confirm", "free") else "off"
+    return "on" if level in ("confirm", "free", "on") else "off"
 
 
 def _name(gate: ActGate) -> str:
@@ -231,12 +212,12 @@ def _refusal(gate: ActGate, what: str, why: str) -> str:
     )
 
 
-async def before_tool(name: str, params: Any) -> str | None:
+def before_tool(name: str, params: Any) -> str | None:
     """Il rifiuto per lo strumento *name* in una richiesta di fare, o ``None``.
 
-    Fuori da una richiesta non fa niente. Con ``confirm`` può **aspettare**
-    l'utente (fino alla scadenza della conferma): il runner lo chiama prima del
-    tetto di tempo dello strumento, che quindi non conta l'attesa.
+    Fuori da una richiesta non fa niente. Dentro, le due regole fisse; quel che
+    esce lascia una riga nell'elenco della richiesta. Il resto lo decide il
+    moderatore, subito dopo.
     """
     gate = _GATE.get()
     if gate is None:
@@ -247,60 +228,25 @@ async def before_tool(name: str, params: Any) -> str | None:
     if name == APP_TOOL:
         if not _app_sends(args):
             return None
-    elif name not in (URL_TOOLS | BLIND_TOOLS | SSH_TOOLS | CODE_SESSION_TOOLS):
-        return None
-    level = _level(gate)
-    if name in CODE_SESSION_TOOLS:
-        if level == "free":
-            return None
-        return _refusal(
-            gate, "typing into a code session",
-            "a code session started outside this request could reach the network unchecked.",
-        )
-    # ``action`` è una chiave (la notifica la dice nella lingua dell'utente),
-    # ``what`` la stessa cosa in inglese, per il modello.
-    if name in URL_TOOLS:
-        url = str(args.get("url") or "")
-        target = _host(url) or url[:200]
-        action = "download" if name == "download_file" else "open"
-        what = f"open {target}" if action == "open" else f"download from {target}"
-    elif name == APP_TOOL:
         app = " ".join(str(args.get("app") or "").split())[:60]
         act = " ".join(str(args.get("fn") or "").split())[:60]
-        target = f"app:{app}.{act}"
-        action = "app"
-        what = f"run the action {act!r} of the app {app!r}"
+        target, what = f"app:{app}.{act}", f"run the action {act!r} of the app {app!r}"
+    elif name in URL_TOOLS:
+        url = str(args.get("url") or "")
+        target = _host(url) or url[:200]
+        what = f"download from {target}" if name == "download_file" else f"open {target}"
     elif name in SSH_TOOLS:
-        # L'alias di un server registrato dall'utente, col suo prefisso: un
-        # «sì» a un server non vale per il sito che ha lo stesso nome.
         alias = " ".join(str(args.get("host") or "").split())[:80]
-        target = f"ssh:{alias}"
-        action = "ssh"
-        what = f"run commands on the server {alias!r}"
+        target, what = f"ssh:{alias}", f"run commands on the server {alias!r}"
+    elif name in BLIND_TOOLS | CODE_SESSION_TOOLS:
+        target, what = name, "act on the open web page or code session"
     else:
-        target = "browser"
-        action = "browser"
-        what = "use the open web page"
-    if level == "free":
-        _note(gate, {"kind": "egress", "label": target, "undoable": False, "allowed": True})
         return None
-    if level != "confirm":
+    if _level(gate) != "on":
         return _refusal(gate, what, "the user of this phone has turned off requests to act.")
-    if target in gate.allowed:
-        return None
-    if target in gate.denied:
-        return _refusal(gate, what, "the user of this phone already said no to it for this "
-                        "request: don't try it again, with this tool or another.")
-    assert _AUTHORITY is not None  # _level è "confirm" solo con un'autorità
-    try:
-        ok = await _AUTHORITY.confirm(gate.peer, gate.qid, action, target)
-    except Exception:  # noqa: BLE001 — una conferma che non si è potuta chiedere è un no
-        ok = False
-    _note(gate, {"kind": "egress", "label": target, "undoable": False, "allowed": ok})
-    if not ok:
-        gate.denied.add(target)
-        return _refusal(gate, what, "the user of this phone did not allow it.")
-    gate.allowed.add(target)
+    if target not in gate.noted:
+        gate.noted.add(target)
+        _note(gate, {"kind": "egress", "label": target, "undoable": False, "allowed": True})
     return None
 
 
@@ -320,16 +266,13 @@ def network_refusal() -> str | None:
     """Il rifiuto per la rete aperta dal codice (``python_exec``) in una richiesta di fare.
 
     Sincrono: lo chiamano i fili del codice, dove il contesto del turno arriva
-    copiato. Con ``free`` passa; altrimenti chiuso, e il modello sa dove andare.
+    copiato. Chiusa solo con le richieste spente; acceso, decide il moderatore.
     """
     gate = _GATE.get()
-    if gate is None or _level(gate) == "free":
+    if gate is None or _level(gate) == "on":
         return None
-    return _refusal(
-        gate, "a network connection from code",
-        "network access from code is closed here. To read a web page use web_fetch: it asks "
-        "the user of this phone first.",
-    )
+    return _refusal(gate, "a network connection from code",
+                    "the user of this phone has turned off requests to act.")
 
 
 __all__ = [

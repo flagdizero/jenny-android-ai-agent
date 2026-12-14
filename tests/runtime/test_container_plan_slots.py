@@ -37,7 +37,6 @@ def test_the_plan_driver_sets_the_helper_limit(tmp_path: Path, monkeypatch) -> N
     monkeypatch.setattr(
         "jenny.security.workspace_access.set_held_notebook_probe", lambda _probe: None,
     )
-    monkeypatch.setattr(PlanDriver, "watch_drafts", lambda self: None)
     container = GatewayContainer.__new__(GatewayContainer)
     container.bus = MessageBus()
     agent = _Agent(tmp_path)

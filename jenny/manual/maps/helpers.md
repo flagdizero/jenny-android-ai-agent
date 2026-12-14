@@ -20,6 +20,7 @@ the ones that ended badly today.
 | Ended `cancelled` after a restart | `cancel_reason` `shutdown` | Jenny was restarted while it ran | Restart it; nothing it wrote is lost |
 | Refused to start | the `spawn` answer | Too many helpers running, or the type lacks a needed tool | Wait for one to finish, or pick another type |
 | Wrote the wrong thing | its journal | — | It can be undone from the stop sheet in its bubble, or with `subagent_cancel undo=true` |
+| Its result says it was stopped before something | `moderator: STOP` in its run | The moderator found the action not part of its task (see `moderator.md`) | What was stopped; Jenny can do it in the chat if the user says so |
 
-A helper that read the web cannot write apps or act on the phone afterwards: that is
-a rule, not a fault.
+Since 14/12/2026 a helper that read the web writes like any other (it used to leave
+drafts): what it wrote is in its journal, and what can't be undone passed the moderator.

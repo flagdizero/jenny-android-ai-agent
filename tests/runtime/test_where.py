@@ -231,21 +231,20 @@ async def test_web_applies_to_the_chat_from_the_next_start(config_file) -> None:
 
 
 async def test_phone_applies_at_once(config_file) -> None:
-    """Il cancello legge il modo a ogni ``phone_do``, e gli strumenti ci sono sempre."""
+    """``phone_do`` legge il modo a ogni chiamata, e gli strumenti ci sono sempre."""
     from types import SimpleNamespace
 
     from jenny.agent.tools.phone import PhoneDoTool
     from jenny.config.store import mutate
-    from jenny.phone.consent import ConfigSettings
+    from jenny.phone.checks import phone_on
 
     assert where.SWITCHES["phone"].applies == "now"
-    settings = ConfigSettings()
-    before = settings.mode()
+    before = phone_on()
 
     def turn_off(config) -> None:
         config.tools.phone.mode = "off"
 
     await mutate(turn_off)
-    assert before != "off" and settings.mode() == "off"
+    assert before and not phone_on()
     ctx = SimpleNamespace(android_context=object(), config=SimpleNamespace())
     assert PhoneDoTool.enabled(ctx) is True

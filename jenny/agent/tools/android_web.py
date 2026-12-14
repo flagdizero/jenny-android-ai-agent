@@ -27,6 +27,7 @@ from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.schema import IntegerSchema, StringSchema, tool_parameters_schema
 from jenny.config.tool_schemas import AndroidWebBrowserConfig
 from jenny.runtime.where import path as house_path
+from jenny.security.actions import Action, web_actions
 from jenny.security.fetch import (
     BROWSER_USER_AGENT,
     JENNY_USER_AGENT,
@@ -698,6 +699,10 @@ class AndroidWebFetchTool(AndroidWebGateMixin, Tool):
         """Una pagina aperta è una richiesta partita: si elenca, non si annulla."""
         url = params.get("url")
         return {"what": "web", "label": url} if isinstance(url, str) else None
+
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        """Una richiesta a un indirizzo: l'indirizzo intero può portare dati via."""
+        return web_actions(self.name, params.get("url"))
 
     async def execute(
         self,

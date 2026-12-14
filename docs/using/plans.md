@@ -58,10 +58,11 @@ If the app restarts in the middle of a step, the plan comes back paused at that 
 
 ## When it needs you
 
-A plan stops and waits in two cases, and it never goes on alone:
+A plan stops and waits when it has a question, and it never goes on alone:
 
-- **A change to approve.** A helper that read the web can't change by itself the files Jenny loads on every turn. Its change waits as a draft (*Jenny wants to change {file}: look at the change, then install or discard it*). Tap **Install** or **Discard**, and the plan picks up again by itself as soon as you decide.
 - **A question.** When Jenny can't decide something, or a step stops twice without finishing, the card shows the question with an **Answer** field. A normal message in the chat counts as the answer too.
+
+Until 14 December 2026 a plan also stopped on a change waiting as a draft, for you to install or discard. A plan that was waiting on drafts at the upgrade closes that step as discarded and goes on, or asks the question that was waiting behind them, the first time you open its card or write in its chat.
 
 ## How it ends
 
@@ -75,7 +76,6 @@ Going back is done by the app, not by Jenny, file by file. The app does not keep
 
 - **A file you changed after the plan is left as it is**, and the list names it.
 - **The notebook's journal is never rolled back.** What you said in the chat stays said.
-- Drafts the plan left waiting are discarded.
 - **Only files go back.** A scheduled job Jenny created during the plan keeps running, and data written into a Jenny App stays: neither is a file, so going back does not touch them. Remove them by hand if you don't want them.
 
 After going back, you can **Redo the plan**, **Revise** it, or **Undo the rollback**.

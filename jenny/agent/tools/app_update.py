@@ -24,6 +24,7 @@ from typing import Any
 
 from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.schema import BooleanSchema, tool_parameters_schema
+from jenny.security.actions import Action
 from jenny.security.workspace_access import (
     READONLY_TOOL_REFUSAL,
     current_turn_is_readonly,
@@ -138,6 +139,11 @@ class InstallUpdateTool(_AppUpdateTool):
     def outside_undo(self, params: dict[str, Any]) -> dict[str, str] | None:
         """Un aggiornamento installato non si toglie da qui."""
         return {"what": "update", "label": "Jenny"} if params.get("confirm") else None
+
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        if not params.get("confirm"):
+            return []
+        return [Action(tool=self.name, kind="update", target="Jenny", detail="Jenny")]
 
     async def execute(self, confirm: bool = False, **kwargs: Any) -> str:
         from jenny.runtime.update_install import start_install

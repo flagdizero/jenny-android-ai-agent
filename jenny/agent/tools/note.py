@@ -19,16 +19,14 @@ indirizzare:
 
 Due cose le decide il codice e non il modello. **«Detto da te»** vale solo in un
 turno aperto da un messaggio dell'utente (``agent/turn_origin.py``): negli altri
-la riga è scritta ``inferred``, e la risposta lo dice. E una nota verso
-``USER.md`` o ``AGENTS.md`` da un turno che ha in vista contenuto non fidato
-diventa una **bozza** da approvare, a meno che i suoi nomi e numeri stiano nelle
-parole dell'utente.
+la riga è scritta ``inferred``, e la risposta lo dice. Fino al 14/12/2026 una
+nota verso ``USER.md`` o ``AGENTS.md`` da un turno con contenuto non fidato in
+vista diventava una bozza da approvare: ora si scrive, e si annulla col turno.
 """
 
 from __future__ import annotations
 
 import asyncio
-import hashlib
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
@@ -41,7 +39,6 @@ from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.context import (
     current_request_context,
     current_turn_facts,
-    current_turn_id,
 )
 from jenny.agent.tools.journal import (
     INFERRED_MARKER,
@@ -79,7 +76,6 @@ __all__ = [
     "PRIVATE_NOTEBOOK_REFUSAL",
     "RULES_MARKER",
     "add_rule",
-    "said_by_the_user",
     "user_named",
 ]
 
@@ -103,7 +99,7 @@ RULES_MARKER = "<!-- jenny:rules -->"
 _USER_FILE = "USER.md"
 
 # La risposta a ``about="user"`` in un quaderno privato (``private: true``
-# nell'``AGENTS.md``): non si scrive niente, né in ``USER.md`` né in bozza. La
+# nell'``AGENTS.md``): non si scrive niente in ``USER.md``. La
 # usa anche la passata di Dream (``agent/dream.py``), con le stesse parole.
 PRIVATE_NOTEBOOK_REFUSAL = (
     "Not kept: this notebook is private, and nothing said here is kept about the user. "
@@ -422,17 +418,13 @@ class NoteTool(Tool):
     # ── about="user" ─────────────────────────────────────────────────────────
 
     def _about_user(self, fact: str, replaces: str, choice: str) -> str:
-        # Prima di tutto, bozza compresa: da un quaderno privato non esce niente
-        # verso ``USER.md``. Lo decide il segno nel file, non il modello.
+        # Prima di tutto: da un quaderno privato non esce niente verso ``USER.md``.
+        # Lo decide il segno nel file, non il modello.
         if is_private_notebook(current_place()):
             return PRIVATE_NOTEBOOK_REFUSAL
         workspace = self._root()
         if workspace is None:
             return "No memory to keep this in: nothing was written."
-        if self._needs_draft(fact):
-            op = {"kind": "memory_entry", "action": "replace" if replaces else "add",
-                  "text": fact, "replaces": replaces}
-            return self._draft(workspace, _USER_FILE, fact, op)
         from jenny.agent.memory_locks import MemoryLocks
         from jenny.agent.tools.memory_entries import (
             ENTRIES_LOCK,
@@ -493,9 +485,6 @@ class NoteTool(Tool):
             return "No place to keep this rule in: nothing was written."
         here = place or main_place(workspace)
         path = here.instructions
-        rel = _rel(path, workspace)
-        if self._needs_draft(fact):
-            return self._draft(workspace, rel, fact, {"kind": "rule", "text": fact})
         try:
             before = path.read_text(encoding="utf-8") if path.is_file() else ""
             after = add_rule(before, fact)
@@ -514,52 +503,10 @@ class NoteTool(Tool):
         where = f"'{here.name}'" if here.is_notebook else "everywhere"
         return f"Kept as a rule for {where}: {fact}"
 
-    # ── Bozze ────────────────────────────────────────────────────────────────
-
-    def _needs_draft(self, fact: str) -> bool:
-        """Se questa riga, diretta a un file che Jenny carica da sola, va in bozza.
-
-        Solo con contenuto non fidato in vista. E non quando i nomi e i numeri
-        della riga stanno nelle parole dell'utente: quello che ha scritto lui non
-        è arrivato da una pagina, e chiedergli di approvare le proprie parole
-        sarebbe un cancello che non protegge niente.
-        """
-        if not current_turn_taint():
-            return False
-        facts = current_turn_facts()
-        if not facts.by_user:
-            return True
-        return not said_by_the_user(fact, facts.said())
-
-    def _draft(self, workspace: Path, target_rel: str, fact: str, op: dict[str, Any]) -> str:
-        from jenny.agent.staged_writes import StagingFullError, stage
-
-        if target_rel == _USER_FILE and is_private_notebook(current_place()):
-            return PRIVATE_NOTEBOOK_REFUSAL
-        turn = current_turn_id() or "turn"
-        digest = hashlib.sha1(f"{target_rel}\n{fact}".encode()).hexdigest()[:8]
-        try:
-            stage(
-                workspace, target_rel, (fact + "\n").encode("utf-8"),
-                sources=current_turn_taint(), task_id=f"turn:{turn}:{digest}", op=op,
-            )
-        except StagingFullError as exc:
-            return f"Not kept: {exc}"
-        return (
-            f"Saved as a draft for {target_rel}, not written yet: this conversation has "
-            "content from outside the user in view, so the user approves it in the app. "
-            "Tell them a draft is waiting; do not try another way to write it."
-        )
 
 
-# Quanta parte delle parole di una riga deve stare nel messaggio dell'utente
-# perché valga come sua. Una parafrasi cambia qualche parola («preferisco» →
-# «preferisce»: le radici la reggono), non il contenuto.
-_OWN_WORDS_SHARE = 0.6
-
-
-# Come comincia la risposta di una nota riuscita (anche in bozza).
-_KEPT_PREFIXES = ("Noted ", "Kept ", "Saved as a draft")
+# Come comincia la risposta di una nota riuscita.
+_KEPT_PREFIXES = ("Noted ", "Kept ")
 _LEFT_OUT_SHOWN = 6
 
 
@@ -594,28 +541,6 @@ def _left_out(fact: str) -> str:
         listed += f" and {len(shown) - _LEFT_OUT_SHOWN} more"
     return (f"Their message also has: {listed} — in no note of this turn yet. If one belongs "
             "to a fact worth keeping, keep it; a name or a number is what finds the fact again.")
-
-
-def said_by_the_user(fact: str, said: str) -> bool:
-    """Se *fact* è, a meno di una parafrasi, ciò che l'utente ha scritto in *said*.
-
-    Tutti i nomi e i numeri della riga devono esserci, e la maggior parte delle
-    sue parole. Non decide se una cosa è **vera**: decide se viene dall'utente o
-    da altro che il turno ha in vista, che è la sola domanda di una bozza.
-    """
-    from jenny.agent import anchors
-    from jenny.agent.memory_search import stems
-
-    if not said.strip():
-        return False
-    # ``words`` e non ``extract`` sulle parole dell'utente: un nome a inizio
-    # frase non è un'ancora, ma è stato scritto.
-    if not anchors.extract(fact) <= anchors.words(said):
-        return False
-    wanted = set(stems(fact))
-    if not wanted:
-        return True
-    return len(wanted & set(stems(said))) / len(wanted) >= _OWN_WORDS_SHARE
 
 
 def add_rule(text: str, rule: str) -> str:

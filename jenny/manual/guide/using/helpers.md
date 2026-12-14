@@ -43,7 +43,7 @@ Every file a helper writes is noted as it writes it: the content before her firs
 - **A notebook's board and reminders are undone card by card.** Her changes to one card go back, and a card someone else touched since stays.
 - **It covers her whole run**, including the parts she did after being continued.
 
-Some things are not files, and those can't be undone. The sheet warns you: *Messages sent, searches made and reminders that already went off can't be undone.* Neither can scheduled jobs she created. Changes waiting as drafts (page using/scheduling#changes-waiting-for-your-approval) need no undo: they were never written, and you can still discard them.
+Some things are not files, and those can't be undone. The sheet warns you: *Messages sent, searches made and reminders that already went off can't be undone.* Neither can scheduled jobs she created.
 
 A file larger than 5 MB isn't saved before her change, so it can't be put back. The same goes for files after the first 200 MB a helper changes, or past 2,000 files in one folder. The result lists any file it left alone and why.
 
@@ -81,9 +81,10 @@ Any other failure offers **Get her back up**, which starts the job again from th
 - Up to **3** helpers at a time by default, with one place kept for a quick job, so once two are running a normal job is refused until a place frees up (`agents.defaults.maxConcurrentSubagents`). A plan step can use more.
 - A helper that makes no progress for 3 minutes is flagged as stuck, never cancelled for you.
 - Jenny relaunches a failed helper on her own at most twice: three attempts in all, the first included.
+- Before something that can't be undone (opening an address Jenny composed, a command on a server…) a helper passes the moderator like Jenny does. If the moderator does not answer while a helper works for something you asked, the question comes under Jenny's next reply: *The moderator isn't answering, so I haven't done it yet: …. Shall I? Answer «yes».* A plain *yes* lets the helper she starts again, or resumes, do that one action. A helper started by a reminder has nobody to ask: what was stopped stays stopped, and she tells you.
 
 ## See also
 
-- Scheduling and proactivity → Helpers (page using/scheduling#helpers-spawn): kinds of helper and drafts waiting for approval.
+- Scheduling and proactivity → Helpers (page using/scheduling#helpers-spawn): kinds of helper and what they may do.
 - Plans (page using/plans): helpers working one step at a time, with every file they write noted so the plan can go back.
-- Security model (page internals/security-model#subagents-and-untrusted-content): what a helper that read the web may and may not change.
+- Security model (page internals/security-model#the-moderator-what-cant-be-undone-is-looked-at-once): what a helper may do, and what the moderator looks at first.

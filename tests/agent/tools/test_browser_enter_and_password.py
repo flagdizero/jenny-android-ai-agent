@@ -2,7 +2,7 @@
 
 Due buchi nella politica di ``browser_do``:
 
-* un click su «Paga ora» chiede conferma, ma ``type`` nel campo + ``press Enter``
+* un click su «Paga ora» passa dal moderatore, ma ``type`` nel campo + ``press Enter``
   inviava lo stesso modulo senza passare dal lessico dei verbi che costano;
 * il divieto di scrivere in un campo password guardava il **ruolo**, e
   ``<input type=password role=textbox>`` passava per un textbox.
@@ -46,34 +46,39 @@ def _sent_steps(holder) -> list[dict]:
     return json.loads(acts[0][1])
 
 
+def _costly(actions) -> list[str]:
+    return [a.label for a in actions if a.kind == "costly"]
+
+
 class TestEnterGoesThroughTheSameGate:
-    async def test_enter_in_a_payment_form_asks_first(self, monkeypatch):
-        holder = _install(monkeypatch)
+    """Un Enter che invierebbe un modulo che costa è un tocco che costa: va al
+    moderatore come il clic sul bottone (``BrowserDoTool.to_moderate``)."""
+
+    async def test_enter_in_a_payment_form_goes_to_the_moderator(self, monkeypatch):
+        _install(monkeypatch)
         _snapshot_index({"1:e0": ["textbox", "Importo", "Paga ora"]})
-        out = await _tool(BrowserDoTool).execute(steps=[
+        actions = await _tool(BrowserDoTool).to_moderate({"steps": [
             {"action": "type", "ref": "1:e0", "text": "100"},
             {"action": "press"},
-        ])
-        assert out.startswith("Error:") and "confirm" in out, out
-        assert "Paga ora" in out
-        assert "bridge" not in holder
+        ]})
+        assert _costly(actions) == ["Paga ora"]
 
-    async def test_with_consent_it_submits(self, monkeypatch):
+    async def test_once_past_the_moderator_it_submits(self, monkeypatch):
         holder = _install(monkeypatch)
         _snapshot_index({"1:e0": ["textbox", "Importo", "Paga ora"]})
         await _tool(BrowserDoTool).execute(steps=[
             {"action": "type", "ref": "1:e0", "text": "100"},
-            {"action": "press", "key": "Enter", "confirm": True},
+            {"action": "press", "key": "Enter"},
         ])
         assert _sent_steps(holder)[1].get("submit") is not False
 
-    async def test_a_harmless_form_submits_without_asking(self, monkeypatch):
+    async def test_a_harmless_form_is_only_typing_in_a_page(self, monkeypatch):
         holder = _install(monkeypatch)
         _snapshot_index({"1:e0": ["searchbox", "Cerca", "Cerca"]})
-        await _tool(BrowserDoTool).execute(steps=[
-            {"action": "type", "ref": "1:e0", "text": "meteo"},
-            {"action": "press"},
-        ])
+        steps = [{"action": "type", "ref": "1:e0", "text": "meteo"}, {"action": "press"}]
+        actions = await _tool(BrowserDoTool).to_moderate({"steps": steps})
+        assert [a.kind for a in actions] == ["page"]
+        await _tool(BrowserDoTool).execute(steps=steps)
         assert _sent_steps(holder)[1].get("submit") is not False
 
     async def test_the_focus_is_remembered_across_calls(self, monkeypatch):
@@ -81,7 +86,6 @@ class TestEnterGoesThroughTheSameGate:
         _snapshot_index({"1:e0": ["textbox", "Importo", "Paga ora"]})
         holder_bridge_result = {"results": [{"i": 0, "action": "type", "ok": True}]}
         tool = _tool(BrowserDoTool)
-        # Primo giro: si scrive e basta.
         monkeypatch.setattr(
             "tests.agent.tools.test_browser.FakeBridge.act",
             lambda self, steps_json, timeout: (
@@ -91,10 +95,9 @@ class TestEnterGoesThroughTheSameGate:
         )
         await tool.execute(steps=[{"action": "type", "ref": "1:e0", "text": "100"}])
         # Secondo giro: Enter da solo, sullo stesso campo.
-        before = len(holder["bridge"].calls)
-        out = await tool.execute(steps=[{"action": "press"}])
-        assert out.startswith("Error:") and "Paga ora" in out, out
-        assert len(holder["bridge"].calls) == before
+        actions = await tool.to_moderate({"steps": [{"action": "press"}]})
+        assert _costly(actions) == ["Paga ora"]
+        assert holder["bridge"].calls
 
     async def test_an_unknown_focus_cannot_submit_by_enter(self, monkeypatch):
         """Senza sapere dove sta il cursore, l'invio passa dal bottone (e dal suo controllo)."""
@@ -108,17 +111,16 @@ class TestEnterGoesThroughTheSameGate:
         Fuori da un modulo l'Enter lo gestisce il JavaScript della pagina, e in
         una pagina con «Paga ora» può essere lui a pagare.
         """
-        holder = _install(monkeypatch)
+        _install(monkeypatch)
         _snapshot_index({
             "1:e0": ["textbox", "Codice sconto", ""],
             "1:e1": ["button", "Paga ora", ""],
         })
-        out = await _tool(BrowserDoTool).execute(steps=[
+        actions = await _tool(BrowserDoTool).to_moderate({"steps": [
             {"action": "type", "ref": "1:e0", "text": "ESTATE"},
             {"action": "press"},
-        ])
-        assert out.startswith("Error:") and "confirm" in out, out
-        assert "bridge" not in holder
+        ]})
+        assert _costly(actions) == ["Enter"]
 
     async def test_a_field_outside_a_form_on_a_harmless_page_still_presses(self, monkeypatch):
         holder = _install(monkeypatch)
@@ -126,30 +128,16 @@ class TestEnterGoesThroughTheSameGate:
             "1:e0": ["searchbox", "Cerca", ""],
             "1:e1": ["link", "Accedi", ""],
         })
-        await _tool(BrowserDoTool).execute(steps=[
-            {"action": "type", "ref": "1:e0", "text": "meteo"},
-            {"action": "press"},
-        ])
+        steps = [{"action": "type", "ref": "1:e0", "text": "meteo"}, {"action": "press"}]
+        assert _costly(await _tool(BrowserDoTool).to_moderate({"steps": steps})) == []
+        await _tool(BrowserDoTool).execute(steps=steps)
         assert _sent_steps(holder)[1].get("submit") is not False
 
-    async def test_an_unknown_focus_on_a_costly_page_asks_first(self, monkeypatch):
-        holder = _install(monkeypatch)
+    async def test_an_unknown_focus_on_a_costly_page_goes_to_the_moderator(self, monkeypatch):
+        _install(monkeypatch)
         _snapshot_index({"1:e1": ["button", "Conferma ordine", "Conferma ordine"]})
-        out = await _tool(BrowserDoTool).execute(steps=[{"action": "press"}])
-        assert out.startswith("Error:") and "confirm" in out, out
-        assert "bridge" not in holder
-
-    async def test_confirm_lets_enter_through_outside_a_form(self, monkeypatch):
-        holder = _install(monkeypatch)
-        _snapshot_index({
-            "1:e0": ["textbox", "Codice sconto", ""],
-            "1:e1": ["button", "Paga ora", ""],
-        })
-        await _tool(BrowserDoTool).execute(steps=[
-            {"action": "type", "ref": "1:e0", "text": "ESTATE"},
-            {"action": "press", "confirm": True},
-        ])
-        assert _sent_steps(holder)[1].get("submit") is not False
+        actions = await _tool(BrowserDoTool).to_moderate({"steps": [{"action": "press"}]})
+        assert _costly(actions) == ["Enter"]
 
     async def test_other_keys_are_untouched(self, monkeypatch):
         holder = _install(monkeypatch)

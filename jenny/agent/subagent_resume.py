@@ -52,14 +52,34 @@ class SubagentSendResult:
     task_id: str | None = None
 
 
+def _with_users_turn(spec: SubagentSpec) -> SubagentSpec:
+    """Un rimando dal turno dell'utente porta le sue parole e i suoi «sì».
+
+    Il moderatore (``security/moderator.py``) giudica l'aiutante sulle parole del
+    turno che lo manda avanti, e un «sì» alla domanda che l'aiutante aveva fatto
+    deve arrivare all'aiutante che riprende: dopo un «sì», Jenny lo riprende con
+    ``subagent_send`` più spesso di quanto ne lanci uno nuovo (s22, 14/12/2026).
+    Da un turno che non è dell'utente la spec resta com'è.
+    """
+    from jenny.security.moderator import origin_for_helper, words_for_helper
+
+    session, granted = origin_for_helper()
+    if not session:
+        return spec
+    return replace(spec, origin_words=words_for_helper() or spec.origin_words,
+                   origin_session=session, granted=granted)
+
+
 def _restamped(spec: SubagentSpec) -> SubagentSpec:
-    """La spec di un rimando o di un rilancio con il passo del turno **corrente**.
+    """La spec di un rimando o di un rilancio con il passo del turno **corrente**,
+    e con le parole e i «sì» del turno dell'utente che lo manda (:func:`_with_users_turn`).
 
     Un ``subagent_send`` nel passo 7 a un editor nato nel passo 6 e' lavoro del
     passo 7: col passo di nascita il driver scartava il suo resoconto
     (``note_step_report``: «un altro passo»), e il resoconto apriva un turno suo
     invece di aspettare i fratelli. Senza chiavi nel turno la spec resta com'e'.
     """
+    spec = _with_users_turn(spec)
     plan_id, plan_step = _plan_metadata()
     if not (plan_id or plan_step):
         return spec
@@ -214,6 +234,14 @@ class ResumeMixin:
                 if (turn := current_turn_taint()) and (policy := self._run_policies.get(live_id)):
                     for source in turn:
                         policy.mark_untrusted(source)
+                # Il «sì» dell'utente alla domanda dell'aiutante arriva anche a
+                # quello ancora al lavoro (``security/moderator.py``).
+                from jenny.security.moderator import origin_for_helper
+
+                _session, granted = origin_for_helper()
+                if granted and (policy := self._run_policies.get(live_id)):
+                    with policy.lock:
+                        policy.granted.update(granted)
                 self._enqueue_injection(live_id, text)
                 return SubagentSendResult(
                     "injected",

@@ -8,7 +8,6 @@ lista degli strumenti di una richiesta non ha ``install_update``.
 
 from __future__ import annotations
 
-import asyncio
 import contextvars
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -23,7 +22,7 @@ from jenny.agent.tools.registry import ToolRegistry
 from jenny.agent.tools.schema import StringSchema, tool_parameters_schema
 from jenny.peers import gate
 from jenny.providers.base import ToolCallRequest
-from jenny.security.subagent_policy import egress_refusal, socket_egress_refusal
+from jenny.security.subagent_policy import code_egress_refusal
 from jenny.session.keys import UNIFIED_SESSION_KEY
 
 ACT = {"peer": "a" * 32, "qid": "b" * 32}
@@ -36,10 +35,9 @@ def _no_authority():
 
 
 class _Authority:
-    def __init__(self, level: str, answer: bool = False) -> None:
+    def __init__(self, level: str) -> None:
         self._level = level
-        self.answer = answer
-        self.asked = 0
+        self.notes: list[dict[str, Any]] = []
 
     def level(self, peer_id: str) -> str:
         return self._level
@@ -47,13 +45,8 @@ class _Authority:
     def name(self, peer_id: str) -> str:
         return "Personale"
 
-    async def confirm(self, peer_id: str, qid: str, action: str, target: str) -> bool:
-        self.asked += 1
-        await asyncio.sleep(0.05)
-        return self.answer
-
     def note(self, peer_id: str, qid: str, item: dict[str, Any]) -> None:
-        pass
+        self.notes.append(item)
 
 
 @tool_parameters(tool_parameters_schema(url=StringSchema("u"), required=["url"]))
@@ -85,43 +78,41 @@ async def _run_fetch(tool: _Fetch):
     )
 
 
-async def test_the_runner_asks_before_the_tool_and_a_no_never_runs_it():
-    auth = _Authority("confirm", answer=False)
-    gate.install(auth)
+async def test_with_requests_turned_off_the_runner_refuses_before_the_tool():
+    gate.install(_Authority("off"))
     tool = _Fetch()
     with gate.entered(ACT):
         payload, event, exc = await _run_fetch(tool)
-    assert auth.asked == 1
     assert tool.ran == 0
     assert payload.startswith("Refused")
     assert event["detail"] == "refused: peer request"
     assert exc is None
 
 
-async def test_a_yes_runs_the_tool_and_outside_a_request_nothing_is_asked():
-    auth = _Authority("confirm", answer=True)
+@pytest.mark.parametrize("level", ["confirm", "free"])
+async def test_turned_on_the_tool_runs_and_its_exit_is_listed(level):
+    """``confirm`` e ``free`` valgono entrambi «acceso»: decide il moderatore."""
+    auth = _Authority(level)
     gate.install(auth)
     tool = _Fetch()
     with gate.entered(ACT):
         payload, _event, _exc = await _run_fetch(tool)
-    assert payload == "page"
-    await _run_fetch(tool)
-    assert auth.asked == 1 and tool.ran == 2
+        await _run_fetch(tool)
+    assert payload == "page" and tool.ran == 2
+    assert auth.notes == [{"kind": "egress", "label": "x.example", "undoable": False,
+                           "allowed": True}]
 
 
-def test_code_network_is_closed_even_from_a_worker_thread():
-    gate.install(_Authority("confirm"))
+def test_code_network_is_closed_when_turned_off_even_from_a_worker_thread():
+    gate.install(_Authority("off"))
     with gate.entered(ACT):
         ctx = contextvars.copy_context()
     with ThreadPoolExecutor(1) as pool:
-        refused = pool.submit(ctx.run, egress_refusal, "https://x.example").result()
-        raw = pool.submit(ctx.run, socket_egress_refusal).result()
-    assert refused and "web_fetch" in refused
-    assert raw and "web_fetch" in raw
-    # Con ``free`` la rete dal codice passa.
-    gate.install(_Authority("free"))
+        refused = pool.submit(ctx.run, code_egress_refusal, "x.example", "https://x.example").result()
+    assert refused and "turned off" in refused
+    gate.install(_Authority("confirm"))
     with gate.entered(ACT):
-        assert egress_refusal("https://x.example") is None
+        assert code_egress_refusal("x.example", "https://x.example") is None
 
 
 class _Cron:

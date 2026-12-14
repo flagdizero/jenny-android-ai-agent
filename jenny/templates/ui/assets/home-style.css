@@ -576,55 +576,6 @@ body.home {
 }
 .home-work[hidden] { display: none; }
 
-/* Le bozze in attesa (v. `home-staged.js`): la stessa bolla di vetro del
-   lavoro, ma si seleziona il testo (si legge una diff) e il bordo e' quello
-   dell'attenzione, non dell'esito. */
-.home-staged {
-  user-select: text;
-  -webkit-user-select: text;
-  border-color: color-mix(in oklab, var(--accent) 55%, var(--border-strong));
-}
-.home-staged-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  /* Un percorso lungo e senza spazi (una fonte, un file in fondo a tre
-     cartelle) andava oltre il bordo della scheda: va a capo dove serve.
-     `min-width: 0` perche' una riga flessibile non si stringe sotto il suo
-     contenuto da sola. */
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding-top: 8px;
-  border-top: 0.5px solid var(--border);
-}
-.home-staged-file { font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.home-staged-why { font-size: 12.5px; color: var(--text-muted); }
-.home-staged-toggle {
-  align-self: flex-start;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.home-staged-toggle:active { opacity: .6; }
-.home-staged-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.home-staged-diff {
-  margin: 0;
-  max-height: 260px;
-  overflow: auto;
-  padding: 8px;
-  border-radius: 8px;
-  background: var(--surface-2, rgba(0, 0, 0, 0.06));
-  font-size: 11.5px;
-  line-height: 1.4;
-  white-space: pre;
-}
-.home-staged-actions { display: flex; gap: 8px; }
-
 /* ── Il piano a lista (`home-plan.js`) ──
    La stessa bolla di vetro del lavoro, larga come la chat: e' una lista da
    leggere e da spuntare, non una riga di stato. Il bordo dice lo stato del
@@ -832,20 +783,6 @@ body.home {
 }
 .home-plan-question-more:active { opacity: .6; }
 .home-plan-question-more:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-
-/* Le bozze di un passo fermo: la stessa riga della scheda delle bozze,
-   dentro la domanda del passo. */
-.home-plan-draft {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding-top: 8px;
-  border-top: .5px solid color-mix(in oklab, var(--warning) 35%, transparent);
-}
-.home-plan-draft-file { font-weight: 650; color: var(--heading); }
-.home-plan-draft-why { font-size: 12.5px; color: var(--text-muted); }
 
 /* La copertura e «Decido io» della proposta. */
 .home-plan-cover,
@@ -7600,43 +7537,7 @@ button.home-journey-row:active { background: var(--active); }
 .home-places-row.is-done .home-places-name { color: var(--text-muted); font-weight: 500; }
 .home-places-chev { color: var(--text-faint); font-size: 18px; }
 
-/* «Usa il telefono» (`home-phone.js`): «Tutte» / «Nessuna» accanto al titolo
-   dell'elenco, e l'icona di ogni app. */
-.home-phone-apps-head {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.home-phone-apps-head:active { background: var(--active); }
-.home-phone-apps-title { font-weight: 600; }
-.home-phone-apps-count { flex: none; color: var(--text-muted); font-size: 13px; }
-.home-phone-apps-chev {
-  flex: none;
-  margin-left: 8px;
-  color: var(--text-faint);
-  font-size: 18px;
-  transition: transform .15s ease;
-}
-.home-phone-apps-head[aria-expanded="true"] .home-phone-apps-chev { transform: rotate(90deg); }
-.home-phone-bulk-row { display: flex; gap: 6px; padding: 4px 0 8px; }
-.home-phone-bulk {
-  flex: none;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 13px;
-}
-.home-phone-bulk:active { background: var(--active); }
-.home-phone-bulk:disabled { opacity: .45; }
-.home-phone-app { gap: 12px; }
-.home-phone-app-icon { flex: none; width: 28px; height: 28px; border-radius: 6px; }
+/* «Usa il telefono» (`home-phone.js`): la nota che dice cosa manca. */
 .home-card-note.is-warn { color: var(--warning); }
 
 
@@ -8050,7 +7951,6 @@ button.home-journey-row:active { background: var(--active); }
 /* Una domanda dell'altra Jenny nel filo della linea: la frase e i suoi tasti. */
 .home-line-keys { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .home-line-keys .home-line-key { padding: 7px 14px; font-size: 14px; }
-.home-line-ask-goal { font-size: 13px; color: var(--text-muted); }
 
 /* La linea passata, con la chat sul velo: il nome dell'altra nel suo colore. */
 .home-over-head.is-line .home-over-title .home-path-name { color: var(--peer); }

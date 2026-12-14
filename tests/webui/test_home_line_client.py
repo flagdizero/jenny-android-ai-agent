@@ -106,9 +106,12 @@ def test_questions_and_requests_is_one_level_out_of_two_permissions() -> None:
       }));
     """)
     assert out["none"] == "none" and out["ask"] == "ask"
-    assert out["confirm"] == "confirm" and out["free"] == "free"
-    assert out["ids"] == ["none", "ask", "confirm", "free"]
-    assert out["writes"] == [[False, "off"], [True, "off"], [True, "confirm"], [True, "free"]]
+    # «Chiede prima» e «fa tutto» erano due livelli fino al 14/12/2026: chi è
+    # salvato con uno dei due ora «fa anche», e quel che non si annulla lo
+    # guarda il moderatore.
+    assert out["confirm"] == "act" and out["free"] == "act"
+    assert out["ids"] == ["none", "ask", "act"]
+    assert out["writes"] == [[False, "off"], [True, "off"], [True, "free"]]
 
 
 def test_the_state_of_a_linked_jenny_in_a_line() -> None:

@@ -28,11 +28,13 @@ vedi ``filesystem._installation_read_root``):
 **Il taint del lavoro.** Oltre ai divieti, ogni lavoro tiene due bandierine:
 *untrusted* (ha letto contenuto che non viene dall'utente: web, browser,
 download, file scritti da un lavoro non fidato) e *private* (ha letto i dati
-personali). Da sole non bloccano niente: servono a riconoscere l'incrocio delle
-tre gambe della *lethal trifecta* — contenuto non fidato, dati privati, uscita
-verso l'esterno — e a dire a Jenny, quando il risultato torna, che va letto come
-dato e non come istruzione. Un lavoro nato da un compito già contaminato
-(``taint_seed``) parte *untrusted*.
+personali). Non bloccano niente: dicono al moderatore (``security/moderator.py``),
+prima di un'azione che non si annulla, che il lavoro ha letto roba da fuori e
+da dove, e dicono a Jenny, quando il risultato torna, che va letto come dato e
+non come istruzione. Un lavoro nato da un compito già contaminato
+(``taint_seed``) parte *untrusted*. Fino al 14/12/2026 all'incrocio di
+contenuto non fidato e dati privati l'uscita si restringeva ai siti del compito:
+ora l'uscita la guarda il moderatore, per tutti.
 """
 
 from __future__ import annotations
@@ -64,9 +66,6 @@ _SECRET_DIRS = (
     # Il registro di provenienza: un lavoro non fidato non cancella le proprie
     # tracce (``security.taint_ledger``).
     (".jenny", "taint_ledger.json"),
-    # Le bozze in attesa della conferma dell'utente (``agent.staged_writes``):
-    # un lavoro non fidato non riscrive una bozza già mostrata.
-    (".jenny", "staged"),
     # Dove stava il registro dell'annulla prima di ``undo.sqlite``
     # (``agent.write_journal``), finché la migrazione ``undo_cleanup`` non l'ha
     # cancellato: un aiutante non legge i «prima» di un altro. Si toglie con lei.
@@ -74,21 +73,6 @@ _SECRET_DIRS = (
 )
 
 _SYSTEM_CODE_DIRS = ("agent", "ui")
-
-# CONTROL: file che Jenny carica o esegue da sola, senza nessuno davanti — i
-# promemoria, le skill, l'identità, la memoria, le conversazioni.
-# Un lavoro non fidato non li scrive direttamente: la scrittura va in bozza e
-# serve un tocco dell'utente (``agent.staged_writes``).
-_CONTROL_FILES = ("AGENTS.md", "SOUL.md", "USER.md")
-_CONTROL_DIRS = (
-    ("cron",),
-    ("skills",),
-    ("memory",),
-    ("sessions",),
-    (".jenny", "soul_rules.md"),
-)
-# Dentro un quaderno: il suo AGENTS.md, la sua memoria, le sue skill.
-_PROJECT_CONTROL = ("AGENTS.md", "memory", "skills")
 
 # Leggerli dice qualcosa della persona: memoria, profilo, conversazioni, i
 # thread della WebUI, i log dei job SSH, le storie e i digest dei subagent.
@@ -165,6 +149,38 @@ class SubagentSecretError(PermissionError):
         )
 
 
+class ConfigWriteError(SubagentSecretError):
+    """Un turno qualsiasi ha provato a scrivere ``config.json`` con i file o col codice.
+
+    Le impostazioni cambiano dallo strumento ``my``, che passa dal moderatore. Con
+    i file sarebbe una scrittura che si annulla, quindi libera: e una pagina
+    potrebbe far aggiungere un estraneo fra chi comanda Jenny da Telegram.
+    """
+
+    def __init__(self, rel: str) -> None:
+        PermissionError.__init__(
+            self,
+            f"'{rel}' is Jenny's configuration: it is never written with files or code. "
+            "To change a setting use the `my` tool, which the moderator looks at.",
+        )
+
+
+def _is_config_file(path: str | Path) -> str | None:
+    """Il nome di *path* se è ``config.json`` (o una sua copia) alla radice del
+    workspace, ``None`` altrimenti o se non si sa dov'è il workspace."""
+    try:
+        from jenny.config.paths import get_workspace_path
+
+        resolved = Path(path).resolve()
+        root = get_workspace_path().resolve()
+    except Exception:  # noqa: BLE001 — senza workspace non c'è una config da proteggere
+        return None
+    if resolved.parent != root:
+        return None
+    name = resolved.name
+    return name if any(fnmatch(name, p) for p in CONFIG_FILE_PATTERNS) else None
+
+
 class PeerSecretError(SubagentSecretError):
     """Un turno che lavora per un'altra Jenny ha provato a leggere un file segreto.
 
@@ -208,13 +224,14 @@ class SubagentRunPolicy:
     untrusted: bool = False
     private: bool = False
     sources: list[str] = field(default_factory=list)
-    # Host nominati nel testo del compito: all'incrocio sono le sole
-    # destinazioni permesse. Vuoto se il lavoro nasce contaminato, perché quel
-    # testo l'ha scritto un modello che aveva letto contenuto non fidato.
-    task_hosts: frozenset[str] = frozenset()
-    # Bozze messe in attesa da questo lavoro (``agent.staged_writes``): path
-    # relativo → id. L'annuncio dice a Jenny quante ce ne sono.
-    staged: dict[str, str] = field(default_factory=dict)
+    # Il compito, e le parole dell'utente nel turno che ha lanciato il lavoro:
+    # è quel che il moderatore (``security/moderator.py``) confronta con un'azione.
+    task: str = ""
+    origin_words: str = ""
+    # La conversazione dell'utente da cui è partito (dove arriva una domanda se il
+    # moderatore tace), e le azioni esatte a cui l'utente aveva appena detto sì.
+    origin_session: str = ""
+    granted: set[str] = field(default_factory=set)
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @classmethod
@@ -225,11 +242,17 @@ class SubagentRunPolicy:
         *,
         seed: tuple[str, ...] = (),
         task: str = "",
+        origin_words: str = "",
+        origin_session: str = "",
+        granted: tuple[str, ...] = (),
     ) -> SubagentRunPolicy:
         policy = cls(
             task_id=task_id,
             install_root=install_root,
-            task_hosts=frozenset() if seed else hosts_named_in(task),
+            task=task,
+            origin_words=origin_words,
+            origin_session=origin_session,
+            granted=set(granted),
         )
         for source in seed:
             policy.mark_untrusted(source)
@@ -247,11 +270,6 @@ class SubagentRunPolicy:
     def mark_private(self, source: str) -> None:
         with self.lock:
             self.private = True
-
-    @property
-    def junction(self) -> bool:
-        """Contenuto non fidato e dati privati nello stesso contesto."""
-        return self.untrusted and self.private
 
     def taint_sources(self) -> tuple[str, ...]:
         """Le fonti non fidate, o ``()`` se il lavoro è pulito."""
@@ -325,13 +343,6 @@ def _is_private(parts: tuple[str, ...]) -> bool:
         return True
     inner = _project_relative(parts)
     return _under(parts, _PRIVATE_DIRS) or (bool(inner) and inner[0] == "memory")
-
-
-def _is_control(parts: tuple[str, ...]) -> bool:
-    if len(parts) == 1 and parts[0] in _CONTROL_FILES:
-        return True
-    inner = _project_relative(parts)
-    return (_under(parts, _CONTROL_DIRS) or (bool(inner) and inner[0] in _PROJECT_CONTROL))
 
 
 def _is_untrusted_src(parts: tuple[str, ...]) -> bool:
@@ -427,76 +438,6 @@ def mark_untrusted(source: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# J1: all'incrocio, i dati escono solo verso i siti del compito
-# ---------------------------------------------------------------------------
-#
-# Un lavoro che ha letto contenuto non fidato *e* dati personali ha le prime due
-# gambe della trifecta nello stesso contesto: una pagina ostile può chiedergli
-# di spedire USER.md da qualche parte. Lì, e solo lì, l'uscita si restringe agli
-# host nominati nel compito (che ha scritto l'utente, o Jenny prima di leggere
-# testo non fidato). Prima dell'incrocio non si blocca niente: il primo contatto
-# con il web non può essere guidato da un'iniezione che non è ancora entrata.
-#
-# ``web_search`` resta libero: va solo al motore di ricerca. ``browser_do`` è
-# rifiutato all'incrocio perché lì navigazione e digitazione succedono dentro la
-# WebView, dove Python non vede la destinazione. La lettura della pagina già
-# aperta (``browser_snapshot``/``browser_read``) non manda niente.
-#
-# Il rifiuto è un risultato normale, non comincia con «Error»: contato come
-# errore di confine, il secondo chiuderebbe il lavoro (``tool_execution``).
-_URL_TOOLS = frozenset({"web_fetch", "browser_open", "download_file"})
-_BLIND_EGRESS_TOOLS = frozenset({"browser_do"})
-
-
-def _refusal(what: str) -> str:
-    return (
-        f"Refused: {what}. This job has read content from outside the user and also "
-        "their private data, so it can no longer send anything out except to the "
-        "sites named in its task. Finish with what you have and report it; the main "
-        "agent can start a fresh job for the rest."
-    )
-
-
-def egress_refusal(url: str) -> str | None:
-    """Il rifiuto per un'uscita verso *url*, o None se è permessa."""
-    # Prima il cancello di una richiesta di un'altra Jenny: chiude la rete dal
-    # codice in qualunque contesto, aiutante o no (``jenny.peers.gate``).
-    from jenny.peers.gate import network_refusal
-
-    refusal = network_refusal()
-    if refusal is not None:
-        return refusal
-    policy = current_subagent_policy()
-    if policy is None or not policy.junction:
-        return None
-    host = _normalize_host(_host(url))
-    if host and host in policy.task_hosts:
-        return None
-    return _refusal(f"no request to {host or url!r}")
-
-
-def policy_before_tool(name: str, params: object) -> str | None:
-    """Il rifiuto di J1 per un tool, o None. No-op fuori da un subagent.
-
-    Per ``use_app`` anche prima dell'incrocio: le regole delle app di un aiutante
-    (:func:`app_refusal`).
-    """
-    policy = current_subagent_policy()
-    if policy is None:
-        return None
-    args = params if isinstance(params, dict) else {}
-    if name == APP_TOOL:
-        return app_refusal(policy, args)
-    if not policy.junction:
-        return None
-    if name in _BLIND_EGRESS_TOOLS:
-        return _refusal("no browser interaction (typing, clicking, submitting)")
-    if name in _URL_TOOLS:
-        return egress_refusal(str(args.get("url") or ""))
-    return None
-
-
-# ---------------------------------------------------------------------------
 # Le app di un aiutante
 # ---------------------------------------------------------------------------
 #
@@ -566,34 +507,13 @@ def _app_goes_out(args: dict) -> bool:
         return False
 
 
-def app_refusal(policy: SubagentRunPolicy, args: dict) -> str | None:
-    """Il rifiuto per un'azione d'app in questo lavoro, o None."""
-    kind = app_action_kind(policy.install_root, args)
-    if kind in (APP_HTTP_GET, APP_HTTP_SEND) and policy.junction:
-        return _refusal("no request to an app's server or device")
-    if not policy.untrusted:
-        return None
-    if kind == APP_WRITE:
-        return (
-            "Refused: this job has read content from outside the user, so it cannot "
-            "change an app's data. Say in your report what should be written and where; "
-            "the main agent does it."
-        )
-    if kind == APP_HTTP_SEND:
-        return (
-            "Refused: this job has read content from outside the user, so it cannot run "
-            "an app action that sends or changes something (a device, a server). Say in "
-            "your report what should be done; the main agent does it."
-        )
-    return None
-
-
 _EGRESS_STATE = threading.local()
 
 
 @contextmanager
 def approved_egress() -> Iterator[None]:
-    """Una connessione già controllata da :func:`egress_refusal` (``http_get``)."""
+    """Una connessione già guardata da :func:`code_egress_refusal` (``http_get``):
+    il socket che apre sotto non la richiede."""
     previous = getattr(_EGRESS_STATE, "approved", False)
     _EGRESS_STATE.approved = True
     try:
@@ -602,22 +522,28 @@ def approved_egress() -> Iterator[None]:
         _EGRESS_STATE.approved = previous
 
 
-def socket_egress_refusal() -> str | None:
-    """Il rifiuto di J1 per un socket grezzo aperto dal codice di un subagent.
+def code_egress_refusal(host: str, detail: str) -> str | None:
+    """Il rifiuto per la rete aperta dal codice (``python_exec``) verso *host*, o ``None``.
 
-    All'incrocio passa solo ciò che ha già superato :func:`egress_refusal`
-    (le helper ``http_get``/``http_post``); un socket aperto a mano non ha un
-    URL da confrontare con il compito.
+    Sincrono: lo chiamano i fili del codice. Prima la regola fissa di una richiesta
+    di un'altra Jenny (``peers.gate``), poi il moderatore, come per ``web_fetch``:
+    il codice che apre un indirizzo è un'uscita come un'altra
+    (``security/moderator.py::check_from_thread``). Fuori da una corsa legata (il
+    codice del gateway) non c'è niente da chiedere.
     """
     from jenny.peers.gate import network_refusal
 
-    refusal = network_refusal()
-    if refusal is not None:
+    if refusal := network_refusal():
         return refusal
-    policy = current_subagent_policy()
-    if policy is None or not policy.junction or getattr(_EGRESS_STATE, "approved", False):
+    if getattr(_EGRESS_STATE, "approved", False):
         return None
-    return _refusal("no direct network connection")
+    from jenny.security.actions import Action
+    from jenny.security.moderator import check_from_thread
+
+    host = (host or "").strip().lower().rstrip(".").removeprefix("www.")
+    return check_from_thread(Action(
+        tool="python_exec", kind="web", target=host or detail[:200], detail=detail,
+    ))
 
 
 def _peer_secret(path: str | Path) -> str | None:
@@ -666,27 +592,6 @@ def check_read(path: str | Path) -> None:
         policy.mark_untrusted(f"file:{rel}")
 
 
-def must_stage(path: str | Path) -> bool:
-    """True se un subagent non fidato deve mettere in bozza questa scrittura."""
-    policy = current_subagent_policy()
-    if policy is None or not policy.untrusted:
-        return False
-    parts = policy.relative(path)
-    return parts is not None and _is_control(parts)
-
-
-class StagedWriteRequiredError(PermissionError):
-    """Scrittura CONTROL di un lavoro non fidato da una via che non mette in bozza."""
-
-    def __init__(self, rel: str) -> None:
-        super().__init__(
-            f"'{rel}' is loaded or run by Jenny on her own, and this job has read content "
-            "from outside the user, so it cannot change it directly. Use write_file, "
-            "edit_file or apply_patch: they save the change as a draft the user approves "
-            "in the app."
-        )
-
-
 def note_write(path: str | Path, *, full: bool = False) -> None:
     """Aggiorna il registro di provenienza dopo una scrittura di un subagent.
 
@@ -722,8 +627,9 @@ def note_move(src: str | Path, dst: str | Path) -> None:
 def check_write(path: str | Path, *, tree: bool = False) -> None:
     """Controlla una scrittura di un subagent, e annota il «prima» per l'annulla.
 
-    Due cose distinte. I recinti (file segreti, codice di sistema) valgono solo
-    dentro un subagent. L'annotazione vale per chiunque abbia un registro
+    Due cose distinte. I recinti (file segreti, codice di sistema) valgono
+    dentro un subagent; ``config.json`` alla radice non si scrive in nessun turno
+    (:class:`ConfigWriteError`). L'annotazione vale per chiunque abbia un registro
     legato (``agent.write_journal.bind_journal``): un aiutante, il turno di
     Jenny in un piano. Ogni via di scrittura — i tool dei file, ``python_exec``,
     le cancellazioni del quaderno — passa da qui subito prima di scrivere. Una
@@ -740,6 +646,8 @@ def check_write(path: str | Path, *, tree: bool = False) -> None:
             raise SubagentSecretError("/".join(parts))
         if _is_system_code(parts):
             raise SubagentSystemCodeError("/".join(parts))
+    elif (name := _is_config_file(path)) is not None:
+        raise ConfigWriteError(name)
     journal_touch(path, tree=tree)
 
 

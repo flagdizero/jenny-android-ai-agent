@@ -256,21 +256,20 @@ def _register_builtin_functions(
     def _http(method: str, url: str, *, headers: dict | None, timeout: int, **send: Any) -> str:
         """La strada comune di ``http_get`` e ``http_post``.
 
-        Il rifiuto all'incrocio (J1) prima della risoluzione: anche chiedere il
-        nome al DNS fa uscire qualcosa (v. ``security.subagent_policy``). Poi
-        l'SSRF sull'URL, e la risposta segna il lavoro come non fidato appena la
-        si chiede. Ci si presenta come le altre richieste dell'agente
+        Il moderatore prima della risoluzione: anche chiedere il nome al DNS fa
+        uscire qualcosa (``subagent_policy.code_egress_refusal``). Poi l'SSRF
+        sull'URL, e la risposta segna il lavoro come non fidato appena la si chiede. Ci si presenta come le altre richieste dell'agente
         (``JENNY_USER_AGENT``): come ``python-httpx`` Wikimedia risponde 403.
         """
         from jenny.security.fetch import JENNY_USER_AGENT
         from jenny.security.network import validate_url_target
         from jenny.security.subagent_policy import (
             approved_egress,
-            egress_refusal,
+            code_egress_refusal,
             mark_untrusted,
         )
 
-        if refusal := egress_refusal(url):
+        if refusal := code_egress_refusal(_url_host(url), url):
             return refusal
         ok, error = validate_url_target(url)
         if not ok:

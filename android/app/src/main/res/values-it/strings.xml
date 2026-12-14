@@ -18,8 +18,6 @@
     <string name="reply_failed_text">Non era attiva. Tocca per rimandarlo.</string>
     <string name="reply_retry_label">Rimanda</string>
     <string name="reply_user_name">Tu</string>
-    <string name="peer_allow_label">Consenti</string>
-    <string name="peer_deny_label">No</string>
     <string name="peer_undo_label">Annulla</string>
 
     <string name="floating_input_hint">Chiedi a Jenny…</string>
@@ -37,9 +35,6 @@
     <string name="screen_service_label">Jenny — lettura dello schermo</string>
     <string name="screen_service_summary">Jenny legge lo schermo solo quando apri la mascotte flottante</string>
     <string name="screen_service_description">Quando apri la mascotte flottante con uno swipe, Jenny legge una volta l\'app che sta sotto — il testo, l\'indirizzo della pagina e uno screenshot di quella sola app — così puoi chiederle qualcosa o fargliela salvare. Non legge mai da sola, non tocca e non scrive niente, e salta le app che vietano gli screenshot, come quelle bancarie e le schede in incognito. La lettura resta sul telefono, in memoria, finché non la usa o non passano dieci minuti.</string>
-    <string name="phone_ok_label">Ok</string>
-    <string name="phone_always_label">Sempre</string>
-    <string name="phone_no_label">No</string>
     <string name="phone_stop_label">Ferma</string>
     <string name="phone_continue_label">Continua</string>
     <string name="phone_paused">In pausa: hai toccato lo schermo</string>

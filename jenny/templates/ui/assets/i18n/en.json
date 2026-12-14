@@ -396,19 +396,11 @@
       "title": "Uses the phone",
       "hint": {
         "off": "{name} does not open or touch other apps.",
-        "on": "{name} opens apps, reads the screen, taps and types for you. You can stop her at any moment, and touching the screen pauses her."
+        "on": "{name} opens apps, reads the screen, taps and types for you. Before using an app you didn't name, or paying, buying, deleting or transferring, she checks with the moderator; she never types passwords. You can stop her at any moment, and touching the screen pauses her."
       },
       "serviceOff": "One step is missing: in Accessibility turn on “Jenny — using the phone”. If Android calls it a restricted setting, unlock it from the app info (⋮ → Allow restricted settings).",
       "unsupported": "Not possible on this phone: it needs Android 14.",
-      "openService": "Open Accessibility",
-      "apps": {
-        "title": "Apps in auto mode",
-        "all": "All",
-        "none": "None",
-        "note": "{name} uses the apps that are on without asking you; for the others she asks first (Always turns the app on here). She still asks before paying, buying, deleting or transferring, and never types passwords. A reminder uses only the apps that are on.",
-        "count": "{on} of {total}",
-        "countOn": "{on} on"
-      }
+      "openService": "Open Accessibility"
     }
   },
   "common": {
@@ -762,24 +754,6 @@
       "label": "Noted in “{notebook}”",
       "where": "“{notebook}”"
     },
-    "staged": {
-      "title": "To approve · {count}",
-      "file": "Change to {path}",
-      "newFile": "New file: {path}",
-      "why": "A Jenny job that read content from outside ({sources}) wants to change a file she uses on her own. It is not written yet.",
-      "unknownSource": "unknown source",
-      "toolResults": "results her tools had saved",
-      "moreSources": "{list} and {count} more",
-      "showDiff": "Show the changes",
-      "hideDiff": "Hide the changes",
-      "truncated": "The changes are longer: only the start is shown.",
-      "install": "Install",
-      "discard": "Discard",
-      "installed": "Done: {path} is updated.",
-      "discarded": "Discarded: the file stayed as it was.",
-      "conflict": "The file changed in the meantime: nothing was written. Look at the changes again.",
-      "failed": "That didn't work. Try again."
-    },
     "plan": {
       "offer": {
         "text": "For a long job like this there's the step-by-step plan: I propose it, you approve it, and I carry it out one step at a time.",
@@ -821,18 +795,6 @@
       "assume": {
         "title": "I decide · {count}",
         "sub": "Approving the plan, you approve these too."
-      },
-      "drafts": {
-        "questionOne": "Jenny wants to change {file}: look at the change, then install or discard it.",
-        "questionMany": "Jenny wants to change {count} files: look at the changes, then install or discard them.",
-        "note": "The plan picks up again by itself as soon as you decide.",
-        "file": "Change to {path}",
-        "newFile": "New file: {path}",
-        "why": "It comes from a job that read content from outside ({sources}): that's why it waits for you.",
-        "loading": "Reading the draft…",
-        "gone": "Already decided: the plan picks up again by itself.",
-        "failed": "I couldn't read the draft.",
-        "retry": "Try again"
       },
       "untitled": "Plan",
       "steps": "{count} steps",
@@ -938,7 +900,6 @@
       "strip": {
         "title": "Plan · {title}",
         "blocked": "Plan stuck: it needs an answer",
-        "drafts": "Plan stuck: a change to approve",
         "paused": "Plan paused · {title}",
         "step": "Step {n} · {title}",
         "resumeFrom": "picks up again at step {n}",
@@ -1788,14 +1749,7 @@
       "stubAt": "You talked to {name} · {from}–{to}",
       "traceBy": "Summary written by {name}",
       "inOpen": "{name} has the line · since {time}",
-      "inClose": "{name} closed the line · {time}",
-      "ask": {
-        "app": "To do it, {name} has to use {app} on her phone. May I?",
-        "costly": "{name} is about to tap «{what}» in {app}: it can't be undone. Go ahead?",
-        "ok": "Ok",
-        "always": "Always for this app",
-        "no": "No"
-      }
+      "inClose": "{name} closed the line · {time}"
     },
     "memory": {
       "title": "What she remembers about you",
@@ -1963,14 +1917,12 @@
       "level": {
         "none": "nothing",
         "ask": "questions only",
-        "confirm": "asks first",
-        "free": "does everything"
+        "act": "acts too"
       },
       "levelSub": {
         "none": "She doesn't answer her questions.",
         "ask": "She answers by looking, touching nothing.",
-        "confirm": "She can also act, but anything leaving the phone waits for your yes.",
-        "free": "She can do everything without asking."
+        "act": "She can also act. What can't be undone is checked by the moderator first."
       },
       "state": {
         "repair": "needs relinking",
@@ -2012,8 +1964,6 @@
         "line": "Pass the line here",
         "files": "Get files from here",
         "filesSub": "Only the ones this Jenny attaches",
-        "phone": "Confirm phone use from there",
-        "phoneSub": "The “about to use…, ok?” question reaches her phone too",
         "trace": "Get a two-line summary",
         "traceSub": "When a line closes, on what was said"
       },

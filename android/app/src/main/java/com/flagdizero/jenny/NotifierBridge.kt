@@ -75,19 +75,19 @@ class NotifierBridge(context: Context) {
          *  la Rispondi: una frase scritta lì sotto non risponderebbe a niente. */
         internal const val PEER_NOTICE_ID = 5
 
-        /** I due tipi di notifica dell'altra Jenny. Valori di protocollo,
-         *  gemelli di `PEER_NOTICE_KINDS` in `jenny/runtime/notifier.py`. */
-        internal const val PEER_KIND_CONFIRM = "confirm"
+        /** Il tipo di notifica con pulsanti. Valore di protocollo, gemello di
+         *  `PEER_NOTICE_KINDS` in `jenny/runtime/notifier.py`. Fino al 14/12/2026
+         *  c'era anche `confirm`, la domanda «Consenti»: la decide il moderatore. */
         internal const val PEER_KIND_DONE = "done"
 
         /** Il tag di una notifica dell'altra Jenny: il tipo e l'identificativo
-         *  (`cid` di una conferma, `qid` di una richiesta). Lo stesso tag
+         *  (`qid` di una richiesta, id della guida). Lo stesso tag
          *  sostituisce, quindi ripostare lo stesso `qid` aggiorna e non impila. */
         internal fun peerTag(kind: String, ident: String): String = "peer-$kind:$ident"
 
         /** Toglie la notifica dell'altra Jenny di *kind* e *ident*. La chiamano il
-         *  bridge (da Python, a decisione presa o scaduta) e `PeerActionReceiver`
-         *  al tocco: i pulsanti d'azione non si auto-cancellano. */
+         *  bridge (da Python) e `PeerActionReceiver` al tocco: i pulsanti
+         *  d'azione non si auto-cancellano. */
         internal fun cancelPeerNotice(context: Context, kind: String, ident: String) {
             context.applicationContext.getSystemService(NotificationManager::class.java)
                 ?.cancel(peerTag(kind, ident), PEER_NOTICE_ID)
@@ -99,7 +99,7 @@ class NotifierBridge(context: Context) {
          * Immutabile, come il "Rimanda" di [postReplyFailure] e per la stessa
          * ragione: azione e identificativo li mettiamo noi, e nessuno deve
          * poterli cambiare. Non lo è invece **chi può premerlo**: un'app con
-         * l'accesso alle notifiche vede le azioni e può mandarle, «Consenti»
+         * l'accesso alle notifiche vede le azioni e può mandarle, «Annulla»
          * compreso, e il suo `send()` non passa dallo sblocco che
          * `setAuthenticationRequired` chiede al dito. Il confine vero è quindi
          * l'accesso alle notifiche, come per `ReplyReceiver` (v. il suo KDoc).
@@ -108,7 +108,7 @@ class NotifierBridge(context: Context) {
          * componente), **non** gli extra: due pulsanti con lo stesso codice si
          * fonderebbero in uno solo, l'ultimo scritto. Per questo azione e
          * identificativo stanno anche nella `data` dell'intent: con quella,
-         * nemmeno due hash che collidono possono scambiarsi il `cid`.
+         * nemmeno due hash che collidono possono scambiarsi il `qid`.
          */
         private fun peerActionIntent(context: Context, action: String, ident: String): PendingIntent {
             val intent = Intent(context, PeerActionReceiver::class.java)
@@ -647,51 +647,6 @@ class NotifierBridge(context: Context) {
         return post(title, body, tag)
     }
 
-    /**
-     * Chiede all'utente se una richiesta dell'altra Jenny può far uscire
-     * qualcosa dal telefono: «No» e «Consenti» (in quest'ordine, il sì a destra
-     * come nei dialoghi di Android). Il tocco torna a Python da
-     * `PeerActionReceiver` (`allow`/`deny` con *cid*).
-     *
-     * Nessun gate di visibilità, a differenza di [postAlert]: la domanda non è
-     * in chat, quindi la chat a schermo non la mostra già.
-     */
-    fun postPeerConfirm(cid: String, title: String, body: String): Boolean =
-        postPeer(
-            PEER_KIND_CONFIRM, cid, title, body,
-            listOf(
-                peerAction(appContext, R.string.peer_deny_label,
-                    PeerActionReceiver.ACTION_DENY, cid, needsUnlock = false),
-                peerAction(appContext, R.string.peer_allow_label,
-                    PeerActionReceiver.ACTION_ALLOW, cid, needsUnlock = true),
-            ),
-        )
-
-    /**
-     * Chiede il consenso alle mani di Jenny: «sta per usare WhatsApp». Stessa
-     * notifica e stessa porta di [postPeerConfirm], con un tasto in più quando
-     * *always* è vero — «Sempre», che non chiede più per quell'app. Per un
-     * tasto che costa (paga, elimina) *always* è falso: lì si chiede ogni volta.
-     */
-    fun postPhoneAsk(cid: String, title: String, body: String, always: Boolean): Boolean =
-        postPeer(
-            PEER_KIND_CONFIRM, cid, title, body,
-            buildList {
-                add(peerAction(appContext, R.string.phone_no_label,
-                    PeerActionReceiver.ACTION_DENY, cid, needsUnlock = false))
-                if (always) {
-                    add(peerAction(appContext, R.string.phone_always_label,
-                        PeerActionReceiver.ACTION_ALWAYS, cid, needsUnlock = true))
-                }
-                add(peerAction(appContext, R.string.phone_ok_label,
-                    PeerActionReceiver.ACTION_ALLOW, cid, needsUnlock = true))
-            },
-            // Con la pillola a schermo la domanda è già davanti all'utente: la
-            // notifica resta nella tendina ma non scende sopra l'app. Sul
-            // Titan, il 22/11/2026, copriva proprio la sveglia da eliminare.
-            quiet = PhonePill.canShow(appContext),
-        )
-
     /** Dice che Jenny sta usando il telefono, con «Ferma». Lo stesso *id*
      *  sostituisce la notifica; il tocco torna a Python come `stop`. Si toglie
      *  con [clearPeerNotice] (`done`). */
@@ -727,11 +682,10 @@ class NotifierBridge(context: Context) {
     fun postPeerUndone(qid: String, title: String, body: String): Boolean =
         postPeer(PEER_KIND_DONE, qid, title, body, emptyList())
 
-    /** Toglie la notifica di [postPeerConfirm] (*kind* `confirm`) o di
-     *  [postPeerDone] (`done`). `false` su un tipo o un identificativo
-     *  malformato. */
+    /** Toglie la notifica di [postPeerDone] o di [postPhoneDriving] (*kind*
+     *  `done`). `false` su un tipo o un identificativo malformato. */
     fun clearPeerNotice(kind: String, ident: String): Boolean {
-        if ((kind != PEER_KIND_CONFIRM && kind != PEER_KIND_DONE) ||
+        if (kind != PEER_KIND_DONE ||
             !PeerActionReceiver.isValidIdent(ident)
         ) {
             Log.w(TAG, "Peer notice not cleared: bad kind or ident")

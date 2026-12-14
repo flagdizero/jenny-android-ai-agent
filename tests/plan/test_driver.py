@@ -388,26 +388,6 @@ async def test_a_question_over_the_cap_is_refused_not_cut(driver: PlanDriver) ->
     assert driver.step_open(KEY)
 
 
-async def test_unreadable_drafts_refuse_the_close_instead_of_closing(
-    driver: PlanDriver, host: FakeHost
-) -> None:
-    """Fino al 26/10 una lettura rotta valeva «nessuna bozza» e il passo si
-    chiudeva con le bozze in attesa: il difetto del 23/10 che il controllo esiste
-    per evitare."""
-    plan = await _approve(driver)
-
-    def _broken(notebook: str) -> list[dict[str, Any]]:
-        raise OSError("staged index unreadable")
-
-    host.notebook_drafts = _broken  # type: ignore[method-assign]
-    text = await driver.step_done(KEY, "fatto")
-    assert text.startswith("Not yet") and "drafts could not be read" in text
-    assert driver.store.load(plan.id).steps[0].status == "now"
-    assert (await driver.blocked(KEY, "Quale?")).startswith("Not yet")
-    del host.notebook_drafts  # type: ignore[attr-defined]
-    assert "closed" in await driver.step_done(KEY, "fatto")
-
-
 async def test_unknown_helpers_refuse_the_close_and_skip_the_judgement(
     driver: PlanDriver, host: FakeHost
 ) -> None:
@@ -1260,3 +1240,53 @@ async def test_a_finished_plan_opens_a_turn_that_answers_the_user(
     assert "Sistemo acero e pane — riscritte" in done.content
     # In storia è un testo del codice, non una bolla dell'utente.
     assert is_synthetic_history_row({"role": "user", INJECTED_EVENT_META: PLAN_DONE_EVENT})
+
+
+# ── un piano fermo sulle bozze di prima del 14/12/2026 ──────────────────────
+
+
+def _hold_on_old_drafts(driver: PlanDriver, plan_id: str, **extra: Any) -> None:
+    """Come la build di prima lasciava un passo fermo sulle sue bozze."""
+
+    def _apply(p: Any) -> None:
+        s = p.steps[0]
+        s.status = "blocked"
+        s.extra.update(extra)
+        p.status = "blocked"
+        p.blocked = {"step": s.id, "question": "Jenny wants to change AGENTS.md",
+                     "reason": "drafts", "at": "2026-12-01T10:00:00", "kind": "drafts",
+                     "drafts": [{"id": "d1", "target": "wikis/piante/AGENTS.md"}]}
+
+    driver.store.update(plan_id, _apply)
+    driver.refresh_index()
+
+
+async def test_a_step_held_on_old_drafts_closes_as_discarded_and_goes_on(
+    driver: PlanDriver, bus: FakeBus
+) -> None:
+    plan = await _approve(driver)
+    _hold_on_old_drafts(driver, plan.id, pending_outcome="done", pending_note="Riscritto")
+    await driver.release_drafts_block(plan.id)
+    plan = driver.store.load(plan.id)
+    assert plan.status == "running" and plan.blocked is None
+    assert plan.steps[0].status == "done"
+    assert plan.steps[0].note.startswith("Riscritto — ")
+    assert plan.steps[1].status == "now"
+
+
+async def test_a_question_behind_old_drafts_becomes_the_block(driver: PlanDriver) -> None:
+    plan = await _approve(driver)
+    _hold_on_old_drafts(driver, plan.id, pending_question="Quale acero?",
+                        pending_reason="question")
+    await driver.release_drafts_block(plan.id)
+    plan = driver.store.load(plan.id)
+    assert plan.status == "blocked"
+    assert plan.blocked["kind"] == "question" and plan.blocked["question"] == "Quale acero?"
+
+
+async def test_a_question_block_is_left_alone(driver: PlanDriver) -> None:
+    plan = await _approve(driver)
+    await driver.blocked(KEY, "Quale acero?")
+    before = driver.store.load(plan.id)
+    await driver.release_drafts_block(plan.id)
+    assert driver.store.load(plan.id).blocked == before.blocked

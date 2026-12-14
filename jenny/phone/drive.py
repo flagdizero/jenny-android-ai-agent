@@ -11,8 +11,7 @@ sopra l'app (``PhonePill`` in Kotlin) e una notifica, tutte e due con «Ferma».
   secondo da dove era partita la richiesta, riporta davanti la chat dell'app
   o lascia l'esito sulla pillola.
 * :func:`stop` — «Ferma», dalla pillola o dalla notifica: i passi non ancora
-  fatti non si fanno, le domande in attesa diventano un no, e il turno si
-  ferma per la stessa strada di ``/stop``.
+  fatti non si fanno, e il turno si ferma per la stessa strada di ``/stop``.
 
 Lo stato vive in memoria: è la guida di un turno vivo, e un gateway che riparte
 non ha niente da riprendere.
@@ -29,7 +28,7 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
-from jenny.phone import consent
+from jenny.phone import checks
 from jenny.runtime import phone as runtime
 
 if TYPE_CHECKING:
@@ -94,7 +93,7 @@ async def begin(ctx: RequestContext | None, goal: str) -> Drive:
     text = " ".join(goal.split())[:120] or "…"
     if drive is None:
         drive = _DRIVES[key] = Drive(
-            ident=secrets.token_hex(16), turn=key, origin=consent.origin_of(ctx),
+            ident=secrets.token_hex(16), turn=key, origin=checks.origin_of(ctx),
             session_key=(ctx.session_key or "") if ctx else "",
             channel=ctx.channel if ctx else "", chat_id=ctx.chat_id if ctx else "",
         )
@@ -116,7 +115,7 @@ async def begin(ctx: RequestContext | None, goal: str) -> Drive:
 async def collapse_for_reading(ctx: RequestContext | None) -> None:
     """Chiude il fumetto della mascotte prima di una lettura, se la richiesta
     viene da lì: aperto, copre l'app che Jenny deve leggere."""
-    if consent.origin_of(ctx) != "floating":
+    if checks.origin_of(ctx) != "floating":
         return
     from jenny.runtime import floating
 
@@ -181,9 +180,6 @@ async def stop(ident: str) -> bool:
         return False
     logger.info("phone: the user pressed Stop")
     await runtime.stop()
-    pending = consent.asks()
-    if pending is not None:
-        pending.deny_all()
     if _STOPPER is not None:
         try:
             await _STOPPER(drive)

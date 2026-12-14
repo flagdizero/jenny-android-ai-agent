@@ -72,10 +72,6 @@ The app was closed while these helpers of this step were working. Their conversa
 
 {% endfor %}
 {% endif %}
-{% if waiting %}
-
-Already waiting for the user's approval, from an earlier run of this step: {{ waiting | join(", ") }}. Do not make these changes again: they count as done, and the code holds the step until the user decides.
-{% endif %}
 
 Rules:
 - Do this step only. Do not start the next one: the code opens it when you close this one.

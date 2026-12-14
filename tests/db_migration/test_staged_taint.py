@@ -1,7 +1,8 @@
-"""``staged_taint``: le descrizioni delle bozze e il registro del taint nel database.
+"""``staged_taint``: il registro del taint nel database.
 
-Le fixture sono la forma vera di prima: ``meta.json`` accanto al contenuto di
-una bozza, e ``.jenny/taint_ledger.json``.
+Le fixture sono la forma vera di prima: ``.jenny/taint_ledger.json``, e una bozza
+(``meta.json`` accanto al contenuto) che dal 14/12/2026 la migrazione lascia
+stare — la scarta ``runtime/drafts_gone.py``, dicendolo all'utente.
 """
 
 from __future__ import annotations
@@ -12,7 +13,6 @@ from pathlib import Path
 import pytest
 
 from jenny import db as jdb
-from jenny.agent import staged_writes
 from jenny.db_migration import KEEP_MIGRATED_S, run_pending
 from jenny.db_migration.registry import DONE
 from jenny.security import taint_ledger
@@ -41,15 +41,12 @@ def _old_files(ws: Path) -> None:
         {"v": 1, "entries": {"out/pagina.md": {"t": 5, "src": "web_fetch:evil.example"}}}))
 
 
-def test_the_drafts_and_the_taint_come_in(workspace: Path) -> None:
+def test_the_taint_comes_in_and_the_draft_is_left_alone(workspace: Path) -> None:
     _old_files(workspace)
     assert run_pending(workspace)["staged_taint"] == DONE
-    [draft] = staged_writes.list_staged(workspace)
-    assert draft["id"] == "abc123def456" and draft["target"] == "USER.md"
-    assert staged_writes.pending_journal_keys(workspace) == {"helper-L1"}
     assert TaintLedger(workspace).source_of("out/pagina.md") == "web_fetch:evil.example"
     assert not (workspace / ".jenny" / "taint_ledger.json").exists()
-    assert (workspace / ".jenny" / "staged" / "abc123def456" / "meta.json.migrated").is_file()
+    assert (workspace / ".jenny" / "staged" / "abc123def456" / "meta.json").is_file()
 
 
 def test_the_leftovers_go_thirty_days_later(workspace: Path) -> None:
@@ -57,8 +54,6 @@ def test_the_leftovers_go_thirty_days_later(workspace: Path) -> None:
     run_pending(workspace, now=1000.0)
     run_pending(workspace, now=1000.0 + KEEP_MIGRATED_S)
     assert not (workspace / ".jenny" / "taint_ledger.json.migrated").exists()
-    assert not (workspace / ".jenny" / "staged" / "abc123def456" / "meta.json.migrated").exists()
-    assert (workspace / ".jenny" / "staged" / "abc123def456" / "content").is_file()
 
 
 def test_the_token_usage_comes_in_by_day(workspace: Path) -> None:

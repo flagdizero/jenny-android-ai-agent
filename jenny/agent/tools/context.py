@@ -130,6 +130,19 @@ class TurnFacts:
     # nota»: ``tools/note.py`` li usa per dirlo una volta sola.
     noted_words: set[str] = field(default_factory=set)
     told_missing: set[str] = field(default_factory=set)
+    # Per un turno che non ha aperto l'utente: chi l'ha aperto (``reminder``,
+    # ``peer``, ``plan``, ``system``) e con quale testo — il promemoria, la
+    # richiesta dell'altra Jenny. Non sono parole dell'utente: il moderatore
+    # (``security/moderator.py``) le legge come «quello che è stato chiesto».
+    asker: str = ""
+    asked: str = ""
+    # La conversazione del turno: il moderatore ci tiene la domanda che ha fatto
+    # all'utente quando non ha potuto decidere, per riconoscere il «sì» che segue.
+    session: str = ""
+    # Lo scambio prima, con le due voci separate: il moderatore deve sapere quali
+    # parole sono dell'utente e quali di Jenny, che può ripetere quel che ha letto.
+    said_before: str = ""
+    replied_before: str = ""
 
     @property
     def by_user(self) -> bool:
@@ -146,6 +159,14 @@ class TurnFacts:
     def exchange(self) -> str:
         """Le parole di questo turno e dello scambio appena precedente."""
         return "\n".join((*self.before, *self.user_texts))
+
+    def own_words(self) -> str:
+        """Solo le parole dell'utente: il suo messaggio prima e quelli di questo turno.
+
+        Senza la risposta di Jenny in mezzo: un indirizzo che lei ha scritto (magari
+        copiandolo da una pagina) non è un indirizzo che l'utente ha nominato.
+        """
+        return "\n".join(t for t in (self.said_before, *self.user_texts) if t)
 
 
 _CURRENT_TURN_FACTS: ContextVar[TurnFacts | None] = ContextVar(

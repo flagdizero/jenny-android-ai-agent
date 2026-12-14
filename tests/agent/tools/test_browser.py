@@ -615,10 +615,10 @@ def _index(monkeypatch, mapping):
 
 
 class TestSensitiveVerbs:
-    """Un click che costa non parte da solo.
+    """Un click che costa passa sempre dal moderatore (``to_moderate``).
 
-    Non e' il modello a giudicare: una pagina ostile convince un giudizio e non
-    convince una lista.
+    Il lessico dice **quando** chiamarlo: una pagina ostile convince un giudizio
+    più facilmente di una lista, quindi la lista decide che si guarda, sempre.
     """
 
     @pytest.mark.parametrize(
@@ -654,39 +654,44 @@ class TestSensitiveVerbs:
 
         Il lessico non distingue il verbo dal sostantivo: un link intitolato
         "Login page explained" chiede conferma come la chiederebbe un bottone di
-        accesso. Il prezzo e' una domanda in piu'; il prezzo dell'errore opposto
-        e' un acquisto o una cancellazione fatti da soli. Si tara con i compiti
-        veri della Fase 4, non a tavolino.
+        accesso. Il prezzo e' uno sguardo del moderatore in piu'; il prezzo
+        dell'errore opposto e' un acquisto o una cancellazione fatti da soli.
         """
         assert browser._is_sensitive(name) is True
 
-    async def test_a_sensitive_click_stops_before_touching_the_page(self, monkeypatch):
-        holder = _install(monkeypatch)
+    async def test_a_sensitive_click_goes_to_the_moderator(self, monkeypatch):
+        _install(monkeypatch)
         _index(monkeypatch, {"1:e4": ("button", "Paga ora")})
-        out = await _tool(BrowserDoTool).execute(steps=[{"action": "click", "ref": "1:e4"}])
-        assert out.startswith("Error:")
-        assert "confirm" in out
-        assert "bridge" not in holder      # la pagina non e' stata toccata
+        _main().page_url = "https://shop.example/cart"
+        actions = await _tool(BrowserDoTool).to_moderate(
+            {"steps": [{"action": "click", "ref": "1:e4"}]})
+        assert [(a.kind, a.target, a.label) for a in actions] == [
+            ("costly", "shop.example:Paga ora", "Paga ora")]
 
-    async def test_with_consent_it_passes(self, monkeypatch):
-        holder = _install(monkeypatch)
-        _index(monkeypatch, {"1:e4": ("button", "Paga ora")})
-        await _tool(BrowserDoTool).execute(
-            steps=[{"action": "click", "ref": "1:e4", "confirm": True}]
-        )
-        assert [c[0] for c in holder["bridge"].calls][0] == "act"
-
-    async def test_rejects_the_whole_block_not_half(self, monkeypatch):
-        """Fermarsi a meta' lascerebbe la pagina in uno stato che nessuno descrive."""
-        holder = _install(monkeypatch)
-        _index(monkeypatch, {"1:e0": ("textbox", "Cerca"), "1:e9": ("button", "Elimina")})
-        out = await _tool(BrowserDoTool).execute(steps=[
+    async def test_typing_in_a_page_is_one_action_for_its_site(self, monkeypatch):
+        _install(monkeypatch)
+        _index(monkeypatch, {"1:e0": ("textbox", "Cerca"), "1:e1": ("textbox", "Nome")})
+        _main().page_url = "https://www.form.example/x"
+        actions = await _tool(BrowserDoTool).to_moderate({"steps": [
             {"action": "type", "ref": "1:e0", "text": "x"},
-            {"action": "click", "ref": "1:e9"},
-        ])
-        assert out.startswith("Error:")
-        assert "step 1" in out
-        assert "bridge" not in holder
+            {"action": "type", "ref": "1:e1", "text": "y"},
+        ]})
+        assert [(a.kind, a.target) for a in actions] == [("page", "form.example")]
+
+    async def test_scrolling_and_plain_clicks_are_not_moderated(self, monkeypatch):
+        _install(monkeypatch)
+        _index(monkeypatch, {"1:e4": ("link", "Pagina successiva")})
+        actions = await _tool(BrowserDoTool).to_moderate({"steps": [
+            {"action": "click", "ref": "1:e4"}, {"action": "scroll", "direction": "down"},
+        ]})
+        assert actions == []
+
+    async def test_the_tool_itself_runs_a_costly_click(self, monkeypatch):
+        """Il no lo dice il moderatore, prima: lo strumento non ha più una sua domanda."""
+        holder = _install(monkeypatch)
+        _index(monkeypatch, {"1:e4": ("button", "Paga ora")})
+        await _tool(BrowserDoTool).execute(steps=[{"action": "click", "ref": "1:e4"}])
+        assert [c[0] for c in holder["bridge"].calls][0] == "act"
 
     async def test_a_name_we_do_not_know_does_not_block(self, monkeypatch):
         holder = _install(monkeypatch)
@@ -701,16 +706,6 @@ class TestPassword:
         _index(monkeypatch, {"1:e7": ("password", "")})
         out = await _tool(BrowserDoTool).execute(
             steps=[{"action": "type", "ref": "1:e7", "text": "segreto"}]
-        )
-        assert out.startswith("Error:")
-        assert "bridge" not in holder
-
-    async def test_consent_does_not_unlock_it(self, monkeypatch):
-        """`confirm` vale per i verbi, non per le credenziali: quelle non passano."""
-        holder = _install(monkeypatch)
-        _index(monkeypatch, {"1:e7": ("password", "")})
-        out = await _tool(BrowserDoTool).execute(
-            steps=[{"action": "type", "ref": "1:e7", "text": "segreto", "confirm": True}]
         )
         assert out.startswith("Error:")
         assert "bridge" not in holder
