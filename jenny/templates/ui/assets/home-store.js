@@ -22,9 +22,11 @@
  *  lo si trova cercandolo, e la sua scheda è quella del pezzo che lo porta.
  *
  *  Le tre forme dicono la cosa prima del nome: l'app è una tessera quadrata,
- *  la skill ha la costa come un manuale. In cima a «Tutto» un pezzo in vetrina, grande; uno scaffale con
- *  uno o due pezzi li mostra a tutta larghezza, perché uno scaffale mezzo vuoto
- *  sembra un errore.
+ *  la skill ha la costa come un manuale. Tre grandezze, una per ruolo: in cima
+ *  a «Tutto» un pezzo in vetrina, grande; i quaderni (pronti o per un tuo
+ *  quaderno) a righe con il riassunto, perché si scelgono leggendo; strumenti e
+ *  skill in file di tessere da sfogliare. Una fila con uno o due pezzi li mostra
+ *  a tutta larghezza, perché una fila mezza vuota sembra un errore.
  */
 
 import { rpc } from './shared/rpc-client.js';
@@ -41,11 +43,12 @@ const t = (key, vars) => i18n.t(`home.store.${key}`, vars);
 /* Gli scaffali, nell'ordine in cui stanno. */
 const SHELVES = ['ready', 'tools', 'learn', 'notebook'];
 const KIND_GLYPH = { app: 'ti-apps', skill: 'ti-book-2' };
-/* Oltre questo numero un tipo non sta piu' in una fila che scorre: diventa una
-   griglia a due colonne, divisa per gruppi. */
-const SHELF_MAX = 6;
-/* Fino a questo numero un tipo non fa scaffale: le sue schede vanno a tutta
-   larghezza. */
+/* Gli scaffali che si leggono: righe con icona, nome e riassunto, quanti che
+   siano i pezzi (`_rows`). Gli altri sono file di tessere da sfogliare. */
+const ROW_SHELVES = new Set(['ready', 'notebook']);
+/* Un gruppo ha il suo titolo solo da questo numero di pezzi in su. */
+const GROUP_MIN = 3;
+/* Fino a questo numero una fila non si fa: le schede vanno a tutta larghezza. */
 const WIDE_MAX = 2;
 /* La prima volta che la vetrina arriva dal server la riga lo dice: da dove, e che
    non manda niente di tuo. Poi non lo ripete. */
@@ -494,27 +497,34 @@ export class HomeStore {
     return box;
   }
 
+  /* La forma dice il ruolo, non quanti pezzi ci sono: un quaderno si sceglie
+     leggendo cosa fa, quindi riga con il riassunto; strumenti e skill si
+     sfogliano, quindi fila di tessere (con uno o due pezzi, schede larghe:
+     una fila quasi vuota sembra un errore). */
   _shelf(name, items) {
+    if (ROW_SHELVES.has(name)) return this._rows(items);
     if (items.length <= WIDE_MAX) return this._wide(items);
-    if (items.length > SHELF_MAX) return this._grid(items);
     const shelf = el('div', `home-store-shelf is-${name}`);
     for (const item of items) shelf.appendChild(this._tile(item));
     return shelf;
   }
 
-  _grid(items) {
-    const box = el('div', 'home-store-groups');
+  /* Le righe, con il nome del gruppo solo dove il gruppo ha almeno
+     GROUP_MIN pezzi: sopra a un pezzo solo e' rumore. I pezzi dei gruppi
+     piccoli vengono prima, senza titolo, perche' non sembrino del gruppo sopra. */
+  _rows(items) {
     const groups = new Map();
     for (const item of items) {
       const name = item.group || '';
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name).push(item);
     }
-    for (const [name, of] of groups) {
-      if (name) box.appendChild(el('div', 'home-store-group', name));
-      const grid = el('div', 'home-store-grid');
-      for (const item of of) grid.appendChild(this._tile(item));
-      box.appendChild(grid);
+    const named = [...groups].filter(([name, of]) => name && of.length >= GROUP_MIN);
+    const loose = items.filter((i) => !named.some(([, of]) => of.includes(i)));
+    const box = el('div', 'home-store-groups');
+    if (loose.length) box.appendChild(this._wide(loose));
+    for (const [name, of] of named) {
+      box.append(el('div', 'home-store-group', name), this._wide(of));
     }
     return box;
   }

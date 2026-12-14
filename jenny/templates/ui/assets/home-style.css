@@ -8239,9 +8239,6 @@ button.home-journey-row:active { background: var(--active); }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .home-store-groups { display: flex; flex-direction: column; gap: 10px; }
 .home-store-group { font-size: 13px; font-weight: 600; color: var(--text); margin: 4px 2px 0; }
-.home-store-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.home-store-grid .home-store-tile { width: auto; }
-.home-store-grid .home-store-tile.is-app .home-store-art { width: 100%; height: auto; aspect-ratio: 1; }
 .home-store-list { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); overflow: hidden; }
 .home-store-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--border); }
 .home-store-row:first-child { border-top: 0; }
