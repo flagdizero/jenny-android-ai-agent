@@ -13,7 +13,7 @@
  *  e' uno solo, `shared/jenny-mascot.js`.
  */
 
-import { OUT_SHIFT_RATIO } from './mascot.js';
+import { OUT_SHIFT_RATIO, wearing } from './mascot.js';
 import {
   FEET, LOAD_MS, airStretch, aroundFeet, heldStretch, impactSquash, loadLegs, walkStart,
 } from './mascot-squash.js';
@@ -22,7 +22,8 @@ import {
    3000x3000, esportato cosi' com'e' da gen_pose_webp.py: scala e posizioni
    sono responsabilita' dell'artista, non del codice. Il layer del volo
    coincide col box dello sprite e le img sono tutte width:100%: nessuna scala
-   o offset a runtime. L'unica costante e' il pivot della posa appesa. */
+   o offset a runtime. L'unica costante e' il pivot della posa appesa, e vale
+   per ogni costume: i loro corpi sono disegnati sopra quelli di Jenny. */
 const FLY_POSES = {
   hang: '/html-mobile/assets/jenny-hang.webp',
   fall: '/html-mobile/assets/jenny-fall.webp',
@@ -60,7 +61,9 @@ export function buildFlyLayer(parent) {
   const flyPose = {};
   for (const [key, src] of Object.entries(FLY_POSES)) {
     const im = document.createElement('img');
-    im.src = src;
+    // `data-art` e' l'arte di Jenny: col costume la rimappa `JennyMascot._dress`.
+    im.dataset.art = src;
+    im.src = wearing(src);
     im.alt = '';
     im.draggable = false;
     fly.appendChild(im);

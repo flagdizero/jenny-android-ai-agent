@@ -8654,3 +8654,90 @@ button.home-journey-row:active { background: var(--active); }
   font-size: 13px;
 }
 .home-provider-remove[hidden] { display: none; }
+
+/* ── Il costume: la riga e il cassetto a carosello (`home-costume.js`) ───────
+   La riga porta la faccina del costume addosso. Nel cassetto le figure stanno
+   in fila, una al centro e le altre che si affacciano: il passo fra due
+   (140 px) e' piu' stretto della figura (200 px), e la maschera le sfuma ai
+   lati senza spegnerle, perche' si capisca che c'e' altro. Dimensione, quota e
+   trasparenza le scrive il JS a ogni fotogramma, dalla distanza dal centro. */
+.home-costume-thumb {
+  flex: none; width: 30px; height: 30px; border-radius: 8px;
+  object-fit: cover; object-position: 50% 20%; background: var(--overlay);
+}
+.home-costume-thumb:not([src]) { visibility: hidden; }
+
+.home-costume-car { position: relative; margin: 2px -16px 0; }
+.home-costume-track {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: 6px calc(50% - 70px) 4px; scrollbar-width: none;
+  overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.15) 0, #000 34%, #000 66%, rgba(0, 0, 0, 0.15) 100%);
+          mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.15) 0, #000 34%, #000 66%, rgba(0, 0, 0, 0.15) 100%);
+}
+.home-costume-track::-webkit-scrollbar { display: none; }
+/* La spinta d'apertura muove lo scorrimento a mano: lo scatto aspetta. */
+.home-costume-track.is-nudging { scroll-snap-type: none; }
+/* Uno alla volta: anche una spinta forte si ferma sul costume dopo.
+   `min-width: 0` perche' la figura (200 px) non allarghi la slide (140): e'
+   la differenza a far affacciare i vicini. */
+.home-costume-slide {
+  flex: 0 0 140px; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always;
+  display: flex; flex-direction: column; align-items: center;
+  transform-origin: 50% 80%; will-change: transform, opacity; cursor: pointer;
+}
+.home-costume-fig { position: relative; flex: none; width: 200px; height: 200px; }
+.home-costume-fig .jenny-squash,
+.home-costume-fig .jenny-rest { position: absolute; inset: 0; }
+.home-costume-fig img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; pointer-events: none; user-select: none;
+  transform-origin: 50% 88%;
+}
+/* Il respiro della mascotte vera, su corpo e faccia insieme: solo per quello
+   al centro. Ai lati sono grigi e fermi, e un saluto lasciato a meta' si spegne. */
+.home-costume-slide.is-center .home-costume-fig img {
+  animation: jenny-breath 3.4s ease-in-out infinite;
+}
+.home-costume-slide:not(.is-center) .home-costume-fig .jenny-squash,
+.home-costume-slide:not(.is-center) .home-costume-fig .jenny-rest,
+.home-costume-slide:not(.is-center) .home-costume-fig .jenny-wave > div { animation: none; }
+/* Il salto di gioia dopo il saluto: lo stesso della mascotte (`jenny-happy`). */
+.home-costume-fig[data-squash="happy"] .jenny-squash {
+  animation: jenny-happy var(--jenny-squash-ms) linear;
+}
+.home-costume-floor {
+  width: 120px; height: 10px; margin-top: -14px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.45), transparent);
+}
+.home-costume-name { margin-top: 8px; font-size: 16px; font-weight: 700; color: var(--heading); }
+.home-costume-now { height: 18px; margin-top: 2px; font-size: 12px; color: var(--accent); letter-spacing: 0.02em; }
+.home-costume-dots { display: flex; justify-content: center; gap: 6px; margin: 8px 0 12px; }
+.home-costume-dots i {
+  width: 6px; height: 6px; border-radius: 3px; background: var(--border-strong);
+  transition: width 0.3s cubic-bezier(0.32, 0.72, 0, 1), background 0.3s;
+}
+.home-costume-dots i.is-on { width: 18px; background: var(--accent); }
+.home-costume-go {
+  flex: none; height: 46px; margin: 0 4px 4px; border: none; border-radius: 23px;
+  background: var(--accent); color: var(--on-accent, #fff);
+  font: inherit; font-size: 15px; font-weight: 700;
+  transition: background 0.25s, color 0.25s;
+}
+.home-costume-go:disabled { background: none; color: var(--text-muted); font-size: 14px; font-weight: 500; }
+.home-costume-chev {
+  --home-costume-chev-dx: 5px;
+  display: inline-block; margin-left: 6px;
+  animation: home-costume-chev 1.6s ease-in-out infinite;
+}
+.home-costume-chev.is-back { --home-costume-chev-dx: -5px; margin: 0 6px 0 0; }
+@keyframes home-costume-chev {
+  0%, 100% { transform: translateX(0); opacity: 0.5; }
+  50% { transform: translateX(var(--home-costume-chev-dx)); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-costume-chev,
+  .home-costume-fig img,
+  .home-costume-fig .jenny-squash { animation: none !important; }
+  .home-costume-dots i { transition: none; }
+}

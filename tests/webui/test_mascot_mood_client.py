@@ -109,6 +109,8 @@ import assert from 'node:assert/strict';
 const {{ MotionChannels }} = await import({json.dumps(MOTION_JS.as_uri())});
 
 {consts}
+// Il costume (`shared/mascot.js`) qui e' quello di sempre: i path restano di Jenny.
+const wearing = (src) => src;
 
 function classList(...names) {{
   const set = new Set(names);

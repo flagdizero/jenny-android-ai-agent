@@ -2997,7 +2997,8 @@ dialog.image-lightbox::backdrop { background: transparent; }
 
 /* Il saluto: tre animazioni, una durata. Il corpo (carica, salto, dondolio a
    tempo col braccio, assestamento) e i due fotogrammi, accesi a scatti sui
-   contenitori e mai sulle img. Al bordo no: li' l'arte e' di lato. */
+   contenitori e mai sulle img. Al bordo no: li' l'arte e' di lato. Lo fa
+   anche il costume che arriva al centro del carosello (`home-costume.js`). */
 .jenny-wave, .jenny-wave > div {
   position: absolute;
   inset: 0;
@@ -3005,19 +3006,23 @@ dialog.image-lightbox::backdrop { background: transparent; }
 }
 .jenny-wave > div { opacity: 0; }
 .jenny-duo.out[data-squash="greet"] .jenny-squash,
-.onboarding-jenny[data-squash="greet"] .jenny-squash {
+.onboarding-jenny[data-squash="greet"] .jenny-squash,
+.home-costume-fig[data-squash="greet"] .jenny-squash {
   animation: jenny-greet var(--jenny-squash-ms) linear both;
 }
 .jenny-duo.out[data-squash="greet"] .jenny-rest,
-.onboarding-jenny[data-squash="greet"] .jenny-rest {
+.onboarding-jenny[data-squash="greet"] .jenny-rest,
+.home-costume-fig[data-squash="greet"] .jenny-rest {
   animation: jenny-greet-rest var(--jenny-squash-ms) step-end both;
 }
 .jenny-duo.out[data-squash="greet"] .jenny-wave-a,
-.onboarding-jenny[data-squash="greet"] .jenny-wave-a {
+.onboarding-jenny[data-squash="greet"] .jenny-wave-a,
+.home-costume-fig[data-squash="greet"] .jenny-wave-a {
   animation: jenny-greet-a var(--jenny-squash-ms) step-end both;
 }
 .jenny-duo.out[data-squash="greet"] .jenny-wave-b,
-.onboarding-jenny[data-squash="greet"] .jenny-wave-b {
+.onboarding-jenny[data-squash="greet"] .jenny-wave-b,
+.home-costume-fig[data-squash="greet"] .jenny-wave-b {
   animation: jenny-greet-b var(--jenny-squash-ms) step-end both;
 }
 /* Il saltello: il saluto quando il braccio non si puo' alzare (pensa, parla,

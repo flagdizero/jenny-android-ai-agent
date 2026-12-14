@@ -26,8 +26,9 @@ import { botName } from './shared/bot-name.js';
 import { rpc } from './shared/rpc-client.js';
 import { showToast } from './shared/utils.js';
 import {
-  MASCOT_SIZES, mascotHidden, mascotSize, setMascotHidden, setMascotSize,
+  MASCOT_SIZES, mascotCostume, mascotHidden, mascotSize, setMascotHidden, setMascotSize,
 } from './shared/mascot.js';
+import { HomeCostume, costumeName } from './home-costume.js';
 
 /* Dove stanno le parole dell'utente. La stessa costante di
    `jenny/agent/soul_rules.py`, e l'unico posto da cui la casa le legge: la
@@ -44,18 +45,21 @@ export const SIZE_KEYS = {
   lg: 'settings.mascotSizeLarge',
 };
 
-/** La riga che si legge senza entrare: «piccola · flottante».
+/** La riga che si legge senza entrare: «piccola · Jennilla · flottante».
  *
  *  Nascosta vince sulla taglia — dire «media» di una Jenny che non si vede e'
  *  vero e inutile. La finestra flottante invece si aggiunge anche a quella:
  *  sono due posti diversi, e lei puo' stare sopra le altre app mentre dentro la
  *  casa non c'e'.
  */
-export function jennyValue({ hidden = false, size, floating }) {
+export function jennyValue({ hidden = false, size, floating, costume = 'jenny' }) {
   const parts = [];
   parts.push(hidden ? i18n.t('home.jenny.hidden') : i18n.t(SIZE_KEYS[size] || SIZE_KEYS.sm));
   if (floating) parts.push(i18n.t('home.jenny.floatingShort'));
-  return parts.join(' · ').toLowerCase();
+  const line = parts.join(' · ').toLowerCase();
+  /* Il costume si dice solo quando non e' quello di sempre, e col suo nome
+     com'e' scritto: «Jennilla» e' un nome, non si abbassa. */
+  return costume && costume !== 'jenny' ? `${line} · ${costumeName(costume)}` : line;
 }
 
 export class HomeJenny {
@@ -96,6 +100,8 @@ export class HomeJenny {
     this._onFloating = onFloating;
     this._onName = onName;
     this._onSettingsBack = onSettingsBack;
+    /* La riga «Costume» e il suo cassetto (`home-costume.js`). */
+    this.costume = new HomeCostume({ onChange: () => this._onChange?.() });
     /* Si e' andati in una pagina di sistema da qui: al ritorno si rilegge. */
     this._away = false;
     /* Quel che il server dice della finestra: `null` finche' non l'ha detto. */
@@ -129,6 +135,7 @@ export class HomeJenny {
 
   open() {
     this._paintSizes();
+    this.costume.paintRow();
     this._mark();
     /* Il «Salva» del nome parte nascosto anche nel markup, ma affidare a un
        attributo HTML l'unica garanzia che non compaia prima di sapere come si
@@ -193,6 +200,7 @@ export class HomeJenny {
     if (this.visibleLabel) this.visibleLabel.textContent = i18n.t('settings.mascotVisible');
     if (this.visibleNote) this.visibleNote.textContent = i18n.t('home.jenny.hiddenHint');
     if (this.sizeLabel) this.sizeLabel.textContent = i18n.t('settings.mascotSize');
+    this.costume?.applyTranslations();
     if (this.floatingLabel) this.floatingLabel.textContent = i18n.t('settings.floatingEnabled');
     if (this.screenLabel) this.screenLabel.textContent = i18n.t('settings.screenEnabled');
     if (this.floatingAllow) this.floatingAllow.textContent = i18n.t('settings.floatingAllow');
@@ -218,6 +226,7 @@ export class HomeJenny {
       hidden: mascotHidden(),
       size: mascotSize(),
       floating: !!this.floating?.enabled,
+      costume: mascotCostume(),
     });
   }
 

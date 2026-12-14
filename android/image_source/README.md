@@ -195,6 +195,37 @@ la mascotte viene trascinata:
 `jenny-body-front-idle.webp`). Ogni sorgente deve essere esattamente 3000×3000
 (assert esplicito) o lo script si ferma.
 
+### Costumi (`costumes/<id>/`, dal 12/12/2026)
+
+Un costume è Jenny vestita: **solo i corpi**, disegnati sopra i suoi, con la
+testa nello stesso punto del quadrato. Le facce restano quelle di Jenny in ogni
+costume, quindi gli umori e il parlato funzionano senza ridisegnare niente.
+I sorgenti si chiamano come quelli di Jenny (`body_front_idle.PNG`,
+`jenny-hang.PNG`, …) e sono quadrati di qualunque lato: le posizioni sono
+frazioni del canvas, e l'export li porta comunque a 768.
+
+`COSTUME_POSES` dice cosa si esporta e da cosa. Le pose che Jenny ha **cotte**
+(al bordo `side`/`side-talk`, il riposo `idle`, il saluto `hello1`/`hello2`)
+per un costume si **compongono**: corpo del costume + faccia di Jenny.
+**Ogni corpo vuole le facce del suo orientamento**: i corpi del saluto
+(`body_front_wave1/2`, il nome è di Jenny ma la testa è in diagonale) e quelli
+di lato prendono la faccia di lato; la faccia di lato neutra non esiste come
+file e si ricava dalla posa cotta meno `body_side_idle` (`_side_face`). Per il
+saluto la testa del costume è un filo spostata rispetto al corpo di lato, e la
+faccia si sposta con lei (l'offset nella tabella, misurato sui capelli).
+
+Escono in `jenny/templates/ui/assets/costumes/<id>/jenny-<posa>.webp`, e il
+client li prende al posto di quelli di Jenny (`wearing` in `shared/mascot.js`;
+la finestra flottante cerca prima nella cartella del costume). Un costume nuovo:
+la cartella coi corpi, il nome in `COSTUMES` qui e in `shared/mascot.js`, le
+righe nel manifest (`jenny/utils/android_assets.py`), il nome in i18n
+(`home.costume.names`). `tests/webui/test_mascot_costume_contract.py` controlla
+che le tre liste coincidano.
+
+**Jennilla** (pigiama da dinosauro) è arrivata a 2000×2000: al sorgente di
+`walk1` è stato tolto il ciuffo di Jenny che bucava il cappuccio, e a `ground`
+un puntino sotto i piedi.
+
 ## Rigenerare
 
 Per il flusso pratico "sostituisco un sorgente → rigenero → carico sul

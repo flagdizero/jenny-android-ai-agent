@@ -419,6 +419,10 @@ object FloatingOverlayController {
 
     /** La taglia spinta dalla SPA, in px. */
     private const val PREF_SIZE = "mascot_px"
+    private const val PREF_COSTUME = "mascot_costume"
+    private const val DEFAULT_COSTUME = "jenny"
+    /** Il nome di un costume: una cartella sotto `ui/assets/costumes/`, mai un percorso. */
+    private val COSTUME_ID = Regex("[a-z0-9-]{1,32}")
 
     /** ...e i colori del tema, nella stessa forma: sei interi separati da
      *  virgola, nell'ordine di [Palette]. */
@@ -672,6 +676,15 @@ object FloatingOverlayController {
      */
     private var mascotPx = 0
 
+    /**
+     * Il costume addosso (`shared/mascot.js` → `JennyNative.setMascotCostume`),
+     * `null` finché non si sa: allora è Jenny com'è sempre stata. Un costume
+     * cambia solo i corpi — le facce restano di Jenny — e una posa che il
+     * costume non ha si prende da Jenny, v. [sprite].
+     */
+    @Volatile
+    private var costume: String? = null
+
     private var waitingForReply = false
 
     /** Il respiro in corso (bob o wobble), o `null` se sta ferma. */
@@ -889,6 +902,25 @@ object FloatingOverlayController {
                 applyMascotSize(ctx)
             }
             Log.i(TAG, "Mascot size set to ${wanted}px")
+        }
+    }
+
+    /**
+     * Il costume scelto nella stanza «Jenny» della casa. Come la taglia: si
+     * ricorda anche a finestra spenta, e a finestra accesa lei si riveste
+     * subito. Un nome che non è un costume valido torna Jenny.
+     */
+    fun setMascotCostume(id: String?) {
+        val wanted = id?.takeIf { COSTUME_ID.matches(it) && it != DEFAULT_COSTUME }
+        main.post {
+            if (wanted == costume) return@post
+            costume = wanted
+            sprites.clear()
+            appContext?.let { ctx ->
+                prefs(ctx).edit().putString(PREF_COSTUME, wanted).apply()
+            }
+            if (flight == null) syncFace()
+            Log.i(TAG, "Mascot costume set to ${wanted ?: DEFAULT_COSTUME}")
         }
     }
 
@@ -3124,7 +3156,10 @@ object FloatingOverlayController {
 
     private fun sprite(name: String): Bitmap? = sprites.getOrPut(name) {
         val ctx = appContext ?: return@getOrPut null
-        val file = File(ctx.filesDir, "workspace/ui/assets/$name.webp")
+        // Prima la posa del costume, poi quella di Jenny: le facce non sono mai
+        // nella cartella di un costume, e così non c'è un elenco da tenere qui.
+        val worn = costume?.let { File(ctx.filesDir, "workspace/ui/assets/costumes/$it/$name.webp") }
+        val file = worn?.takeIf { it.isFile } ?: File(ctx.filesDir, "workspace/ui/assets/$name.webp")
         if (!file.isFile) {
             Log.i(TAG, "Sprite not found: ${file.name}")
             return@getOrPut null
@@ -3473,6 +3508,9 @@ object FloatingOverlayController {
     private fun loadStoredLook(ctx: Context) {
         val prefs = prefs(ctx)
         if (mascotPx <= 0) mascotPx = prefs.getInt(PREF_SIZE, 0)
+        if (costume == null) {
+            costume = prefs.getString(PREF_COSTUME, null)?.takeIf { COSTUME_ID.matches(it) }
+        }
         storedPalette(prefs.getString(PREF_PALETTE, null))?.let { palette = it }
         parseBubble(prefs.getString(PREF_BUBBLE, null))?.let { userBubble = it }
     }

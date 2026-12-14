@@ -2257,6 +2257,15 @@
         "bad_request": "That stage is gone",
         "not_found": "No app guides this notebook"
       }
+    },
+    "costume": {
+      "title": "Costume",
+      "wearing": "Wearing it now",
+      "swipe": "Swipe to try another",
+      "wear": "Dress her as {name}",
+      "names": {
+        "jennilla": "Jennilla"
+      }
     }
   },
   "skills": {

@@ -559,6 +559,14 @@
           <span class="home-row-label" id="home-jenny-size-label"></span>
           <div class="home-seg" id="home-jenny-size" role="radiogroup"></div>
         </div>
+        <!-- Il costume (12/12/2026): la riga apre il cassetto a carosello
+             (`home-costume.js`). Vale anche per la mascotte flottante. -->
+        <button class="home-row" id="home-jenny-costume-row" type="button">
+          <span class="home-row-label" id="home-jenny-costume-label"></span>
+          <img class="home-costume-thumb" id="home-jenny-costume-thumb" alt="" draggable="false">
+          <span class="home-row-value" id="home-jenny-costume-value"></span>
+          <i class="ti ti-chevron-right home-row-go" aria-hidden="true"></i>
+        </button>
         <!-- La finestra che sta sopra le altre app. Fuori da Android non puo'
              esistere, e la riga non c'e': `available` lo dice il server. -->
         <div class="home-row" id="home-jenny-floating-row" hidden>
@@ -909,6 +917,11 @@
 </dialog>
 
 <dialog class="oc-sheet home-plan-sheet home-work-sheet" id="home-work-sheet">
+  <div class="oc-sheet-inner home-plan-sheet-inner"></div>
+</dialog>
+
+<!-- I costumi di Jenny, a carosello (`home-costume.js`). -->
+<dialog class="oc-sheet home-plan-sheet home-costume-sheet" id="home-costume-sheet">
   <div class="oc-sheet-inner home-plan-sheet-inner"></div>
 </dialog>
 

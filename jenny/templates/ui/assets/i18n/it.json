@@ -2257,6 +2257,15 @@
         "bad_request": "Questa tappa non c'è più",
         "not_found": "Nessuna app conduce questo quaderno"
       }
+    },
+    "costume": {
+      "title": "Costume",
+      "wearing": "La indossa adesso",
+      "swipe": "Scorri per provarne un altro",
+      "wear": "Vestila da {name}",
+      "names": {
+        "jennilla": "Jennilla"
+      }
     }
   },
   "skills": {
