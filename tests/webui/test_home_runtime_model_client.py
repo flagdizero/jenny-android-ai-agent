@@ -43,7 +43,7 @@ const modelRoom = {{
   value() {{ return this.data ? `${{this.data.default_provider}}/${{this.data.agent?.model}}` : ''; }},
 }};
 const rows = [];
-const room = () => ({{ value: () => '', warn: () => false, setFloating() {{}}, setName() {{}}, setVersion() {{}}, setBackup() {{}} }});
+const room = () => ({{ value: () => '', warn: () => false, setFloating() {{}}, setName() {{}}, setVersion() {{}}, setBackup() {{}}, paintLook() {{}} }});
 class Home {{
   constructor() {{
     this._settings = null;
@@ -56,6 +56,7 @@ class Home {{
     this.backupRoom = room();
   }}
   _applyBotName() {{}}
+  _sayJenny() {{ this.you.sayJenny(this.jennyRoom.value()); }}
   {member(src, "_readRuntimeModel", prefixes=())}
   {member(src, "_withRuntimeModel", prefixes=())}
   {member(src, "_openSettings", prefixes=("async ",))}

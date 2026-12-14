@@ -747,6 +747,9 @@
     "leftoverChatDiscard": "Parti pulito"
   },
   "home": {
+    "look": {
+      "title": "Aspetto"
+    },
     "moveOffer": {
       "open": "Apri il quaderno «{notebook}»"
     },
@@ -1239,8 +1242,11 @@
     "jenny": {
       "title": "{name}",
       "floatingShort": "flottante",
-      "hidden": "nascosta",
-      "hiddenHint": "Nascosta, la chat si apre dal tasto in alto a destra. La mascotte flottante non cambia, e la taglia qui sotto vale per lei.",
+      "phoneShort": "telefono",
+      "locationShort": "posizione",
+      "nothingOn": "solo la chat",
+      "powers": "Cosa può fare",
+      "hiddenHint": "Nascosta, la chat si apre dal tasto in alto a destra, e nei quaderni dal tasto tondo in basso. La mascotte flottante non cambia: la taglia e il costume qui sotto valgono per lei.",
       "name": "Come si chiama",
       "nameHint": "Il nome con cui si presenta e con cui la chiami. Cambiarlo non cancella niente di quel che ricorda.",
       "nameFailed": "Non sono riuscita a salvare il nome.",
@@ -2212,6 +2218,7 @@
       "title": "Costume",
       "wearing": "La indossa adesso",
       "swipe": "Scorri per provarne un altro",
+      "rowHint": "Tocca per cambiarle vestito",
       "wear": "Vestila da {name}",
       "names": {
         "jennilla": "Jennilla"

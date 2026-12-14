@@ -747,6 +747,9 @@
     "leftoverChatDiscard": "Start clean"
   },
   "home": {
+    "look": {
+      "title": "Appearance"
+    },
     "moveOffer": {
       "open": "Open the notebook “{notebook}”"
     },
@@ -1239,8 +1242,11 @@
     "jenny": {
       "title": "{name}",
       "floatingShort": "floating",
-      "hidden": "hidden",
-      "hiddenHint": "While she is hidden, the chat opens from the button at the top right. The floating mascot does not change, and the size below is hers.",
+      "phoneShort": "phone",
+      "locationShort": "location",
+      "nothingOn": "chat only",
+      "powers": "What she can do",
+      "hiddenHint": "While she is hidden, the chat opens from the button at the top right, and in notebooks from the round button at the bottom. The floating mascot does not change: the size and costume below are hers.",
       "name": "Her name",
       "nameHint": "The name she introduces herself with, and the one you call her by. Changing it erases nothing she remembers.",
       "nameFailed": "I couldn't save the name.",
@@ -2212,6 +2218,7 @@
       "title": "Costume",
       "wearing": "Wearing it now",
       "swipe": "Swipe to try another",
+      "rowHint": "Tap to change her outfit",
       "wear": "Dress her as {name}",
       "names": {
         "jennilla": "Jennilla"

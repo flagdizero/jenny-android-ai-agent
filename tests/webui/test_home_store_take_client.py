@@ -336,3 +336,34 @@ await app.storeRoom.openItem(COURSE);
 await until(() => sheet().open && sheet().querySelector('.home-store-desc'));
 assert.equal(codeRow(), null);
 """)
+
+
+def test_ready_notebooks_are_rows_whatever_their_number_and_tools_stay_tiles() -> None:
+    run_home(_HEAD + """
+// Otto quaderni pronti (sopra i sei che prima facevano la griglia) in gruppi
+// piccoli, e tre strumenti. Il primo dei quaderni va in vetrina.
+const nb = (id, group) => ({ id, kind: 'app', lives: 'notebook', ready: true, title: id,
+  summary: `${id} does it`, state: 'available', group });
+const tool = (id) => ({ id, kind: 'app', lives: 'general', title: id, summary: '', state: 'available' });
+const ready = [nb('hero', 'Learn'), nb('feel', 'Wellbeing'), nb('en', 'Learn'), nb('es', 'Learn'),
+  nb('de', 'Learn'), nb('meals', 'Home'), nb('trip', 'Travel'), nb('films', 'Free time'),
+  nb('study', 'Study')];
+rpcAnswers['store.list'] = () => ({ ok: true, items: [...ready, tool('t1'), tool('t2'), tool('t3')] });
+app.openStore();
+const body = () => $('home-store-body');
+await until(() => body().querySelector('.home-store-head.is-ready'));
+const shelfAfter = (name) => body().querySelector(`.home-store-head.is-${name}`).nextElementSibling;
+const readyShelf = shelfAfter('ready');
+assert.equal(readyShelf.querySelectorAll('.home-store-tile').length, 0, 'niente quadratoni');
+assert.equal(readyShelf.querySelectorAll('.home-store-wide').length, 8);
+assert.ok(readyShelf.textContent.includes('feel does it'), 'la riga porta il riassunto');
+// Solo il gruppo con almeno tre pezzi ha il titolo, e i pezzi senza titolo vengono prima.
+const titles = [...readyShelf.querySelectorAll('.home-store-group')].map(text);
+assert.deepEqual(titles, ['Learn']);
+const order = [...readyShelf.querySelectorAll('.home-store-wide b')].map(text);
+assert.deepEqual(order, ['feel', 'meals', 'trip', 'films', 'study', 'en', 'es', 'de']);
+// Gli strumenti restano una fila di tessere.
+const tools = shelfAfter('tools');
+assert.ok(tools.classList.contains('home-store-shelf'));
+assert.equal(tools.querySelectorAll('.home-store-tile').length, 3);
+""")

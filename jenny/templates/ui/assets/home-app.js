@@ -178,8 +178,10 @@ class HomeApp {
       wanted: () => chatIdOf(this._summonKey()),
       paint: (on) => {
         this.jenny.setBadge(on, i18n.t('jenny.replyWaiting'));
-        /* Da nascosta il pallino sta sulla chiave che fa le sue veci. */
+        /* Da nascosta il pallino sta sulla chiave che fa le sue veci, e nei
+           quaderni sul tasto tondo. */
         if (this.chatKeyDot) this.chatKeyDot.hidden = !on;
+        if (this.chatFabDot) this.chatFabDot.hidden = !on;
       },
     });
     /* La sagoma di Jenny sopra la fascia in fondo al filo (`home-band.js`). Si
@@ -322,11 +324,11 @@ class HomeApp {
     });
     /* `jennyRoom` e non `jenny`: quella e' lei, lo sprite che cammina sul
        bordo. Questa e' la stanza che dice com'e' fatta. */
-    this.phoneRows = new HomePhone();
+    this.phoneRows = new HomePhone({ onChange: () => this._sayJenny() });
     /* «Posizione», accanto (`home-location.js`). */
-    this.locationRows = new HomeLocation();
+    this.locationRows = new HomeLocation({ onChange: () => this._sayJenny() });
     this.jennyRoom = new HomeJenny({
-      onChange: () => this.you.sayJenny(this.jennyRoom.value()),
+      onChange: () => this._sayJenny(),
       onFloating: (floating) => this._keepFloating(floating),
       onSettingsBack: () => this._refreshFloating(),
       onName: (name) => this._keepName(name),
@@ -864,6 +866,12 @@ class HomeApp {
     this.chatKey = document.getElementById('home-chat-key');
     this.chatKeyDot = document.getElementById('home-chat-key-dot');
     this.chatKey?.addEventListener('click', () => this.openChatOver());
+    /* Nei quaderni, al posto della chiave, il tasto tondo in basso: dove
+       starebbe lei (14/12/2026). La chiave in testa, fra +, lente ed elenco,
+       era un'icona senza nome e non la trovava nessuno. */
+    this.chatFab = document.getElementById('home-chat-fab');
+    this.chatFabDot = document.getElementById('home-chat-fab-dot');
+    this.chatFab?.addEventListener('click', () => this.openChatOver());
     window.addEventListener('mascotchange', () => {
       this._applyChatKey();
       this._applyOverTitle();
@@ -1640,10 +1648,13 @@ class HomeApp {
    *  rilettura fallita lascia a schermo quel che c'era. */
   async _openSettings() {
     this.you.open();
+    /* La scheda Aspetto porta i comandi di lei: se si vede, la taglia, il
+       costume. Si dipingono qui, dove stanno dal 14/12/2026. */
+    this.jennyRoom.paintLook();
     /* La riga di «Cosa ricorda di te» si scrive da sola: una lettura in
        piu', fuori dal giro delle impostazioni. */
     this.memoryRoom?.refresh();
-    this.you.sayJenny(this.jennyRoom.value());
+    this._sayJenny();
     const gen = this._settingsGen;
     const cached = this._settings ? await this._settings : null;
     if (cached && gen === this._settingsGen) this._paintSettings(cached);
@@ -1651,6 +1662,15 @@ class HomeApp {
     /* Nel frattempo e' arrivato qualcosa di piu' nuovo, ed e' gia' a schermo. */
     if (gen !== this._settingsGen) return;
     if (data || !cached) this._paintSettings(data);
+  }
+
+  /* La riga di lei in Impostazioni: cosa le hai concesso. La finestra la sa
+     la sua stanza, il telefono e la posizione le loro righe. */
+  _sayJenny() {
+    this.you.sayJenny(this.jennyRoom.value({
+      phone: this.phoneRows?.state ?? null,
+      location: this.locationRows?.state ?? null,
+    }));
   }
 
   /* Le righe di «Tu e Jenny» e le stanze che si aprono da li', da un payload
@@ -1662,7 +1682,7 @@ class HomeApp {
     /* Lettura fallita: `null`, cioe' «non lo so», non un nome vuoto. */
     this.jennyRoom.setName(data ? data.agent?.bot_name || '' : null);
     if (data) this._applyBotName(data.agent?.bot_name);
-    this.you.sayJenny(this.jennyRoom.value());
+    this._sayJenny();
     this.modelRoom.setSettings(this._withRuntimeModel(data));
     this.you.sayModel(this.modelRoom.value());
     this.updatesRoom.setVersion(data?.version || null);
@@ -3538,15 +3558,23 @@ class HomeApp {
     this.boardSearchBtn?.setAttribute('aria-label', i18n.t('board.search.title'));
     this.boardListBtn?.setAttribute('aria-label', i18n.t('board.listView'));
     this.chatKey?.setAttribute('aria-label', i18n.t('home.over.open'));
+    this.chatFab?.setAttribute('aria-label', i18n.t('home.over.open'));
   }
 
-  /** La chiave della chat in testa: c'e' solo con Jenny nascosta, perche'
-   *  allora la porta della chat non si vede piu'. La testa c'e' solo nelle
-   *  stanze (nelle pagine la chat e' una pagina della fila), e col velo su la
-   *  testa e' coperta: basta la stanza. */
+  /** La porta della chat quando Jenny e' nascosta. Nei quaderni e' il tasto
+   *  tondo in basso, dove starebbe lei; nelle altre stanze la chiave in testa.
+   *  Mai tutte e due: una porta sola. La testa c'e' solo nelle stanze (nelle
+   *  pagine la chat e' una pagina della fila), e col velo su sono coperte
+   *  entrambe: basta la stanza. Il lettore in modifica ha Salva e Annulla in
+   *  basso, e il tasto non ci si siede sopra. */
   _applyChatKey() {
-    if (!this.chatKey) return;
-    this.chatKey.hidden = !mascotHidden() || this.view === 'chat';
+    const hidden = mascotHidden();
+    const notebook = NOTEBOOK_ROOMS.includes(this.view);
+    if (this.chatKey) this.chatKey.hidden = !hidden || this.view === 'chat' || notebook;
+    if (this.chatFab) {
+      const editing = this.view === 'reader' && !!this.reader?.editing;
+      this.chatFab.hidden = !hidden || !notebook || editing;
+    }
   }
 
   _applyTranslations() {

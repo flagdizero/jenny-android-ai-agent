@@ -39,9 +39,9 @@ Most controls take effect the moment you use them. These ask you to confirm firs
 
 | Control | Effect | Default |
 |---|---|---|
-| **Theme** | A row of theme pills, each a three-colour swatch with the theme's short name. Tap one to switch instantly, with no confirmation. The full name sits beside **Theme** at the top of the card, and a one-line description under the row. See Themes and mascot (page using/themes-mascot). | Synthwave '84 |
+| **Appearance** | The first card, with how the home looks. **Theme** on top: a row of theme pills, each a three-colour swatch with the theme's short name. Tap one to switch instantly, with no confirmation. The full name sits beside **Theme**, and a one-line description under the row. Under it, headed with her name, the mascot's own controls: **Show her at home**, **Mascot size** and **Costume** (below, under Jenny (page reference/settings#jenny)). See Themes and mascot (page using/themes-mascot). | Synthwave '84 |
 | **Who answers** | Opens the page where you choose the model. The row shows the provider that answers now. | — |
-| **Jenny** (her name, if you renamed her) | Opens her page: name, mascot and rules (below). The page's title is her name too. The row shows how she is now, for example "small · floating". | — |
+| **Jenny** (her name, if you renamed her) | Opens her page: her name, the rules you gave her, and what she can do (below). The page's title is her name too. The row shows what is switched on, for example "floating · location", or "chat only". | — |
 | **What she remembers about you** | Opens the memory room: what Jenny knows about you, as sentences, to correct, pin (**Always keep it in hand**) or remove with Undo; the sentences that are only in the register, with **Put back in hand**; her own pages, by title; and what you removed recently. See Memory (page using/memory#what-she-remembers-about-you-the-room). The row shows how many things she knows about you. | — |
 | **Reminders** | Opens the personal chat's reminders, in two groups: those you asked for and those Jenny set on her own. Each has a switch that pauses and resumes it and a trash button; removing one is immediate, and a few seconds of **Undo** put it back as it was. Notebook reminders stay on their boards, and system jobs are not listed. The row shows how many are on ("3 on"). | — |
 | **Updates** | Opens the update check and install page. The row shows the installed version, and the new one when an update is waiting. | — |
@@ -51,7 +51,7 @@ Most controls take effect the moment you use them. These ask you to confirm firs
 
 There is no language setting. The interface follows the phone's language (Italian or English, English for anything else).
 
-The theme, and the mascot's size and visibility, live in the WebView's `localStorage` on this device. They are **not** part of `config.json` and are **not** included in encrypted backups. Reinstalling the app, or clearing its data, resets them to their defaults.
+The theme, and the mascot's size, costume and visibility, live in the WebView's `localStorage` on this device. They are **not** part of `config.json` and are **not** included in encrypted backups. Reinstalling the app, or clearing its data, resets them to their defaults.
 
 ### Who answers
 
@@ -76,15 +76,19 @@ A provider that has an address of its own shows it under the key, with two more 
 
 ### Jenny
 
-| Control | Effect | Default |
-|---|---|---|
-| **Her name** | The name she introduces herself with (up to 40 characters). Saved with its own **Save** button. See the silent restart note above. | "Jenny" |
-| **Show her at home** | Hides the mascot in the home. While she is hidden, a chat button at the top right of each room opens the chat, the way tapping her does. The floating mascot is not affected. Stored on the device, like the size. | On |
-| **Mascot size** | Small / Medium / Large: the side of her square, 120 / 140 / 160 px. It also sizes the floating mascot. | Small |
-| **Floating mascot** | Only on Android. Puts her in a window above other apps, where a swipe in from the edge where she stands lets you talk and the answer comes in a bubble, in the same conversation. It needs Android's "Display over other apps" permission: if that is missing, the switch stays on and a note explains what to allow. Stored in `config.json` (`floating.enabled`). | Off |
-| **Uses the phone** | Whether she may act in other apps (`tools.phone.mode`: `off` or `confirm`, the name kept from before). An app you did not name, and a tap that pays or deletes, pass the moderator first. Until 14/12/2026 there was a list of apps used without asking (`tools.phone.trustedApps`, no longer read). See Using the phone (page using/phone-use). | On |
-| **Share my location** | One switch (below). | On |
-| **The rules you gave her** | Free text (up to 2,000 characters) that she reads every turn and never rewrites. Saved with its own **Save** button. | empty |
+Her page holds who she is (**Her name**, **The rules you gave her**) and, under **What she can do**, one card with what you allow her. How she looks is in the **Appearance** card of the Settings page, above. Until 14/12/2026 the three mascot controls were on this page too.
+
+| Control | Where | Effect | Default |
+|---|---|---|---|
+| **Show her at home** | Appearance | Hides the mascot in the home. While she is hidden, a chat button at the top right of each room opens the chat, the way tapping her does; in a notebook (its board, a card's drawer, a page) the button is a round one at the bottom right, where she would stand, with her "unread reply" dot. The floating mascot is not affected. Stored on the device, like the size. | On |
+| **Mascot size** | Appearance | Small / Medium / Large: the side of her square, 120 / 140 / 160 px. It also sizes the floating mascot. | Small |
+| **Costume** | Appearance | Her portrait in the costume she is wearing, with its name; a tap opens the drawer to pick another. It also dresses the floating mascot. | Jenny |
+| **Her name** | Her page | The name she introduces herself with (up to 40 characters). Saved with its own **Save** button. See the silent restart note above. | "Jenny" |
+| **The rules you gave her** | Her page | Free text (up to 2,000 characters) that she reads every turn and never rewrites. Saved with its own **Save** button. | empty |
+| **Floating mascot** | What she can do | Only on Android. Puts her in a window above other apps, where a swipe in from the edge where she stands lets you talk and the answer comes in a bubble, in the same conversation. It needs Android's "Display over other apps" permission: if that is missing, the switch stays on and a note explains what to allow. Stored in `config.json` (`floating.enabled`). | Off |
+| **Reads the screen** | What she can do | Only on Android 14+, with the floating mascot on. The real switch is Android's (Accessibility): this one shows it and takes you there. | Off |
+| **Uses the phone** | What she can do | Whether she may act in other apps (`tools.phone.mode`: `off` or `confirm`, the name kept from before). An app you did not name, and a tap that pays or deletes, pass the moderator first. Until 14/12/2026 there was a list of apps used without asking (`tools.phone.trustedApps`, no longer read). See Using the phone (page using/phone-use). | On |
+| **Share my location** | What she can do | One switch (below). | On |
 
 She always docks on the right edge. That is not a setting.
 

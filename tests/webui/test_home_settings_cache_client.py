@@ -105,7 +105,7 @@ const painted = [];
 const room = (name) => ({{
   value: () => name,
   warn: () => false,
-  setFloating() {{}}, setName() {{}}, setSettings() {{}}, setBackup() {{}},
+  setFloating() {{}}, setName() {{}}, setSettings() {{}}, setBackup() {{}}, paintLook() {{}},
   setVersion(v) {{ painted.push(v ? v.current : null); }},
 }});
 class Home {{
@@ -119,6 +119,7 @@ class Home {{
     this.backupRoom = room('b');
   }}
   _applyBotName() {{}}
+  _sayJenny() {{ this.you.sayJenny(this.jennyRoom.value()); }}
   {member(src, "_openSettings", prefixes=("async ",))}
   {_member(src, "_paintSettings")}
   {_member(src, "_withRuntimeModel")}

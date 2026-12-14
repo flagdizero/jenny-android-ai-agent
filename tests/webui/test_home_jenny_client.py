@@ -1,4 +1,6 @@
-"""«Jenny»: com'e' fatta — la taglia, se si vede, se sta sopra le altre app.
+"""«Jenny»: chi e' e cosa puo' fare — e, nella scheda Aspetto di Impostazioni,
+com'e' fatta: la taglia, se si vede, il costume (gli stessi comandi, mossi dalla
+stessa classe; v. `paintLook`).
 
 Due cose si misurano qui, e nessuna delle due si vedrebbe guardando lo schermo
 una volta sola.
@@ -9,11 +11,10 @@ e' quel che hai chiesto, `active` quel che Android ha concesso. A permesso
 negato l'interruttore resta acceso e spiega. Se rimbalzasse su spento da solo,
 chi l'ha toccato vedrebbe un interruttore che si rifiuta senza dire perche'.
 
-**«Nascosta» vince sulla taglia.** Dire «media» di una mascotte che non si vede
-e' vero e inutile; la finestra flottante invece si somma anche a quella, perche'
-sono due posti diversi e lei puo' stare sopra le altre app mentre dentro la casa
-non c'e'. Tolta il 05/10/2026, quando Jenny era l'unica porta della chat, e
-tornata il 25/11/2026 con la chiave della chat in testa alla casa.
+**La riga di Impostazioni dice cosa le hai concesso** (dal 14/12/2026): la
+finestra flottante, il telefono, la posizione. Com'e' fatta si vede gia' nella
+scheda Aspetto sopra di lei; ripeterlo sulla riga era dire due volte la stessa
+cosa e nessuna volta cosa puo' fare.
 
 I membri si ritagliano dal sorgente e girano in node su un DOM finto.
 ``MASCOT_SIZES`` invece e' **vera**: le taglie che la casa offre e quelle che
@@ -78,11 +79,7 @@ let currentHidden = false;
 function mascotHidden() { return currentHidden; }
 function setMascotHidden(on) { currentHidden = Boolean(on); return currentHidden; }
 /* Il costume e il suo cassetto (`home-costume.js`) hanno il loro banco
-   (`test_home_costume_client.py`): qui conta solo che la riga di «Tu e Jenny»
-   lo dica quando non e' quello di sempre. */
-let currentCostume = 'jenny';
-function mascotCostume() { return currentCostume; }
-function costumeName(id) { return id === 'jennilla' ? 'Jennilla' : 'Jenny'; }
+   (`test_home_costume_client.py`): qui conta solo che la riga si ridipinga. */
 class HomeCostume {
   constructor() { this.paints = 0; }
   paintRow() { this.paints += 1; }
@@ -156,6 +153,7 @@ __RULES_PATH__
 class HomeJenny {
   __CTOR__
   __OPEN__
+  __PAINT_LOOK__
   __SET_NAME__
   __MARK_NAME__
   __SAVE_NAME__
@@ -190,7 +188,6 @@ function room(floating, disk, broken) {
   for (const k of Object.keys(nodi)) delete nodi[k];
   currentSize = 'sm';
   currentHidden = false;
-  currentCostume = 'jenny';
   reply = null;
   error = null;
   calls.length = 0;
@@ -235,6 +232,7 @@ def _harness() -> str:
         .replace("__SIZE_KEYS__", _const(src, "SIZE_KEYS"))
         .replace("__CTOR__", member(src, "constructor"))
         .replace("__OPEN__", member(src, "open"))
+        .replace("__PAINT_LOOK__", member(src, "paintLook"))
         .replace("__SET_NAME__", member(src, "setName"))
         .replace("__MARK_NAME__", member(src, "_markName"))
         .replace("__SAVE_NAME__", member(src, "saveName"))
@@ -266,54 +264,61 @@ def _run_js(script: str) -> None:
 # ── La riga che si legge senza entrare ──────────────────────────────────────
 
 
-def test_the_window_adds_itself_to_the_size() -> None:
-    """La taglia, e la finestra flottante se c'e': sono due posti diversi."""
+def test_the_row_says_what_she_is_allowed_to_do() -> None:
+    """Quel che e' acceso, in ordine, separato dal punto; niente di quel che e'
+    spento."""
     _run_js("""
-      const con = jennyValue({ size: 'sm', floating: true });
-      assert.ok(con.includes(i18n.t('settings.mascotSizeSmall').toLowerCase()));
-      assert.ok(con.includes(i18n.t('home.jenny.floatingShort').toLowerCase()));
-      assert.ok(con.includes('\\u00b7'), 'le due cose non sono separate: ' + con);
-
-      const without = jennyValue({ size: 'sm', floating: false });
-      assert.ok(!without.includes('\\u00b7'), 'un separatore senza niente dopo: ' + without);
+      const all = jennyValue({ floating: true, phone: true, location: true });
+      assert.equal(all, [
+        i18n.t('home.jenny.floatingShort'),
+        i18n.t('home.jenny.phoneShort'),
+        i18n.t('home.jenny.locationShort'),
+      ].join(' \u00b7 ').toLowerCase());
+      const one = jennyValue({ floating: false, phone: null, location: true });
+      assert.equal(one, i18n.t('home.jenny.locationShort').toLowerCase());
+      assert.ok(!one.includes('\u00b7'), 'un separatore senza niente accanto: ' + one);
     """)
 
 
-def test_the_room_reads_the_preferences_that_are_live() -> None:
-    """Il valore non e' una copia tenuta a mano: lo compone leggendo le stesse
-    preferenze che disegnano lei."""
+def test_nothing_on_is_said_and_nothing_known_is_not() -> None:
+    """Tutto spento e' una risposta («solo la chat»); niente di saputo — il server
+    non ha ancora detto niente, o fuori da Android — non lo e': la riga resta
+    vuota invece di dire una cosa che domani sara' smentita."""
+    _run_js("""
+      assert.equal(jennyValue({ floating: false, phone: false, location: false }),
+                   i18n.t('home.jenny.nothingOn'));
+      assert.equal(jennyValue({ floating: null, phone: null, location: false }),
+                   i18n.t('home.jenny.nothingOn'));
+      assert.equal(jennyValue({}), '');
+    """)
+
+
+def test_the_room_reads_the_window_that_is_live() -> None:
+    """Il valore non e' una copia tenuta a mano: la finestra la legge dalla
+    stanza, il telefono e la posizione li passa la casa. Una finestra che qui
+    non puo' esistere non e' «spenta»: non si sa."""
     _run_js("""
       const she = room({ available: true, enabled: true, active: true });
-      assert.equal(she.value(), jennyValue({ size: 'sm', floating: true }));
+      assert.equal(she.value({ phone: false, location: true }),
+                   jennyValue({ floating: true, phone: false, location: true }));
       she.pickSize('lg');
-      assert.equal(she.value(), jennyValue({ size: 'lg', floating: true }));
       assert.ok(changes >= 1, 'la riga di «Tu e Jenny» non viene avvisata');
+      const away = room({ available: false, enabled: false });
+      assert.equal(away.value(), '');
     """)
 
 
-def test_hidden_wins_over_the_size_but_not_over_the_window() -> None:
-    """Nascosta in casa non dice la taglia; la finestra flottante resta detta,
-    perche' sopra le altre app lei c'e' ancora."""
+def test_the_look_is_painted_by_itself_and_by_the_room() -> None:
+    """La scheda Aspetto sta in Impostazioni: la casa la dipinge aprendo quella
+    pagina (`paintLook`), senza passare dalla stanza."""
     _run_js("""
-      const hidden = jennyValue({ hidden: true, size: 'lg', floating: true });
-      assert.ok(hidden.startsWith(i18n.t('home.jenny.hidden').toLowerCase()), hidden);
-      assert.ok(!hidden.includes(i18n.t('settings.mascotSizeLarge').toLowerCase()), hidden);
-      assert.ok(hidden.includes(i18n.t('home.jenny.floatingShort').toLowerCase()), hidden);
-    """)
-
-
-def test_the_costume_is_said_only_when_she_wears_another() -> None:
-    """Quello di sempre non si dice; un altro si', col nome com'e' scritto."""
-    _run_js("""
-      const plain = jennyValue({ size: 'sm', floating: false, costume: 'jenny' });
-      assert.ok(!plain.includes('Jenny'), plain);
-      const dressed = jennyValue({ size: 'sm', floating: true, costume: 'jennilla' });
-      assert.ok(dressed.endsWith(' \u00b7 Jennilla'), dressed);
       const she = room({ available: true, enabled: false, active: false });
-      currentCostume = 'jennilla';
-      assert.equal(she.value(), jennyValue({ size: 'sm', floating: false, costume: 'jennilla' }));
-      she.open();
-      assert.ok(she.costume.paints >= 1, 'la riga del costume non si ridisegna all apertura');
+      const before = she.costume.paints;
+      currentSize = 'md';
+      she.paintLook();
+      assert.ok(she.costume.paints > before, 'la riga del costume non si ridisegna');
+      const on = she.sizeEl.children.filter((b) => b.classList.contains('is-on'));
+      assert.deepEqual(on.map((b) => b.dataset.size), ['md']);
     """)
 
 
@@ -322,7 +327,7 @@ def test_the_costume_is_said_only_when_she_wears_another() -> None:
 
 def test_the_switch_hides_her_and_says_where_the_chat_went() -> None:
     """Acceso vuol dire «si vede». Spento, la nota dice da dove si apre la chat,
-    la riga di «Tu e Jenny» dice «nascosta», e la taglia resta scelta: vale per
+    la riga di «Tu e Jenny» viene avvisata, e la taglia resta scelta: vale per
     la flottante."""
     _run_js("""
       const she = room({ available: true, enabled: false });
@@ -333,7 +338,6 @@ def test_the_switch_hides_her_and_says_where_the_chat_went() -> None:
       assert.equal(mascotHidden(), true);
       assert.equal(she.visibleBtn.attrs['aria-checked'], 'false');
       assert.equal(she.visibleNote.hidden, false);
-      assert.equal(she.value(), jennyValue({ hidden: true, size: 'md', floating: false }));
       assert.ok(changes >= 2, 'la riga di «Tu e Jenny» non viene avvisata');
       const on = she.sizeEl.children.filter((b) => b.classList.contains('is-on'));
       assert.deepEqual(on.map((b) => b.dataset.size), ['md'], 'la taglia scelta si perde');
@@ -432,7 +436,7 @@ def test_a_call_that_failed_puts_the_switch_back() -> None:
       error = new Error('gateway giu');
       await she.toggleFloating();
       assert.equal(she.floatingBtn.classList.contains('is-on'), false);
-      assert.equal(she.value(), jennyValue({ size: 'sm', floating: false }));
+      assert.equal(she.value(), jennyValue({ floating: false }));
     """)
 
 

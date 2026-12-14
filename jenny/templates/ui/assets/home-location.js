@@ -19,7 +19,10 @@ import { showToast } from './shared/utils.js';
 const t = (key, params) => i18n.t(`settings.location.${key}`, params);
 
 export class HomeLocation {
-  constructor() {
+  /** @param onChange  l'interruttore e' cambiato: la riga di lei in
+   *    Impostazioni («flottante · posizione») si riscrive. */
+  constructor({ onChange } = {}) {
+    this._onChange = onChange;
     this.root = document.getElementById('home-jenny-location');
     this.label = document.getElementById('home-jenny-location-label');
     this.toggle = document.getElementById('home-jenny-location-toggle');
@@ -45,11 +48,17 @@ export class HomeLocation {
     this.render();
   }
 
+  /** Accesa, spenta o `null` se non si sa. */
+  get state() {
+    return this.section ? Boolean(this.section.enabled) : null;
+  }
+
   async set(enabled) {
     if (!this.section) return;
     const before = this.section;
     this.section = { ...before, enabled };
     this.render();
+    this._onChange?.();
     /* Accenderla senza il permesso vuol dire chiederlo, nello stesso tocco:
        e' quel che Android vuole per mostrare la domanda. */
     if (enabled) this.ask();
@@ -59,6 +68,7 @@ export class HomeLocation {
     } catch {
       this.section = before;
       this.render();
+      this._onChange?.();
       showToast(i18n.t('settings.saveError'), 'error');
     }
   }

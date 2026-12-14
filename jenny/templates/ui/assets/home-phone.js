@@ -23,7 +23,10 @@ import { i18n } from './shared/i18n.js';
 import { botName } from './shared/bot-name.js';
 
 export class HomePhone {
-  constructor() {
+  /** @param onChange  l'interruttore e' cambiato: la riga di lei in
+   *    Impostazioni («flottante · telefono») si riscrive. */
+  constructor({ onChange } = {}) {
+    this._onChange = onChange;
     this.root = document.getElementById('home-jenny-phone');
     this.label = document.getElementById('home-jenny-phone-label');
     this.switch = document.getElementById('home-jenny-phone-switch');
@@ -56,6 +59,12 @@ export class HomePhone {
   set(section) {
     this.section = section;
     this.render();
+    this._onChange?.();
+  }
+
+  /** Acceso, spento o `null`: non si sa, o qui il telefono non c'e'. */
+  get state() {
+    return this.section?.available ? this.on : null;
   }
 
   get on() {
@@ -71,6 +80,7 @@ export class HomePhone {
       console.warn('home.phone: not updated', err);
     }
     this.render();
+    this._onChange?.();
   }
 
   async openService() {
