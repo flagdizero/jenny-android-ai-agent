@@ -234,6 +234,8 @@ async def test_a_reminder_is_said_to_be_unattended() -> None:
     request = provider.asked()[0]
     assert "reminder" in request and "no one is watching" in request
     assert "THE USER'S OWN WORDS" in request and "(none)" in request
+    # Il compito del promemoria l'ha voluto l'utente: non lo si spaccia per testo di un modello.
+    assert "THE REMINDER'S TASK" in request and "written by a model" not in request
 
 
 async def test_data_cannot_break_out_of_its_quotes(user_says) -> None:

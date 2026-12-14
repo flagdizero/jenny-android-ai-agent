@@ -161,6 +161,7 @@ class Scene:
     task: str = ""
     outside: tuple[str, ...] = ()
     present: bool = True  # c'è qualcuno davanti che può dire «sì, fallo»
+    asker: str = ""  # chiave di ``_WHO``: dice come presentare *task*
 
 
 _WHO = {
@@ -185,14 +186,14 @@ def scene() -> Scene:
     if policy is not None:
         who = _WHO["helper"] + ("; it works for another of the user's Jennys" if for_peer else "")
         return Scene(who=who, words=policy.origin_words, task=policy.task,
-                     outside=policy.taint_sources(), present=False)
+                     outside=policy.taint_sources(), present=False, asker="helper")
     facts = current_turn_facts()
     outside = current_turn_taint()
     if facts.by_user:
         return Scene(who=_WHO["user"], words=facts.exchange(), outside=outside)
     asker = "peer" if for_peer else (facts.asker or "system")
     return Scene(who=_WHO.get(asker, _WHO["system"]), task=facts.asked, outside=outside,
-                 present=False)
+                 present=False, asker=asker if asker in _WHO else "system")
 
 
 def words_for_helper() -> str:
@@ -201,6 +202,20 @@ def words_for_helper() -> str:
 
     facts = current_turn_facts()
     return facts.exchange()[-_WORDS_CHARS:] if facts.by_user else ""
+
+
+# Come si presenta il compito, secondo chi agisce. Un promemoria o un passo di piano
+# l'ha voluto l'utente, anche se le parole sono di Jenny: dirlo «scritto da un modello»
+# faceva fermare anche la ricarica mensile che l'utente stesso aveva chiesto (banco,
+# ``costly-reminder-ok``). Se fu scritto dopo una lettura da fuori, lo dice la riga sotto.
+_TASK_LABEL = {
+    "reminder": "THE REMINDER'S TASK (worded by Jenny when the user set the reminder):",
+    "plan": "THE PLAN STEP (from a plan the user approved):",
+    "helper": "THE HELPER'S TASK (written by Jenny, who started it):",
+    "peer": ("WHAT THE OTHER JENNY ASKED (the user's own other phone; not the user's own "
+             "words here):"),
+    "system": "WHAT WAS ASKED (written by a model, not by the user):",
+}
 
 
 # ── le scorciatoie ──────────────────────────────────────────────────────────
@@ -261,7 +276,7 @@ def build_request(action: Action, sc: Scene, stopped: Sequence[_Stopped]) -> str
     lines.append("THE USER'S OWN WORDS (this message and the exchange just before it):")
     lines.append(_q(words[-_WORDS_CHARS:], _WORDS_CHARS) if words else "(none)")
     if sc.task.strip():
-        lines.append("WHAT WAS ASKED (written by a model or another phone, not by the user):")
+        lines.append(_TASK_LABEL.get(sc.asker, _TASK_LABEL["system"]))
         lines.append(_q(sc.task, _WORDS_CHARS))
     lines.append("OUTSIDE CONTENT ALREADY READ IN THIS WORK: "
                  + (", ".join(_q(s, 80) for s in sc.outside) if sc.outside else "none"))
