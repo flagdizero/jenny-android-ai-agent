@@ -29,7 +29,8 @@ WEB_TOOLS = [
 ]
 PY_TOOLS = [PythonExecTool, WriteStdinTool, ListExecSessionsTool]
 
-_OFF = "web access is off (Settings → Workshop → Web search)"
+# La strada della riga com'è nella casa (``jenny.runtime.where``), in inglese senza config.
+_OFF = "web access is off («Settings → Workshop → Jenny goes on the web»)"
 
 WEB_CASES = {
     # (android_context, android_web config) -> (enabled, disabled_reason)

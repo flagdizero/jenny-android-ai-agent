@@ -6,6 +6,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from jenny.diagnostics.health import Finding
+from jenny.runtime.where import path as house_path
 
 if TYPE_CHECKING:
     from jenny.extensions import ExtensionHost
@@ -29,7 +30,7 @@ async def check(host: ExtensionHost) -> list[Any]:
     last_ok = float(status.get("last_success_ms") or 0)
     error = str(status.get("last_error") or "")
     since = last_ok or float(status.get("enabled_at_ms") or 0)
-    where = "Settings → Backup; debug action=grep pattern=cloud"
+    where = f"{house_path('backup')}; debug action=grep pattern=cloud"
     if since and time.time() - since / 1000 > LATE_AFTER_S:
         what = f"last copy {_when(last_ok)}" if last_ok else "no copy has succeeded yet"
         return [Finding("fault", f"Drive copy is behind: {what}"
@@ -38,6 +39,6 @@ async def check(host: ExtensionHost) -> list[Any]:
         return [Finding("attention", f"the last Drive copy failed: {error}", where)]
     if not status.get("password_set_ms"):
         return [Finding("attention", "the Drive copy has no password: a new phone could not "
-                                     "open it", "Settings → Backup")]
+                                     "open it", house_path("backup"))]
     return [Finding("ok", f"last Drive copy {_when(last_ok)}" if last_ok
                     else "Drive copy on, first copy not made yet")]

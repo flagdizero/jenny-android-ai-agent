@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
+from jenny.runtime.where import path as house_path
 from jenny.utils.runtime import repeated_workspace_violation_error
 
 if TYPE_CHECKING:
@@ -22,14 +23,19 @@ SSRF_MARKERS: tuple[str, ...] = (
     "private/internal address",
     "private address",
 )
-SSRF_BOUNDARY_NOTE: str = (
-    "This is a non-bypassable security boundary. Stop trying to access "
-    "private/internal URLs. Do not retry with alternative network methods, encoded IPs, "
-    "alternate DNS, redirects, proxies, or another tool. Ask the user for "
-    "local files, logs, screenshots, or an explicit safe public URL instead. "
-    "If the user explicitly trusts this private address, tell them they can open it "
-    "in Settings → Workshop → Home network, one address at a time."
-)
+
+
+def ssrf_boundary_note() -> str:
+    """La nota appesa a un blocco SSRF: la strada della «Rete di casa», nella lingua dell'utente."""
+    return (
+        "This is a non-bypassable security boundary. Stop trying to access "
+        "private/internal URLs. Do not retry with alternative network methods, encoded IPs, "
+        "alternate DNS, redirects, proxies, or another tool. Ask the user for "
+        "local files, logs, screenshots, or an explicit safe public URL instead. "
+        "If the user explicitly trusts this private address, tell them they can open it "
+        f"in {house_path('home_network')}, one address at a time."
+    )
+
 
 # Suffisso appeso agli errori tool per invitare il modello a cambiare approccio.
 # Unica sorgente: usato dal path canonico di esecuzione tool (``_run_tool``).
@@ -63,7 +69,7 @@ def is_workspace_violation(text: str) -> bool:
 
 def ssrf_soft_payload(raw_text: str) -> str:
     text = raw_text.strip() or "Error: request blocked by SSRF guard"
-    return f"{text}\n\n{SSRF_BOUNDARY_NOTE}"
+    return f"{text}\n\n{ssrf_boundary_note()}"
 
 
 def event_detail(prefix: str, text: str, limit: int = 160) -> str:

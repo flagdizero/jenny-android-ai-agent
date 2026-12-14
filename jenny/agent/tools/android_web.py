@@ -26,6 +26,7 @@ from jenny.agent.tools import page_text
 from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.schema import IntegerSchema, StringSchema, tool_parameters_schema
 from jenny.config.tool_schemas import AndroidWebBrowserConfig
+from jenny.runtime.where import path as house_path
 from jenny.security.fetch import (
     BROWSER_USER_AGENT,
     JENNY_USER_AGENT,
@@ -66,9 +67,9 @@ class AndroidWebGateMixin:
             return None
         web = getattr(ctx.config, "android_web", None)
         if web is not None and not web.enable:
-            # L'interruttore sta nella stanza dell'officina (riga «Ricerca
-            # web», ``network.web_access``), e vale dal prossimo avvio.
-            return "web access is off (Settings → Workshop → Web search)"
+            # L'interruttore sta nell'officina (``network.web_access``), e per
+            # la chat vale dal prossimo avvio: la strada la dice ``where``.
+            return f"web access is off ({house_path('web')})"
         return None
 
 

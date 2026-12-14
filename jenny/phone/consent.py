@@ -55,6 +55,7 @@ from jenny.bus.events import (
     WEBSOCKET_CHANNEL,
 )
 from jenny.runtime import phone as runtime
+from jenny.runtime.where import path as house_path
 from jenny.security.costly_words import COSTLY_RE
 from jenny.session.keys import CRON_SESSION_PREFIX, is_peer_act_session_key
 
@@ -324,8 +325,8 @@ async def availability() -> str | None:
         return "Using the phone is not available here."
     if _SETTINGS.mode() == "off":
         return (
-            "Using the phone is turned off. The user turns it on from Settings → Jenny → "
-            "Uses the phone. Say so; do not try another way."
+            f"Using the phone is turned off. The user turns it on from {house_path('phone')}. "
+            "Say so; do not try another way."
         )
     state = await runtime.phone_state()
     if state == "off":
@@ -495,7 +496,7 @@ async def _before_read() -> str | None:
         return None
     return (
         f"No one is there, and {await _label(target)} — the app on screen — is not one the "
-        "user turned on in Settings → Jenny → Uses the phone. A reminder reads and uses only "
+        f"user turned on in {house_path('phone_apps')}. A reminder reads and uses only "
         "those. Say so in your answer."
     )
 
@@ -536,7 +537,7 @@ async def before_tool(name: str, params: Any) -> str | None:
         if unattended:
             return (
                 f"No one is there to confirm, and {app} is not an app the user turned on in "
-                "Settings → Jenny → Uses the phone. A reminder can only use those. Say so in "
+                f"{house_path('phone_apps')}. A reminder can only use those. Say so in "
                 "your answer."
             )
         options = ("ok", "always", "no") if can_be_trusted(target) else ("ok", "no")

@@ -127,19 +127,21 @@ async def test_runner_returns_non_retryable_hint_on_ssrf_violation():
     assert "Home network" in tool_messages[0]["content"]
 
 
-def test_ssrf_note_points_to_a_place_that_takes_effect():
+def test_ssrf_note_points_to_a_place_that_takes_effect(monkeypatch):
     """Il posto che la nota fa usare all'utente deve funzionare davvero.
 
     Diceva ``tools.ssrfWhitelist``, che in un config col blocco ``security`` si
     perde in silenzio; poi ``security.ssrfWhitelist``, da scrivere a mano. Dal
     25/11/2026 indica la «Rete di casa» dell'officina, che scrive la chiave che
-    il blocco legge davvero.
+    il blocco legge davvero; dal 12/12/2026 con le parole della casa, nella
+    lingua dell'utente (``jenny.runtime.where``).
     """
-    from jenny.agent.tool_error_policy import SSRF_BOUNDARY_NOTE
+    from jenny.agent.tool_error_policy import ssrf_boundary_note
     from jenny.config.schema import Config
     from jenny.webui.home_network import add_entry, parse_home_address
 
-    assert "Workshop → Home network" in SSRF_BOUNDARY_NOTE
+    monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
+    assert "«Impostazioni → Officina → Rete di casa»" in ssrf_boundary_note()
     config = Config.model_validate({"security": {}})
     add_entry(config, parse_home_address("192.168.1.50"), "NAS")
     assert config.security.ssrf_whitelist == ["192.168.1.50/32"]

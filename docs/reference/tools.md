@@ -205,7 +205,7 @@ Searches the web with Bing, through the hidden WebView.
 - Kotlin-side timeout is `tools.androidWeb.search.timeout` (15s by default), with a 10-second asyncio backstop on top (so a stuck WebView never blocks the gateway indefinitely).
 - Bing occasionally serves a CAPTCHA/verification page instead of results. The tool detects this and returns a clear "Bing returned a verification/CAPTCHA page" error rather than garbage output — there's no automatic bypass; retrying later is the only real remedy.
 
-Config toggle: `tools.androidWeb.enable` (default `true`; the switch is **Settings → Workshop → Web search**). `tools.androidWeb.search.maxResults` (default 8) is on the same page; `tools.androidWeb.search.timeout` (default 15s) is config-only.
+Config toggle: `tools.androidWeb.enable` (default `true`; the switch is **Settings → Workshop → Jenny goes on the web**). `tools.androidWeb.search.maxResults` (default 8) is on the same page; `tools.androidWeb.search.timeout` (default 15s) is config-only.
 
 ### web_fetch
 
@@ -217,7 +217,7 @@ Fetches one URL in full and extracts readable content — `markdown` (default) o
 
 Inside the WebView every request — each redirect hop, subresource and JS navigation — goes through the same network guard as the agent browser, so a page cannot reach loopback/RFC1918/link-local addresses; the final-URL check stays as a second line. See [Security model](../internals/security-model.md). Non-HTML targets (raw binaries) fail with "WebView returned no HTML document."
 
-Config: `tools.androidWeb.enable` (default `true`, the same switch as web search), `tools.androidWeb.fetch.maxChars` (default 12000, also on the **Web search** page), `security.ssrfWhitelist` (CIDRs exempted from the block, e.g. for a private Tailscale network; default empty).
+Config: `tools.androidWeb.enable` (default `true`, the same switch as web search), `tools.androidWeb.fetch.maxChars` (default 12000, also on the **Web** page), `security.ssrfWhitelist` (CIDRs exempted from the block, e.g. for a private Tailscale network; default empty).
 
 ### download_file
 
@@ -247,7 +247,7 @@ Returns the device's location: a reverse-geocoded place name, latitude/longitude
 
 - Default behavior returns the **last-known** fix — free, and this same position is already injected into the model's context on every turn regardless of whether the tool is called (see the Location page for the privacy implications of that).
 - `precise=true` forces a fresh GPS fix: turns the radio on, costs battery, and can take up to the configured `freshTimeoutS` (default 15s, range 1–60).
-- Gated on two independent things: the app-level toggle (**Settings → Jenny → Location**, default on) **and** the Android `ACCESS_FINE_LOCATION` runtime permission. Without the permission the tool always returns "Location unavailable," no matter what the toggle says. Settings does not hide that gap: with the toggle on and the permission missing, the Location row shows a notice and an **Allow location** button that asks Android for it (see [Settings](settings.md#jenny)).
+- Gated on two independent things: the app-level toggle (**Settings → Jenny → Share my location**, default on) **and** the Android `ACCESS_FINE_LOCATION` runtime permission. Without the permission the tool always returns "Location unavailable," no matter what the toggle says. Settings does not hide that gap: with the toggle on and the permission missing, the Location row shows a notice and an **Allow location** button that asks Android for it (see [Settings](settings.md#jenny)).
 
 Config: `tools.location.enable` (default `true`), `tools.location.telegramTtlS` (default 3600 — how long a location shared via Telegram overrides the device fix, for that channel only), `tools.location.freshTimeoutS` (default 15, range 1–60).
 
@@ -760,7 +760,7 @@ Reads and checks a notebook in bulk, from its chat, so that verifying fifty page
 
 ## 10. Interactive browser
 
-Five tools that drive a **real second WebView** with persistent cookies, for pages `web_fetch` cannot handle — anything behind a cookie banner, a login, or a click. All five are **subagent-only** (scope `core` + `subagent`) and share one gate: an Android context plus `tools.androidWeb.enable`, the same switch as web search and fetch. With it off, the disabled reason points to Settings: **Settings → Workshop → Web search** has the switch, and it takes effect from the next start for the chat (new helpers follow it at once).
+Five tools that drive a **real second WebView** with persistent cookies, for pages `web_fetch` cannot handle — anything behind a cookie banner, a login, or a click. All five are **subagent-only** (scope `core` + `subagent`) and share one gate: an Android context plus `tools.androidWeb.enable`, the same switch as web search and fetch. With it off, the disabled reason points to Settings: **Settings → Workshop → Jenny goes on the web** has the switch, and it takes effect from the next start for the chat (new helpers follow it at once).
 
 A session is exclusive and expensive: about **100 MB of RAM** while open, so `browser_close` is not optional politeness.
 
@@ -844,8 +844,8 @@ Settings governs a handful of tool settings. Everything else in this page is `co
 
 | Setting | In Settings UI? | Config key |
 |---|---|---|
-| Web search and the browser (on/off, max results and fetch max chars; the timeouts are config-only) | Yes — Settings → Workshop → Web search | `tools.androidWeb.enable` |
-| Location sharing | Yes — Settings → Jenny → Location | `tools.location.enable` |
+| Web search and the browser (on/off, max results and fetch max chars; the timeouts are config-only) | Yes — Settings → Workshop → Jenny goes on the web | `tools.androidWeb.enable` |
+| Location sharing | Yes — Settings → Jenny → Share my location | `tools.location.enable` |
 | SSH access (on/off, hosts, keys, fingerprints) | Yes — Settings → Workshop → SSH servers | `tools.ssh.enable`, `tools.ssh.hosts` |
 | Other Jennys (`peer_ask`, `peer_line`, `line_move`, `peer_attach`, and what each other Jenny may do here) | Yes — Settings → Other Jennys | `peers.*` |
 | File tools (read/write/edit/patch/list/find/grep) | No | `tools.file.enable` |
