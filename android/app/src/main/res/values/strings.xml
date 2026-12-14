@@ -35,8 +35,6 @@
     <!-- I pulsanti delle notifiche dell'altra Jenny: la conferma prima che
          qualcosa esca dal telefono, e l'annullamento di una richiesta fatta.
          Titolo e testo li scrive Python. -->
-    <string name="peer_allow_label">Allow</string>
-    <string name="peer_deny_label">No</string>
     <string name="peer_undo_label">Undo</string>
 
     <!-- Mascotte flottante: il campo che si apre al tocco e i due modi in cui
@@ -60,9 +58,6 @@
     <string name="screen_service_label">Jenny — reading the screen</string>
     <string name="screen_service_summary">Jenny reads the screen only when you open her floating mascot</string>
     <string name="screen_service_description">When you open Jenny\'s floating mascot with a swipe, she reads the app underneath once — its text, the page address and a screenshot of that app alone — so you can ask her about it or have her save it. She never reads on her own, never touches or types anything, and skips apps that block screenshots, such as banking apps and incognito tabs. The reading stays on the phone, in memory, until she uses it or ten minutes pass.</string>
-    <string name="phone_ok_label">Ok</string>
-    <string name="phone_always_label">Always</string>
-    <string name="phone_no_label">No</string>
     <string name="phone_stop_label">Stop</string>
     <string name="phone_continue_label">Continue</string>
     <string name="phone_paused">Paused: you touched the screen</string>

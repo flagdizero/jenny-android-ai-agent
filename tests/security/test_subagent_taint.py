@@ -74,7 +74,7 @@ def test_web_tools_mark_untrusted_and_location_marks_private(ws: Path) -> None:
         policy_after_tool("web_fetch", {"url": "https://example.org/a"})
         assert policy.untrusted and not policy.private
         policy_after_tool("get_location", {})
-    assert policy.junction
+    assert policy.untrusted and policy.private
     assert policy.taint_sources() == ("web_fetch:example.org",)
 
 
@@ -85,7 +85,7 @@ def test_reading_the_logs_marks_untrusted_and_private_at_once(ws: Path) -> None:
     with enter_subagent_policy(policy):
         policy_after_tool("debug", {"action": "read"})
     assert policy.untrusted and policy.private
-    assert policy.junction
+    assert policy.untrusted and policy.private
 
 
 def test_a_seed_starts_the_run_untrusted(ws: Path) -> None:

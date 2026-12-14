@@ -125,13 +125,12 @@ def _mark_rollback_undone(
     apply_transition(plan, previous, event="rollback_undone", **details)
 
 
-def _rollback_note(plan: Plan, counts: Mapping[str, int], drafts: int = 0) -> str:
+def _rollback_note(plan: Plan, counts: Mapping[str, int]) -> str:
     return (
         f'The user rolled {place_of(plan).subject} back to before the plan "{plan.title}": '
         f"{counts.get('restored', 0)} file(s) restored, {counts.get('removed', 0)} removed, "
         f"{counts.get('left', 0)} left as they were because they changed afterwards"
         + (f", {counts['kept']} kept on purpose" if counts.get("kept") else "")
-        + (f", {drafts} pending draft(s) of the plan discarded" if drafts else "")
         + "."
     )
 
@@ -166,7 +165,6 @@ class RollbackMixin:
         store: PlanStore
 
         async def _changed(self, plan: Plan) -> None: ...
-        def _drafts_or_empty(self, plan: Plan) -> list[dict[str, str]]: ...
         def _failed_at_boot(self, plan: Plan, error: str, *, kind: Any=None) -> Plan: ...
         def _journal_line(self, plan: Plan, key: str) -> None: ...
         def _load(self, plan_id: str) -> Plan: ...
@@ -256,17 +254,11 @@ class RollbackMixin:
                 lambda p: _mark_rolled_back(p, journal=into, keep=keep_groups, counts=counts),
             )
             self._remember(plan)
-            discarded = await asyncio.to_thread(self._discard_plan_drafts, plan)
-            self.host.append_note(
-                plan.session_key, _rollback_note(plan, counts, len(discarded))
-            )
+            self.host.append_note(plan.session_key, _rollback_note(plan, counts))
             await asyncio.to_thread(self._journal_line, plan, "plan.journal_rolled_back")
             logger.info("Plan {} rolled back: {}", plan_id, counts)
         await self._changed(plan)
-        return {
-            "report": card_report(report, place_of(plan)),
-            "discarded_drafts": discarded,
-        }
+        return {"report": card_report(report, place_of(plan))}
 
     def _start_undo(self, plan_id: str, kind: str, keep: Iterable[str] = ()) -> str:
         """Il registro di un ritorno (o del suo annullamento), scritto nel piano prima
@@ -283,28 +275,6 @@ class RollbackMixin:
 
         self.store.update(plan_id, _apply)
         return chosen[-1]
-
-    def _discard_plan_drafts(self, plan: Plan) -> list[dict[str, str]]:
-        """Butta le bozze del piano ancora in attesa (sincrono).
-
-        Dopo un ritorno il quaderno è com'era prima del piano: una bozza del
-        piano rimasta lì si potrebbe ancora installare dalla scheda delle bozze,
-        e rimetterebbe un pezzo del lavoro appena disfatto. L'annullamento del
-        ritorno non le rimette: non erano mai state installate.
-        """
-        discarded: list[dict[str, str]] = []
-        for draft in self._drafts_or_empty(plan):
-            try:
-                if self.host.discard_draft(draft["id"]):
-                    discarded.append(draft)
-            except Exception:  # noqa: BLE001 — una bozza rimasta non disfa il ritorno
-                logger.opt(exception=True).warning(
-                    "Plan {}: draft {} not discarded", plan.id, draft["id"]
-                )
-        if discarded:
-            logger.info("Plan {}: {} pending draft(s) discarded with the rollback",
-                        plan.id, len(discarded))
-        return discarded
 
     async def undo_rollback(self, plan_id: str) -> dict[str, Any]:
         """Annulla il ritorno: annulla il registro del ritorno, e lo stato di prima."""

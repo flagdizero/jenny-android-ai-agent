@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from jenny.agent.tools.context import RequestContext
-from jenny.phone import consent, drive
+from jenny.phone import drive
 
 
 @pytest.fixture
@@ -53,7 +53,6 @@ def phone(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     )
     yield seen
     drive.install(stopper=None, notice=None, clear=None)
-    consent.install(None, None)
 
 
 def _ctx(channel: str = "websocket", turn: str = "t1") -> RequestContext:
@@ -93,9 +92,7 @@ async def test_a_turn_that_never_drove_ends_quietly(phone) -> None:
     assert await drive.show_result("niente") is False
 
 
-async def test_stop_halts_the_hands_denies_questions_and_stops_the_turn(phone) -> None:
-    asks = consent.PhoneAsks()
-    consent.install(None, asks)
+async def test_stop_halts_the_hands_and_stops_the_turn(phone) -> None:
     d = await drive.begin(_ctx(), "x")
     assert await drive.stop("0" * 32) is False
     assert await drive.stop(d.ident) is True

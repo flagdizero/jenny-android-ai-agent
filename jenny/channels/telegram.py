@@ -225,7 +225,7 @@ class TelegramChannel(NonStreamingChannelMixin):
         self._on_paired = on_paired
         # Chi riceve i tasti in linea premuti (v. ``send_buttons``): gli arriva
         # il dato del tasto e torna l'avviso breve da mostrare, o ``None``. Lo
-        # lega chi costruisce il gateway (le domande di ``jenny.phone.consent``).
+        # lega chi costruisce il gateway.
         self.on_button: Callable[[str], Awaitable[str | None]] | None = None
         # ``None``: la lingua configurata, letta a ogni frase (``user_text.say``),
         # così un cambio vale senza ricreare il canale.

@@ -67,6 +67,7 @@ from jenny.providers.base import LLMProvider, LLMResponse, ToolCallRequest
 from jenny.providers.opencode import conversation_scope
 from jenny.providers.retry_policy import classify_user_error
 from jenny.runtime.user_text import say
+from jenny.security import moderator
 from jenny.security.subagent_policy import current_turn_taint
 from jenny.session.history_meta import TOOL_TAINT_META
 from jenny.utils.helpers import (
@@ -205,6 +206,8 @@ class _RunCounters:
     """
 
     final_content: str | None = None
+    # La riga del moderatore («Mi sono fermata prima di: …»), presa una volta sola.
+    stopped_line: str | None = None
     tools_used: list[str] = field(default_factory=list)
     usage: dict[str, int] = field(
         default_factory=lambda: {"prompt_tokens": 0, "completion_tokens": 0}
@@ -413,7 +416,11 @@ class AgentRunner(RequestExecutionMixin, ToolExecutionMixin):
         che è esattamente ciò che OpenCode chiede. Un subagent costruisce un
         ``AgentRunner`` proprio e apre quindi il suo, senza ereditare questo.
         """
-        with conversation_scope(spec.session_key):
+        # Il moderatore (``security.moderator``) ha uno stato per corsa: quel che
+        # ha lasciato passare, quel che ha fermato, gli indirizzi letti.
+        with conversation_scope(spec.session_key), moderator.moderating(
+            self.provider, spec.model, session=spec.session_key or "",
+        ):
             return await self._run_with_hooks(spec)
 
     async def _run_with_hooks(self, spec: AgentRunSpec) -> AgentRunResult:
@@ -587,6 +594,12 @@ class AgentRunner(RequestExecutionMixin, ToolExecutionMixin):
                 state.had_injections = True
 
             if hook.wants_streaming():
+                if not should_continue and assistant_message is not None:
+                    # La riga del moderatore arriva con la risposta, nello stesso
+                    # stream: chi la vede a pezzi non riceve la risposta intera dopo.
+                    line = self._take_stopped_line(state)
+                    if line:
+                        await hook.on_stream(context, f"\n\n{line}")
                 await hook.on_stream_end(context, resuming=should_continue)
 
             if should_continue:
@@ -642,6 +655,7 @@ class AgentRunner(RequestExecutionMixin, ToolExecutionMixin):
         else:
             await self._finalize_max_iterations(spec, hook, messages, state)
 
+        self._append_stopped_line(messages, state)
         return AgentRunResult(
             final_content=state.final_content,
             messages=messages,
@@ -1601,6 +1615,33 @@ class AgentRunner(RequestExecutionMixin, ToolExecutionMixin):
             )
             payload = {**payload, "prior_messages": list(messages[start:end])}
         await callback(payload)
+
+    @staticmethod
+    def _take_stopped_line(state: Any) -> str | None:
+        if state.stopped_line is None:
+            state.stopped_line = moderator.stopped_line() or ""
+        return state.stopped_line or None
+
+    @staticmethod
+    def _append_stopped_line(messages: list[dict[str, Any]], state: Any) -> None:
+        """La riga del moderatore in fondo alla risposta: la scrive il codice.
+
+        «Mi sono fermata prima di: …» arriva all'utente su ogni canale insieme alla
+        risposta, e resta nella storia: al turno dopo il moderatore la ritrova nello
+        scambio, accanto al «sì, fallo» dell'utente.
+        """
+        line = AgentRunner._take_stopped_line(state)
+        if not line or not isinstance(state.final_content, str):
+            return
+        content = f"{state.final_content.rstrip()}\n\n{line}"
+        state.final_content = content
+        if (
+            messages
+            and messages[-1].get("role") == "assistant"
+            and not messages[-1].get("tool_calls")
+            and isinstance(messages[-1].get("content"), str)
+        ):
+            messages[-1] = {**messages[-1], "content": content}
 
     @staticmethod
     def _append_final_message(messages: list[dict[str, Any]], content: str | None) -> None:

@@ -140,3 +140,16 @@ def test_outside_a_turn_the_facts_are_the_cautious_ones() -> None:
     finally:
         reset_turn_facts(token)
     assert not current_turn_facts().by_user
+
+
+def test_a_users_turn_keeps_the_two_voices_of_the_exchange_apart() -> None:
+    history = [
+        {"role": "user", "content": "cerca i concimi"},
+        {"role": "assistant", "content": "Trovati tre, su shop.example."},
+    ]
+    facts = turn_facts_for(user_text="ok", channel="websocket", session_key="unified:default",
+                           metadata={}, history=history)
+    assert facts.session == "unified:default"
+    assert (facts.said_before, facts.replied_before) == (
+        "cerca i concimi", "Trovati tre, su shop.example.")
+    assert facts.own_words() == "cerca i concimi\nok"  # senza la risposta di Jenny

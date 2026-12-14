@@ -40,7 +40,9 @@ PINNED = {
     "peers": 4,
     "plans": 1,
     "sessions": 1,
-    "staged": 1,
+    # ``staged`` (1) non è più dichiarato dal 14/12/2026: la tabella resta nei
+    # database e la build di prima la ritrova com'era (``runtime/drafts_gone.py``
+    # la svuota soltanto).
     "store": 1,
     "subagents": 1,
     "taint": 1,

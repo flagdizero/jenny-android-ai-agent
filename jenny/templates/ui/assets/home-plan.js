@@ -4,17 +4,15 @@
  *  togli quel che non vuoi e approvi, il codice la porta avanti un passo alla
  *  volta. Qui c'e' tutto quel che la casa ne mostra:
  *
- *    - la **scheda** nel posto vivo della chat del quaderno (sul modello di
- *      `home-staged.js`: si rilegge a ogni frame `plan_changed` e si
- *      ridisegna da capo), in tutti gli stati del piano;
+ *    - la **scheda** nel posto vivo della chat del quaderno (si rilegge a
+ *      ogni frame `plan_changed` e si ridisegna da capo), in tutti gli stati
+ *      del piano;
  *    - la **striscia** in cima alla chat quando la scheda e' fuori schermo;
  *    - i **fogli dal basso**: cosa ha fatto un passo, cosa ha cambiato il
  *      piano, il conto del ritorno, Ferma, il piano completo;
  *    - il **tasto Piano** nel composer, acceso finche' Jenny pianifica (la
  *      pianificazione e' del gateway, e dura fino alla proposta), e il
  *      composer spento mentre il piano corre;
- *    - le **bozze** di un passo fermo (un file che Jenny carica da sola,
- *      scritto da chi aveva letto da fuori), da decidere dentro la scheda;
  *    - chi e' **chiuso** (il quaderno in sola lettura per l'utente mentre un
  *      piano e' aperto) e il **bollino** sulla copertina.
  *
@@ -38,7 +36,6 @@ import { button, el, icon } from './shared/dom.js';
 import { closeActionSheet, openActionSheet, sheetHead, sheetRow } from './shared/sheet.js';
 import { AppState } from './shared/state.js';
 import { renderMarkdown } from './shared/markdown.js';
-import { stagedSources } from './home-staged.js';
 import { contentLinkOf, openContentLink } from './shared/content-link.js';
 import { physicalKeyboard } from './home-focus.js';
 
@@ -96,14 +93,6 @@ export function relInGroup(path, group) {
   const rest = group === 'pages' || group === 'sources' || group === 'board'
     ? p.slice(p.indexOf('/') + 1) : p;
   return rest.replace(/\.md$/i, '');
-}
-
-/* Un percorso del workspace (`wikis/piante/AGENTS.md`, come lo scrive una
-   bozza) visto da dentro il quaderno: nella sua chat il prefisso e' rumore. */
-function inNotebook(path, notebook) {
-  const p = String(path || '');
-  const head = notebook ? `wikis/${notebook}/` : '';
-  return head && p.startsWith(head) ? p.slice(head.length) : p;
 }
 
 /* Le strategie della copertura (`plan_propose`): da dove viene cio' che il
@@ -289,10 +278,6 @@ export class HomePlan {
    * @param onLockChange chiamata quando cambia l'elenco dei quaderni chiusi.
    * @param onComposerChange chiamata quando cambiano segnaposto o stato del composer.
    * @param sendText   manda un messaggio nella chat a schermo, con i campi in piu'.
-   * @param stagedItems `() => [...]`: le bozze in attesa come le ha lette
-   *                   `HomeStaged` (`staged.list`), per quelle di un passo fermo.
-   * @param refreshStaged rilegge le bozze (una che il piano nomina e l'elenco no).
-   * @param onDraftsChange chiamata quando cambiano le bozze che la scheda mostra.
    * @param keyboard   `() => boolean`: c'e' una tastiera fisica (`home-focus.js`).
    * @param helpers    `() => [...]`: le mini-me al lavoro nella chat a schermo,
    *                   come le tiene `WorkBubbles` (lo snapshot `subagent_status`),
@@ -301,7 +286,7 @@ export class HomePlan {
   constructor({
     live, thread, chatEl, composer = {}, currentNotebook, currentPlace, onChange, onLockChange,
     onComposerChange, sendText, appendOwn, turnRunning, sheet,
-    stagedItems, stagedFailed, refreshStaged, onDraftsChange, keyboard = physicalKeyboard,
+    keyboard = physicalKeyboard,
     helpers, hasOlder,
   } = {}) {
     this.keyboard = keyboard;
@@ -384,23 +369,9 @@ export class HomePlan {
     /** Un «Annulla il piano» in volo: una rilettura nel frattempo vedrebbe
      *  ancora la pianificazione e riaccenderebbe il tasto appena spento. */
     this._cancelling = false;
-    /** Cosa e' aperto nella scheda (la copertura voce per voce, «Decido io»,
-     *  la diff di una bozza), per chiave: un ridisegno non lo richiude. */
+    /** Cosa e' aperto nella scheda (la copertura voce per voce, «Decido io»),
+     *  per chiave: un ridisegno non lo richiude. */
     this._expanded = new Set();
-    /** Le bozze di un passo fermo: da dove leggerle, e chi avvisare. */
-    this.stagedItems = stagedItems || (() => []);
-    /** L'ultima lettura delle bozze e' fallita: una bozza che manca non e'
-     *  «gia' decisa», e' solo non letta. */
-    this.stagedFailed = stagedFailed || (() => false);
-    this.refreshStaged = refreshStaged || null;
-    this.onDraftsChange = onDraftsChange || null;
-    /** Le bozze con un Installa/Scarta in volo, per id. */
-    this._draftBusy = new Set();
-    /** Le bozze mostrate all'ultimo disegno (`draftIds`), e per quali id si e'
-     *  gia' chiesta una rilettura dell'elenco: una volta sola per insieme. */
-    this._draftKey = '';
-    this._stagedAskedFor = '';
-    this._stagedLoading = false;
     /** Da quando il tasto si e' acceso e' partito un messaggio di
      *  pianificazione: il gateway forse sta gia' pianificando anche se il suo
      *  `plan_changed` non e' ancora arrivato, e spegnere il tasto va detto a
@@ -632,7 +603,6 @@ export class HomePlan {
        anche dopo aver lasciato la chat del quaderno. */
     this.closeSheet();
     this.drafting = null;
-    this._stagedAskedFor = '';
     this._setToggle(false);
     this.plan = null;
     this._draw();
@@ -888,7 +858,6 @@ export class HomePlan {
       this.card = null;
       this._drawnKey = '';
       this._syncStrip();
-      this._syncDrafts();
       this.onChange?.();
       return;
     }
@@ -911,7 +880,6 @@ export class HomePlan {
     this._paintCard(plan);
     this._syncStrip();
     this._scheduleTick(plan);
-    this._syncDrafts();
     this.onChange?.();
   }
 
@@ -964,14 +932,6 @@ export class HomePlan {
     if (plan && this.card && LIVE_STATUSES.has(plan.status)) this._draw();
   }
 
-  /* Le bozze mostrate dalla scheda sono cambiate (un blocco nuovo, uno
-     risolto, un'altra chat): la scheda delle bozze ridisegna senza quelle. */
-  _syncDrafts() {
-    const key = [...this.draftIds()].sort().join(',');
-    if (key === this._draftKey) return;
-    this._draftKey = key;
-    this.onDraftsChange?.();
-  }
 
   /* Il ridisegno della scheda arriva a ogni frame (`goal_status`, ogni
      `plan_changed`, il minuto che passa): rifarla da capo spostava il cursore
@@ -1412,7 +1372,7 @@ export class HomePlan {
     }
     if (sub) item.appendChild(el('span', 'home-plan-sub', sub));
     if (step.status === 'blocked' && plan.status === 'blocked') {
-      item.appendChild(this._blockedOnDrafts(plan) ? this._draftsBox(plan) : this._askBox(plan));
+      item.appendChild(this._askBox(plan));
     }
     /* Un passo fatto si tocca per vedere cosa ha fatto: non si cambia. */
     if (step.status !== 'done' && step.status !== 'interrupted') shell(item);
@@ -1526,166 +1486,6 @@ export class HomePlan {
     this._fitQuestion();
   }
 
-  /* ── Le bozze di un passo fermo ── */
-
-  /** Vero se il piano e' fermo perche' un passo ha lasciato delle bozze: un
-   *  file che Jenny carica da sola, scritto da un aiutante che aveva letto da
-   *  fuori. Il passo non si chiude finche' non decidi tu. */
-  _blockedOnDrafts(plan) {
-    return plan?.status === 'blocked' && plan.blocked?.kind === 'drafts';
-  }
-
-  /** Le bozze del passo fermo, `[{id, target}]`. Un id da solo (un gateway
-   *  che le scrive cosi') vale come bozza senza percorso. */
-  _blockedDrafts(plan) {
-    if (!this._blockedOnDrafts(plan)) return [];
-    return (Array.isArray(plan.blocked.drafts) ? plan.blocked.drafts : [])
-      .map((d) => (typeof d === 'string' ? { id: d, target: '' } : d))
-      .filter((d) => d && d.id);
-  }
-
-  /** Gli id delle bozze che la scheda a schermo mostra: la scheda delle bozze
-   *  (`HomeStaged`) non le ripete. */
-  draftIds() {
-    return new Set(this._blockedDrafts(this._shown()).map((d) => d.id));
-  }
-
-  /** Le bozze sono cambiate (`HomeStaged` ha riletto l'elenco): se la scheda
-   *  ne mostra, si ridisegna con le diff nuove. */
-  stagedChanged() {
-    if (this._blockedOnDrafts(this._shown())) this._draw();
-  }
-
-  _draftsBox(plan) {
-    const drafts = this._blockedDrafts(plan);
-    const items = new Map((this.stagedItems() || []).map((i) => [i.id, i]));
-    /* Una bozza che il piano nomina e l'elenco no: l'elenco e' di prima
-       della bozza (i frame arrivano in un ordine qualunque). Si rilegge, una
-       volta per insieme di bozze; se manca ancora, e' gia' stata decisa. */
-    const missing = drafts.filter((d) => !items.has(d.id)).map((d) => d.id).join(',');
-    /* Una lettura fallita non rilegge da sola (un gateway giu' la farebbe
-       girare a vuoto a ogni ridisegno): la riga dice di riprovare, e riprova
-       al tocco o alla prossima lettura riuscita. */
-    const failed = Boolean(missing) && this.stagedFailed();
-    if (failed) this._stagedAskedFor = '';
-    if (missing && !failed && this._stagedAskedFor !== missing && this.refreshStaged) {
-      this._stagedAskedFor = missing;
-      this._stagedLoading = true;
-      Promise.resolve()
-        .then(() => this.refreshStaged())
-        .catch(() => {})
-        .finally(() => {
-          this._stagedLoading = false;
-          this.stagedChanged();
-        });
-    }
-    const box = shell(el('div', 'home-plan-ask home-plan-drafts'));
-    const name = (d) => inNotebook(items.get(d.id)?.target || d.target, plan.notebook) || d.id;
-    box.appendChild(el('div', 'home-plan-question', drafts.length === 1
-      ? t('drafts.questionOne', { file: name(drafts[0]) })
-      : t('drafts.questionMany', { count: drafts.length })));
-    for (const d of drafts) {
-      const state = this._stagedLoading ? 'loading' : (failed ? 'failed' : 'gone');
-      box.appendChild(this._draftRow(plan, d, items.get(d.id), name(d), state));
-    }
-    return box;
-  }
-
-  _draftRow(plan, draft, item, path, missingState) {
-    const row = shell(el('div', 'home-plan-draft'));
-    row.dataset.stagedId = draft.id;
-    row.appendChild(el('div', 'home-plan-draft-file',
-      t(item?.new_file ? 'drafts.newFile' : 'drafts.file', { path })));
-    if (!item) {
-      row.appendChild(el('div', 'home-plan-draft-why', t(`drafts.${missingState}`)));
-      if (missingState === 'failed' && this.refreshStaged) {
-        const retry = this._button(t('drafts.retry'), 'is-small', 'ti-refresh');
-        retry.dataset.planAction = `draft-retry-${draft.id}`;
-        retry.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this._stagedAskedFor = '';
-          Promise.resolve(this.refreshStaged()).catch(() => {});
-        });
-        row.appendChild(retry);
-      }
-      return row;
-    }
-    row.appendChild(el('div', 'home-plan-draft-why', t('drafts.why', { sources: stagedSources(item.sources) })));
-    const key = `draft:${item.id}`;
-    const open = this._expanded.has(key);
-    const toggle = el('button', 'home-staged-toggle',
-      i18n.t(open ? 'home.staged.hideDiff' : 'home.staged.showDiff'));
-    toggle.type = 'button';
-    toggle.dataset.planAction = `draft-diff-${item.id}`;
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.addEventListener('click', () => {
-      if (this._expanded.has(key)) this._expanded.delete(key);
-      else this._expanded.add(key);
-      this._draw();
-    });
-    row.appendChild(toggle);
-    if (open) {
-      row.appendChild(el('pre', 'home-staged-diff', item.diff || ''));
-      if (item.truncated) row.appendChild(el('div', 'home-plan-draft-why', i18n.t('home.staged.truncated')));
-    }
-    const actions = shell(el('div', 'home-plan-actions'));
-    const busy = this._draftBusy.has(item.id);
-    const install = this._button(i18n.t('home.staged.install'), 'is-warn is-small', 'ti-check');
-    install.dataset.planAction = `draft-install-${item.id}`;
-    /* Lo sha nel nodo: un ridisegno con una bozza riscritta (sha nuovo) non
-       deve tenere il bottone di prima, che manderebbe lo sha vecchio. */
-    install.dataset.sha = item.target_sha256 ?? '';
-    install.disabled = busy;
-    install.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this._draftAct(item, 'install', path);
-    });
-    const discard = this._button(i18n.t('home.staged.discard'), 'is-small');
-    discard.dataset.planAction = `draft-discard-${item.id}`;
-    discard.disabled = busy;
-    discard.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this._draftAct(item, 'discard', path);
-    });
-    actions.append(install, discard);
-    row.appendChild(actions);
-    return row;
-  }
-
-  /* Installa o Scarta una bozza del passo, con le RPC della scheda delle
-     bozze (`staged.*`): nessun tool del modello le raggiunge, e il tocco e' la
-     conferma. Il piano non si tocca: il gateway vede la bozza decisa e, finite
-     quelle del passo, lo chiude e riparte da solo (`plan_changed`). */
-  async _draftAct(item, action, path) {
-    if (this._draftBusy.has(item.id)) return false;
-    this._draftBusy.add(item.id);
-    this._draw();
-    let ok = true;
-    try {
-      if (action === 'install') {
-        await rpc.staged('install', { id: item.id, target_sha256: item.target_sha256 ?? null });
-      } else {
-        await rpc.staged('discard', { id: item.id });
-      }
-    } catch (err) {
-      ok = false;
-      console.warn(`home.plan: staged ${action} failed`, err);
-      /* `conflict`: il file e' cambiato dopo la diff che hai visto. Niente e'
-         scritto: si rilegge, e la diff nuova e' quella da guardare. */
-      showToast(i18n.t(err?.code === 'conflict' ? 'home.staged.conflict' : 'home.staged.failed'), 'error');
-    } finally {
-      this._draftBusy.delete(item.id);
-    }
-    if (ok) {
-      showToast(action === 'install'
-        ? i18n.t('home.staged.installed', { path })
-        : i18n.t('home.staged.discarded'), action === 'install' ? 'success' : 'info');
-    }
-    await this.refreshStaged?.();
-    await this.refresh();
-    return ok;
-  }
-
   _footNote(plan) {
     if (plan.status === 'stopped' && this._stopError?.id === plan.id && !plan.rollback_failed) {
       const note = el('div', 'home-plan-note is-error');
@@ -1694,7 +1494,7 @@ export class HomePlan {
       return note;
     }
     let key = '';
-    if (plan.status === 'blocked') key = this._blockedOnDrafts(plan) ? 'drafts.note' : 'blockedNote';
+    if (plan.status === 'blocked') key = 'blockedNote';
     if (plan.status === 'pausing') key = 'pausingNote';
     const closing = this._closingKey(plan);
     if (closing) {
@@ -1938,16 +1738,7 @@ export class HomePlan {
     let btnLabel = t('pause');
     let run = () => this._call('pause', { id: plan.id });
     let waits = false;
-    if (plan.status === 'blocked' && this._blockedOnDrafts(plan)) {
-      /* La domanda di un blocco per bozze e' un ripiego inglese del gateway:
-         la striscia dice le sue parole, e i file. */
-      title = t('strip.drafts');
-      const files = this._blockedDrafts(plan).map((d) => inNotebook(d.target, plan.notebook) || d.id);
-      sub = t('strip.step', { n: index, title: files.join(', ') || current?.title || '' });
-      btnIcon = toward;
-      btnLabel = t('strip.show');
-      run = () => this.revealCard();
-    } else if (plan.status === 'blocked') {
+    if (plan.status === 'blocked') {
       title = t('strip.blocked');
       sub = t('strip.step', { n: index, title: plainLine(plan.blocked?.question) || current?.title || '' });
       btnIcon = toward;

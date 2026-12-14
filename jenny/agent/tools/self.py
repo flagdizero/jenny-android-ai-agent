@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -10,6 +11,7 @@ from loguru import logger
 from jenny.agent.tools.base import Tool
 from jenny.agent.tools.context import ContextAware, RequestContext
 from jenny.agent.tools.runtime_state import RuntimeState
+from jenny.security.actions import Action
 
 if TYPE_CHECKING:
     from jenny.agent.subagent import SubagentStatus
@@ -300,6 +302,22 @@ class MyTool(Tool, ContextAware):
             return None
         key = params.get("key")
         return {"what": "settings", "label": key} if isinstance(key, str) else None
+
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        """Un'impostazione cambiata: la configurazione non è nel registro dell'annulla.
+
+        Con le modifiche da chat spente lo strumento rifiuta da sé: chiedere al
+        moderatore (o all'utente) un'azione che poi non parte è una domanda a vuoto.
+        """
+        if not self._modify_allowed:
+            return []
+        found = self.outside_undo(params)
+        if not found:
+            return []
+        key = str(found["label"])
+        value = json.dumps(params.get("value"), ensure_ascii=False, default=str)[:200]
+        return [Action(tool=self.name, kind="settings", target=key,
+                       detail=f"{key} = {value}", label=key)]
 
     async def execute(
         self,

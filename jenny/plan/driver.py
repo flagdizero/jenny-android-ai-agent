@@ -29,7 +29,7 @@ Il driver non conosce ``AgentLoop``: gli parla attraverso :class:`PlanHost`
 La classe è composta per responsabilità (mixin, come ``AgentLoop``): qui restano
 l'indice, i tool del modello, i ganci del loop, i comandi dell'utente e il boot;
 la pianificazione sta in ``driver_drafting.py``, i resoconti tenuti degli
-aiutanti in ``driver_held.py``, le bozze di un passo in ``driver_drafts.py``, il
+aiutanti in ``driver_held.py``, il
 controllo a macchina in ``driver_check.py``, il ritorno indietro in
 ``driver_rollback.py``; costanti e aiuti comuni in ``driver_common.py``.
 
@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -61,9 +61,7 @@ from jenny.plan.audit import (
 )
 from jenny.plan.driver_check import MachineCheckMixin
 from jenny.plan.driver_common import (
-    _APPROVED_MS,
     _AUDIT_BASELINE,
-    _DRAFT_OUTCOMES,
     _EMPTY_AT_START,
     _GAPS_LISTED,
     _KIND_ROLLBACK,
@@ -84,16 +82,15 @@ from jenny.plan.driver_common import (
     PlanHost,
     _block,
     _cut,
-    _DraftsUnreadableError,
     _find,
     _HeldResults,
     _Live,
     _machine_view,
     _step_now,
+    _UnchangedError,
     place_of,
 )
 from jenny.plan.driver_drafting import DraftingMixin
-from jenny.plan.driver_drafts import StepDraftsMixin
 from jenny.plan.driver_held import HELD_WAKE_TEXT, HeldResultsMixin
 from jenny.plan.driver_rollback import ROLLBACK_FAILED_KEY, RollbackMixin, card_report
 from jenny.plan.facts import LostFacts
@@ -291,7 +288,6 @@ class PlanDriver(
     DraftingMixin,
     HeldResultsMixin,
     RollbackMixin,
-    StepDraftsMixin,
     MachineCheckMixin,
 ):
     """L'unico che muove i piani. Vedi il docstring del modulo."""
@@ -349,13 +345,6 @@ class PlanDriver(
         # quella dello store (che è la fonte), per le domande sincrone di
         # ogni turno — il filtro dei tool la legge a ogni lettura del registro.
         self._drafting: dict[str, dict[str, Any]] = {}
-        # Il loop su cui rientrano gli avvisi delle bozze, che arrivano anche
-        # da un thread (:meth:`watch_drafts`).
-        self._loop: asyncio.AbstractEventLoop | None = None
-        self._unwatch: Callable[[], None] | None = None
-        # I task nati dagli avvisi delle bozze: tenuti qui, o il loop li tiene
-        # solo per riferimento debole e un task può sparire a metà.
-        self._tasks: set[asyncio.Task[Any]] = set()
         self._drafting_lock = asyncio.Lock()
         # notebook → quando l'utente ha annullato la sua pianificazione
         # (``time.monotonic``): un ``plan_propose`` che arriva poco dopo, dal
@@ -584,18 +573,9 @@ class PlanDriver(
             )
         elif plan.status == "blocked":
             blocked = plan.blocked or {}
-            if blocked.get("kind") == "drafts":
-                targets = ", ".join(str(d.get("target")) for d in blocked.get("drafts") or ())
-                lines.append(
-                    "The plan waits for the user to install or discard the change(s) the step "
-                    f"left as drafts ({targets}). The step closes by itself when they decide: "
-                    "do not redo it."
-                )
-            else:
-                question = blocked.get("question") or ""
-                where = "" if plan.notebook else " (they answer on the plan card)"
-                lines.append(
-                    f"The plan waits for the user's answer{where} to: {question}".rstrip())
+            question = blocked.get("question") or ""
+            where = "" if plan.notebook else " (they answer on the plan card)"
+            lines.append(f"The plan waits for the user's answer{where} to: {question}".rstrip())
         return lines
 
     def planning_block(
@@ -848,44 +828,17 @@ class PlanDriver(
             refusal = await self._recheck(plan, step, outcome)
             if refusal is not None:
                 return refusal
-            plan = await asyncio.to_thread(self.store.load, plan.id)
-            try:
-                drafts = await asyncio.to_thread(self._plan_drafts, plan)
-            except _DraftsUnreadableError as exc:
-                return (
-                    f"Not yet: the pending drafts could not be read ({exc}), and a step does "
-                    "not close with drafts waiting. Try `plan_step_done` again in a moment."
-                )
-            if drafts:
-                # Un passo che lascia bozze non è fatto: il file non è scritto, e
-                # i passi dopo lavorerebbero sul vecchio (la prova del 23/10:
-                # «Nuovo AGENTS.md» con AGENTS.md in bozza). Il passo aspetta
-                # l'utente, e si chiude da solo quando ha deciso, con questo
-                # esito e questa nota. Poi si riguarda subito: una bozza decisa
-                # fra la lista e il blocco non deve lasciare il passo fermo.
-                plan = await self._hold_on_drafts(plan, step_id, drafts, outcome=outcome, note=text)
-                settled = await self._settle_drafts_locked(
-                    session_key, plan.id, None, advance=False
-                )
-                plan = settled or plan
-            else:
 
-                def _close(p: Plan) -> None:
-                    s = _find(p, step_id)
-                    s.status = outcome
-                    s.ended_at = now_iso()
-                    s.note = text or None
-                    s.extra.pop(_NUDGE, None)
+            def _close(p: Plan) -> None:
+                s = _find(p, step_id)
+                s.status = outcome
+                s.ended_at = now_iso()
+                s.note = text or None
+                s.extra.pop(_NUDGE, None)
 
-                plan = await asyncio.to_thread(self.store.update, plan.id, _close)
-                self._remember(plan)
+            plan = await asyncio.to_thread(self.store.update, plan.id, _close)
+            self._remember(plan)
         await self._changed(plan)
-        if plan.status == "blocked":
-            return (
-                "Not closed yet: the change is waiting for the user's approval; the step will "
-                "close when they decide. It is on the plan card: end your turn now, with at "
-                "most one short sentence, and do not redo the change."
-            )
         last = next_pending_step(plan) is None
         n = _position(plan, step_id)
         verb = "closed" if outcome == "done" else "skipped"
@@ -934,26 +887,10 @@ class PlanDriver(
             if plan.status not in _RUNNING or step is None:
                 return "Error: there is no plan step open in this conversation."
             step_id = step.id
-            try:
-                drafts = await asyncio.to_thread(self._plan_drafts, plan)
-            except _DraftsUnreadableError as exc:
-                return (
-                    f"Not yet: the pending drafts could not be read ({exc}). Try "
-                    "`plan_blocked` again in a moment."
-                )
-            if drafts:
-                # Prima le bozze del passo, poi la domanda: una domanda sulla
-                # scheda con le bozze fuori dal piano è il difetto di partenza.
-                plan = await self._hold_on_drafts(plan, step_id, drafts, question=text)
-                plan = (
-                    await self._settle_drafts_locked(session_key, plan.id, None, advance=False)
-                    or plan
-                )
-            else:
-                plan = await asyncio.to_thread(
-                    self.store.update, plan.id, lambda p: _block(p, step_id, text, "question")
-                )
-                self._remember(plan)
+            plan = await asyncio.to_thread(
+                self.store.update, plan.id, lambda p: _block(p, step_id, text, "question")
+            )
+            self._remember(plan)
         await self._changed(plan)
         return (
             "The plan now waits for the user; your question is on the plan card, whole. End "
@@ -1116,17 +1053,14 @@ class PlanDriver(
         - piano in **pausa** → il turno è in sola lettura: si parla con Jenny,
           ma né lei né l'utente scrivono nel quaderno fuori da un passo;
         - piano **bloccato** → il messaggio è la risposta: il piano riparte e
-          il passo continua in questo stesso turno. Non se aspetta le bozze del
-          passo: quelle si decidono sulla scheda, e il messaggio è una chat in
-          sola lettura come in pausa;
+          il passo continua in questo stesso turno;
         - **pianificazione** in corso → il turno è di pianificazione
           (:meth:`_settle_drafting`).
         """
-        self._bind_loop()
         await self._settle_drafting(session_key, metadata, channel=channel)
         live = self._index.get(session_key)
         if live is not None and live.status == "blocked":
-            await self.recheck_drafts(live.plan_id)
+            await self.release_drafts_block(live.plan_id)
             live = self._index.get(session_key)
         if live is None or metadata.get(PLAN_ANSWER_META):
             return
@@ -1135,9 +1069,7 @@ class PlanDriver(
             # Nella chat personale un messaggio non è la risposta (si risponde
             # dalla scheda) e non c'è niente da tenere in sola lettura: è chat.
             return
-        if live.status == "paused" or (
-            live.status == "blocked" and self._blocked_kind(live.plan_id) == "drafts"
-        ):
+        if live.status == "paused":
             from jenny.security.workspace_access import WORKSPACE_READONLY_METADATA_KEY
 
             metadata[WORKSPACE_READONLY_METADATA_KEY] = True
@@ -1202,21 +1134,6 @@ class PlanDriver(
                 return
             closing = _closing(plan)
             if closing:
-                drafts = await asyncio.to_thread(self._plan_drafts, plan)
-                if drafts:
-                    # Chiuso col tool, ma il turno (o un aiutante lanciato dopo
-                    # la chiamata) ha lasciato bozze: stessa regola di
-                    # ``plan_step_done``, il passo aspetta l'utente.
-                    step = closing[-1]
-                    plan = await self._hold_on_drafts(
-                        plan, step.id, drafts, outcome=step.status, note=step.note or ""
-                    )
-                    plan = (
-                        await self._settle_drafts_locked(session_key, plan.id, None, advance=True)
-                        or plan
-                    )
-                    await self._changed(plan)
-                    return
                 plan = await self._settle_closed(plan)
                 await self._advance(plan)
                 return
@@ -1296,25 +1213,17 @@ class PlanDriver(
 
         *reason* è ``stalled`` (fermo dopo il promemoria) o ``refused`` (il
         provider non ha risposto). Una domanda come quella di ``plan_blocked``:
-        la risposta dell'utente fa ripartire il passo (:meth:`answer`). Se il
-        passo ha lasciato bozze, la domanda aspetta dietro di loro.
+        la risposta dell'utente fa ripartire il passo (:meth:`answer`).
         """
         from jenny.runtime.user_text import say
 
         question = say(f"plan.{reason}")
-        drafts = await asyncio.to_thread(self._drafts_or_empty, plan)
-        if drafts:
-            plan = await self._hold_on_drafts(
-                plan, step_id, drafts, question=question, reason=reason
-            )
-            plan = await self._settle_drafts_locked(plan.session_key, plan.id, None) or plan
-        else:
-            plan = await asyncio.to_thread(
-                self.store.update,
-                plan.id,
-                lambda p: _block(p, step_id, question, reason),
-            )
-            self._remember(plan)
+        plan = await asyncio.to_thread(
+            self.store.update,
+            plan.id,
+            lambda p: _block(p, step_id, question, reason),
+        )
+        self._remember(plan)
         logger.info("Plan {} blocked: step {} {}", plan.id, step_id, {
             "refused": "refused by the provider",
             "advance_failed": "the code could not move the plan on",
@@ -1390,10 +1299,6 @@ class PlanDriver(
                 if p.status != "proposed":
                     raise PlanCommandError("bad_state", f"the plan is {p.status}, not proposed")
                 apply_transition(p, "running", event="approved", version=p.version)
-                # Al millisecondo, come ``created_ms`` delle bozze: la storia è al
-                # secondo, e una bozza di un attimo prima dell'Approva non è del
-                # piano (:meth:`_step_drafts`).
-                p.extra[_APPROVED_MS] = int(time.time() * 1000)
                 for s in p.steps:
                     if s.id in cut_ids:
                         s.status = "cut"
@@ -1424,10 +1329,6 @@ class PlanDriver(
             plan = self._load(plan_id)
             if plan.status in ("pausing", "paused"):
                 return plan
-            if plan.status == "blocked" and (plan.blocked or {}).get("kind") == "drafts":
-                # Fermo sulle bozze: la Pausa si ricorda, e arriva quando le bozze
-                # sono decise e il passo si chiude (``_settle_drafts_locked``).
-                return await self._remember_pause(plan, "pausing")
             if plan.status != "running":
                 raise PlanCommandError("bad_state", f"the plan is {plan.status}")
             # Fra due passi non c'è niente da aspettare: in pausa subito.
@@ -1554,14 +1455,6 @@ class PlanDriver(
         def _apply(p: Plan) -> None:
             if p.status != "blocked":
                 raise PlanCommandError("bad_state", f"the plan is {p.status}, not blocked")
-            if (p.blocked or {}).get("kind") == "drafts":
-                # Le bozze del passo si decidono sulla scheda (``staged.*``):
-                # una risposta a parole non installa niente, e far ripartire il
-                # passo lascerebbe la bozza fuori dal piano — il difetto di
-                # partenza.
-                raise PlanCommandError(
-                    "bad_state", "the plan waits for its drafts: install or discard them"
-                )
             resume_to = None
             for s in p.steps:
                 if s.status == "blocked":
@@ -1622,12 +1515,13 @@ class PlanDriver(
         passo interrotto torna ``pending`` e Riprendi lo riapre da capo.
         Sincrono: gira prima del loop.
 
-        Un piano fermo (``blocked``, su una domanda o sulle bozze) resta fermo:
+        Un piano fermo (``blocked``) resta fermo:
         aspettava già l'utente, e non c'è lavoro a metà da proteggere. Fino al
         26/10 andava in pausa anche lui, e la domanda spariva: Riprendi rifaceva
         il passo da capo, aiutanti compresi, per richiedere la stessa cosa — e
-        un aggiornamento dell'app basta a riavviare il gateway. Le bozze le
-        rilegge ``recheck_drafts`` alla prima lettura della scheda.
+        un aggiornamento dell'app basta a riavviare il gateway. Un piano fermo
+        sulle bozze di prima lo libera :meth:`release_drafts_block` alla prima
+        lettura della scheda.
         """
         from jenny.runtime.user_text import say
 
@@ -1791,7 +1685,7 @@ class PlanDriver(
             s.ended_at = None
             s.extra.pop("files", None)
             for key in (_NUDGE, _PENDING_OUTCOME, _PENDING_NOTE, _PENDING_QUESTION,
-                        _PENDING_REASON, _DRAFT_OUTCOMES, _RESUME_TO, _GAPS, _GAPS_GATE,
+                        _PENDING_REASON, _RESUME_TO, _GAPS, _GAPS_GATE,
                         _GAPS_LISTED, _RESEARCH_ROUND, _RESEARCH_LINEAGES, _MACHINE):
                 s.extra.pop(key, None)
 
@@ -1921,12 +1815,6 @@ class PlanDriver(
             # esatta che la validazione ha legato al passo (prova 2: voci web
             # che nessuno ha cercato, poi «non documentato»).
             covers=_covered_entries(plan, step),
-            # Le bozze del piano già in attesa all'apertura del passo: ci sono
-            # solo se il passo riparte dopo un riavvio (un passo non si chiude
-            # con le sue bozze aperte). Le si dice al modello invece di
-            # buttarle: sono lavoro fatto, e l'utente può ancora deciderle;
-            # rifarle ne metterebbe una seconda copia davanti a lui.
-            waiting=[d["target"] for d in self._drafts_or_empty(plan)] if not reminder else [],
             # I numeri con unità che c'erano prima del piano e adesso non sono
             # in nessuna pagina (``plan/facts.py``): solo nel passo di verifica.
             # La prova 3 ne ha persi 119 su 384 senza che nessuno lo decidesse.
@@ -1985,20 +1873,77 @@ class PlanDriver(
         except Exception as exc:  # noqa: BLE001 — un avviso perso non è un guasto
             logger.debug("plan_changed not delivered for {}: {}", plan_id or slot, exc)
 
-    # ── bozze di un passo ──────────────────────────────────────────────────
+    # ── un piano fermo sulle bozze di prima ────────────────────────────────
 
-    def _bind_loop(self) -> None:
-        """Il loop del gateway, per gli avvisi che arrivano da un thread."""
-        if self._loop is None:
+    def _blocked_kind(self, plan_id: str) -> str | None:
+        try:
+            plan = self.store.load(plan_id)
+        except PlanError:
+            return None
+        return (plan.blocked or {}).get("kind") if plan.status == "blocked" else None
+
+    async def release_drafts_block(self, plan_id: str) -> None:
+        """Un piano fermo sulle bozze del suo passo riparte.
+
+        Le bozze da installare a mano non ci sono più dal 14/12/2026: quelle in
+        attesa all'aggiornamento sono state scartate (``runtime/drafts_gone.py``),
+        e un passo che le aspettava aspetterebbe per sempre. Si chiude come
+        l'utente le avesse scartate, con l'esito e la nota che il modello aveva
+        chiesto; se dietro le bozze aspettava una domanda, il blocco diventa
+        quella. Lo chiamano la lettura della scheda e il turno dell'utente,
+        come faceva la rilettura delle bozze. Da togliere con la 3.0.0, quando
+        nessun piano di prima può più essere fermo lì.
+        """
+        from jenny.runtime.user_text import say
+
+        live = next(((k, v) for k, v in self._index.items() if v.plan_id == plan_id), None)
+        if live is None or live[1].status != "blocked":
+            return
+        session_key = live[0]
+        closed = {"yes": False}
+
+        def _apply(p: Plan) -> None:
+            blocked = p.blocked or {}
+            if p.status != "blocked" or blocked.get("kind") != "drafts":
+                raise _UnchangedError
+            step_id = str(blocked.get("step") or "")
+            s = _find(p, step_id)
+            stamp = now_iso()
+            s.extra.pop("draft_outcomes", None)
+            question = s.extra.pop(_PENDING_QUESTION, None)
+            if isinstance(question, str) and question:
+                reason = str(s.extra.pop(_PENDING_REASON, "question") or "question")
+                p.blocked = {"step": step_id, "question": question, "reason": reason,
+                             "at": stamp, "kind": "question", "drafts": []}
+                p.history.append(
+                    {"at": stamp, "event": "drafts_decided", "from": "blocked", "step": step_id})
+                p.updated_at = stamp
+                return
+            suffix = say("plan.drafts_discarded")
+            note = str(s.extra.pop(_PENDING_NOTE, "") or "")
+            outcome = s.extra.pop(_PENDING_OUTCOME, "done")
+            resume_to = s.extra.pop(_RESUME_TO, None)
+            s.status = outcome if outcome in ("done", "skipped") else "done"
+            s.ended_at = stamp
+            s.note = _cut(f"{note} — {suffix}" if note else suffix, _MAX_NOTE, "step note")
+            s.extra.pop(_NUDGE, None)
+            apply_transition(p, "running", at=stamp, event="drafts_decided", step=step_id)
+            if resume_to == "pausing":
+                apply_transition(p, "pausing", at=stamp)
+            closed["yes"] = True
+
+        async with self._lock(session_key):
             try:
-                self._loop = asyncio.get_running_loop()
-            except RuntimeError:
-                pass
-
-    def _spawn(self, coro: Any) -> None:
-        task = asyncio.get_running_loop().create_task(coro)
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+                plan = await asyncio.to_thread(self.store.update, plan_id, _apply)
+            except (_UnchangedError, PlanError):
+                return
+            self._remember(plan)
+            logger.info("Plan {}: released from the drafts it waited for", plan_id)
+            if closed["yes"] and not self.host.turn_in_flight(session_key):
+                plan = await self._settle_closed(plan)
+                await self._advance(plan)
+                plan = self._reload(plan)
+        await self._changed(plan)
 
     # ── diario ─────────────────────────────────────────────────────────────
 

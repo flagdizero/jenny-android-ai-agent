@@ -252,10 +252,6 @@ class OutboundSenderMixin:
         if msg.metadata.get("_apps_list_changed"):
             await self.send_apps_list_changed()
             return []
-        if msg.metadata.get("_staged_changed"):
-            count = msg.metadata.get("count")
-            await self.send_staged_changed(count if isinstance(count, int) else 0)
-            return []
         if msg.metadata.get("_notebook_inbox_changed"):
             await self._broadcast("notebook_inbox_changed")
             return []
@@ -1080,10 +1076,6 @@ class OutboundSenderMixin:
             return
         if noted:
             await self._broadcast("notebook_inbox_changed", notebook=noted)
-
-    async def send_staged_changed(self, count: int) -> None:
-        """Broadcast that the drafts awaiting approval changed (the home card redraws)."""
-        await self._broadcast("staged_changed", count=count)
 
     async def send_runtime_model_updated(
         self,

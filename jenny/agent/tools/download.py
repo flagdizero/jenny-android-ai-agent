@@ -34,6 +34,7 @@ from loguru import logger
 
 from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.schema import StringSchema, tool_parameters_schema
+from jenny.security.actions import Action, web_actions
 from jenny.security.fetch import BROWSER_USER_AGENT, open_validated_stream, read_capped
 from jenny.security.network import validate_url_target
 from jenny.security.subagent_policy import journal_touch
@@ -143,6 +144,10 @@ class DownloadFileTool(Tool):
     @classmethod
     def create(cls, ctx: Any) -> Tool:
         return cls(workspace=ctx.workspace)
+
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        """Scaricare è una richiesta a un indirizzo, come aprirlo."""
+        return web_actions(self.name, params.get("url"))
 
     def __init__(self, workspace: str | Path, client: httpx.AsyncClient | None = None):
         self._workspace = safe_expanduser(workspace)

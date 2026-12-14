@@ -16,30 +16,15 @@ from jenny.webui import phone_api
 @pytest.fixture
 def config_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "config.json"
-    config = Config()
-    config.tools.phone.trusted_apps = ["com.whatsapp", "link:maps.example.org"]
-    save_config(config, path)
+    save_config(Config(), path)
     monkeypatch.setattr(get_runtime_context(), "config_path", path)
     store.reset_config_store_state()
 
     async def state() -> str:
         return "off"
 
-    async def label(package: str) -> str:
-        return {"com.whatsapp": "WhatsApp"}.get(package, package)
-
     monkeypatch.setattr(phone_api.runtime, "phone_state", state)
-    monkeypatch.setattr(phone_api.runtime, "app_label", label)
     return path
-
-
-async def test_the_section_says_mode_service_and_trusted_apps_by_name(config_file) -> None:
-    section = await phone_api.phone_section(load_config(config_file))
-    assert section == {
-        "available": True, "mode": "confirm", "service": "off",
-        "trusted": [{"target": "com.whatsapp", "label": "WhatsApp"},
-                    {"target": "link:maps.example.org", "label": "maps.example.org"}],
-    }
 
 
 async def test_off_android_the_section_is_not_available(config_file, monkeypatch) -> None:
@@ -48,23 +33,6 @@ async def test_off_android_the_section_is_not_available(config_file, monkeypatch
 
     monkeypatch.setattr(phone_api.runtime, "phone_state", nowhere)
     assert (await phone_api.phone_section(load_config(config_file)))["available"] is False
-
-
-async def test_the_switch_turns_off_and_on_and_keeps_the_apps(config_file) -> None:
-    section = await phone_api.update_phone(mode="off")
-    assert section["mode"] == "off"
-    assert load_config(config_file).tools.phone.mode == "off"
-    section = await phone_api.update_phone(mode="confirm")
-    assert section["mode"] == "confirm"
-    # Riaccendere non tocca le app accese.
-    assert load_config(config_file).tools.phone.trusted_apps == [
-        "com.whatsapp", "link:maps.example.org"]
-
-
-async def test_forget_removes_one_trusted_app(config_file) -> None:
-    section = await phone_api.update_phone(forget=["com.whatsapp"])
-    assert [t["target"] for t in section["trusted"]] == ["link:maps.example.org"]
-    assert load_config(config_file).tools.phone.trusted_apps == ["link:maps.example.org"]
 
 
 async def test_the_command_refuses_an_unknown_mode_and_writes_nothing(config_file) -> None:
@@ -91,85 +59,37 @@ async def test_the_command_is_refused_from_a_remote_connection(config_file, monk
     assert load_config(config_file).tools.phone.mode == "confirm"
 
 
-async def test_entries_that_no_longer_count_are_not_shown(config_file) -> None:
-    """Una finestra di sistema o un link non web su «Sempre», messi prima che
-    valesse solo per app e siti, non contano più e non si mostrano."""
-    config = load_config(config_file)
-    config.tools.phone.trusted_apps += ["android", "link:details", "link:market:"]
-    section = await phone_api.phone_section(config)
-    assert [t["target"] for t in section["trusted"]] == ["com.whatsapp", "link:maps.example.org"]
-
-
-async def test_trust_turns_apps_on_in_one_write(config_file) -> None:
-    section = await phone_api.update_phone(trust=["org.telegram.messenger", "com.whatsapp"])
-    assert [t["target"] for t in section["trusted"]] == [
-        "com.whatsapp", "link:maps.example.org", "org.telegram.messenger"]
-
-
-async def test_none_turns_every_app_and_site_off_but_leaves_the_switch(config_file) -> None:
-    section = await phone_api.update_phone(forget_all=True)
-    assert section["trusted"] == [] and section["mode"] == "confirm"
-    assert load_config(config_file).tools.phone.trusted_apps == []
-
-
-async def test_the_command_takes_packages_lists_and_forget_all(config_file) -> None:
-    from jenny.webui.phone_commands import phone_update
-
-    out = await phone_update(None, {"trust": ["org.telegram.messenger"]})  # type: ignore[arg-type]
-    assert "org.telegram.messenger" in [t["target"] for t in out["phone"]["trusted"]]
-    out = await phone_update(None, {"forget": "com.whatsapp"})  # type: ignore[arg-type]
-    assert "com.whatsapp" not in [t["target"] for t in out["phone"]["trusted"]]
-    out = await phone_update(None, {"forgetAll": True})  # type: ignore[arg-type]
-    assert out["phone"]["trusted"] == []
-
-
-@pytest.mark.parametrize("params", [
-    {"trust": "link:evil.example.org"},   # un sito entra solo da una domanda
-    {"trust": ["android "]},
-    {"trust": [1]},
-    {"forget": {"a": 1}},
-    {"forgetAll": "yes"},
-])
-async def test_the_command_refuses_bad_targets_and_writes_nothing(config_file, params) -> None:
-    from jenny.webui.commands import CommandError
-    from jenny.webui.phone_commands import phone_update
-
-    with pytest.raises(CommandError):
-        await phone_update(None, params)  # type: ignore[arg-type]
-    assert load_config(config_file).tools.phone.trusted_apps == [
-        "com.whatsapp", "link:maps.example.org"]
-
-
-async def test_old_doesnt_ask_becomes_every_installed_app_on(config_file, monkeypatch) -> None:
-    """Il vecchio «Non chiede» era «tutte accese»: alla prima apertura della
-    pagina diventa l'interruttore acceso con ogni app installata accesa."""
-    config = load_config(config_file)
-    config.tools.phone.mode = "free"
-    save_config(config, config_file)
-    store.reset_config_store_state()
-
-    async def installed() -> dict:
-        return {"apps": [{"packageName": "com.whatsapp"}, {"packageName": "com.android.chrome"},
-                         {"packageName": "com.android.systemui"},
-                         {"packageName": "com.flagdizero.jenny"}]}
-
-    monkeypatch.setattr("jenny.webui.android_apps_api.webui_android_apps_payload", installed)
+async def test_the_section_says_the_switch_and_the_service(config_file) -> None:
     section = await phone_api.phone_section(load_config(config_file))
-    assert section["mode"] == "confirm"
-    assert load_config(config_file).tools.phone.trusted_apps == [
-        "com.whatsapp", "link:maps.example.org", "com.android.chrome"]
+    assert section == {"available": True, "mode": "confirm", "service": "off"}
 
 
-async def test_old_doesnt_ask_stays_when_the_apps_cannot_be_read(config_file, monkeypatch) -> None:
+async def test_the_switch_turns_off_and_on(config_file) -> None:
+    assert (await phone_api.update_phone(mode="off"))["mode"] == "off"
+    assert load_config(config_file).tools.phone.mode == "off"
+    assert (await phone_api.update_phone(mode="confirm"))["mode"] == "confirm"
+
+
+async def test_the_old_doesnt_ask_reads_as_on(config_file) -> None:
+    """``free``, il terzo modo di prima, vale «acceso» come ``confirm``."""
     config = load_config(config_file)
-    config.tools.phone.mode = "free"
-    save_config(config, config_file)
-    store.reset_config_store_state()
+    config.tools.phone.mode = "free"  # type: ignore[assignment]
+    assert (await phone_api.phone_section(config))["mode"] == "confirm"
 
-    async def broken() -> dict:
-        return {"apps": [], "error": "unavailable"}
 
-    monkeypatch.setattr("jenny.webui.android_apps_api.webui_android_apps_payload", broken)
-    section = await phone_api.phone_section(load_config(config_file))
-    assert section["mode"] == "free"
-    assert load_config(config_file).tools.phone.mode == "free"
+def test_the_retired_lists_are_read_and_dropped_quietly(tmp_path: Path) -> None:
+    """``trustedApps`` e ``askTimeoutS`` di un file di prima: non si leggono e non
+    fanno suonare l'avviso delle chiavi sconosciute."""
+    import json
+
+    from jenny.config.loader import _unknown_key_paths, load_config_with_raw
+
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"tools": {"phone": {
+        "mode": "confirm", "trustedApps": ["com.whatsapp"], "askTimeoutS": 600}}}))
+    config, raw = load_config_with_raw(path)
+    assert config.tools.phone.mode == "confirm"
+    assert not hasattr(config.tools.phone, "trusted_apps")
+    dumped = config.model_dump(mode="json", by_alias=True)
+    assert _unknown_key_paths(raw, dumped) == []
+

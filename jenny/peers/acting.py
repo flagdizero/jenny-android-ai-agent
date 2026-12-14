@@ -34,7 +34,6 @@ from typing import Any
 from loguru import logger
 
 from . import gate
-from .confirm import Confirmations
 from .link import PeerError, PeerLink
 from .model import is_id, text_field
 
@@ -70,7 +69,6 @@ class PeerActs:
         notify_done: Callable[[str, str, str], None] | None = None,
         clear_done: Callable[[str], None] | None = None,
         notify_undone: Callable[[str, str, str], None] | None = None,
-        confirmations: Confirmations | None = None,
     ) -> None:
         self._link = link
         self._root = Path(install_root)
@@ -79,7 +77,6 @@ class PeerActs:
         self._notify_done = notify_done
         self._clear_done = clear_done
         self._notify_undone = notify_undone
-        self.confirmations = confirmations or Confirmations()
         # Copia sincrona di nomi e livelli: il cancello li legge dai fili del
         # codice, dove non si può aspettare la config.
         self._peers: dict[str, tuple[str, str]] = {}
@@ -99,12 +96,7 @@ class PeerActs:
 
     async def refresh(self) -> None:
         cfg = await self._link._config()
-        before = dict(self._peers)
         self._peers = {p.id: (p.name, p.act) for p in cfg.peers} if cfg.enabled else {}
-        for peer_id, (_name, level) in before.items():
-            now = self._peers.get(peer_id)
-            if level != "off" and (now is None or now[1] == "off"):
-                self.confirmations.deny_peer(peer_id)
 
     def level(self, peer_id: str) -> str:
         entry = self._peers.get(peer_id)
@@ -113,25 +105,6 @@ class PeerActs:
     def name(self, peer_id: str) -> str:
         entry = self._peers.get(peer_id)
         return entry[0] if entry is not None else "the other Jenny"
-
-    async def confirm(self, peer_id: str, qid: str, action: str, target: str) -> bool:
-        from jenny.runtime.user_text import say
-
-        name = self.name(peer_id)
-        key = {
-            "open": "peer.what_open", "download": "peer.what_download", "ssh": "peer.what_ssh",
-            "app": "peer.what_app",
-        }.get(action, "peer.what_browser")
-        # Per un server il cancello tiene ``ssh:<alias>``, per un'app ``app:<app>.<azione>``:
-        # all'utente si dice il nome, senza il prefisso.
-        what = say(key, target=target.removeprefix("ssh:").removeprefix("app:")
-                   if action in ("ssh", "app") else target)
-        ok = await self.confirmations.ask(peer=peer_id, peer_name=name, qid=qid, what=what)
-        await asyncio.to_thread(
-            self.store.log, peer_id, "sys", "confirm",
-            {"qid": qid, "action": action, "target": target[:200], "allowed": ok},
-        )
-        return ok
 
     def note(self, peer_id: str, qid: str, item: dict[str, Any]) -> None:
         notes = self._notes.setdefault(qid, [])
@@ -244,7 +217,6 @@ class PeerActs:
             peer_name=peer.name,
             question=_fence(text),
             act=True,
-            confirm=self.level(peer.id) == "confirm",
             allow_files=turn.allow_files,
             max_files=MAX_FILES,
         )
@@ -521,9 +493,6 @@ class PeerActs:
                 "done": row["done"], "working": self.working(peer_id, row["qid"]),
             })
         return out
-
-    def pending(self, peer_id: str | None = None) -> list[dict[str, Any]]:
-        return self.confirmations.pending(peer_id)
 
 
 __all__ = [

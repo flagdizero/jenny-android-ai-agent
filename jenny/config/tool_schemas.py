@@ -146,18 +146,14 @@ class AndroidWebToolsConfig(Base):
 class PhoneConfig(Base):
     """Jenny che usa il telefono: apre le app, tocca, scrive (tool ``phone_*``).
 
-    ``mode`` è l'interruttore dell'utente: ``off`` spegne, ``confirm`` è
-    acceso e chiede prima di usare un'app che non è in ``trusted_apps``.
-    ``free`` (non chiede più) è il vecchio terzo modo: la pagina non lo scrive
-    e lo converte in ``confirm`` con tutte le app accese alla prima apertura
-    (``webui/phone_api.py``). Le azioni gravi — paga, compra, elimina,
-    trasferisci — chiedono **sempre**, anche in ``free``: lo decide
-    ``jenny/phone/consent.py``, non questa config.
+    ``mode`` è l'interruttore dell'utente: ``off`` spegne, ``confirm`` accende
+    (il nome è quello di prima, scritto nei file); ``free``, il vecchio terzo
+    modo, vale «acceso» anche lui. Acceso, prima di toccare un'app o di premere
+    un tasto che costa guarda il moderatore (``security/moderator.py``).
 
-    ``trusted_apps`` sono le app accese, che Jenny usa senza chiedere: dalla
-    stanza di Jenny (ogni app installata ha il suo interruttore) o premendo
-    «Sempre» a una domanda, che vi aggiunge anche le voci ``link:<host>`` per
-    i siti.
+    Fino al 14/12/2026 c'erano anche ``trusted_apps`` (le app che Jenny usava
+    senza chiedere) e ``ask_timeout_s`` (quanto aspettava una domanda): ora non
+    si leggono (``config/loader.py::PARKED_KEY_PATHS``).
 
     Spegnere ``mode`` non spegne il servizio di accessibilità: quello lo
     accende e lo spegne l'utente da Android, ed è l'interruttore che rende la
@@ -165,11 +161,7 @@ class PhoneConfig(Base):
     """
 
     mode: Literal["off", "confirm", "free"] = "confirm"
-    trusted_apps: list[str] = Field(default_factory=list)
     max_snapshot_chars: int = Field(default=4000, ge=500, le=20000)
-    # Quanto una domanda («sto per usare WhatsApp, ok?») aspetta una risposta
-    # prima di valere «no». Dieci minuti: il tempo di accorgersi della notifica.
-    ask_timeout_s: int = Field(default=600, ge=20, le=3600)
 
 
 class LocationConfig(Base):

@@ -27,12 +27,12 @@ from jenny.agent.tools.android_web import _UNTRUSTED_BANNER, AndroidWebGateMixin
 from jenny.agent.tools.base import Tool, tool_parameters
 from jenny.agent.tools.schema import (
     ArraySchema,
-    BooleanSchema,
     IntegerSchema,
     ObjectSchema,
     StringSchema,
     tool_parameters_schema,
 )
+from jenny.security.actions import Action, host_of, web_actions
 from jenny.security.costly_words import (
     ACCESS_VERBS,
     COSTLY_RE,
@@ -97,6 +97,9 @@ class _Session:
         # un click. Si svuotano col documento, come l'indice.
         self.form_of: dict[str, str] = {}
         self.focus_ref = ""
+        # L'indirizzo dell'ultima pagina letta: dice al moderatore *dove* finisce
+        # un modulo (``page_actions``).
+        self.page_url = ""
 
 
 _SESSIONS: dict[str, _Session] = {}
@@ -719,6 +722,8 @@ def _render_snapshot(session: _Session, data: dict[str, Any]) -> str:
                 session.last_index[str(ref)] = (str(pair[0]), str(pair[1]))
                 if len(pair) == 3:
                     session.form_of[str(ref)] = str(pair[2])
+    if data.get("url"):
+        session.page_url = str(data["url"])
     head = [
         _UNTRUSTED_BANNER,
         f"url: {data.get('url', '')}",
@@ -742,23 +747,11 @@ def _render_snapshot(session: _Session, data: dict[str, Any]) -> str:
 def _refuse_step(session: _Session, steps: list[dict[str, Any]]) -> str | None:
     """Politica sui passi, applicata **prima** di toccare la pagina.
 
-    Rifiuta l'intera chiamata e non solo il passo: i passi sono un blocco, e
-    fermarsi a meta' lascerebbe la pagina in uno stato che nessuno ha descritto.
-
-    ``press Enter`` in un campo invia il suo modulo come un click sul bottone, e
-    passa quindi dallo stesso lessico: il modulo lo si conosce dal campo
-    che ha il cursore — l'ultimo ``click``/``type``/``select`` di questo blocco,
-    o del precedente. Se il cursore non si sa, il passo parte con
-    ``submit: false`` e la pagina non invia: l'invio passa allora dal click sul
-    bottone, che il suo nome lo porta. **Unico passo che questa funzione
-    modifica**, e solo quel campo.
-
-    Un campo fuori da un ``<form>`` ha l'etichetta vuota, e vuota **non** vuol
-    dire innocuo: l'Enter lo legge il JavaScript della pagina, che può farci
-    quello che vuole. Vuota, o sconosciuta, vale come «non so»: se lo snapshot
-    mostra azioni che costano (:func:`_page_has_costly_actions`) si chiede
-    conferma, altrimenti l'Enter parte — con ``submit: false`` se il cursore
-    non si sa.
+    Due cose sole, perché il resto lo guarda il moderatore (:func:`page_actions`):
+    un campo password non si scrive mai — le credenziali le mette l'utente — e un
+    ``press Enter`` il cui modulo non si conosce parte con ``submit: false``, così
+    la pagina non invia da sola: l'invio passa dal clic sul bottone, che il suo
+    nome lo porta. **Unico passo che questa funzione modifica**, e solo quel campo.
     """
     focus = session.focus_ref
     for i, st in enumerate(steps):
@@ -768,45 +761,62 @@ def _refuse_step(session: _Session, steps: list[dict[str, Any]]) -> str | None:
         ref = str(st.get("ref", ""))
         if action == "press":
             st.pop("submit", None)
-            if str(st.get("key") or "Enter") != "Enter" or st.get("confirm"):
+            if str(st.get("key") or "Enter") != "Enter":
                 continue
-            label = session.form_of.get(focus) if focus else None
-            if label and _is_sensitive(label):
-                return (
-                    f'step {i}: Enter would submit the form "{label}", an action that costs '
-                    "(money, deletion or access). I won't do it on my own: ask the user to "
-                    "confirm, and if they say yes, repeat the same step adding "
-                    '"confirm": true.'
-                )
-            if not label and _page_has_costly_actions(session):
-                # Cursore sconosciuto, o un campo fuori da un <form> (etichetta
-                # vuota): che cosa faccia l'Enter lo decide il JavaScript della
-                # pagina, e la pagina ha azioni che costano. Si chiede.
-                where = "a field outside any form" if label == "" else "an unknown field"
-                return (
-                    f"step {i}: Enter on {where}, on a page with actions that cost "
-                    "(money or deletion): I can't tell what it would trigger. Click the "
-                    "button you need, or ask the user to confirm and, if they say yes, "
-                    'repeat the same step adding "confirm": true.'
-                )
-            if label is None:
+            if focus is None or not focus or session.form_of.get(focus) is None:
                 st["submit"] = False
             continue
         if action in ("click", "type", "select") and ref:
             focus = ref
-        role, name = session.last_index.get(ref, ("", ""))
+        role, _name = session.last_index.get(ref, ("", ""))
         if action == "type" and role == "password":
             return (
                 f"step {i}: I don't type into a password field. The user enters "
                 "credentials on the phone, not me — ask them to, and carry on after the login."
             )
-        if action == "click" and _is_sensitive(name) and not st.get("confirm"):
-            return (
-                f'step {i}: "{name}" is an action that costs (money, deletion or '
-                "access). I won't do it on my own: ask the user to confirm, and if they "
-                'say yes, repeat the same step adding "confirm": true.'
-            )
     return None
+
+
+def page_actions(session: _Session, steps: list[dict[str, Any]]) -> list[Action]:
+    """Le azioni di questi passi che il moderatore guarda prima che partano.
+
+    Un tocco che costa — paga, compra, elimina, accedi — sul nome del bottone, o un
+    Enter che invierebbe un modulo con quel nome (o, a modulo sconosciuto, su una
+    pagina che di tasti così ne ha): ``costly``, sempre. Il testo scritto, scelto o
+    inviato in una pagina: ``page``, che vale per il suo host. Scorrere, aspettare,
+    un clic che naviga: niente.
+    """
+    host = host_of(session.page_url) or "the open page"
+    out: list[Action] = []
+    typed = False
+    focus = session.focus_ref
+    for st in steps:
+        action = str(st.get("action", "")).lower()
+        ref = str(st.get("ref", ""))
+        _role, name = session.last_index.get(ref, ("", ""))
+        if action == "press" and str(st.get("key") or "Enter") == "Enter":
+            label = session.form_of.get(focus) if focus else None
+            if label and _is_sensitive(label):
+                out.append(_costly(host, label))
+            elif not label and _page_has_costly_actions(session):
+                out.append(_costly(host, "Enter"))
+            else:
+                typed = True
+        elif action == "click" and _is_sensitive(name):
+            out.append(_costly(host, name))
+        elif action in ("type", "select"):
+            typed = True
+        if action in ("click", "type", "select") and ref:
+            focus = ref
+    if typed:
+        out.append(Action(tool="browser_do", kind="page", target=host,
+                          detail=session.page_url or host, label=host))
+    return out
+
+
+def _costly(host: str, name: str) -> Action:
+    return Action(tool="browser_do", kind="costly", target=f"{host}:{name}",
+                  detail=f"{name} (on {host})", label=name)
 
 
 def _remember_focus(
@@ -900,6 +910,9 @@ class BrowserOpenTool(_BrowserToolBase):
         url = params.get("url")
         return {"what": "web", "label": url} if isinstance(url, str) else None
 
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        return web_actions(self.name, params.get("url"))
+
     async def execute(self, url: str, filter: str = "", **kwargs: Any) -> Any:
         url = url.strip(" \t\r\n`\"'")
         from jenny.security.network import validate_url_target_async
@@ -975,12 +988,6 @@ _STEP = ObjectSchema(
         ),
     ),
     ms=IntegerSchema(description="Milliseconds to wait (action=wait)"),
-    confirm=BooleanSchema(
-        description=(
-            "Set true only after the user agreed, to allow a click that costs money, "
-            "deletes something or signs in"
-        )
-    ),
     required=["action"],
 )
 
@@ -1015,6 +1022,12 @@ class BrowserDoTool(_BrowserToolBase):
             _role, name = self._session.last_index.get(str(step.get("ref") or ""), ("", ""))
             names.append(f"{step.get('action') or ''} {name}".strip())
         return {"what": "browser", "label": ", ".join(n for n in names if n) or "browser"}
+
+    async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
+        """Un tocco che costa, e il testo scritto in una pagina (un modulo inviato
+        resta inviato). Un clic che naviga e basta non porta niente via."""
+        steps = [s for s in params.get("steps") or [] if isinstance(s, dict)]
+        return page_actions(self._session, steps)
 
     async def execute(self, steps: list[dict[str, Any]] | None = None, **kwargs: Any) -> Any:
         if not steps:

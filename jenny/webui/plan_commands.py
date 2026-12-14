@@ -16,9 +16,7 @@ Il contratto (la WebUI ci scrive contro; ogni risposta riuscita ha ``ok: true``)
   ``c1``…``cN`` per posizione), ``assumptions: [str]``, ``steps[].done_when``
   (vuoti per un piano di prima), ``steps[].covers: [id]`` (le voci che un
   passo ``research`` cerca; vuoto per gli altri) e
-  ``blocked: {step, question, reason, at, kind: "question"|"drafts", drafts:
-  [{id, target}]}``: con ``kind: "drafts"`` il passo aspetta che l'utente
-  installi o scarti quelle bozze (``staged.*``), e si chiude da solo. Con
+  ``blocked: {step, question, reason, at, kind: "question"}``. Con
   ``{notebook}``: il piano aperto del quaderno, o il chiuso più recente, o
   ``plan: null``; e accanto ``drafting: {since, revise, reads} | null``, la
   pianificazione in corso (``reads``: le letture del quaderno dal suo inizio).
@@ -46,8 +44,7 @@ Il contratto (la WebUI ci scrive contro; ogni risposta riuscita ha ``ok: true``)
   gettone delle firme dei file **su cui è stato fatto questo conto**: il client
   lo rimanda tale e quale a ``plan.rollback``.
 - ``plan.rollback {id, keep: [group], expect_end}``, ``plan.undo_rollback {id}``
-  → ``{ok, report}`` (``plan.rollback`` anche ``discarded_drafts: [{id,
-  target}]``: le bozze del piano ancora in attesa, buttate col ritorno).
+  → ``{ok, report}``.
   ``plan.rollback`` rifà il gettone: se non è ``expect_end``, i file sono
   cambiati dopo il conto e la risposta è ``conflict`` (si rilegge l'anteprima).
 - ``plan.full {id}`` → ``{ok, title, coverage, assumptions, steps: [{id, title,
@@ -180,17 +177,13 @@ async def plan_get(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, 
 
 
 async def _recheck(ctx: CommandContext, plan: Any) -> Any:
-    """Un piano fermo sulle bozze del passo: le riguarda prima di mostrarlo.
-
-    La rete di sicurezza contro un avviso delle bozze perso: la scheda rilegge
-    ``plan.get`` a ogni ``plan_changed`` e a ogni apertura, e un passo che
-    aspetta bozze già decise ripartirebbe solo qui.
-    """
+    """Un piano fermo sulle bozze di prima del 14/12/2026: riparte prima di
+    mostrarlo (``PlanDriver.release_drafts_block``)."""
     driver = _driver_or_none(ctx)
     if driver is None or plan.status != "blocked" or (plan.blocked or {}).get("kind") != "drafts":
         return plan
     try:
-        await driver.recheck_drafts(plan.id)
+        await driver.release_drafts_block(plan.id)
         return await asyncio.to_thread(driver.store.load, plan.id)
     except (PlanError, OSError):
         return plan

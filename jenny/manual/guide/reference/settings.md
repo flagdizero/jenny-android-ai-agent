@@ -82,7 +82,7 @@ A provider that has an address of its own shows it under the key, with two more 
 | **Show her at home** | Hides the mascot in the home. While she is hidden, a chat button at the top right of each room opens the chat, the way tapping her does. The floating mascot is not affected. Stored on the device, like the size. | On |
 | **Mascot size** | Small / Medium / Large: the side of her square, 120 / 140 / 160 px. It also sizes the floating mascot. | Small |
 | **Floating mascot** | Only on Android. Puts her in a window above other apps, where a swipe in from the edge where she stands lets you talk and the answer comes in a bubble, in the same conversation. It needs Android's "Display over other apps" permission: if that is missing, the switch stays on and a note explains what to allow. Stored in `config.json` (`floating.enabled`). | Off |
-| **Uses the phone** | Whether she may act in other apps (`tools.phone.mode`: `off` or `confirm`), and under it every installed app with its own switch: the apps that are on she uses without asking, for the others she asks first (`tools.phone.trustedApps`). **All** and **None** set them all. See Using the phone (page using/phone-use). | On, no app |
+| **Uses the phone** | Whether she may act in other apps (`tools.phone.mode`: `off` or `confirm`, the name kept from before). An app you did not name, and a tap that pays or deletes, pass the moderator first. Until 14/12/2026 there was a list of apps used without asking (`tools.phone.trustedApps`, no longer read). See Using the phone (page using/phone-use). | On |
 | **Share my location** | One switch (below). | On |
 | **The rules you gave her** | Free text (up to 2,000 characters) that she reads every turn and never rewrites. Saved with its own **Save** button. | empty |
 
@@ -100,9 +100,8 @@ The room is a list: one row per linked Jenny, with her name and when she was las
 |---|---|---|
 | **Talk to …** | Passes the line to that Jenny and takes you to the chat. It stays available when she is not answering: what you write leaves when she is back. | — |
 | **Pass the line here** | From her phone you write straight to this Jenny, with the same powers as when you write here (`line`). | Off |
-| **Questions and requests** | One level out of four: *nothing*, *questions only*, *asks first*, *does everything*. It writes `canAsk` and `act` together. | questions only |
+| **Questions and requests** | One level out of three: *nothing*, *questions only*, *acts too*. It writes `canAsk` and `act` together; a Jenny saved at *asks first* or *does everything* (the levels before 14/12/2026) shows as *acts too*. | questions only |
 | **Get files from here** | Her answers can carry a file this Jenny attaches, up to 3 of 20 MB (`sendFiles`). | Off |
-| **Confirm phone use from there** | When she asks this Jenny to use the apps on this phone, the "about to use…, ok?" question also reaches her phone, and the answer given there counts (`phoneConfirm`). | Off |
 | **Get a two-line summary** | When a line from that Jenny closes, this one sends her two lines on what was said (`lineTrace`). It is the only part of that conversation that leaves this phone. | On |
 | **History** | What passed between the two, and the requests to act that arrived from her, each with **Undo** while what it touched can still be put back. The row says how many messages are waiting to leave. | — |
 | **Test the link** | Sends her a test message; her state updates when she answers. | — |
@@ -111,7 +110,7 @@ The room is a list: one row per linked Jenny, with her name and when she was las
 
 A Jenny that is not answering says so at the top of her page, with what to check and **Try again now**. One that *needs relinking* (after a restore) offers **Relink**: her name and permissions stay. A linked computer has no permissions to give: it only answers.
 
-All of these are decided on this phone, for what the *other* Jenny may do here, and apply at once. With *asks first*, opening a page, downloading, a command on one of your servers or network access from code waits for **Allow** on a notification; moving the level back to *nothing* also denies the confirmations waiting.
+All of these are decided on this phone, for what the *other* Jenny may do here, and apply at once. With *acts too*, what can't be undone — opening a page, downloading, a command on one of your servers, network access from code — passes the moderator first, which knows the request is hers and not yours; moving the level back to *questions only* or *nothing* stops at once anything the request was still doing that would leave the phone.
 
 ### Updates
 
