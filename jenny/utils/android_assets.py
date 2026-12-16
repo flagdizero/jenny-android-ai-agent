@@ -348,6 +348,7 @@ _UI_MANIFEST = [
     "assets/shared/native-bridge.js",
     "assets/shared/origin.js",
     "assets/shared/peer-card.js",
+    "assets/shared/unlock-card.js",
     "assets/shared/peer-link.js",
     "assets/shared/mascot-drag.js",
     "assets/shared/mascot-motion.js",

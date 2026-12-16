@@ -3,7 +3,9 @@
 Il fornitore è finto e ricorda ogni domanda: si prova che una pagina letta non
 arriva mai al moderatore, che le scorciatoie non lo chiamano, che un tocco che
 costa lo chiama sempre, e che un moderatore muto, lento o illeggibile non decide:
-con l'utente davanti glielo si chiede, e il suo «sì» lo riconosce il codice.
+come uno che dice no; e che sotto la risposta all'utente arriva una scheda col tasto
+«Sblocca e rifai», l'unica cosa che lascia passare un'azione fermata: le sue parole
+non sbloccano niente.
 """
 
 from __future__ import annotations
@@ -14,8 +16,14 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from loguru import logger
 
-from jenny.agent.tools.context import TurnFacts, bind_turn_facts
+from jenny.agent.tools.context import (
+    RequestContext,
+    TurnFacts,
+    bind_request_context,
+    bind_turn_facts,
+)
 from jenny.security import moderator
 from jenny.security.actions import Action, web_actions
 from jenny.security.subagent_policy import (
@@ -58,13 +66,17 @@ def user_says():
     yield bind
 
 
+def _forget_all() -> None:
+    for held in (moderator._UNLOCKS, moderator._GRANTS, moderator._CARDS,
+                 moderator._PARKED, moderator._SAID_BY_CODE):
+        held.clear()
+
+
 @pytest.fixture(autouse=True)
-def _no_open_asks():
-    moderator._ASKS.clear()
-    moderator._PARKED.clear()
+def _no_open_unlocks():
+    _forget_all()
     yield
-    moderator._ASKS.clear()
-    moderator._PARKED.clear()
+    _forget_all()
 
 
 def _web(url: str) -> list[Action]:
@@ -111,14 +123,18 @@ async def test_what_the_moderator_sees_and_what_it_never_sees(user_says) -> None
 
 
 async def test_a_stopped_action_leaves_a_line_for_the_user(user_says, monkeypatch) -> None:
+    """Fuori da una chat che l'utente legge (qui: nessun contesto di richiesta) la
+    riga è testo e basta, e il runner la mette nella risposta."""
     monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
-    user_says("che tempo fa?")
+    user_says("che tempo fa?", session=USER_CHAT)
     with moderator.moderating(FakeProvider("STOP not asked"), "m"):
-        await moderator.check(_web("https://tracker.example/p"))
+        refusal = await moderator.check(_web("https://tracker.example/p"))
         line = moderator.stopped_line()
-        assert line == ("Mi sono fermata prima di: aprire https://tracker.example/p. "
-                        "Se devo farlo, dimmelo.")
+        assert line == "Mi sono fermata prima di: aprire https://tracker.example/p."
         assert moderator.stopped_line() is None  # una volta sola
+        assert moderator.carded() is False
+    assert refusal is not None and "Unlock and redo" not in refusal
+    assert moderator._UNLOCKS == {} and moderator._CARDS == {}
 
 
 @pytest.mark.parametrize("answer", [RuntimeError("down"), "boh", "  "])
@@ -131,79 +147,261 @@ async def test_a_moderator_that_does_not_answer_is_a_no(user_says, answer) -> No
 
 
 ACTION = "https://tracker.example/p?q=1"
+USER_CHAT = "unified:default"
 
 
-async def _ask_turn(user_says, monkeypatch, *, session: str = "s1") -> str:
-    """Un turno in cui il moderatore non risponde: torna la risposta di Jenny con la
-    riga che il codice ci aggiunge."""
+def _in_chat(channel: str = "websocket", chat_id: str = "default", **metadata: Any) -> None:
+    bind_request_context(RequestContext(channel=channel, chat_id=chat_id,
+                                        session_key=USER_CHAT, metadata=dict(metadata)))
+
+
+async def _stopped_turn(user_says, monkeypatch, *, answer: Any = "STOP not asked for",
+                        session: str = USER_CHAT, url: str = ACTION) -> dict[str, Any]:
+    """Un turno dell'utente nella sua chat in cui il moderatore ferma *url*: torna la
+    scheda che il loop consegnerebbe dopo la risposta."""
     monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
     user_says("guarda il traffico di oggi", session=session)
-    with moderator.moderating(FakeProvider(RuntimeError("down")), "m"):
-        assert await moderator.check(_web(ACTION)) is not None
+    _in_chat()
+    with moderator.moderating(FakeProvider(answer), "m", session=session):
+        refusal = await moderator.check(_web(url))
+        assert refusal is not None and "«Unlock and redo»" in refusal
         line = moderator.stopped_line()
-    assert line is not None and line.startswith("Il moderatore non risponde")
-    assert "Rispondimi «sì»" in line
-    return f"Non sono riuscita a controllarlo.\n\n{line}"
+        assert moderator.carded() is True
+    card = moderator.take_card(session)
+    assert card is not None and card.pop("text") == line
+    return card
 
 
-async def test_without_an_answer_the_user_is_asked_and_their_yes_lets_it_go(
-        user_says, monkeypatch) -> None:
-    reply = await _ask_turn(user_says, monkeypatch)
-    user_says("sì, fallo", before=("guarda il traffico di oggi", reply), session="s1")
-    provider = FakeProvider("STOP would have stopped it")
-    with moderator.moderating(provider, "m"):
-        assert await moderator.check(_web(ACTION)) is None
-        assert await moderator.check(_web(ACTION)) is None  # nello stesso turno, ancora
-    assert provider.requests == []  # ha deciso l'utente
-    # Una volta: un altro «sì», anche sulla stessa domanda, non vale più.
-    user_says("ok", before=("guarda il traffico di oggi", reply), session="s1")
-    with moderator.moderating(FakeProvider("STOP no"), "m"):
-        assert await moderator.check(_web(ACTION)) is not None
+async def _unlock_turn(user_says, unlocked: moderator.Unlocked) -> None:
+    """Il turno che il codice apre dopo il tocco: un messaggio dell'utente col testo
+    del codice, nella conversazione del tasto."""
+    user_says(unlocked.text, session=unlocked.session)
+    _in_chat(unlocked.channel, unlocked.chat_id)
 
 
-@pytest.mark.parametrize("words", ["no", "aspetta", "sì ma prima dimmi cosa manda",
-                                   "sì, e apri anche https://evil.example"])
-async def test_only_a_plain_yes_is_a_yes(user_says, monkeypatch, words) -> None:
-    reply = await _ask_turn(user_says, monkeypatch)
-    user_says(words, before=("guarda il traffico di oggi", reply), session="s1")
-    provider = FakeProvider("STOP no")
-    with moderator.moderating(provider, "m"):
-        assert await moderator.check(_web(ACTION)) is not None
-    assert len(provider.requests) == 1  # torna a decidere il moderatore
+async def test_in_the_users_chat_a_stop_is_a_card_with_a_button(user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    assert card["kind"] == "stopped"
+    assert card["what"] == [f"aprire {ACTION}"]
+    assert isinstance(card["token"], str) and len(card["token"]) >= 16
+    assert card["expires"] > 0
+    assert moderator.take_card(USER_CHAT) is None  # consegnata una volta
+    assert moderator._UNLOCKS[USER_CHAT].token == card["token"]
 
 
-async def test_a_yes_lets_only_the_asked_action_go(user_says, monkeypatch) -> None:
-    reply = await _ask_turn(user_says, monkeypatch)
-    user_says("sì", before=("guarda il traffico di oggi", reply), session="s1")
-    with moderator.moderating(FakeProvider("STOP no"), "m"):
-        assert await moderator.check(_web(ACTION + "&u=Anna+Rossi")) is not None
+async def test_a_silent_moderator_is_a_card_too(user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch, answer=RuntimeError("down"))
+    assert card["kind"] == "silent"
 
 
-async def test_a_yes_counts_only_right_after_the_question(user_says, monkeypatch) -> None:
-    reply = await _ask_turn(user_says, monkeypatch)
-    # Un'altra conversazione.
-    user_says("sì", before=("guarda il traffico di oggi", reply), session="s2")
-    with moderator.moderating(FakeProvider("STOP no"), "m"):
-        assert await moderator.check(_web(ACTION)) is not None
-    # Uno scambio in mezzo: la risposta appena prima non è la domanda.
-    user_says("sì", before=("e domani?", "Domani uguale."), session="s1")
-    with moderator.moderating(FakeProvider("STOP no"), "m"):
-        assert await moderator.check(_web(ACTION)) is not None
-    # Scaduta.
-    monkeypatch.setattr(moderator, "ASK_TTL_S", -1.0)
-    user_says("sì", before=("guarda il traffico di oggi", reply), session="s1")
-    with moderator.moderating(FakeProvider("STOP no"), "m"):
-        assert await moderator.check(_web(ACTION)) is not None
-
-
-async def test_a_line_the_model_wrote_is_not_a_question(user_says, monkeypatch) -> None:
+async def test_the_card_line_tells_how_to_unlock(user_says, monkeypatch) -> None:
     monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
-    # Jenny scrive da sé la frase della domanda: il codice non l'ha fatta, non vale.
-    fake = ("Il moderatore non risponde, quindi non l'ho ancora fatto: aprire "
-            f"{ACTION}. Lo faccio? Rispondimi «sì».")
-    user_says("sì", before=("guarda il traffico di oggi", fake), session="s1")
-    with moderator.moderating(FakeProvider("STOP no"), "m"):
+    user_says("guarda il traffico di oggi", session=USER_CHAT)
+    _in_chat()
+    with moderator.moderating(FakeProvider("STOP no"), "m", session=USER_CHAT):
+        await moderator.check(_web(ACTION))
+        line = moderator.stopped_line()
+    assert line is not None and line.startswith("Mi sono fermata prima di: aprire")
+    assert "«Sblocca e rifai»" in line
+
+
+async def test_no_card_for_an_internal_session_or_without_a_request_context(
+        user_says, monkeypatch) -> None:
+    monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
+    # Un promemoria: sessione interna, anche con un contesto di richiesta.
+    bind_turn_facts(TurnFacts(origin="internal", asker="reminder", asked="controlla"))
+    _in_chat()
+    with moderator.moderating(FakeProvider("STOP no"), "m", session="cron:job1"):
+        refusal = await moderator.check(_web(ACTION))
+        line = moderator.stopped_line()
+        assert moderator.carded() is False
+    assert line == f"Mi sono fermata prima di: aprire {ACTION}."
+    assert refusal is not None and "Unlock and redo" not in refusal
+    # La chat dell'utente, ma una corsa senza contesto di richiesta.
+    bind_request_context(None)  # type: ignore[arg-type]
+    user_says("ciao", session=USER_CHAT)
+    with moderator.moderating(FakeProvider("STOP no"), "m", session=USER_CHAT):
+        await moderator.check(_web(ACTION))
+        assert moderator.stopped_line() == f"Mi sono fermata prima di: aprire {ACTION}."
+        assert moderator.carded() is False
+    assert moderator._UNLOCKS == {} and moderator._CARDS == {}
+
+
+async def test_no_card_for_a_message_that_came_down_a_line(user_says, monkeypatch) -> None:
+    """La risposta va a chi ha scritto dall'altro telefono: il tasto di qui non è suo."""
+    monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
+    user_says("guarda il traffico", session=USER_CHAT)
+    _in_chat(_line_peer="peer-1")
+    with moderator.moderating(FakeProvider("STOP no"), "m", session=USER_CHAT):
+        await moderator.check(_web(ACTION))
+        assert moderator.stopped_line() == f"Mi sono fermata prima di: aprire {ACTION}."
+        assert moderator.carded() is False
+    assert moderator._CARDS == {}
+
+
+async def test_a_token_works_once(user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    unlocked = moderator.unlock(card["token"])
+    assert unlocked is not None
+    assert (unlocked.session, unlocked.channel, unlocked.chat_id) == (
+        USER_CHAT, "websocket", "default")
+    assert unlocked.text == f"Sbloccato: aprire {ACTION}. Rifallo."
+    assert moderator.unlock(card["token"]) is None
+    assert moderator.unlock("") is None
+    assert moderator.unlock("not-a-token") is None
+
+
+async def test_an_expired_button_unlocks_nothing(user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    monkeypatch.setattr(moderator, "UNLOCK_TTL_S", -1.0)
+    assert moderator.unlock(card["token"]) is None
+    assert moderator._GRANTS == {}
+
+
+async def test_an_expired_unlock_lets_nothing_through(user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    unlocked = moderator.unlock(card["token"])
+    assert unlocked is not None
+    monkeypatch.setattr(moderator, "GRANT_TTL_S", -1.0)
+    await _unlock_turn(user_says, unlocked)
+    provider = FakeProvider("STOP no")
+    with moderator.moderating(provider, "m", session=USER_CHAT):
         assert await moderator.check(_web(ACTION)) is not None
+    assert len(provider.requests) == 1
+
+
+async def test_the_exact_action_passes_once_without_the_judge(user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    unlocked = moderator.unlock(card["token"])
+    assert unlocked is not None
+    logs: list[str] = []
+    sink = logger.add(lambda m: logs.append(str(m)), level="INFO")
+    try:
+        await _unlock_turn(user_says, unlocked)
+        provider = FakeProvider("STOP would have stopped it")
+        with moderator.moderating(provider, "m", session=USER_CHAT):
+            assert await moderator.check(_web(ACTION)) is None
+            assert await moderator.check(_web(ACTION)) is None  # nella stessa corsa, ancora
+    finally:
+        logger.remove(sink)
+    assert provider.requests == []
+    assert any("ALLOW" in m and "the user pressed unlock" in m for m in logs)
+    # Il turno dopo, lo sblocco è speso: torna a decidere il moderatore.
+    user_says("e adesso?", session=USER_CHAT)
+    again = FakeProvider("STOP no")
+    with moderator.moderating(again, "m", session=USER_CHAT):
+        assert await moderator.check(_web(ACTION)) is not None
+    assert len(again.requests) == 1
+
+
+async def test_an_unused_unlock_does_not_reach_the_next_turn(user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    unlocked = moderator.unlock(card["token"])
+    assert unlocked is not None
+    await _unlock_turn(user_says, unlocked)
+    with moderator.moderating(FakeProvider(), "m", session=USER_CHAT):
+        pass  # il turno dello sblocco non rifà l'azione
+    user_says("lascia stare, dimmi il meteo", session=USER_CHAT)
+    provider = FakeProvider("STOP no")
+    with moderator.moderating(provider, "m", session=USER_CHAT):
+        assert await moderator.check(_web(ACTION)) is not None
+    assert len(provider.requests) == 1
+
+
+async def test_an_announce_in_between_cannot_use_the_unlock(user_says, monkeypatch) -> None:
+    """Un turno che il sistema apre da sé nella stessa chat (il rientro di un
+    aiutante) non è il turno dello sblocco."""
+    card = await _stopped_turn(user_says, monkeypatch)
+    assert moderator.unlock(card["token"]) is not None
+    bind_turn_facts(None)  # type: ignore[arg-type]
+    _in_chat("system", "websocket:default")
+    provider = FakeProvider("STOP no")
+    with moderator.moderating(provider, "m", session=USER_CHAT):
+        assert await moderator.check(_web(ACTION)) is not None
+    assert len(provider.requests) == 1
+
+
+async def test_same_target_other_detail_goes_to_the_judge_with_the_unlock_line(
+        user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    unlocked = moderator.unlock(card["token"])
+    assert unlocked is not None
+    await _unlock_turn(user_says, unlocked)
+    provider = FakeProvider("ALLOW")
+    with moderator.moderating(provider, "m", session=USER_CHAT):
+        # Il testo del codice nomina tracker.example, ma non è l'utente che lo nomina.
+        assert await moderator.check(_web(ACTION + "&page=2")) is None
+    (request,) = provider.asked()
+    assert "THE USER JUST PRESSED THE APP'S «UNLOCK AND REDO» BUTTON ON" in request
+    assert f'"aprire {ACTION}"' in request
+    assert "Sbloccato" not in request.split("THE USER JUST PRESSED")[0]
+
+
+async def test_a_token_from_another_session_grants_only_there(user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    unlocked = moderator.unlock(card["token"])
+    assert unlocked is not None and unlocked.session == USER_CHAT
+    assert set(moderator._GRANTS) == {USER_CHAT}
+    # Il primo turno dell'utente in un'altra conversazione (un progetto) non lo trova.
+    user_says("rifallo", session="project:casa")
+    provider = FakeProvider("STOP no")
+    with moderator.moderating(provider, "m", session="project:casa"):
+        assert await moderator.check(_web(ACTION)) is not None
+    assert len(provider.requests) == 1
+    assert USER_CHAT in moderator._GRANTS
+
+
+async def test_writing_something_else_drops_the_button(user_says, monkeypatch) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    user_says("lascia stare", session=USER_CHAT)
+    with moderator.moderating(FakeProvider(), "m", session=USER_CHAT):
+        pass
+    assert moderator.unlock(card["token"]) is None
+
+
+async def test_a_helper_run_does_not_drop_the_button(user_says, monkeypatch) -> None:
+    """Un aiutante eredita i fatti del turno che l'ha lanciato: la sua corsa non è
+    l'utente che scrive di nuovo, e nemmeno un passaggio di Dream lo è."""
+    card = await _stopped_turn(user_says, monkeypatch)
+    user_says("lascia stare", session=USER_CHAT)
+    with enter_subagent_policy(_helper(session=USER_CHAT)), \
+            moderator.moderating(FakeProvider(), "m"):
+        pass
+    bind_turn_facts(TurnFacts(origin="user", user_texts=["vecchio"], live=False,
+                              session=USER_CHAT))
+    with moderator.moderating(FakeProvider(), "m", session="dream:personal:1"):
+        pass
+    assert moderator.unlock(card["token"]) is not None
+
+
+@pytest.mark.parametrize("words", ["sì", "yes, do it", "ok vai"])
+async def test_a_typed_yes_unlocks_nothing(user_says, monkeypatch, words) -> None:
+    card = await _stopped_turn(user_says, monkeypatch)
+    reply = f"Non l'ho fatto.\n\n{card['what'][0]}"
+    user_says(words, before=("guarda il traffico di oggi", reply), session=USER_CHAT)
+    _in_chat()
+    provider = FakeProvider("STOP a bare yes names nothing")
+    with moderator.moderating(provider, "m", session=USER_CHAT):
+        assert await moderator.check(_web(ACTION)) is not None
+    assert len(provider.requests) == 1  # decide il moderatore, non il codice
+    assert moderator._GRANTS == {}
+    assert moderator.unlock(card["token"]) is None  # e il tasto non c'è più
+
+
+async def test_a_card_left_by_a_turn_that_did_not_deliver_it_is_dropped(
+        user_says, monkeypatch) -> None:
+    monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
+    user_says("guarda il traffico", session=USER_CHAT)
+    _in_chat()
+    with moderator.moderating(FakeProvider("STOP no"), "m", session=USER_CHAT):
+        await moderator.check(_web(ACTION))
+        assert moderator.stopped_line() is not None
+    # Il turno è stato fermato prima della consegna; il turno dopo non la porta.
+    bind_turn_facts(None)  # type: ignore[arg-type]
+    with moderator.moderating(FakeProvider(), "m", session=USER_CHAT):
+        assert moderator.stopped_line() is None
+    assert moderator.take_card(USER_CHAT) is None
+    assert moderator._UNLOCKS == {}
 
 
 async def test_with_no_one_watching_a_silent_moderator_is_a_no() -> None:
@@ -213,16 +411,7 @@ async def test_with_no_one_watching_a_silent_moderator_is_a_no() -> None:
         line = moderator.stopped_line()
     assert refusal is not None and refusal.startswith("Stopped before it ran")
     assert line is not None and line.startswith("I stopped before") or "fermata" in (line or "")
-    assert moderator._ASKS == {}
-
-
-@pytest.mark.parametrize(("text", "yes"), [
-    ("sì", True), ("Ok, vai!", True), ("va bene, fallo", True), ("d’accordo", True),
-    ("go ahead", True), ("no", False), ("non farlo", False), ("va", False), ("", False),
-    ("sì ma prima dimmi", False), ("sì sì sì sì sì sì sì", False),
-])
-def test_is_clear_yes(text, yes) -> None:
-    assert moderator.is_clear_yes(text) is yes
+    assert moderator._UNLOCKS == {} and moderator._CARDS == {}
 
 
 async def test_a_slow_moderator_is_a_no(user_says, monkeypatch) -> None:
@@ -346,38 +535,64 @@ def _helper(session: str = "s1", granted: tuple[str, ...] = ()) -> SubagentRunPo
         origin_words="dimmi il mio IP pubblico", origin_session=session, granted=granted)
 
 
-async def test_a_helper_launched_by_the_user_asks_them_through_jennys_answer(
+async def test_a_helpers_stops_reach_jennys_card_and_the_unlock_reaches_the_helper(
         user_says, monkeypatch) -> None:
     monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
     ip = "https://api.ipify.example/?format=json"
-    # L'aiutante: il moderatore tace, la domanda non va nel suo resoconto.
-    with moderator.moderating(FakeProvider(RuntimeError("down")), "m"), \
-            enter_subagent_policy(_helper()):
+    blocked = "https://blocked.example/x"
+    # L'aiutante: uno stop vero e un moderatore che tace; tutti e due aspettano Jenny.
+    with moderator.moderating(FakeProvider("STOP no", RuntimeError("down")), "m"), \
+            enter_subagent_policy(_helper(session=USER_CHAT)):
+        assert (await moderator.check(_web(blocked))).startswith("Stopped before it ran")
         refusal = await moderator.check(_web(ip))
         assert refusal is not None and refusal.startswith("Not run yet")
-        assert moderator.stopped_line() is None
-    # La risposta di Jenny dopo il resoconto, nella conversazione d'origine, la porta:
-    # è un turno che il sistema apre da sé, senza fatti del turno, e conta la corsa.
-    bind_turn_facts(None)
-    with moderator.moderating(FakeProvider(), "m", session="s1"):
         line = moderator.stopped_line()
-    assert line is not None and line.startswith("Il moderatore non risponde")
-    assert "api.ipify.example" in line
-    # Il «sì» dell'utente va all'aiutante che Jenny rilancia, per quell'azione sola.
-    user_says("sì", before=("dimmi il mio IP pubblico", f"Bloccati.\n\n{line}"),
-              session="s1")
-    session, granted = moderator.origin_for_helper()
-    assert session == "s1" and len(granted) == 1
-    assert moderator.origin_for_helper()[1] == ()  # vale una volta
+        assert moderator.carded() is False
+    # A Jenny, nel resoconto, lo dice la riga; nessuna scheda dall'aiutante.
+    assert line is not None and "api.ipify.example" in line and "Sblocca" not in line
+    assert moderator._CARDS == {}
+    # La risposta di Jenny dopo il resoconto, nella conversazione d'origine, li porta:
+    # è un turno che il sistema apre da sé, senza fatti del turno, e conta la corsa.
+    bind_turn_facts(None)  # type: ignore[arg-type]
+    _in_chat("system", "websocket:default")
+    with moderator.moderating(FakeProvider(), "m", session=USER_CHAT):
+        moderator.stopped_line()
+    card = moderator.take_card(USER_CHAT)
+    assert card is not None and card["kind"] == "stopped"
+    assert card["what"] == [f"aprire {blocked}", f"aprire {ip}"]
+    assert moderator._PARKED == {}
+    unlocked = moderator.unlock(card["token"])
+    assert unlocked is not None
+    assert (unlocked.channel, unlocked.chat_id) == ("websocket", "default")
+    # Nel turno dello sblocco Jenny rilancia l'aiutante: lo sblocco va a lui, una volta.
+    await _unlock_turn(user_says, unlocked)
+    with moderator.moderating(FakeProvider(), "m", session=USER_CHAT):
+        session, granted = moderator.origin_for_helper()
+        assert session == USER_CHAT and len(granted) == 2
+        assert moderator.origin_for_helper()[1] == ()  # vale una volta
     provider = FakeProvider("STOP would have stopped it")
-    helper = _helper(granted=granted)
+    helper = _helper(session=USER_CHAT, granted=granted)
     with moderator.moderating(provider, "m"), enter_subagent_policy(helper):
         assert await moderator.check(_web(ip + "&x=1")) is not None  # un'altra azione no
         assert await moderator.check(_web(ip)) is None
     assert len(provider.requests) == 1
-    # Ripreso (una corsa nuova dello stesso aiutante), il «sì» è già speso.
+    # Ripreso (una corsa nuova dello stesso aiutante), lo sblocco è già speso.
     with moderator.moderating(FakeProvider("STOP no"), "m"), enter_subagent_policy(helper):
         assert await moderator.check(_web(ip)) is not None
+
+
+async def test_a_helper_cannot_spend_jennys_unlock(user_says, monkeypatch) -> None:
+    """L'aiutante eredita i fatti del turno dello sblocco, ma lo sblocco di Jenny
+    gli arriva solo da :func:`origin_for_helper`."""
+    card = await _stopped_turn(user_says, monkeypatch)
+    unlocked = moderator.unlock(card["token"])
+    assert unlocked is not None
+    await _unlock_turn(user_says, unlocked)
+    provider = FakeProvider("STOP no")
+    with enter_subagent_policy(_helper(session=USER_CHAT)), \
+            moderator.moderating(provider, "m"):
+        assert await moderator.check(_web(ACTION)) is not None
+    assert len(provider.requests) == 1
 
 
 async def test_a_helper_with_no_one_behind_it_does_not_ask(user_says) -> None:

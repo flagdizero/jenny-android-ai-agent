@@ -691,6 +691,10 @@ def replay_transcript_to_ui_messages(
             # Un riordino che ha tolto qualcosa (``agent.dream_card``): la scheda,
             # anche riaprendo la chat; il testo è il ripiego.
             extra["dreamLost"] = agent_ui["dream_lost"]
+        elif isinstance(agent_ui, dict) and isinstance(agent_ui.get("moderator_stop"), dict):
+            # Una fermata del moderatore (``jenny.security.moderator``): la scheda
+            # con «Sblocca e rifai», anche riaprendo la chat; il testo è il ripiego.
+            extra["moderatorStop"] = agent_ui["moderator_stop"]
         elif isinstance(agent_ui, dict) and isinstance(agent_ui.get("peer_answer"), dict):
             # La risposta di un'altra Jenny (``jenny.peers.questions``): la casa la
             # disegna come una scheda anche riaprendo la chat, non come il suo ripiego.

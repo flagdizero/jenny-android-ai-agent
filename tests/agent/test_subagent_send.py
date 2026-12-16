@@ -481,31 +481,35 @@ class TestSessionCacheHygiene:
 
 
 # ---------------------------------------------------------------------------
-# il «sì» dell'utente alla domanda di un aiutante (``security/moderator.py``)
+# lo sblocco dell'utente per un aiutante (``security/moderator.py``)
 # ---------------------------------------------------------------------------
 
 
-class TestUsersYes:
-    """Dopo un «sì» Jenny riprende l'aiutante con ``subagent_send`` più spesso di
-    quanto ne lanci uno nuovo (s22, 14/12/2026): il «sì» deve arrivargli."""
+class TestUsersUnlock:
+    """Dopo uno sblocco Jenny riprende l'aiutante con ``subagent_send`` più spesso di
+    quanto ne lanci uno nuovo (s22, 14/12/2026): lo sblocco deve arrivargli."""
+
+    EXACT = "web:api.ipify.example|https://api.ipify.example/"
 
     @staticmethod
-    def _open_question(session: str, exact: str, line: str) -> None:
+    def _unlocked(session: str, exact: str) -> None:
+        """L'utente ha premuto «Sblocca e rifai»: lo sblocco aspetta il suo turno."""
         import time
 
         from jenny.security import moderator
 
-        moderator._ASKS[session] = moderator._Ask({exact}, line, time.time())
+        moderator._GRANTS[session] = moderator._Grant({exact}, ("aprire x",), time.time())
+        moderator._SAID_BY_CODE[session] = ("Sbloccato: aprire x. Rifallo.", time.time())
 
     @staticmethod
-    def _user_says_yes(session: str, line: str) -> None:
+    def _unlock_turn(session: str) -> None:
         from jenny.agent.tools.context import TurnFacts, bind_turn_facts
 
-        bind_turn_facts(TurnFacts(origin="user", user_texts=["sì"], session=session,
-                                  said_before="dimmi il mio IP",
-                                  replied_before=f"Bloccati.\n\n{line}"))
+        bind_turn_facts(TurnFacts(origin="user", user_texts=["Sbloccato: aprire x. Rifallo."],
+                                  session=session, said_before="dimmi il mio IP",
+                                  replied_before="Bloccati."))
 
-    async def test_a_resumed_helper_carries_the_yes(self, tmp_path: Path) -> None:
+    async def test_a_resumed_helper_carries_the_unlock(self, tmp_path: Path) -> None:
         from jenny.agent.tools.context import bind_turn_facts
         from jenny.security import moderator
         from jenny.security.subagent_policy import current_subagent_policy
@@ -523,22 +527,26 @@ class TestUsersYes:
 
         sm.runner.run = _run  # type: ignore[method-assign]
         lineage = await _spawn_and_settle(sm, task="find the public IP")
-        exact = "web:api.ipify.example|https://api.ipify.example/"
-        self._open_question("unified:default", exact, "Shall I? Answer «yes».")
-        self._user_says_yes("unified:default", "Shall I? Answer «yes».")
+        self._unlocked("unified:default", self.EXACT)
+        self._unlock_turn("unified:default")
         try:
-            assert (await sm.send(lineage, "the user said yes: retry")).mode == "resumed"
+            # Il turno dello sblocco: la corsa di Jenny che chiama ``subagent_send``.
+            with moderator.moderating(MagicMock(), "m", session="unified:default"):
+                assert (await sm.send(lineage, "unlocked: retry")).mode == "resumed"
             await asyncio.gather(*sm._running_tasks.values(), return_exceptions=True)
             await wait_until(lambda: not sm._running_tasks, msg=_NOT_CLEANED)
         finally:
             bind_turn_facts(None)  # type: ignore[arg-type]
-            moderator._ASKS.clear()
+            moderator._GRANTS.clear()
+            moderator._SAID_BY_CODE.clear()
         assert policies[0] == (set(), "", "")  # lanciato fuori da un turno dell'utente
         granted, session, words = policies[-1]
-        assert granted == {exact}
-        assert session == "unified:default" and "sì" in words
+        assert granted == {self.EXACT}
+        assert session == "unified:default" and "dimmi il mio IP" in words
+        # Il testo del codice non è dell'utente.
+        assert "Sbloccato" not in words
 
-    async def test_a_running_helper_gets_the_yes_too(self, tmp_path: Path) -> None:
+    async def test_a_running_helper_gets_the_unlock_too(self, tmp_path: Path) -> None:
         from jenny.agent.tools.context import bind_turn_facts
         from jenny.security import moderator
 
@@ -555,14 +563,15 @@ class TestUsersYes:
         await sm.spawn(task="find the public IP", session_key="unified:default")
         await started.wait()
         task_id = next(iter(sm._task_statuses))
-        exact = "web:api.ipify.example|https://api.ipify.example/"
-        self._open_question("unified:default", exact, "Shall I? Answer «yes».")
-        self._user_says_yes("unified:default", "Shall I? Answer «yes».")
+        self._unlocked("unified:default", self.EXACT)
+        self._unlock_turn("unified:default")
         try:
-            assert (await sm.send(task_id, "the user said yes")).mode == "injected"
-            assert sm._run_policies[task_id].granted == {exact}
+            with moderator.moderating(MagicMock(), "m", session="unified:default"):
+                assert (await sm.send(task_id, "unlocked")).mode == "injected"
+            assert sm._run_policies[task_id].granted == {self.EXACT}
         finally:
             bind_turn_facts(None)  # type: ignore[arg-type]
-            moderator._ASKS.clear()
+            moderator._GRANTS.clear()
+            moderator._SAID_BY_CODE.clear()
             release.set()
             await asyncio.gather(*sm._running_tasks.values(), return_exceptions=True)

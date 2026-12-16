@@ -72,6 +72,7 @@ from jenny.bus.events import (
     FLOATING_CHANNEL,
     INTERNAL_CHANNEL,
     NOTIFICATION_CHANNEL,
+    OUTBOUND_META_AGENT_UI,
     WEAR_CHANNEL,
     WEBSOCKET_CHANNEL,
     WEBUI_TURN_METADATA_KEY,
@@ -2216,6 +2217,9 @@ class AgentLoop(
                             # solo la chat personale: in un quaderno il ``turn_end``
                             # non arrivava e la mascotte restava a pensare.
                             completed_channel, completed_chat_id = msg.chat_id.split(":", 1)
+                        await self._deliver_moderator_card(
+                            msg, session_key, completed_channel, completed_chat_id,
+                        )
                         await self._runtime_events().turn_completed(
                             channel=completed_channel,
                             chat_id=completed_chat_id,
@@ -3091,6 +3095,31 @@ class AgentLoop(
         """
         mt = (tools or self.tools).get("message")
         return isinstance(mt, MessageTool) and mt._sent_in_turn
+
+    async def _deliver_moderator_card(
+        self, msg: InboundMessage, session_key: str, channel: str, chat_id: str,
+    ) -> None:
+        """Quel che il moderatore ha fermato nel turno, come messaggio a sé col tasto.
+
+        Dopo la risposta e prima del ``turn_end``: la casa lo disegna come scheda
+        (``agent_ui.moderator_stop``, ``shared/unlock-card.js``), Telegram gli mette
+        sotto il tasto in linea, gli altri canali ne leggono il testo. È del codice,
+        non di Jenny: per questo non sta nella sua risposta.
+        """
+        from jenny.security import moderator
+
+        card = moderator.take_card(session_key)
+        if not card:
+            return
+        text = str(card.pop("text", ""))
+        meta = {
+            k: v for k, v in dict(msg.metadata or {}).items()
+            if k not in ("_wants_stream", "_stream_delta", "_stream_end", "_streamed")
+        }
+        meta[OUTBOUND_META_AGENT_UI] = {"moderator_stop": card}
+        await self.bus.publish_outbound(OutboundMessage(
+            channel=channel, chat_id=chat_id, content=text, metadata=meta,
+        ))
 
     def _assemble_outbound(
         self,

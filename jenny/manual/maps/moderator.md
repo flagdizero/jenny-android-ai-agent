@@ -14,22 +14,27 @@ data) never reaches it.
 
 **Where the state lives.** Nowhere on disk: what was allowed and stopped is kept
 for one run (a turn, a helper, a reminder) and forgotten after it. A stop is
-visible as a line code appends to the reply ("I stopped before: …"). The model is
+visible under the reply as a card, «Stopped by the moderator» or «The moderator isn't answering», with a button **Unlock and redo** (Telegram: an inline button on the same message); where there is nobody to press it, as a line code appends to the reply ("I stopped before: …"). The model is
 `agents.defaults.moderatorModel`, or the chat's model when it is empty.
 
 **Names in the logs.** `jenny.security.moderator`: one line per decision,
 `moderator: ALLOW|STOP|ASK tool=<tool> kind=<kind> target=<target> (<seconds>s) <reason>`
-(`ASK`: no answer, and the user was asked; `ALLOW … the user said yes`: their yes to that question);
-`moderator: no answer (<error>)` when the call failed.
+(`ASK`: no answer, and the action went to the card; `ALLOW … the user pressed unlock`: the redo after the button);
+`moderator: UNLOCK session=<key> actions=<n>` when the user pressed the button;
+`moderator: no answer (<error>)` when the call failed. Words never unlock anything: a typed
+«yes» is read by the moderator like any message.
 
 | Symptom | Look for | Likely cause | Tell the user |
 |---|---|---|---|
-| "I stopped before: …" on something the user asked | `moderator: STOP` with its reason | The moderator did not see it in the user's words (asked vaguely, or many turns ago) | Answer "yes, do it": the next turn reads that and lets it through |
-| "The moderator isn't answering… Shall I?" on every action | `moderator: no answer`, then `ASK` | The provider failed or took more than 20 s (no credit, network down, a model that can't answer) | Answer "yes" to do that one action; to stop the questions, check the provider or set a working `moderatorModel` |
-| The user said yes to that question and it stopped again | `ASK` again, no `the user said yes` | The yes was more than a yes ("yes but…"), came after another exchange, more than 30 min later, or Jenny retried a different action (another address) | Answer a plain "yes" right after the question; if she changed the action, it is a new one |
-| A reminder did not do something | `moderator: STOP` in that run | Nobody was in front to say yes; the stop is final for that run | What was stopped; do it now in the chat, or reword the reminder |
-| A helper said it was blocked, "moderator could not be reached" | `ASK` in the helper's run | The moderator did not answer while a helper worked for the user; the question is under Jenny's next reply in that chat | Answer a plain "yes" to that question: the helper Jenny starts again for it may do that one action |
-| One silent moderator call, then every action of the run asked or stopped at once | one `moderator: no answer`, then `ASK`/`STOP` lines with `0.0s` | After a first silence a run does not wait 20 s again | Answer the question; if it repeats, check the provider or `moderatorModel` |
+| A card «Stopped by the moderator» under the reply, on something the user asked | `moderator: STOP` with its reason | The moderator did not see it in the user's words (asked vaguely, or many turns ago) | Press **Unlock and redo**: Jenny does that action again and it passes. Naming it in the next message also works |
+| A card «The moderator isn't answering» on every action | `moderator: no answer`, then `ASK` | The provider failed or took more than 20 s (no credit, network down, a model that can't answer) | Press **Unlock and redo** to do those actions; to stop the cards, check the provider or set a working `moderatorModel` |
+| The user says they answered «yes» and it still stopped | `STOP`/`ASK` again, no `UNLOCK` | A typed yes unlocks nothing, by design: the moderator reads it and a bare yes is no reason | Press the button under the reply instead; it is the only thing that unlocks |
+| No button, only the line «I stopped before: …» | `moderator: STOP` in a run with nobody in front | A reminder, a plan step or another Jenny's request: nobody can press, so the stop is final for that run. Or the channel has no buttons (a notification reply, the floating mascot, the watch): the sentence is text there | Ask in the app chat or on Telegram, where the button is; or reword the reminder |
+| The card is there but the button does nothing, or says «Expired: ask me again» | `moderator: UNLOCK` missing | The button is single-use and lasts 30 minutes; it also goes away as soon as the user writes anything else in that chat | Ask Jenny for the action again; she will get a new card if it is stopped again |
+| The user pressed the button and it was stopped again | `ALLOW … the user pressed unlock` missing after `UNLOCK` | Jenny redid it with different arguments on the same target (the moderator is asked again, told the button was pressed), or a different action | Press the new card; if she changed the action, it is a new one |
+| A reminder did not do something | `moderator: STOP` in that run | Nobody was in front to press the button; the stop is final for that run | What was stopped; do it now in the chat, or reword the reminder |
+| A helper said it was blocked, "moderator could not be reached" | `ASK` in the helper's run | The moderator did not answer while a helper worked for the user; what was stopped is on the card under Jenny's next reply in that chat | Press **Unlock and redo** on that card: the helper Jenny starts again for it may do those actions once |
+| One silent moderator call, then every action of the run asked or stopped at once | one `moderator: no answer`, then `ASK`/`STOP` lines with `0.0s` | After a first silence a run does not wait 20 s again | Press the button on the card; if it repeats, check the provider or `moderatorModel` |
 | A new app was saved and tested but "not live" | `moderator: STOP … kind=app_live` | Putting in use an app that reaches new hosts by itself passes the moderator, and it did not see that in the user's words | Ask Jenny to put it in use, naming what it is for; an update with the same hosts asks nothing |
 | An app draft's test run "did not start" | `moderator: STOP … tool=app kind=web` | The draft's timed functions call a host the user never named | Name the service the app should use, then ask again |
 | A request from another Jenny came back with a stop | the answer's list, `moderator: STOP` | The moderator judged it not what the other Jenny asked | Ask again in clearer words from the other phone, or do it here |

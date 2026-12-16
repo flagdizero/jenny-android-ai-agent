@@ -72,6 +72,7 @@ const renderMarkdown = (t) => t;
    `test_rich_surfaces_contract.py`. */
 const renderRich = () => {};
 const renderPlacesIn = () => {};
+const retireUnlockCards = () => {};
 const renderReplyExtras = (n) => { renderRich(n); renderPlacesIn(n); };
 const latencyText = (ms) => (ms / 1000).toFixed(1) + 's';
 const i18n = { t: (key) => 'i18n:' + key };

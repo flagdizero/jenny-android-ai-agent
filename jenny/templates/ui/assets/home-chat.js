@@ -56,6 +56,7 @@ import { copyWithToast, latencyText, renderReplyExtras } from './shared/reply.js
 import { groupTurns, turnBoundary, turnIdOf } from './shared/turns.js';
 import { cardOf, peerCardNode } from './shared/peer-card.js';
 import { lostCardNode, lostOf } from './home-lost.js';
+import { retireUnlockCards, unlockCardNode, unlockOf } from './shared/unlock-card.js';
 
 /* Quanto lontano dal fondo si puo' essere e continuare a essere "in fondo".
    Sotto questa soglia il filo insegue i messaggi nuovi; sopra, no — chi sta
@@ -443,7 +444,7 @@ export class HomeChat {
           if (turn.boundary) this._appendBoundary();
           else if (turn.user) this._appendUser(turn.text, turn.origin, turn.media, false, turn.at, turn.device);
           else this._appendAssistant(turn.content, turn.media, false, turn.latencyMs, turn.at, turn.error,
-            turn.journal, turn.moves, turn.peer, turn.turnId, turn.lost);
+            turn.journal, turn.moves, turn.peer, turn.turnId, turn.lost, turn.unlock);
         }
       });
     } finally {
@@ -477,7 +478,7 @@ export class HomeChat {
         if (turn.boundary) this._appendBoundary(true);
         else if (turn.user) this._appendUser(turn.text, turn.origin, turn.media, true, turn.at, turn.device);
         else this._appendAssistant(turn.content, turn.media, true, turn.latencyMs, turn.at, null,
-          turn.journal, turn.moves, turn.peer, turn.turnId, turn.lost);
+          turn.journal, turn.moves, turn.peer, turn.turnId, turn.lost, turn.unlock);
       }
     });
     this.onThreadChange?.();
@@ -547,12 +548,18 @@ export class HomeChat {
           current.lost = msg.dreamLost;
           return;
         }
+        /* Uno stop del moderatore: la scheda con «Sblocca e rifai»
+           (`shared/unlock-card.js`) al posto della frase. */
+        if (msg.moderatorStop) {
+          current.unlock = msg.moderatorStop;
+          return;
+        }
         const text = msg.text || msg.content || '';
         if (text) current.content += (current.content ? '\n\n' : '') + text;
       },
     });
     // Un turno senza niente da mostrare non e' una bolla vuota: non e' niente.
-    return turns.filter((t) => t.boundary || t.user || t.content || t.peer || t.lost || t.media.length);
+    return turns.filter((t) => t.boundary || t.user || t.content || t.peer || t.lost || t.unlock || t.media.length);
   }
 
   /* ── Frame dal vivo ── */
@@ -696,9 +703,17 @@ export class HomeChat {
       if (step || (msg.text && !msg.error)) this._dropPassing();
       else this._keepPassing();
     }
-    const peerCard = lostCardNode(lostOf(msg.agent_ui)) || peerCardNode(cardOf(msg.agent_ui));
+    /* Il turno prima della scheda: `_ensureTurn` passa da `_append`, che toglie
+       il tasto a ogni scheda di sblocco fuori dal nodo che entra. */
+    const unlockData = unlockOf(msg.agent_ui);
+    if (unlockData) this._ensureTurn();
+    const unlockCard = unlockCardNode(unlockData);
+    const peerCard = unlockCard || lostCardNode(lostOf(msg.agent_ui))
+      || peerCardNode(cardOf(msg.agent_ui));
     if (peerCard) {
       this._ensureTurn().appendChild(peerCard);
+      // Le schede di sblocco di prima perdono il tasto: questa e' l'ultima.
+      if (unlockCard) retireUnlockCards(this.turnNode);
     } else if (msg.text) {
       const block = document.createElement('div');
       block.className = 'home-block';
@@ -1050,10 +1065,14 @@ export class HomeChat {
   }
 
   _appendAssistant(content, media, toTop = false, latencyMs = null, at = null, error = null,
-    journal = null, moves = null, peer = null, turnId = null, lost = null) {
+    journal = null, moves = null, peer = null, turnId = null, lost = null, unlock = null) {
     const node = document.createElement('div');
     node.className = 'home-msg home-msg-jenny';
     if (turnId && node.dataset) node.dataset.turn = turnId;
+    /* La scheda di sblocco sta *sotto* la risposta di Jenny, nello stesso turno:
+       il suo testo di ripiego e' un messaggio a parte, e la risposta resta. Le
+       altre due schede invece prendono il posto del testo, che e' il loro ripiego. */
+    const unlockCard = unlock ? unlockCardNode(unlock) : null;
     const card = (lost ? lostCardNode(lost) : null) || (peer ? peerCardNode(peer) : null);
     if (card) {
       node.appendChild(card);
@@ -1065,6 +1084,7 @@ export class HomeChat {
       node.appendChild(block);
       this._register(node, content);
     }
+    if (unlockCard) node.appendChild(unlockCard);
     if (media?.length) this._appendMedia(node, media);
     /* Prima di `_append`, che rifa la sagoma: il nodo va misurato intero. */
     this._tailOf(node, latencyMs, at);
@@ -1362,6 +1382,10 @@ export class HomeChat {
   }
 
   _append(node, toTop = false) {
+    /* Una scheda di sblocco tiene il tasto solo finche' e' l'ultima cosa del
+       filo: un messaggio nuovo toglie quello delle altre; una pagina di storia
+       piu' vecchia le toglie a quelle che porta. */
+    retireUnlockCards(node, toTop);
     /* Una cosa nuova in fondo: il «Riprova» di prima non e' piu' dell'ultima
        risposta (v. `_offerRetry`). */
     if (!toTop) for (const old of this.el.querySelectorAll('.home-retry-row')) old.remove();

@@ -67,6 +67,7 @@ let renders = 0;
 const renderMarkdown = (t) => { renders += 1; return t; };
 const renderRich = () => {};
 const renderPlacesIn = () => {};
+const retireUnlockCards = () => {};
 const renderReplyExtras = (n) => { renderRich(n); renderPlacesIn(n); };
 const latencyText = (ms) => (ms / 1000).toFixed(1) + 's';
 
