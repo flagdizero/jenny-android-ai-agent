@@ -598,7 +598,7 @@ class AgentRunner(RequestExecutionMixin, ToolExecutionMixin):
                     # La riga del moderatore arriva con la risposta, nello stesso
                     # stream: chi la vede a pezzi non riceve la risposta intera dopo.
                     line = self._take_stopped_line(state)
-                    if line:
+                    if line and not moderator.carded():
                         await hook.on_stream(context, f"\n\n{line}")
                 await hook.on_stream_end(context, resuming=should_continue)
 
@@ -1626,15 +1626,17 @@ class AgentRunner(RequestExecutionMixin, ToolExecutionMixin):
     def _append_stopped_line(messages: list[dict[str, Any]], state: Any) -> None:
         """La riga del moderatore in fondo alla risposta: la scrive il codice.
 
-        «Mi sono fermata prima di: …» arriva all'utente su ogni canale insieme alla
-        risposta, e resta nella storia: al turno dopo il moderatore la ritrova nello
-        scambio, accanto al «sì, fallo» dell'utente.
+        «Mi sono fermata prima di: …» resta sempre nella storia, così il modello sa
+        cosa non è partito. All'utente arriva con la risposta solo dove non c'è una
+        scheda: in una sua conversazione la riga è una scheda col tasto, che il
+        loop consegna dopo la risposta (``moderator.take_card``).
         """
         line = AgentRunner._take_stopped_line(state)
         if not line or not isinstance(state.final_content, str):
             return
         content = f"{state.final_content.rstrip()}\n\n{line}"
-        state.final_content = content
+        if not moderator.carded():
+            state.final_content = content
         if (
             messages
             and messages[-1].get("role") == "assistant"

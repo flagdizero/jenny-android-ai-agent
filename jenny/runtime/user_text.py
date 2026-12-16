@@ -343,9 +343,15 @@ _TEXT: dict[str, dict[str, str]] = {
         # notifiche su questo telefono.
         "phone.driving_title": "{name} is using the phone",
         # Il moderatore (``security/moderator.py``): la riga in fondo alla risposta.
-        "moderator.stopped": "I stopped before: {what}. If I should do it, tell me.",
+        "moderator.stopped": "I stopped before: {what}.",
+        "moderator.stopped.button": ("I stopped before: {what}. To have me do it anyway, "
+                                     "tap «Unlock and redo» in the app or on Telegram."),
         "moderator.ask": ("The moderator isn't answering, so I haven't done it yet: {what}. "
-                          "Shall I? Answer «yes»."),
+                          "To have me do it, tap «Unlock and redo» in the app or on Telegram."),
+        "moderator.unlocked": "Unlocked: {what}. Do it again.",
+        "moderator.unlock.button": "Unlock and redo",
+        "moderator.unlock.done": "Unlocked",
+        "moderator.unlock.gone": "Expired: ask me again",
         "moderator.kind.web": "opening {what}",
         "moderator.kind.page": "filling in or sending the page {what}",
         "moderator.kind.app": "using {what}",
@@ -673,9 +679,15 @@ _TEXT: dict[str, dict[str, str]] = {
         "retry.stopped": "Smetto di riprovare: {count} errori uguali di fila.",
         "retry.gave_up": "Il modello non ha risposto dopo {attempts} tentativi: mi fermo.",
         "phone.driving_title": "{name} sta usando il telefono",
-        "moderator.stopped": "Mi sono fermata prima di: {what}. Se devo farlo, dimmelo.",
+        "moderator.stopped": "Mi sono fermata prima di: {what}.",
+        "moderator.stopped.button": ("Mi sono fermata prima di: {what}. Per farmelo fare lo "
+                                     "stesso, tocca «Sblocca e rifai» nell'app o su Telegram."),
         "moderator.ask": ("Il moderatore non risponde, quindi non l'ho ancora fatto: {what}. "
-                          "Lo faccio? Rispondimi «sì»."),
+                          "Per farmelo fare, tocca «Sblocca e rifai» nell'app o su Telegram."),
+        "moderator.unlocked": "Sbloccato: {what}. Rifallo.",
+        "moderator.unlock.button": "Sblocca e rifai",
+        "moderator.unlock.done": "Sbloccato",
+        "moderator.unlock.gone": "Scaduto: chiedimelo di nuovo",
         "moderator.kind.web": "aprire {what}",
         "moderator.kind.page": "compilare o inviare la pagina {what}",
         "moderator.kind.app": "usare {what}",
