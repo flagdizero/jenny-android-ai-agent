@@ -24,17 +24,11 @@ Jenny does not stop to ask you. Before she uses an app, a second model — the *
 - **A tap that pays, buys, deletes or transfers** is looked at every time, even in an app you named: it is what stands between a page that tries to give Jenny orders and your money.
 - **Passwords are never typed.** Jenny stops and asks you to enter them.
 
-If the moderator says no, the action does not happen, and Jenny's answer ends with a line saying what she stopped before:
+If the moderator says no, the action does not happen, and under Jenny's answer a card appears, **Stopped by the moderator**, listing what she stopped before — *tapping «Delete» in Clock* — with one button, **Unlock and redo**. Press it and Jenny does that action again, once. Typing "yes, delete it" does not unlock anything: only the button does, and only you can press it.
 
-> I stopped before: tapping «Delete» in Clock. If I should do it, tell me.
+If the moderator does not answer — your provider is down or slow — the card says **The moderator isn't answering** and works the same way: nothing is done until you press the button.
 
-Answer in words — "yes, delete it" — and she does it on the next turn.
-
-If the moderator does not answer — your provider is down or slow — Jenny asks you instead of deciding:
-
-> The moderator isn't answering, so I haven't done it yet: tapping «Delete» in Clock. Shall I? Answer «yes».
-
-A plain "yes" (or "ok", "go ahead") as your next message lets that one action through. Anything longer, or anything else, and the moderator is asked again.
+On Telegram the same message carries the button. Where there is nothing to press — a notification reply, the floating mascot, the watch — Jenny says in words what she stopped before, and you can ask again in the app. The button works once, for 30 minutes, and disappears as soon as you write something else in that chat.
 
 ### Apps that give no names
 
@@ -92,4 +86,4 @@ A reminder has no one in front of it. The moderator reads the reminder's text in
 
 ## Before 14 December 2026
 
-Until 14 December 2026, under the switch there was **Apps in auto mode**, the list of apps Jenny used without asking, and for the others she asked first, with **No · Always · Ok** on the pill, in a notification, in Telegram or on your other phone. Those questions are gone: the moderator decides, and you answer a stopped action in words. The list you had is no longer read (it stays in `config.json`), and **She can confirm phone use from her phone** is gone from **Other Jennys**. Before 10 December 2026 the page had three positions — **Off**, **Asks first**, **Doesn't ask** —; either of the last two is now the switch on.
+Until 14 December 2026, under the switch there was **Apps in auto mode**, the list of apps Jenny used without asking, and for the others she asked first, with **No · Always · Ok** on the pill, in a notification, in Telegram or on your other phone. Those questions are gone: the moderator decides, and you unlock a stopped action with a button. The list you had is no longer read (it stays in `config.json`), and **She can confirm phone use from her phone** is gone from **Other Jennys**. Before 10 December 2026 the page had three positions — **Off**, **Asks first**, **Doesn't ask** —; either of the last two is now the switch on.

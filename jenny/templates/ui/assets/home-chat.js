@@ -1069,8 +1069,11 @@ export class HomeChat {
     const node = document.createElement('div');
     node.className = 'home-msg home-msg-jenny';
     if (turnId && node.dataset) node.dataset.turn = turnId;
-    const card = (unlock ? unlockCardNode(unlock) : null) || (lost ? lostCardNode(lost) : null)
-      || (peer ? peerCardNode(peer) : null);
+    /* La scheda di sblocco sta *sotto* la risposta di Jenny, nello stesso turno:
+       il suo testo di ripiego e' un messaggio a parte, e la risposta resta. Le
+       altre due schede invece prendono il posto del testo, che e' il loro ripiego. */
+    const unlockCard = unlock ? unlockCardNode(unlock) : null;
+    const card = (lost ? lostCardNode(lost) : null) || (peer ? peerCardNode(peer) : null);
     if (card) {
       node.appendChild(card);
     } else if (content) {
@@ -1081,6 +1084,7 @@ export class HomeChat {
       node.appendChild(block);
       this._register(node, content);
     }
+    if (unlockCard) node.appendChild(unlockCard);
     if (media?.length) this._appendMedia(node, media);
     /* Prima di `_append`, che rifa la sagoma: il nodo va misurato intero. */
     this._tailOf(node, latencyMs, at);

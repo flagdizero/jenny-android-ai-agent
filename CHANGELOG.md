@@ -9,6 +9,14 @@ Releases before 1.0 are described only on their
 
 ## Unreleased
 
+### Changed
+
+- **A button unlocks what the moderator stopped, instead of answering «yes».** When the
+  moderator stops an action — or does not answer — a card under Jenny's reply lists it with
+  **Unlock and redo**; on Telegram the same message has the button. One press lets exactly
+  those actions through once, and Jenny does them again. A typed «yes» no longer unlocks
+  anything.
+
 ### Fixed
 
 - **A phone with the Drive build updates to the Drive build.** Each GitHub release now carries

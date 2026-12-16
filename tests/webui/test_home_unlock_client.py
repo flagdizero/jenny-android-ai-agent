@@ -129,3 +129,24 @@ assert.equal(all.length, 2);
 assert.equal(btn(all[0]), null);
 assert.ok(btn(all[1]));
 """)
+
+
+@requires_jsdom
+def test_after_a_reload_the_reply_is_still_above_the_card() -> None:
+    """La scheda è un messaggio a sé dello stesso turno: riaprendo la chat la
+    risposta di Jenny resta sopra, non viene sostituita dalla scheda (provato sul
+    banco il 16/12/2026: restava solo la scheda)."""
+    run_home(_HEAD + """
+threads['websocket:default'] = { messages: [
+  { role: 'user', text: 'ciao', turnId: 't0' },
+  { role: 'assistant', text: 'Volevo aprire il listino, ma non è partito.', turnId: 't0' },
+  { role: 'assistant', text: 'Mi sono fermata prima di: aprire x.', turnId: 't0',
+    moderatorStop: CARD({ token: 'a1' }) },
+] };
+const app = await boot();
+await tick(40);
+assert.equal(cards().length, 1);
+const turn = cards()[0].closest('.home-msg-jenny');
+assert.match(turn.querySelector('.home-block').textContent, /Volevo aprire il listino/);
+assert.doesNotMatch(turn.textContent, /Mi sono fermata prima di/);
+""")

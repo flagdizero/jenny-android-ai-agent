@@ -108,6 +108,10 @@ The bot's own command menu (the `/` button in Telegram) lists only `/start` and 
 
 Messages from anyone other than the paired chat are ignored completely and silently — the bot never confirms or denies that it exists to a stranger. Inside the paired chat, a message is accepted only if its sender is the paired person (see [above](#a-pairing-made-with-a-group-has-to-be-redone)).
 
+### Unlock button
+
+When the moderator stops an action, the message that says so carries an inline **Unlock and redo** button. Tapping it (only from the paired chat) lets those actions through once and Jenny does them again; a typed "yes" does not. See [the chat](chat.md#anatomy-of-a-response).
+
 ### Outbound messages: final text, then attachments
 
 Because Telegram only ever gets the finished answer, long replies are split into chunks of at most **3500 characters** of raw text (Telegram's own hard limit is 4096; the smaller number leaves room for HTML formatting overhead), preferring to break on paragraph or line boundaries. Supported formatting is a small HTML subset — bold, italic, inline code, code blocks, and links; headings become bold text. Everything else degrades to plain characters. If Telegram rejects the formatted chunk, Jenny automatically retries as plain text.
