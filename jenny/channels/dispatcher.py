@@ -89,6 +89,9 @@ class WebSocketDispatcher:
         self._origin_reply_fingerprints: dict[tuple[str, str, str], str] = {}
         # Un reload di Telegram per volta: v. ``reload_telegram``.
         self._telegram_reload_lock = asyncio.Lock()
+        # I tasti in linea di Telegram: oggi solo «Sblocca e rifai» del moderatore.
+        # Legato prima di ``_init_telegram``, che lo passa al canale.
+        self.telegram_on_button = self._on_telegram_button
 
         self._init_channel()
         self._init_telegram()
@@ -122,6 +125,7 @@ class WebSocketDispatcher:
             get_busy_session_keys=self._get_busy_session_keys,
             get_llm=self._get_llm,
             get_plan_driver=self._get_plan_driver,
+            unlock_moderator=self.unlock_moderator,
             logger=logger,
             onboarding_event=self._onboarding_event,
             on_settings_changed=self._on_settings_changed,
@@ -137,8 +141,8 @@ class WebSocketDispatcher:
         )
         logger.info("WebSocket channel enabled")
 
-    #: Il gestore dei tasti in linea di Telegram, legato da chi costruisce il
-    #: gateway. ``None``: nessuno.
+    #: Il gestore dei tasti in linea di Telegram: ``_on_telegram_button``, legato
+    #: in ``__init__``. ``None``: nessuno.
     telegram_on_button: Any = None
 
     def _init_telegram(self) -> None:
@@ -251,6 +255,72 @@ class WebSocketDispatcher:
     @property
     def enabled(self) -> bool:
         return bool(self.channels)
+
+    # -- «Sblocca e rifai» (``security/moderator.py``) ------------------------
+
+    async def unlock_moderator(self, token: str) -> bool:
+        """Il tasto della scheda del moderatore premuto, dalla casa o da Telegram.
+
+        ``moderator.unlock`` lascia passare una volta le azioni fermate; qui si apre
+        il turno dell'utente che le rifà, nella chat da cui è partita la risposta.
+        Sta nel dispatcher perché è l'unico che ha in mano tutti e due i canali: il
+        tasto premuto in casa può riaprire un turno nato su Telegram (la scheda è
+        anche nella vista della WebUI), e viceversa. ``False`` se il gettone non
+        vale più: nessun turno parte. Nessuno strumento del modello arriva qui: lo
+        chiamano solo la RPC ``moderator.unlock`` e il tasto di Telegram.
+        """
+        from jenny.security import moderator
+
+        unlocked = moderator.unlock(token)
+        # Il tasto su Telegram si toglie comunque: premuto lì o in casa, quella
+        # scheda ha avuto la sua risposta (o è scaduta).
+        telegram = self.channels.get("telegram")
+        clear = getattr(telegram, "clear_unlock", None)
+        if clear is not None:
+            await clear(token)
+        if unlocked is None:
+            return False
+        await self._open_unlocked_turn(unlocked)
+        return True
+
+    async def _open_unlocked_turn(self, unlocked: Any) -> None:
+        """Il turno dell'utente con la riga di ``Unlocked.text``, nella sua chat.
+
+        Telegram se la risposta era andata lì (e la chat è ancora abbinata);
+        altrimenti la chat della casa: quella del turno se veniva dalla casa, e per
+        un turno di un canale senza tasti (la tendina, la mascotte, l'orologio) la
+        chat della casa della stessa conversazione — la personale o il quaderno.
+        """
+        from jenny.session.keys import session_kind
+
+        if unlocked.channel == "telegram":
+            telegram = self.channels.get("telegram")
+            inject = getattr(telegram, "inject_unlock", None)
+            if inject is not None and await inject(unlocked.text):
+                return
+        if unlocked.channel == WEBSOCKET_CHANNEL and unlocked.chat_id:
+            chat_id = unlocked.chat_id
+        elif session_kind(unlocked.session) == "project":
+            # La chiave di un quaderno è anche l'id della sua chat nella casa.
+            chat_id = unlocked.session
+        else:
+            chat_id = WEBUI_DEFAULT_CHAT_ID
+        ws_channel = self.channels.get(WEBSOCKET_CHANNEL)
+        if ws_channel is None:
+            logger.warning("moderator: unlocked, but no channel to open the turn on")
+            return
+        await ws_channel.inject_unlock(chat_id, unlocked.text)
+
+    async def _on_telegram_button(self, data: str) -> str | None:
+        """Un tasto in linea premuto nella chat abbinata (il canale ha già scartato
+        gli altri). Torna l'avviso breve per Telegram, o ``None``."""
+        from jenny.channels.telegram import UNLOCK_BUTTON_PREFIX
+        from jenny.runtime.user_text import say
+
+        if not data.startswith(UNLOCK_BUTTON_PREFIX):
+            return None
+        opened = await self.unlock_moderator(data[len(UNLOCK_BUTTON_PREFIX):])
+        return say("moderator.unlock.done" if opened else "moderator.unlock.gone")
 
     @staticmethod
     def _channel_allows_progress(channel: Any, *, tool_hint: bool = False) -> bool:

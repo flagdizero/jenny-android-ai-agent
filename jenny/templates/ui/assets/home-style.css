@@ -2326,6 +2326,50 @@ button.home-wakes-act:active { background: var(--active); }
 .home-lost-done > .ti { flex: none; color: var(--meta); font-size: 17px; }
 .home-lost-done > span { min-width: 0; }
 
+/* Una fermata del moderatore (`shared/unlock-card.js`): cosa non e' stato fatto
+   e un tasto giallo per sbloccarlo, una volta. Senza tasto (non e' piu' l'ultima
+   cosa, o e' scaduta) l'intestazione si spegne. */
+.home-unlock {
+  display: grid; gap: 10px; margin: 2px 0 4px; padding: 13px 14px 14px;
+  border: 1px solid var(--border-strong); border-radius: 16px;
+  background: color-mix(in oklab, var(--overlay-strong) 55%, var(--bg));
+}
+.home-unlock-kicker {
+  display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--warning);
+}
+.home-unlock-kicker .ti { font-size: 15px; }
+.home-unlock-kicker.is-muted { color: var(--text-muted); }
+.home-unlock-title {
+  font-size: 15.5px; line-height: 1.35; font-weight: 600; color: var(--heading);
+  overflow-wrap: anywhere;
+}
+.home-unlock-why { margin-top: -5px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.home-unlock-list {
+  margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 11px;
+}
+.home-unlock-list li {
+  display: flex; gap: 9px; align-items: flex-start; padding: 8px 11px; font-size: 14px;
+  line-height: 1.4; color: var(--text); overflow-wrap: anywhere;
+}
+.home-unlock-list li + li { border-top: 1px solid var(--border); }
+.home-unlock-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.home-unlock-list .ti { flex: none; margin-top: 2px; font-size: 15px; color: var(--text-muted); }
+.home-unlock-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.home-unlock-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px;
+  border-radius: 999px; border: 1px solid var(--border-strong); background: transparent;
+  color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+}
+.home-unlock-btn .ti { font-size: 17px; }
+.home-unlock-btn.is-main { border-color: transparent; background: var(--warning); color: #1a1205; font-weight: 600; }
+.home-unlock-btn:disabled { opacity: .5; }
+.home-unlock-btn:active { background: var(--active); }
+.home-unlock-btn.is-main:active { background: color-mix(in oklab, var(--warning) 82%, #000); }
+.home-unlock-note { font-size: 13.5px; color: var(--text-muted); }
+.home-unlock-done { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--text-muted); }
+.home-unlock-done .ti { font-size: 16px; }
+
 .home-block {
   font-size: 14.5px;
   line-height: 1.45;

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Awaitable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -72,6 +72,9 @@ def build_gateway_services(
     # Il driver dei piani a lista, late-binding come i getter sopra: nasce con
     # l'agente (``GatewayContainer._instantiate_agent``).
     get_plan_driver: Callable[[], Any | None] | None = None,
+    # «Sblocca e rifai» della scheda del moderatore: lo sblocco e il turno che
+    # segue (``WebSocketDispatcher.unlock_moderator``), per la RPC ``moderator.unlock``.
+    unlock_moderator: Callable[[str], Awaitable[bool]] | None = None,
     logger: Any = default_logger,
     onboarding_event: Any | None = None,
     on_settings_changed: Callable[[], None] | None = None,
@@ -140,6 +143,7 @@ def build_gateway_services(
             get_llm=get_llm,
             get_plan_driver=get_plan_driver,
             get_subagent_manager=get_subagent_manager,
+            unlock_moderator=unlock_moderator,
         ),
         session_manager=session_manager,
         get_subagent_manager=get_subagent_manager,

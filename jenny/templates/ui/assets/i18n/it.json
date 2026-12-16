@@ -2562,5 +2562,18 @@
     "hereWithin": "Sei qui · ± {m} m",
     "fromYou": "{d} da te",
     "unnamed": "Posizione"
+  },
+  "unlockCard": {
+    "kicker": "Fermata dal moderatore",
+    "kickerSilent": "Il moderatore non risponde",
+    "titleOne": "Non ho fatto: {what}",
+    "titleSilentOne": "Non ho ancora fatto: {what}",
+    "titleMany": "Non ho fatto {n} cose",
+    "titleSilentMany": "Non ho ancora fatto {n} cose",
+    "why": "Se lo sblocchi, rifaccio solo questo, una volta.",
+    "button": "Sblocca e rifai",
+    "expired": "Scaduto: chiedimelo di nuovo",
+    "unlockedAt": "Sbloccato alle {time}",
+    "failed": "Non sono riuscita a sbloccare, riprova."
   }
 }

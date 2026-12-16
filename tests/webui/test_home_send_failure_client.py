@@ -28,6 +28,8 @@ pytestmark = requires_node
 _HARNESS = """
 import assert from 'node:assert/strict';
 
+// Le schede di sblocco non c'entrano con questo banco: il filo le sfiora e basta.
+const retireUnlockCards = () => {};
 const WORDS = __WORDS__;
 const i18n = {
   t: (key) => {

@@ -26,6 +26,7 @@ def _codes_raised() -> set[str]:
         ROOT / "jenny" / "webui" / "board_commands.py",
         ROOT / "jenny" / "webui" / "apps_commands.py",
         ROOT / "jenny" / "webui" / "plan_commands.py",
+        ROOT / "jenny" / "webui" / "moderator_commands.py",
         ROOT / "jenny" / "plan" / "driver.py",
     ]
     found: set[str] = set()
@@ -60,10 +61,12 @@ def test_every_documented_code_is_in_the_closed_set_of_the_docstring() -> None:
 def test_every_command_has_a_row() -> None:
     from jenny.webui.apps_commands import APPS_COMMANDS
     from jenny.webui.board_commands import BOARD_COMMANDS
+    from jenny.webui.moderator_commands import MODERATOR_COMMANDS
     from jenny.webui.plan_commands import PLAN_COMMANDS
 
     for method in [
         *commands.COMMANDS, *BOARD_COMMANDS, *APPS_COMMANDS, *PLAN_COMMANDS,
+        *MODERATOR_COMMANDS,
     ]:
         assert _row(method)
 

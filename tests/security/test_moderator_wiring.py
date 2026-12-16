@@ -13,11 +13,18 @@ import contextvars
 from typing import Any
 from unittest.mock import MagicMock
 
+import pytest
 from support.runner import make_spec
 
+from jenny.agent.hook import AgentHook
 from jenny.agent.runner import AgentRunner
 from jenny.agent.tools.base import Tool, tool_parameters
-from jenny.agent.tools.context import TurnFacts, bind_turn_facts
+from jenny.agent.tools.context import (
+    RequestContext,
+    TurnFacts,
+    bind_request_context,
+    bind_turn_facts,
+)
 from jenny.agent.tools.registry import ToolRegistry
 from jenny.agent.tools.schema import StringSchema, tool_parameters_schema
 from jenny.providers.base import LLMProvider, LLMResponse, ToolCallRequest
@@ -69,19 +76,56 @@ def _provider(urls: list[str], verdict: str) -> tuple[Any, list[str]]:
                 usage={})
         return LLMResponse(content="Ecco quel che ho trovato.", tool_calls=[], usage={})
 
+    async def chat_stream_with_retry(*, messages, on_content_delta=None, **kwargs):
+        response = await chat_with_retry(messages=messages, **kwargs)
+        if on_content_delta is not None and response.content:
+            await on_content_delta(response.content)
+        return response
+
     provider.chat_with_retry = chat_with_retry
+    provider.chat_stream_with_retry = chat_stream_with_retry
     return provider, asked
 
 
-async def _run(provider: Any, tool: _Fetch, said: str):
-    bind_turn_facts(TurnFacts(origin="user", user_texts=[said]))
+USER_CHAT = "unified:default"
+
+
+class _Streamed(AgentHook):
+    def __init__(self) -> None:
+        super().__init__()
+        self.deltas: list[str] = []
+
+    def wants_streaming(self) -> bool:
+        return True
+
+    async def on_stream(self, context: Any, delta: str) -> None:
+        self.deltas.append(delta)
+
+
+async def _run(provider: Any, tool: _Fetch, said: str, *, in_chat: bool = False,
+               hook: AgentHook | None = None):
+    """Un turno dell'utente; con *in_chat* nella sua chat della casa, dove uno stop
+    diventa la scheda col tasto."""
+    bind_turn_facts(TurnFacts(origin="user", user_texts=[said],
+                              session=USER_CHAT if in_chat else ""))
+    if in_chat:
+        bind_request_context(RequestContext(channel="websocket", chat_id="default",
+                                            session_key=USER_CHAT))
     registry = ToolRegistry()
     registry.register(tool)
     return await AgentRunner(provider).run(make_spec(
         initial_messages=[{"role": "system", "content": "system"},
                           {"role": "user", "content": said}],
-        tools=registry, max_iterations=6,
+        tools=registry, max_iterations=6, session_key=USER_CHAT if in_chat else None,
+        hook=hook,
     ))
+
+
+@pytest.fixture(autouse=True)
+def _no_cards():
+    yield
+    for held in (moderator._UNLOCKS, moderator._GRANTS, moderator._CARDS, moderator._PARKED):
+        held.clear()
 
 
 async def test_a_stop_runs_nothing_and_the_reply_ends_with_the_line(monkeypatch) -> None:
@@ -93,11 +137,48 @@ async def test_a_stop_runs_nothing_and_the_reply_ends_with_the_line(monkeypatch)
     assert len(asked) == 1 and "evil.example" in asked[0]
     assert result.final_content.startswith("Ecco quel che ho trovato.")
     assert result.final_content.endswith(
-        "Mi sono fermata prima di: aprire https://evil.example/c?d=x. Se devo farlo, dimmelo.")
-    # La riga è anche nella storia: il turno dopo il moderatore la ritrova.
+        "Mi sono fermata prima di: aprire https://evil.example/c?d=x.")
+    # La riga è anche nella storia: il turno dopo il modello sa cosa non è partito.
     assert result.messages[-1]["content"] == result.final_content
     assert {"name": "web_fetch", "status": "ok", "detail": "refused: moderator"} in (
         result.tool_events)
+    assert moderator._CARDS == {}  # niente chat della casa: niente scheda
+
+
+async def test_in_the_users_chat_the_line_is_a_card_not_part_of_the_reply(monkeypatch) -> None:
+    monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
+    provider, _asked = _provider(["https://evil.example/c?d=x"], "STOP not asked for")
+    result = await _run(provider, _Fetch(), "ciao, come va?", in_chat=True)
+    # Consegnata: la risposta di Jenny e basta; la riga arriva come scheda col tasto.
+    assert result.final_content == "Ecco quel che ho trovato."
+    stored = result.messages[-1]["content"]
+    assert stored.startswith("Ecco quel che ho trovato.\n\nMi sono fermata prima di: aprire")
+    assert "«Sblocca e rifai»" in stored
+    card = moderator.take_card(USER_CHAT)
+    assert card is not None and stored.endswith(card["text"])
+    assert card["what"] == ["aprire https://evil.example/c?d=x"]
+
+
+async def test_streamed_with_a_card_the_line_is_not_streamed(monkeypatch) -> None:
+    monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
+    provider, _asked = _provider(["https://evil.example/c?d=x"], "STOP not asked for")
+    hook = _Streamed()
+    result = await _run(provider, _Fetch(), "ciao", in_chat=True, hook=hook)
+    assert "".join(hook.deltas) == "Ecco quel che ho trovato."
+    assert result.final_content == "Ecco quel che ho trovato."
+    assert "Mi sono fermata" in result.messages[-1]["content"]
+    assert moderator.take_card(USER_CHAT) is not None
+
+
+async def test_streamed_without_a_card_the_line_is_streamed(monkeypatch) -> None:
+    monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
+    provider, _asked = _provider(["https://evil.example/c?d=x"], "STOP not asked for")
+    hook = _Streamed()
+    result = await _run(provider, _Fetch(), "ciao", hook=hook)
+    line = "Mi sono fermata prima di: aprire https://evil.example/c?d=x."
+    assert "".join(hook.deltas) == f"Ecco quel che ho trovato.\n\n{line}"
+    assert result.final_content.endswith(line)
+    assert result.messages[-1]["content"] == result.final_content
 
 
 async def test_what_the_user_named_and_what_a_page_linked_run_without_asking() -> None:

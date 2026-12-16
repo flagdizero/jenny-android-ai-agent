@@ -1045,6 +1045,35 @@ class WebSocketChannel(OutboundSenderMixin):
             metadata=meta,
         ))
 
+    async def inject_unlock(self, chat_id: str, content: str) -> None:
+        """Il tasto «Sblocca e rifai» premuto: un turno dell'utente in *chat_id*.
+
+        Il testo lo scrive il codice (``moderator.unlock`` → ``Unlocked.text``),
+        ma il turno è dell'utente: l'ha aperto lui col tasto. Stessa strada di un
+        messaggio scritto da un'altra finestra — la riga nel transcript (resta dopo
+        un ricaricamento), l'eco alle finestre aperte, il turno sul bus — senza
+        provenienza: non viene da un altro dispositivo, e il segnetto della linea
+        direbbe il falso. Niente ``INJECTED_EVENT_META``: per
+        ``turn_origin.opened_by_user`` è un turno dell'utente come gli altri.
+        """
+        meta: dict[str, Any] = {
+            "webui": True,
+            **self._transcripts.client_turn_metadata(None),
+            "moderator_unlock": True,
+        }
+        written = self._transcripts.append_user_message(chat_id, content, metadata=meta)
+        if written is not None:
+            await self._echo_user_to_others(None, chat_id, written)
+        if self.supports_streaming:
+            meta = {**meta, "_wants_stream": True}
+        await self.bus.publish_inbound(InboundMessage(
+            channel=self.name,
+            sender_id="moderator-unlock",
+            chat_id=chat_id,
+            content=content,
+            metadata=meta,
+        ))
+
     async def send_line_event(self, chat_id: str, frame: dict[str, Any]) -> None:
         """Un fatto di una linea aperta su *chat_id*, alle finestre di quella chat.
 

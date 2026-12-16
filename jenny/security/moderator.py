@@ -30,7 +30,9 @@ il codice mette una scheda con un tasto, «Sblocca e rifai» (:func:`stopped_lin
 :func:`take_card`): il tasto porta un gettone, e premerlo (:func:`unlock`, dal
 comando ``moderator.unlock`` della casa o dal tasto in linea di Telegram, che
 nessuno strumento raggiunge) lascia passare quelle azioni esatte, una volta,
-nel turno che il codice apre subito dopo (:func:`_unlocked`). **Le parole non
+nel primo turno dell'utente in quella conversazione, che il codice apre subito
+dopo (:func:`_unlocked`); un turno del sistema in mezzo (il rientro di un
+aiutante) non lo usa, e dal turno dopo non c'è più. **Le parole non
 sbloccano niente**: un «sì, fallo» è un messaggio come un altro, che il
 moderatore rilegge — è ambiguo, si può estorcere (Jenny può chiederlo dopo aver
 letto una pagina) e in una chat entrano anche messaggi che l'utente non ha
@@ -122,6 +124,9 @@ class _Grant:
     exact: set[str]
     shown: tuple[str, ...]
     at: float
+    # La corsa che lo usa: la prima dell'utente in quella conversazione dopo il tocco
+    # (:func:`_grant_for`). Un turno dopo, o un annuncio nel frattempo, non lo trova.
+    owner: Any = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +144,10 @@ _UNLOCKS: dict[str, _Unlock] = {}
 _GRANTS: dict[str, _Grant] = {}
 # La scheda del turno appena finito, che il loop consegna dopo la risposta.
 _CARDS: dict[str, dict[str, Any]] = {}
+# Le parole con cui il codice apre il turno dello sblocco (``Unlocked.text``): entrano
+# nella chat come un messaggio dell'utente, ma non sono parole sue, e un bersaglio che
+# nominano non è «nominato dall'utente» (:func:`_own_words`).
+_SAID_BY_CODE: dict[str, tuple[str, float]] = {}
 # Le azioni fermate a un aiutante lanciato dall'utente, in attesa della prossima
 # risposta di Jenny in quella conversazione: l'aiutante non parla all'utente, la
 # risposta sì.
@@ -179,7 +188,7 @@ def moderating(provider: Any, model: str, session: str = "") -> Iterator[RunStat
     except RuntimeError:
         loop = None
     state = RunState(session=session)
-    _user_spoke()
+    _new_run(state)
     judge_token = _JUDGE.set(Judge(provider=provider, model=model, loop=loop))
     state_token = _STATE.set(state)
     try:
@@ -232,8 +241,8 @@ class Scene:
     outside: tuple[str, ...] = ()
     present: bool = True  # c'è qualcuno davanti, che vedrà il tasto di sblocco
     asker: str = ""  # chiave di ``_WHO``: dice come presentare *task*
-    # Un aiutante lanciato da un messaggio dell'utente: la conversazione dove,
-    # se il moderatore tace, la domanda arriva all'utente.
+    # Un aiutante lanciato da un messaggio dell'utente: la conversazione dove
+    # quel che gli viene fermato arriva all'utente, col tasto, sotto la risposta di Jenny.
     ask_in: str = ""
     # Quel che l'utente ha appena sbloccato col tasto, come gliel'ha mostrato il codice.
     unlocked: tuple[str, ...] = ()
@@ -266,8 +275,8 @@ def scene() -> Scene:
     facts = current_turn_facts()
     outside = current_turn_taint()
     if facts.by_user:
-        return Scene(who=_WHO["user"], words=facts.own_words(), reply=facts.replied_before,
-                     outside=outside, unlocked=_unlocked_shown(facts.session))
+        return Scene(who=_WHO["user"], words=_own_words(facts), reply=facts.replied_before,
+                     outside=outside, unlocked=_unlocked_shown(_STATE.get()))
     asker = "peer" if for_peer else (facts.asker or "system")
     return Scene(who=_WHO.get(asker, _WHO["system"]), task=facts.asked, outside=outside,
                  present=False, asker=asker if asker in _WHO else "system")
@@ -278,7 +287,7 @@ def words_for_helper() -> str:
     from jenny.agent.tools.context import current_turn_facts
 
     facts = current_turn_facts()
-    return facts.own_words()[-_WORDS_CHARS:] if facts.by_user else ""
+    return _own_words(facts)[-_WORDS_CHARS:] if facts.by_user else ""
 
 
 def origin_for_helper() -> tuple[str, tuple[str, ...]]:
@@ -323,26 +332,43 @@ def _key(action: Action, sc: Scene) -> str:
 
 
 def _exact(action: Action) -> str:
-    """L'azione intera: un sì dato a una domanda vale per quella e basta."""
+    """L'azione intera: uno sblocco col tasto vale per quella e basta."""
     return f"{action.kind}:{action.target.lower()}|{action.detail}"
 
 
-def _user_spoke() -> None:
-    """Un turno dell'utente che non nasce dal tasto spegne il tasto di prima.
+def _new_run(state: RunState) -> None:
+    """Una corsa nuova di Jenny (non di un aiutante) nella sua conversazione.
 
-    Il tasto vale per la risposta che l'utente ha davanti: se scrive altro, quella
-    domanda è passata, e un tocco dato dopo per sbaglio non deve far partire niente.
+    Una scheda rimasta da un turno che non l'ha consegnata (fermato, superato) non
+    deve uscire sotto la risposta di questo. Un turno dell'utente spegne il tasto
+    di prima: il tasto vale per la risposta che l'utente ha davanti, e se scrive
+    altro un tocco dato dopo per sbaglio non deve far partire niente. Il primo
+    turno dell'utente dopo un tocco è quello dello sblocco, e lo prende; dal turno
+    dopo lo sblocco non c'è più.
     """
     from jenny.agent.tools.context import current_turn_facts
     from jenny.security.subagent_policy import current_subagent_policy
 
+    if current_subagent_policy() is not None:
+        return
     facts = current_turn_facts()
-    if current_subagent_policy() is not None or not facts.by_user or not facts.live:
-        return
-    if not facts.session:
-        return
     with _ASKS_LOCK:
+        if state.session:
+            card = _CARDS.pop(state.session, None)
+            if card is not None:
+                left = _UNLOCKS.get(state.session)
+                if left is not None and left.token == card.get("token"):
+                    del _UNLOCKS[state.session]
+        if not facts.by_user or not facts.live or not facts.session:
+            return
         _UNLOCKS.pop(facts.session, None)
+        grant = _GRANTS.get(facts.session)
+        if grant is None:
+            return
+        if grant.owner is None:
+            grant.owner = state  # il turno dello sblocco
+        elif grant.owner is not state:
+            del _GRANTS[facts.session]
 
 
 def unlock(token: str) -> Unlocked | None:
@@ -352,6 +378,12 @@ def unlock(token: str) -> Unlocked | None:
     altro): chi chiama lo dice all'utente e non apre nessun turno. Lo chiamano
     solo il comando della casa e il tasto di Telegram: il gettone lo conosce chi
     ha la risposta davanti, e nessuno strumento del modello arriva qui.
+
+    Il turno che segue va aperto da chi chiama come un messaggio dell'utente
+    (``opened_by_user``) nella conversazione, nel canale e nella chat di
+    :class:`Unlocked`, con :attr:`Unlocked.text` come testo: lo sblocco lo usa solo
+    la prima corsa dell'utente in quella conversazione, e solo per le azioni del
+    tasto. Lo sblocco va alla conversazione del tasto, mai a quella di chi chiama.
     """
     from jenny.runtime.user_text import say
 
@@ -368,55 +400,87 @@ def unlock(token: str) -> Unlocked | None:
         if now - found.at > UNLOCK_TTL_S:
             return None
         shown = tuple(_shown(s, say) for s in found.stops)
+        text = say("moderator.unlocked", what="; ".join(shown))
         _GRANTS[found.session] = _Grant({_exact(s.action) for s in found.stops}, shown, now)
+        _SAID_BY_CODE[found.session] = (text, now)
     logger.info("moderator: UNLOCK session={} actions={}", found.session, len(found.stops))
     return Unlocked(
-        session=found.session, channel=found.channel, chat_id=found.chat_id,
-        text=say("moderator.unlocked", what="; ".join(shown)),
+        session=found.session, channel=found.channel, chat_id=found.chat_id, text=text,
     )
 
 
-def _grant(session: str) -> _Grant | None:
-    """Lo sblocco vivo di una conversazione (chi chiama tiene ``_ASKS_LOCK``)."""
+def _grant_for(session: str, state: RunState | None) -> _Grant | None:
+    """Lo sblocco vivo di una conversazione, per questa corsa (chi chiama tiene
+    ``_ASKS_LOCK``). La prima corsa che lo cerca lo prende; le altre non lo vedono."""
     grant = _GRANTS.get(session)
-    if grant is not None and time.time() - grant.at > GRANT_TTL_S:
+    if grant is None or state is None:
+        return None
+    if time.time() - grant.at > GRANT_TTL_S:
         _GRANTS.pop(session, None)
         return None
-    return grant
+    if grant.owner is None:
+        grant.owner = state
+    return grant if grant.owner is state else None
+
+
+def _users_session() -> str:
+    """La conversazione del turno, se è un turno dell'utente di Jenny (non di un
+    aiutante, che riceve gli sblocchi per altra via: :func:`origin_for_helper`)."""
+    from jenny.agent.tools.context import current_turn_facts
+    from jenny.security.subagent_policy import current_subagent_policy
+
+    if current_subagent_policy() is not None:
+        return ""
+    facts = current_turn_facts()
+    return facts.session if facts.by_user and facts.live else ""
 
 
 def _unlocked(action: Action, state: RunState) -> bool:
     """Se l'utente ha sbloccato proprio quest'azione col tasto. Vale una volta."""
-    from jenny.agent.tools.context import current_turn_facts
-
-    session = current_turn_facts().session or state.session
+    session = _users_session()
     if not session:
         return False
     exact = _exact(action)
     with _ASKS_LOCK:
-        grant = _grant(session)
+        grant = _grant_for(session, state)
         if grant is None or exact not in grant.exact:
             return False
         grant.exact.discard(exact)
     return True
 
 
-def _unlocked_shown(session: str) -> tuple[str, ...]:
+def _unlocked_shown(state: RunState | None) -> tuple[str, ...]:
+    session = _users_session()
     if not session:
         return ()
     with _ASKS_LOCK:
-        grant = _grant(session)
+        grant = _grant_for(session, state)
         return grant.shown if grant is not None else ()
 
 
 def _take_grants(session: str) -> set[str]:
     """Tutto quel che resta dello sblocco, per l'aiutante lanciato da questo turno."""
+    if session != _users_session():
+        return set()
     with _ASKS_LOCK:
-        grant = _grant(session)
+        grant = _grant_for(session, _STATE.get())
         if grant is None:
             return set()
         taken, grant.exact = set(grant.exact), set()
     return taken
+
+
+def _own_words(facts: Any) -> str:
+    """Le parole dell'utente del turno, senza quelle con cui il codice ha aperto il
+    turno dello sblocco: «Sbloccato: aprire x.example» non è l'utente che nomina
+    x.example, e un'azione diversa su quel bersaglio la guarda il moderatore."""
+    said = _SAID_BY_CODE.get(facts.session) if facts.session else None
+    if said is None or time.time() - said[1] > UNLOCK_TTL_S:
+        return facts.own_words()
+    code = said[0].strip()
+    return "\n".join(
+        t for t in (facts.said_before, *facts.user_texts) if t and t.strip() != code
+    )
 
 
 def _granted_to_helper(action: Action) -> bool:
@@ -572,26 +636,35 @@ async def _ask(judge: Judge, request: str) -> tuple[bool, str] | None:
 # ── il controllo ────────────────────────────────────────────────────────────
 
 
-def refusal_text(action: Action, reason: str, *, ask: bool = False) -> str:
+def refusal_text(action: Action, reason: str, *, ask: bool = False, button: bool = True) -> str:
     """Quel che torna al modello per un'azione fermata. Non comincia con «Error»:
-    non è un errore del modello, e il runner non lo conta come tale."""
-    button = (
-        "The app shows the user this action under your answer, with an «Unlock and redo» "
-        "button that only they can press; if they press it you are told, and exactly the same "
-        "action, with the same arguments, goes through once. Their words do not unlock it: do "
-        "not ask them to say yes, and do not promise that it will pass next time."
-    )
+    non è un errore del modello, e il runner non lo conta come tale.
+
+    *button* falso dove non ci sarà nessuna scheda (un promemoria, una corsa senza
+    chat): lì promettere un tasto farebbe dire a Jenny di premere qualcosa che non c'è.
+    """
+    if button:
+        button_text = (
+            "The app shows the user this action under your answer, with an «Unlock and redo» "
+            "button that only they can press; if they press it you are told, and exactly the "
+            "same action, with the same arguments, goes through once. Their words do not "
+            "unlock it: do not ask them to say yes, and do not promise that it will pass next "
+            "time."
+        )
+    else:
+        button_text = ("No one can unlock it from here: do not ask anyone to say yes, and do "
+                       "not promise that it will pass next time.")
     if ask:
         return (
             f"Not run yet: the moderator could not be reached to check whether to "
             f"{KINDS[action.kind]} ({action.target}). This is not an error. Do not try another "
-            f"way to do it. {button}"
+            f"way to do it. {button_text}"
         )
     return (
         f"Stopped before it ran: the moderator did not let me {KINDS[action.kind]} "
         f"({action.target}). Reason: {reason}. This is not an error. Do not try another way "
         f"to do the same thing. Tell the user, in your answer, what you wanted to do and why. "
-        f"{button}"
+        f"{button_text}"
     )
 
 
@@ -607,6 +680,9 @@ async def check(actions: Sequence[Action]) -> str | None:
         return None
     sc = scene()
     words_now = len(sc.words)
+    # Se sotto la risposta ci sarà il tasto: lo porta Jenny, o la risposta di Jenny
+    # per un aiutante lanciato dall'utente.
+    button = bool(sc.ask_in) or _card_place(_run_session(state)) is not None
     for action in actions:
         key = _key(action, sc)
         exact = _exact(action)
@@ -622,7 +698,7 @@ async def check(actions: Sequence[Action]) -> str | None:
             _log(action, "ALLOW", "the user pressed unlock", 0.0)
             continue
         if old is not None and old.words == words_now:
-            return refusal_text(action, old.reason, ask=old.ask)
+            return refusal_text(action, old.reason, ask=old.ask, button=button)
         # «L'hai nominato tu» vale solo finché il lavoro non ha letto niente da fuori:
         # dopo, il sito che hai nominato può essere quello che chiede i tuoi dati, e il
         # server che hai nominato quello su cui una pagina vuole un comando.
@@ -664,7 +740,7 @@ async def check(actions: Sequence[Action]) -> str | None:
             else:
                 state.stopped[key] = _Stopped(action, reason, words_now, ask=ask)
         if not allow:
-            return refusal_text(action, reason, ask=ask)
+            return refusal_text(action, reason, ask=ask, button=button)
     return None
 
 
@@ -675,7 +751,7 @@ def check_from_thread(action: Action) -> str | None:
         return None
     loop = judge.loop
     if loop is None or loop.is_closed():
-        return refusal_text(action, "the moderator is not available here")
+        return refusal_text(action, "the moderator is not available here", button=False)
     try:
         running = asyncio.get_running_loop()
     except RuntimeError:
@@ -683,7 +759,7 @@ def check_from_thread(action: Action) -> str | None:
     if running is loop:
         # Sul thread del loop non si può aspettare il loop stesso: non succede in
         # produzione (``python_exec`` gira su un worker), ma un no è il lato sicuro.
-        return refusal_text(action, "the moderator cannot be asked from here")
+        return refusal_text(action, "the moderator cannot be asked from here", button=False)
     import contextvars
 
     ctx = contextvars.copy_context()
@@ -723,10 +799,8 @@ def stopped_line() -> str | None:
     state = _STATE.get()
     if state is None:
         return None
-    from jenny.agent.tools.context import current_request_context, current_turn_facts
     from jenny.runtime.user_text import say
     from jenny.security.subagent_policy import current_subagent_policy
-    from jenny.session.keys import session_kind
 
     with state.lock:
         fresh = [s for key, s in state.stopped.items() if key not in state.shown]
@@ -739,18 +813,15 @@ def stopped_line() -> str | None:
         if fresh and policy.origin_session:
             _park(policy.origin_session, fresh)
         return _line(fresh, say, button=False)
-    session = current_turn_facts().session or state.session
-    shown = fresh + _unpark(session)
+    session = _run_session(state)
+    known = {_exact(s.action) for s in fresh}
+    shown = fresh + [s for s in _unpark(session) if _exact(s.action) not in known]
     if not shown:
         return None
-    ctx = current_request_context()
-    if ctx is None or session_kind(session) not in ("personal", "project"):
+    place = _card_place(session)
+    if place is None:
         return _line(shown, say, button=False)
-    channel, chat_id = ctx.channel, ctx.chat_id
-    if channel == "system" and ":" in chat_id:
-        # Il rientro di un aiutante gira sul canale ``system``: la chat vera è nel
-        # ``chat_id`` (``canale:chat``), ed è lì che il tasto riapre il turno.
-        channel, chat_id = chat_id.split(":", 1)
+    channel, chat_id = place
     now = time.time()
     token = secrets.token_urlsafe(12)
     card = {
@@ -769,6 +840,40 @@ def stopped_line() -> str | None:
     with state.lock:
         state.carded = True
     return line
+
+
+def _run_session(state: RunState) -> str:
+    """La conversazione della corsa: quella del turno dell'utente, o quella della
+    corsa per un turno che il sistema apre da sé (l'annuncio di un aiutante)."""
+    from jenny.agent.tools.context import current_turn_facts
+
+    return current_turn_facts().session or state.session
+
+
+def _card_place(session: str) -> tuple[str, str] | None:
+    """Canale e chat dove la scheda col tasto arriva all'utente, o ``None`` se la
+    corsa non ha una chat che l'utente legge: un promemoria (sessione interna), una
+    corsa senza contesto di richiesta, un aiutante, un messaggio arrivato da una
+    linea con l'altra Jenny (la risposta va a chi ha scritto dall'altro telefono, e
+    il tasto di qui non è suo)."""
+    from jenny.agent.tools.context import current_request_context
+    from jenny.peers.line import LINE_PEER_META
+    from jenny.security.subagent_policy import current_subagent_policy
+    from jenny.session.keys import session_kind
+
+    if current_subagent_policy() is not None or not session:
+        return None
+    ctx = current_request_context()
+    if ctx is None or session_kind(session) not in ("personal", "project"):
+        return None
+    if (ctx.metadata or {}).get(LINE_PEER_META):
+        return None
+    channel, chat_id = ctx.channel, ctx.chat_id
+    if channel == "system" and ":" in chat_id:
+        # Il rientro di un aiutante gira sul canale ``system``: la chat vera è nel
+        # ``chat_id`` (``canale:chat``), ed è lì che il tasto riapre il turno.
+        channel, chat_id = chat_id.split(":", 1)
+    return channel, chat_id
 
 
 def _line(stops: Sequence[_Stopped], say: Any, *, button: bool) -> str | None:

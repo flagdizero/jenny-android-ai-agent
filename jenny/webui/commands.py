@@ -74,6 +74,10 @@ class CommandError(CodedError):
     lo ferma, l'utente non ci scrive (né torna indietro con un piano più
     vecchio); e ``rollback_failed``: un ritorno partito si è fermato a metà per
     un errore del disco, il quaderno è in parte tornato, e riprovare è sicuro.
+
+    ``gone``: quel che la richiesta nominava non vale più — il tasto «Sblocca e
+    rifai» di una scheda del moderatore scaduta, già premuta o superata da un
+    messaggio dopo (``moderator.unlock``). Non c'è niente da riprovare.
     """
 
 
@@ -133,6 +137,12 @@ class CommandContext:
     # Il ``SubagentManager``, risolto a call-time: ``turn.undo`` non torna a prima
     # di un turno mentre un aiutante di quel turno sta ancora scrivendo.
     get_subagent_manager: Callable[[], Any | None] | None = None
+    # «Sblocca e rifai» sotto la scheda del moderatore (``moderator.unlock``): lo
+    # sblocco e il turno dell'utente che segue, nella chat della risposta. Lo lega
+    # il dispatcher (``WebSocketDispatcher.unlock_moderator``), l'unico che ha in
+    # mano i canali; torna ``False`` se il gettone non vale più. Senza, la RPC
+    # risponde ``unavailable``.
+    unlock_moderator: Callable[[str], Awaitable[bool]] | None = None
 
 
 Command =Callable[[CommandContext, Mapping[str, Any]], Awaitable[dict[str, Any]]]
@@ -1674,6 +1684,8 @@ _COMMAND_FAMILIES: dict[str, tuple[str, str]] = {
     "turn": ("jenny.webui.turn_commands", "TURN_COMMANDS"),
     # La «Rete di casa» dell'officina: gli indirizzi privati raggiungibili.
     "network": ("jenny.webui.network_commands", "NETWORK_COMMANDS"),
+    # «Sblocca e rifai» sotto la scheda del moderatore: solo l'utente lo preme.
+    "moderator": ("jenny.webui.moderator_commands", "MODERATOR_COMMANDS"),
 }
 
 

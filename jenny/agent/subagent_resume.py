@@ -53,12 +53,12 @@ class SubagentSendResult:
 
 
 def _with_users_turn(spec: SubagentSpec) -> SubagentSpec:
-    """Un rimando dal turno dell'utente porta le sue parole e i suoi «sì».
+    """Un rimando dal turno dell'utente porta le sue parole e i suoi sblocchi.
 
     Il moderatore (``security/moderator.py``) giudica l'aiutante sulle parole del
-    turno che lo manda avanti, e un «sì» alla domanda che l'aiutante aveva fatto
-    deve arrivare all'aiutante che riprende: dopo un «sì», Jenny lo riprende con
-    ``subagent_send`` più spesso di quanto ne lanci uno nuovo (s22, 14/12/2026).
+    turno che lo manda avanti, e quel che l'utente ha sbloccato col tasto «Sblocca e
+    rifai» deve arrivare all'aiutante che riprende: dopo uno sblocco, Jenny lo
+    riprende con ``subagent_send`` più spesso di quanto ne lanci uno nuovo.
     Da un turno che non è dell'utente la spec resta com'è.
     """
     from jenny.security.moderator import origin_for_helper, words_for_helper
@@ -72,7 +72,8 @@ def _with_users_turn(spec: SubagentSpec) -> SubagentSpec:
 
 def _restamped(spec: SubagentSpec) -> SubagentSpec:
     """La spec di un rimando o di un rilancio con il passo del turno **corrente**,
-    e con le parole e i «sì» del turno dell'utente che lo manda (:func:`_with_users_turn`).
+    e con le parole e gli sblocchi del turno dell'utente che lo manda
+    (:func:`_with_users_turn`).
 
     Un ``subagent_send`` nel passo 7 a un editor nato nel passo 6 e' lavoro del
     passo 7: col passo di nascita il driver scartava il suo resoconto
@@ -234,8 +235,8 @@ class ResumeMixin:
                 if (turn := current_turn_taint()) and (policy := self._run_policies.get(live_id)):
                     for source in turn:
                         policy.mark_untrusted(source)
-                # Il «sì» dell'utente alla domanda dell'aiutante arriva anche a
-                # quello ancora al lavoro (``security/moderator.py``).
+                # Lo sblocco dell'utente (il tasto sotto la risposta) arriva anche
+                # all'aiutante ancora al lavoro (``security/moderator.py``).
                 from jenny.security.moderator import origin_for_helper
 
                 _session, granted = origin_for_helper()

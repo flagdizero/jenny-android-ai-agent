@@ -27,6 +27,7 @@ from urllib.parse import urlparse
 from loguru import logger
 
 from jenny.bus.events import (
+    OUTBOUND_META_AGENT_UI,
     WEBUI_TURN_METADATA_KEY,
     InboundMessage,
     OutboundMessage,
@@ -53,6 +54,13 @@ from jenny.utils.media_decode import FileSizeExceeded, save_bytes
 _RAW_CHUNK_LIMIT = 3500
 _POLL_BACKOFF_MAX_S = 60.0
 _CHUNK_RETRY_DELAYS = (1, 2, 4)
+
+# Il dato del tasto «Sblocca e rifai» sotto la scheda del moderatore:
+# ``unlock:<gettone>`` (il gettone è di 16 caratteri, Telegram ne tiene 64 byte).
+UNLOCK_BUTTON_PREFIX = "unlock:"
+# Quante schede col tasto si ricordano, per togliere il tasto dopo il tocco: ne
+# vale una per conversazione, le altre sono già scadute o superate.
+_MAX_UNLOCK_MESSAGES = 32
 
 # Eta' oltre la quale un messaggio trovato in coda all'avvio non viene lavorato.
 #
@@ -149,6 +157,19 @@ _TYPING_MAX_S = 300.0
 # context come "User location (shared via Telegram): …".
 _LOCATION_TURN_MARKER = "📍 [The user just shared their current location via Telegram.]"
 
+
+def _unlock_token(meta: dict[str, Any]) -> str | None:
+    """Il gettone della scheda del moderatore in un outbound, o ``None``.
+
+    La scheda (``agent_ui.moderator_stop``) la mette il loop dopo una risposta in
+    cui qualcosa è stato fermato (``AgentLoop._deliver_moderator_card``).
+    """
+    agent_ui = meta.get(OUTBOUND_META_AGENT_UI)
+    card = agent_ui.get("moderator_stop") if isinstance(agent_ui, dict) else None
+    token = card.get("token") if isinstance(card, dict) else None
+    return token if isinstance(token, str) and token else None
+
+
 class _TypingHeartbeat:
     """Tiene acceso "sta scrivendo…" finché qualcuno lo tiene acceso.
 
@@ -227,6 +248,9 @@ class TelegramChannel(NonStreamingChannelMixin):
         # il dato del tasto e torna l'avviso breve da mostrare, o ``None``. Lo
         # lega chi costruisce il gateway.
         self.on_button: Callable[[str], Awaitable[str | None]] | None = None
+        # Gettone dello sblocco → id del messaggio che porta il suo tasto, per
+        # toglierlo quando è stato premuto (o non vale più).
+        self._unlock_messages: dict[str, int] = {}
         # ``None``: la lingua configurata, letta a ogni frase (``user_text.say``),
         # così un cambio vale senza ricreare il canale.
         self._language = language
@@ -390,6 +414,53 @@ class TelegramChannel(NonStreamingChannelMixin):
             await self.api.clear_buttons(str(self._paired_chat_id), message_id)
         except Exception:
             logger.debug("Telegram: could not clear the buttons of message {}", message_id)
+
+    async def clear_unlock(self, token: str) -> None:
+        """Toglie il tasto «Sblocca e rifai» del gettone *token*, se l'ha mandato
+        questo canale. Mai solleva: un tasto rimasto risponde comunque «scaduto»."""
+        message_id = self._unlock_messages.pop(token, None)
+        if message_id is not None:
+            await self.clear_buttons(message_id)
+
+    async def inject_unlock(self, content: str) -> bool:
+        """Il tasto premuto apre un turno dell'utente nella chat abbinata.
+
+        Stessa forma di un messaggio scritto (``_handle_update``): il turno è
+        dell'utente, che l'ha chiesto col tasto; *content* è la riga del codice
+        (``Unlocked.text``), e ``moderator_unlock`` nei metadati lo dice, come
+        nella casa. La vista WebUI riceve l'eco come per ogni turno di Telegram.
+        ``False`` se non c'è una chat abbinata.
+        """
+        chat_id = str(self._paired_chat_id or "")
+        if not chat_id:
+            return False
+        await self.bus.publish_inbound(
+            InboundMessage(
+                channel=self.name,
+                sender_id=chat_id,
+                chat_id=chat_id,
+                content=content,
+                metadata={WEBUI_TURN_METADATA_KEY: str(uuid.uuid4()), "moderator_unlock": True},
+            )
+        )
+        await self._typing.start(chat_id)
+        return True
+
+    async def _send_unlock_card(self, content: str, token: str) -> bool:
+        """La scheda del moderatore col suo tasto. ``False`` se non è partita: chi
+        chiama manda allora il solo testo, che dice comunque cosa è stato fermato."""
+        data = UNLOCK_BUTTON_PREFIX + token
+        if len(data.encode("utf-8")) > 64:
+            return False
+        message_id = await self.send_buttons(
+            content, [(say("moderator.unlock.button", language=self._language), data)],
+        )
+        if message_id is None:
+            return False
+        self._unlock_messages[token] = message_id
+        while len(self._unlock_messages) > _MAX_UNLOCK_MESSAGES:
+            self._unlock_messages.pop(next(iter(self._unlock_messages)))
+        return True
 
     async def _handle_callback(self, query: dict[str, Any]) -> None:
         """Un tasto in linea premuto. Vale solo dalla persona abbinata, nella
@@ -797,6 +868,9 @@ class TelegramChannel(NonStreamingChannelMixin):
             return []
 
         chat_id = str(self._paired_chat_id)
+        token = _unlock_token(meta)
+        if token and content.strip() and await self._send_unlock_card(content, token):
+            content = ""
         if content.strip():
             for chunk in split_message(content, _RAW_CHUNK_LIMIT):
                 await self._send_chunk(chat_id, chunk)

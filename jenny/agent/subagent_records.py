@@ -372,7 +372,7 @@ class SubagentSpec:
     # sistema, il testo che l'ha aperto, detto come tale): il moderatore
     # (``security/moderator.py``) ci confronta le azioni dell'aiutante.
     origin_words: str = ""
-    # La conversazione dell'utente che l'ha lanciato, e i «sì» che porta con sé
+    # La conversazione dell'utente che l'ha lanciato, e gli sblocchi che porta con sé
     # (``security/moderator.py::origin_for_helper``).
     origin_session: str = ""
     granted: tuple[str, ...] = ()
