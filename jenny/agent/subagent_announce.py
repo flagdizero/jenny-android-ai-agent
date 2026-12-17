@@ -196,6 +196,15 @@ class AnnounceMixin:
             from jenny.peers.line import line_metadata
 
             metadata.update(line_metadata(spec_for_plan.peer_line))
+        # Lanciato da un promemoria: quel che il moderatore gli ha fermato è
+        # parcheggiato sotto il job, e il turno che legge il risultato lo mette
+        # sulla scheda di quel promemoria, nella sua chat (``security/moderator.py``).
+        if spec_for_plan is not None and spec_for_plan.origin_session:
+            from jenny.security.moderator import REMINDER_META, reminder_announce_meta
+
+            held = reminder_announce_meta(spec_for_plan.origin_session)
+            if held is not None:
+                metadata[REMINDER_META] = held
         if origin_message_id:
             metadata["origin_message_id"] = origin_message_id
         if taint:

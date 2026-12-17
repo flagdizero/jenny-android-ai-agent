@@ -36,8 +36,20 @@ aiutante) non lo usa, e dal turno dopo non c'è più. **Le parole non
 sbloccano niente**: un «sì, fallo» è un messaggio come un altro, che il
 moderatore rilegge — è ambiguo, si può estorcere (Jenny può chiederlo dopo aver
 letto una pagina) e in una chat entrano anche messaggi che l'utente non ha
-scritto con le sue mani. Senza nessuno davanti (un promemoria) resta un no, e
-la riga in fondo alla risposta lo dice.
+scritto con le sue mani. Senza nessuno davanti (un passo di piano, un'altra
+Jenny) resta un no, e la riga in fondo alla risposta lo dice.
+
+**Un promemoria fermato** (un job dell'utente, ``cron/bound_runner.py``) non ha
+nessuno davanti mentre gira, ma ha una chat: quella da cui è nato. La scheda va
+lì, anche se il suo turno è muto (:func:`_reminder_run`, consegnata da
+``AgentLoop._deliver_moderator_card``), col nome e l'ora del promemoria. Il suo
+gettone è del job (``cron:<id>``, :func:`reminder_key`), vive un giorno
+(:data:`REMINDER_UNLOCK_TTL_S`) e non si spegne se l'utente scrive altro nella
+chat; la scheda del giorno dopo prende il posto di quella di oggi. Premerlo
+lascia passare quelle azioni alla **prossima corsa di quel job** e la fa partire
+subito (``WebSocketDispatcher.unlock_moderator``); niente messaggio in chat. Gli
+aiutanti che il promemoria lancia parcheggiano le loro fermate sotto la stessa
+chiave, e finiscono sulla sua scheda.
 
 **«Sblocca sempre»**, accanto al tasto, salva una regola
 (``security/moderator_rules.py``): le azioni che ci cadono dentro passano senza
@@ -59,7 +71,7 @@ import re
 import secrets
 import threading
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -78,6 +90,15 @@ TIMEOUT_S = 20.0
 UNLOCK_TTL_S = 1800.0
 #: Per quanto vale uno sblocco dopo il tocco: il tempo del turno che lo usa.
 GRANT_TTL_S = 600.0
+#: Per quanto resta vivo il tasto di un promemoria fermato, e quel che sblocca dopo
+#: il tocco: un promemoria quotidiano lo trova ancora al giro dopo, se quello di
+#: adesso non arriva all'azione (una condizione falsa, un'app che tace).
+REMINDER_UNLOCK_TTL_S = 86400.0
+#: La chiave di un promemoria: il gettone, lo sblocco, le fermate dei suoi aiutanti.
+REMINDER_KEY_PREFIX = "cron:"
+#: Nei metadati dell'annuncio di un aiutante lanciato da un promemoria: il job, così
+#: le fermate parcheggiate finiscono sulla scheda di quel promemoria.
+REMINDER_META = "_moderator_reminder"
 #: Il tetto di token della risposta: un modello che ragiona li spende prima di
 #: scrivere la riga, e con 1500 su ``muse-spark`` tornava vuota.
 MAX_TOKENS = 6000
@@ -124,6 +145,14 @@ class _Unlock:
     # Le regole che «Sblocca sempre» salverebbe, decise dal codice con la scheda: il
     # tocco salva queste, mai qualcosa rifatto da quel che manda un client.
     rules: list[Any] = field(default_factory=list)
+    # La scheda di un promemoria: il suo job (``session`` è allora ``cron:<id>``), e
+    # la conversazione della chat in cui è arrivata, per un job che non c'è più.
+    job_id: str = ""
+    chat_session: str = ""
+
+    @property
+    def ttl(self) -> float:
+        return REMINDER_UNLOCK_TTL_S if self.job_id else UNLOCK_TTL_S
 
 
 @dataclass
@@ -136,6 +165,12 @@ class _Grant:
     # La corsa che lo usa: la prima dell'utente in quella conversazione dopo il tocco
     # (:func:`_grant_for`). Un turno dopo, o un annuncio nel frattempo, non lo trova.
     owner: Any = None
+    # Lo sblocco di un promemoria aspetta la prossima corsa del job, non un turno.
+    reminder: bool = False
+
+    @property
+    def ttl(self) -> float:
+        return REMINDER_UNLOCK_TTL_S if self.reminder else GRANT_TTL_S
 
 
 @dataclass(frozen=True)
@@ -146,6 +181,22 @@ class Unlocked:
     channel: str
     chat_id: str
     text: str
+    # Una scheda di promemoria: chi chiama fa ripartire il job invece di aprire un
+    # turno in chat (lo sblocco aspetta la prossima corsa di quel job).
+    job_id: str = ""
+
+
+@dataclass(frozen=True)
+class _Reminder:
+    """Il promemoria per cui gira questa corsa (o l'annuncio di un suo aiutante)."""
+
+    job_id: str
+    name: str
+    at: int  # millisecondi: quando è partito il giro
+
+
+def reminder_key(job_id: str) -> str:
+    return f"{REMINDER_KEY_PREFIX}{job_id}"
 
 
 # Uno per conversazione, l'ultimo: il tasto della risposta più recente.
@@ -161,6 +212,9 @@ _SAID_BY_CODE: dict[str, tuple[str, float]] = {}
 # risposta di Jenny in quella conversazione: l'aiutante non parla all'utente, la
 # risposta sì.
 _PARKED: dict[str, tuple[list[_Stopped], float]] = {}
+# Il nome di ogni promemoria visto girare, per la scheda dell'annuncio di un suo
+# aiutante (che non porta i metadati del giro).
+_REMINDER_NAMES: dict[str, str] = {}
 _ASKS_LOCK = threading.Lock()
 
 
@@ -288,7 +342,8 @@ def scene() -> Scene:
                      outside=outside, unlocked=_unlocked_shown(_STATE.get()))
     asker = "peer" if for_peer else (facts.asker or "system")
     return Scene(who=_WHO.get(asker, _WHO["system"]), task=facts.asked, outside=outside,
-                 present=False, asker=asker if asker in _WHO else "system")
+                 present=False, asker=asker if asker in _WHO else "system",
+                 unlocked=_unlocked_shown(_STATE.get()))
 
 
 def words_for_helper() -> str:
@@ -302,17 +357,93 @@ def words_for_helper() -> str:
 def origin_for_helper() -> tuple[str, tuple[str, ...]]:
     """La conversazione dell'utente da cui parte un aiutante, e quel che ha sbloccato.
 
-    Vuota se il turno non è dell'utente (un promemoria, un annuncio): lì un tasto
-    non avrebbe nessuno che lo prema. Gli sblocchi sono le azioni esatte del tasto
-    che l'utente ha appena premuto (:func:`unlock`): valgono una volta, per questo
-    aiutante, che rifarà l'azione al posto di Jenny.
+    Per un aiutante lanciato da un promemoria è la chiave del job (``cron:<id>``):
+    le sue fermate finiscono sulla scheda di quel promemoria. Vuota per ogni altro
+    turno che non è dell'utente (un passo di piano, un annuncio, un'altra Jenny):
+    lì un tasto non avrebbe nessuno che lo prema. Gli sblocchi sono le azioni
+    esatte del tasto che l'utente ha appena premuto (:func:`unlock`): valgono una
+    volta, per questo aiutante, che rifarà l'azione al posto di Jenny.
     """
     from jenny.agent.tools.context import current_turn_facts
 
     facts = current_turn_facts()
-    if not facts.by_user or not facts.session:
-        return "", ()
-    return facts.session, tuple(sorted(_take_grants(facts.session)))
+    if facts.by_user and facts.session:
+        return facts.session, tuple(sorted(_take_grants(facts.session)))
+    reminder = _reminder_run()
+    if reminder is not None:
+        key = reminder_key(reminder.job_id)
+        return key, tuple(sorted(_take_grants(key)))
+    return "", ()
+
+
+def reminder_announce_meta(origin_session: str) -> dict[str, str] | None:
+    """I metadati che l'annuncio di un aiutante porta se l'ha lanciato un promemoria
+    (:data:`REMINDER_META`), o ``None``: le sue fermate parcheggiate vanno sulla
+    scheda di quel promemoria, nella sua chat."""
+    if not origin_session.startswith(REMINDER_KEY_PREFIX):
+        return None
+    job_id = origin_session[len(REMINDER_KEY_PREFIX):]
+    if not job_id:
+        return None
+    with _ASKS_LOCK:
+        name = _REMINDER_NAMES.get(job_id, "")
+    return {"job_id": job_id, "name": name}
+
+
+def _reminder_run() -> _Reminder | None:
+    """Il promemoria dell'utente per cui gira questa corsa di Jenny, o ``None``.
+
+    Un giro di un job legato a una chat (``cron/bound_runner.py`` mette nei metadati
+    ``_cron_trigger`` col suo id), oppure l'annuncio di un aiutante che quel giro ha
+    lanciato (:data:`REMINDER_META`). Mai un aiutante (passa da
+    :func:`origin_for_helper`), mai lavoro per un'altra Jenny (un promemoria che ha
+    creato lei: il tasto non è suo), mai un messaggio arrivato da una linea.
+    """
+    from jenny.agent.tools.context import current_request_context, current_turn_facts
+    from jenny.cron.session_turns import CRON_TRIGGER_META
+    from jenny.peers.gate import current_act
+    from jenny.peers.line import LINE_PEER_META
+    from jenny.security.subagent_policy import current_subagent_policy
+
+    if current_subagent_policy() is not None or current_act() is not None:
+        return None
+    facts = current_turn_facts()
+    ctx = current_request_context()
+    if facts.by_user or ctx is None:
+        return None
+    meta = ctx.metadata or {}
+    if meta.get(LINE_PEER_META):
+        return None
+    trigger = meta.get(CRON_TRIGGER_META)
+    if isinstance(trigger, dict) and facts.asker == "reminder":
+        job_id = trigger.get("job_id")
+        if not isinstance(job_id, str) or not job_id:
+            return None
+        name = trigger.get("job_name")
+        name = name.strip() if isinstance(name, str) else ""
+        with _ASKS_LOCK:
+            if name:
+                _REMINDER_NAMES[job_id] = name
+        return _Reminder(job_id, name, _run_started_ms(trigger.get("run_id")))
+    held = meta.get(REMINDER_META)
+    if isinstance(held, dict):
+        job_id = held.get("job_id")
+        if isinstance(job_id, str) and job_id:
+            name = held.get("name")
+            with _ASKS_LOCK:
+                known = _REMINDER_NAMES.get(job_id, "")
+            return _Reminder(job_id, name if isinstance(name, str) and name else known,
+                             int(time.time() * 1000))
+    return None
+
+
+def _run_started_ms(run_id: object) -> int:
+    """L'ora del giro dal suo id (``<job>:<ms>:<hex>``), o adesso."""
+    if isinstance(run_id, str):
+        parts = run_id.split(":")
+        if len(parts) >= 3 and parts[-2].isdigit():
+            return int(parts[-2])
+    return int(time.time() * 1000)
 
 
 # Come si presenta il compito, secondo chi agisce. Un promemoria o un passo di piano
@@ -355,7 +486,9 @@ def _new_run(state: RunState) -> None:
     di prima: il tasto vale per la risposta che l'utente ha davanti, e se scrive
     altro un tocco dato dopo per sbaglio non deve far partire niente. Il primo
     turno dell'utente dopo un tocco è quello dello sblocco, e lo prende; dal turno
-    dopo lo sblocco non c'è più.
+    dopo lo sblocco non c'è più. Lo stesso per il giro di un promemoria: il primo
+    dopo il tocco prende lo sblocco del job, il giro dopo non lo trova più. Il
+    tasto di un promemoria invece non si spegne qui: è del job, non della chat.
     """
     from jenny.agent.tools.context import current_turn_facts
     from jenny.security.subagent_policy import current_subagent_policy
@@ -367,10 +500,21 @@ def _new_run(state: RunState) -> None:
         if state.session:
             card = _CARDS.pop(state.session, None)
             if card is not None:
-                left = _UNLOCKS.get(state.session)
-                if left is not None and left.token == card.get("token"):
-                    del _UNLOCKS[state.session]
-        if not facts.by_user or not facts.live or not facts.session:
+                for key, left in list(_UNLOCKS.items()):
+                    if left.token == card.get("token"):
+                        del _UNLOCKS[key]
+    if not facts.by_user:
+        reminder = _reminder_run()
+        if reminder is None:
+            return
+        with _ASKS_LOCK:
+            key = reminder_key(reminder.job_id)
+            grant = _GRANTS.get(key)
+            if grant is not None and grant.owner is not None and grant.owner is not state:
+                del _GRANTS[key]
+        return
+    with _ASKS_LOCK:
+        if not facts.live or not facts.session:
             return
         _UNLOCKS.pop(facts.session, None)
         grant = _GRANTS.get(facts.session)
@@ -382,7 +526,8 @@ def _new_run(state: RunState) -> None:
             del _GRANTS[facts.session]
 
 
-def unlock(token: str, always: bool = False) -> Unlocked | None:
+def unlock(token: str, always: bool = False, *,
+           job_alive: Callable[[str], bool] | None = None) -> Unlocked | None:
     """Il tasto premuto: le sue azioni passano una volta, nel turno che segue.
 
     Con *always* («Sblocca sempre») prima salva le regole che la scheda proponeva
@@ -399,6 +544,13 @@ def unlock(token: str, always: bool = False) -> Unlocked | None:
     :class:`Unlocked`, con :attr:`Unlocked.text` come testo: lo sblocco lo usa solo
     la prima corsa dell'utente in quella conversazione, e solo per le azioni del
     tasto. Lo sblocco va alla conversazione del tasto, mai a quella di chi chiama.
+
+    La scheda di un promemoria (``_Unlock.job_id``) invece sblocca la **prossima
+    corsa di quel job** (lo sblocco sta sotto ``cron:<id>``, vale
+    :data:`REMINDER_UNLOCK_TTL_S`), e :attr:`Unlocked.job_id` dice a chi chiama di
+    farla partire, senza nessun messaggio in chat. Se il job non c'è più
+    (*job_alive* risponde no: un promemoria singolo che ha suonato) si torna al
+    turno nella chat della scheda, come per una risposta.
     """
     from jenny.runtime.user_text import say
 
@@ -412,17 +564,33 @@ def unlock(token: str, always: bool = False) -> Unlocked | None:
         if found is None:
             return None
         _UNLOCKS.pop(found.session, None)
-        if now - found.at > UNLOCK_TTL_S:
+        if now - found.at > found.ttl:
             return None
-        shown = tuple(_shown(s, say) for s in found.stops)
-        text = say("moderator.unlocked", what="; ".join(shown))
-        _GRANTS[found.session] = _Grant({_exact(s.action) for s in found.stops}, shown, now)
-        _SAID_BY_CODE[found.session] = (text, now)
+    job_id = found.job_id
+    if job_id and job_alive is not None and not job_alive(job_id):
+        logger.info("moderator: reminder {} is gone, unlocking in its chat", job_id)
+        job_id = ""
+    shown = tuple(_shown(s, say) for s in found.stops)
+    text = say("moderator.unlocked", what="; ".join(shown))
+    exact = {_exact(s.action) for s in found.stops}
+    with _ASKS_LOCK:
+        if job_id:
+            # Alla prossima corsa del job, non a un turno della chat.
+            _GRANTS[found.session] = _Grant(exact, shown, now, reminder=True)
+            session = found.chat_session
+        else:
+            session = found.chat_session if found.job_id else found.session
+            _GRANTS[session] = _Grant(exact, shown, now)
+            _SAID_BY_CODE[session] = (text, now)
     if always and found.rules:
+        # Nate da un promemoria, le regole lo dicono (``cron:<id>``): le Impostazioni
+        # ne mostrano il nome.
         _save_rules(found.rules, found.session)
-    logger.info("moderator: UNLOCK session={} actions={}", found.session, len(found.stops))
+    logger.info("moderator: UNLOCK session={} job={} actions={}",
+                found.session, job_id or "-", len(found.stops))
     return Unlocked(
-        session=found.session, channel=found.channel, chat_id=found.chat_id, text=text,
+        session=session, channel=found.channel, chat_id=found.chat_id, text=text,
+        job_id=job_id,
     )
 
 
@@ -489,7 +657,7 @@ def _grant_for(session: str, state: RunState | None) -> _Grant | None:
     grant = _GRANTS.get(session)
     if grant is None or state is None:
         return None
-    if time.time() - grant.at > GRANT_TTL_S:
+    if time.time() - grant.at > grant.ttl:
         _GRANTS.pop(session, None)
         return None
     if grant.owner is None:
@@ -509,9 +677,19 @@ def _users_session() -> str:
     return facts.session if facts.by_user and facts.live else ""
 
 
+def _grant_key() -> str:
+    """Dove sta lo sblocco che questa corsa può usare: la conversazione di un turno
+    dell'utente, o il job di un promemoria (``cron:<id>``); vuota altrimenti."""
+    session = _users_session()
+    if session:
+        return session
+    reminder = _reminder_run()
+    return reminder_key(reminder.job_id) if reminder is not None else ""
+
+
 def _unlocked(action: Action, state: RunState) -> bool:
     """Se l'utente ha sbloccato proprio quest'azione col tasto. Vale una volta."""
-    session = _users_session()
+    session = _grant_key()
     if not session:
         return False
     exact = _exact(action)
@@ -524,7 +702,7 @@ def _unlocked(action: Action, state: RunState) -> bool:
 
 
 def _unlocked_shown(state: RunState | None) -> tuple[str, ...]:
-    session = _users_session()
+    session = _grant_key()
     if not session:
         return ()
     with _ASKS_LOCK:
@@ -534,7 +712,7 @@ def _unlocked_shown(state: RunState | None) -> tuple[str, ...]:
 
 def _take_grants(session: str) -> set[str]:
     """Tutto quel che resta dello sblocco, per l'aiutante lanciato da questo turno."""
-    if session != _users_session():
+    if not session or session != _grant_key():
         return set()
     with _ASKS_LOCK:
         grant = _grant_for(session, _STATE.get())
@@ -710,14 +888,26 @@ async def _ask(judge: Judge, request: str) -> tuple[bool, str] | None:
 # ── il controllo ────────────────────────────────────────────────────────────
 
 
-def refusal_text(action: Action, reason: str, *, ask: bool = False, button: bool = True) -> str:
+def refusal_text(action: Action, reason: str, *, ask: bool = False, button: bool = True,
+                 reminder: bool = False) -> str:
     """Quel che torna al modello per un'azione fermata. Non comincia con «Error»:
     non è un errore del modello, e il runner non lo conta come tale.
 
     *button* falso dove non ci sarà nessuna scheda (un promemoria, una corsa senza
     chat): lì promettere un tasto farebbe dire a Jenny di premere qualcosa che non c'è.
+    *reminder*: la corsa è di un promemoria (o di un suo aiutante), e la scheda va
+    nella chat del promemoria, non sotto una risposta.
     """
-    if button:
+    if button and reminder:
+        button_text = (
+            "The app shows the user this action on a card in the chat this reminder belongs "
+            "to, with a button that only they can press; if they press it, the reminder runs "
+            "again and exactly the same action, with the same arguments, goes through once. "
+            "Do not ask anyone to say yes, and do not promise that it will pass next time. The "
+            "card may also let them allow such actions from now on; that choice is theirs "
+            "alone: do not suggest it, ask for it or promise it."
+        )
+    elif button:
         button_text = (
             "The app shows the user this action under your answer, with an «Unlock and redo» "
             "button that only they can press; if they press it you are told, and exactly the "
@@ -756,8 +946,14 @@ async def check(actions: Sequence[Action]) -> str | None:
     sc = scene()
     words_now = len(sc.words)
     # Se sotto la risposta ci sarà il tasto: lo porta Jenny, o la risposta di Jenny
-    # per un aiutante lanciato dall'utente.
-    button = bool(sc.ask_in) or _card_place(_run_session(state)) is not None
+    # per un aiutante lanciato dall'utente, o la scheda di un promemoria nella sua
+    # chat (anche per un aiutante che quel promemoria ha lanciato).
+    reminder = _reminder_run()
+    for_reminder = reminder is not None or sc.ask_in.startswith(REMINDER_KEY_PREFIX)
+    if reminder is not None:
+        button = _reminder_place() is not None
+    else:
+        button = bool(sc.ask_in) or _card_place(_run_session(state)) is not None
     for action in actions:
         key = _key(action, sc)
         exact = _exact(action)
@@ -785,7 +981,8 @@ async def check(actions: Sequence[Action]) -> str | None:
             _log(action, "ALLOW", f"always allowed by the user (rule {rule.id})", 0.0)
             continue
         if old is not None and old.words == words_now:
-            return refusal_text(action, old.reason, ask=old.ask, button=button)
+            return refusal_text(action, old.reason, ask=old.ask, button=button,
+                                reminder=for_reminder)
         # «L'hai nominato tu» vale solo finché il lavoro non ha letto niente da fuori:
         # dopo, il sito che hai nominato può essere quello che chiede i tuoi dati, e il
         # server che hai nominato quello su cui una pagina vuole un comando.
@@ -813,10 +1010,11 @@ async def check(actions: Sequence[Action]) -> str | None:
                 with state.lock:
                     state.silent = True
         # Senza verdetto non decide un modello: con l'utente davanti, o dietro un
-        # aiutante che ha lanciato lui, la scheda dice «non risponde» invece di
-        # «fermata»; il tasto è lo stesso. Senza nessuno resta un no.
+        # aiutante che ha lanciato lui, o dove arriverà la scheda di un promemoria,
+        # la scheda dice «non risponde» invece di «fermata»; il tasto è lo stesso.
+        # Senza nessuno resta un no.
         allow, reason = verdict or (False, "the moderator could not be reached")
-        ask = verdict is None and (sc.present or bool(sc.ask_in))
+        ask = verdict is None and (sc.present or bool(sc.ask_in) or button)
         _log(action, "ALLOW" if allow else ("ASK" if ask else "STOP"), reason,
              time.monotonic() - started)
         with state.lock:
@@ -827,7 +1025,8 @@ async def check(actions: Sequence[Action]) -> str | None:
             else:
                 state.stopped[key] = _Stopped(action, reason, words_now, ask=ask)
         if not allow:
-            return refusal_text(action, reason, ask=ask, button=button)
+            return refusal_text(action, reason, ask=ask, button=button,
+                                reminder=for_reminder)
     return None
 
 
@@ -881,7 +1080,9 @@ def stopped_line() -> str | None:
     Una volta sola per azione: una seconda risposta nella stessa corsa (un
     rilancio) non la ripete. In una conversazione che l'utente legge la riga
     diventa una scheda col tasto (:func:`take_card`), e qui resta il testo per la
-    storia e per i canali senza tasti; altrove (un promemoria) è solo la riga.
+    storia e per i canali senza tasti; altrove (un passo di piano, un'altra Jenny)
+    è solo la riga. Un promemoria ha la sua scheda, nella chat da cui è nato
+    (:func:`_reminder_card`).
     """
     state = _STATE.get()
     if state is None:
@@ -901,6 +1102,9 @@ def stopped_line() -> str | None:
             _park(policy.origin_session, fresh)
         return _line(fresh, say, button=False)
     session = _run_session(state)
+    reminder = _reminder_run()
+    if reminder is not None:
+        return _reminder_card(state, session, reminder, fresh, say)
     known = {_exact(s.action) for s in fresh}
     shown = fresh + [s for s in _unpark(session) if _exact(s.action) not in known]
     if not shown:
@@ -925,15 +1129,94 @@ def stopped_line() -> str | None:
     }
     line = _line(shown, say, button=True)
     with _ASKS_LOCK:
-        for key, old in list(_UNLOCKS.items()):
-            if now - old.at > UNLOCK_TTL_S:
-                del _UNLOCKS[key]
+        _drop_expired(now)
         _UNLOCKS[session] = _Unlock(token, session, channel, chat_id, list(shown), now,
                                     rules=list(rules))
         _CARDS[session] = {**card, "text": line}
     with state.lock:
         state.carded = True
     return line
+
+
+def _drop_expired(now: float) -> None:
+    """Via i tasti scaduti (chi chiama tiene ``_ASKS_LOCK``)."""
+    for key, old in list(_UNLOCKS.items()):
+        if now - old.at > old.ttl:
+            del _UNLOCKS[key]
+
+
+def _reminder_card(state: RunState, session: str, reminder: _Reminder,
+                   fresh: Sequence[_Stopped], say: Any) -> str | None:
+    """La scheda di un promemoria fermato: nella chat da cui è nato, col suo nome e
+    l'ora del giro, anche se il suo turno è muto.
+
+    Il gettone è del job (``cron:<id>``): non si spegne quando l'utente scrive altro
+    nella chat, vive :data:`REMINDER_UNLOCK_TTL_S`, e la scheda del giro dopo prende
+    il posto di questa. Ci finiscono anche le fermate parcheggiate dagli aiutanti
+    del promemoria. La consegna la fa il loop, a fine turno, come per le altre
+    schede (``AgentLoop._deliver_moderator_card``, da ``_CARDS[session]``).
+    """
+    from jenny.session.keys import session_key_for_channel
+
+    key = reminder_key(reminder.job_id)
+    known = {_exact(s.action) for s in fresh}
+    shown = list(fresh) + [s for s in _unpark(key) if _exact(s.action) not in known]
+    if not shown:
+        return None
+    place = _reminder_place()
+    if place is None:
+        return _line(shown, say, button=False)
+    channel, chat_id = place
+    now = time.time()
+    token = secrets.token_urlsafe(12)
+    from jenny.security import moderator_rules
+
+    rules = moderator_rules.propose([s.action for s in shown])
+    name = reminder.name or say("moderator.reminder.unnamed")
+    card = {
+        "token": token,
+        "kind": "silent" if all(s.ask for s in shown) else "stopped",
+        "what": [_shown(s, say) for s in shown],
+        "expires": int((now + REMINDER_UNLOCK_TTL_S) * 1000),
+        "always": [{"label": r.label, "rule": r.rule} for r in rules],
+        "reminder": {"name": name, "at": reminder.at},
+    }
+    what = "; ".join(_shown(s, say) for s in shown)
+    line = say("moderator.ask.reminder" if all(s.ask for s in shown)
+               else "moderator.stopped.reminder", name=name, what=what)
+    with _ASKS_LOCK:
+        _drop_expired(now)
+        _UNLOCKS[key] = _Unlock(
+            token, key, channel, chat_id, list(shown), now, rules=list(rules),
+            job_id=reminder.job_id,
+            chat_session=session_key_for_channel(channel, chat_id),
+        )
+        if session:
+            _CARDS[session] = {**card, "text": line}
+    with state.lock:
+        state.carded = bool(session)
+    logger.info("moderator: reminder card job={} actions={} to {}:{}",
+                reminder.job_id, len(shown), channel, chat_id)
+    return line
+
+
+def _reminder_place() -> tuple[str, str] | None:
+    """Canale e chat della scheda di un promemoria: quelli dove arrivano le sue
+    risposte (``origin_delivery_context`` del job, che il giro porta come canale e
+    chat della richiesta). Per l'annuncio di un suo aiutante, la chat d'origine che
+    il canale ``system`` porta nel ``chat_id``."""
+    from jenny.agent.tools.context import current_request_context
+    from jenny.bus.events import INTERNAL_CHANNEL
+
+    ctx = current_request_context()
+    if ctx is None:
+        return None
+    channel, chat_id = ctx.channel, ctx.chat_id
+    if channel == "system" and ":" in chat_id:
+        channel, chat_id = chat_id.split(":", 1)
+    if not channel or not chat_id or channel in ("system", INTERNAL_CHANNEL):
+        return None
+    return channel, chat_id
 
 
 def _run_session(state: RunState) -> str:
@@ -950,17 +1233,26 @@ def _card_place(session: str) -> tuple[str, str] | None:
     corsa senza contesto di richiesta, un aiutante, un messaggio arrivato da una
     linea con l'altra Jenny (la risposta va a chi ha scritto dall'altro telefono, e
     il tasto di qui non è suo)."""
-    from jenny.agent.tools.context import current_request_context
+    from jenny.agent.tools.context import current_request_context, current_turn_facts
+    from jenny.cron.session_turns import is_cron_turn
+    from jenny.peers.gate import current_act
     from jenny.peers.line import LINE_PEER_META
+    from jenny.plan.meta import PLAN_ID_META
     from jenny.security.subagent_policy import current_subagent_policy
     from jenny.session.keys import session_kind
 
-    if current_subagent_policy() is not None or not session:
+    if current_subagent_policy() is not None or current_act() is not None or not session:
         return None
     ctx = current_request_context()
     if ctx is None or session_kind(session) not in ("personal", "project"):
         return None
-    if (ctx.metadata or {}).get(LINE_PEER_META):
+    meta = ctx.metadata or {}
+    if meta.get(LINE_PEER_META):
+        return None
+    # Il giro di un job che gira nella chat (un promemoria personale, uno di
+    # quaderno) ha la sua scheda (:func:`_reminder_card`), o nessuna se è di
+    # un'altra Jenny; un passo di piano non ha nessuno davanti.
+    if not current_turn_facts().by_user and (is_cron_turn(meta) or meta.get(PLAN_ID_META)):
         return None
     channel, chat_id = ctx.channel, ctx.chat_id
     if channel == "system" and ":" in chat_id:
@@ -1008,7 +1300,8 @@ def _unpark(session: str) -> list[_Stopped]:
         return []
     with _ASKS_LOCK:
         held, at = _PARKED.pop(session, ([], 0.0))
-    return list(held) if held and time.time() - at <= UNLOCK_TTL_S else []
+    ttl = REMINDER_UNLOCK_TTL_S if session.startswith(REMINDER_KEY_PREFIX) else UNLOCK_TTL_S
+    return list(held) if held and time.time() - at <= ttl else []
 
 
 def _shown(s: _Stopped, say: Any) -> str:

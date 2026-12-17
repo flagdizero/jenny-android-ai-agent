@@ -16,6 +16,13 @@ Releases before 1.0 are described only on their
   **Unlock and redo**; on Telegram the same message has the button. One press lets exactly
   those actions through once, and Jenny does them again. A typed «yes» no longer unlocks
   anything.
+- **A reminder the moderator stopped tells you, with a button.** Until now a reminder that
+  was stopped — say, a daily one calling a home server from code — said so only in its own
+  reply, and a silent check said nothing at all, so it stopped again every day. Now a card
+  «Reminder stopped», with its name and time, lands in the chat the reminder belongs to.
+  **Yes, just this once** runs the reminder again right away with those actions unlocked;
+  **Yes, and don't ask again for** also saves the rules, listed in Settings as made «From the
+  reminder …». The button lasts a day and stays when you write something else.
 
 ### Fixed
 

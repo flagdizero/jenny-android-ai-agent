@@ -16,13 +16,17 @@ data) never reaches it.
 for one run (a turn, a helper, a reminder) and forgotten after it. The «Always unlock»
 rules are the one thing kept: rows of `moderator_rules` in `state.sqlite`, listed and
 removed in Settings (`moderator.rules.list`, `moderator.rules.remove`). A stop is
-visible under the reply as a card, «Stopped by the moderator» or «The moderator isn't answering», with a button **Unlock and redo** (Telegram: an inline button on the same message); where there is nobody to press it, as a line code appends to the reply ("I stopped before: …"). The model is
+visible under the reply as a card, «Stopped by the moderator» or «The moderator isn't answering», with a button **Unlock and redo** (Telegram: an inline button on the same message); where there is nobody to press it, as a line code appends to the reply ("I stopped before: …"). A stopped reminder posts its own card, «Reminder stopped», with its name and time, in the chat it belongs to — also when it is a silent check; its button lasts 24 hours, survives other messages in that chat, and runs the reminder again with those actions unlocked once. The model is
 `agents.defaults.moderatorModel`, or the chat's model when it is empty.
 
 **Names in the logs.** `jenny.security.moderator`: one line per decision,
 `moderator: ALLOW|STOP|ASK tool=<tool> kind=<kind> target=<target> (<seconds>s) <reason>`
 (`ASK`: no answer, and the action went to the card; `ALLOW … the user pressed unlock`: the redo after the button);
-`moderator: UNLOCK session=<key> actions=<n>` when the user pressed the button;
+`moderator: UNLOCK session=<key> job=<id or -> actions=<n>` when the user pressed the button
+(`session=cron:<id>` for a reminder's card); `moderator: reminder card job=<id> actions=<n> to
+<channel>:<chat>` when a stopped reminder posted its card, `moderator: reminder <id> runs again
+after unlock` when its button started the run, `moderator: reminder <id> is gone, unlocking in its
+chat` when the reminder no longer existed;
 `moderator: RULE added id=<id> kind=<kind> target=<target> scope=<scope>` when they pressed
 **Always unlock**, `moderator: RULE removed id=<id>` when they removed one in Settings, and
 `ALLOW … always allowed by the user (rule <id>)` for an action a rule let through;
@@ -36,10 +40,12 @@ visible under the reply as a card, «Stopped by the moderator» or «The moderat
 | The card has no «Always unlock» button | no `RULE added` | What was stopped cannot have a rule (a tap that costs, a page, settings, an update, an app going live, a compound shell command) | Only «Unlock and redo», once |
 | A card «The moderator isn't answering» on every action | `moderator: no answer`, then `ASK` | The provider failed or took more than 20 s (no credit, network down, a model that can't answer) | Press **Unlock and redo** to do those actions; to stop the cards, check the provider or set a working `moderatorModel` |
 | The user says they answered «yes» and it still stopped | `STOP`/`ASK` again, no `UNLOCK` | A typed yes unlocks nothing, by design: the moderator reads it and a bare yes is no reason | Press the button under the reply instead; it is the only thing that unlocks |
-| No button, only the line «I stopped before: …» | `moderator: STOP` in a run with nobody in front | A reminder, a plan step or another Jenny's request: nobody can press, so the stop is final for that run. Or the channel has no buttons (a notification reply, the floating mascot, the watch): the sentence is text there | Ask in the app chat or on Telegram, where the button is; or reword the reminder |
+| No button, only the line «I stopped before: …» | `moderator: STOP` in a run with nobody in front | A plan step or another Jenny's request (also a reminder another Jenny created): nobody can press, so the stop is final for that run. Or the channel has no buttons (a notification reply, the floating mascot, the watch): the sentence is text there | Ask in the app chat or on Telegram, where the button is; or reword the reminder |
 | The card is there but the button does nothing, or says «Expired: ask me again» | `moderator: UNLOCK` missing | The button is single-use and lasts 30 minutes; it also goes away as soon as the user writes anything else in that chat | Ask Jenny for the action again; she will get a new card if it is stopped again |
 | The user pressed the button and it was stopped again | `ALLOW … the user pressed unlock` missing after `UNLOCK` | Jenny redid it with different arguments on the same target (the moderator is asked again, told the button was pressed), or a different action | Press the new card; if she changed the action, it is a new one |
-| A reminder did not do something | `moderator: STOP` in that run | Nobody was in front to press the button; the stop is final for that run | What was stopped; do it now in the chat, or reword the reminder |
+| A reminder did not do something | `moderator: STOP` in that run, then `moderator: reminder card job=<id>` | The moderator stopped it; a card «Reminder stopped» went to the chat the reminder belongs to | Press **Yes, just this once** on that card: the reminder runs again now with those actions; **Yes, and don't ask again for** makes it pass every day |
+| The reminder card's button did nothing visible | `moderator: UNLOCK session=cron:<id>`, then `reminder <id> runs again after unlock` | It worked: the reminder ran again; nothing is written in the chat unless the reminder says something | Look at what the reminder delivered; if it was stopped again on another action, a new card is there |
+| The reminder card says «Expired» | no `UNLOCK` | The button lasts 24 hours, and Jenny restarted or a newer stop of the same reminder replaced it | Wait for the next run (a new card comes if it is stopped again), or ask for the action in the chat |
 | A helper said it was blocked, "moderator could not be reached" | `ASK` in the helper's run | The moderator did not answer while a helper worked for the user; what was stopped is on the card under Jenny's next reply in that chat | Press **Unlock and redo** on that card: the helper Jenny starts again for it may do those actions once |
 | One silent moderator call, then every action of the run asked or stopped at once | one `moderator: no answer`, then `ASK`/`STOP` lines with `0.0s` | After a first silence a run does not wait 20 s again | Press the button on the card; if it repeats, check the provider or `moderatorModel` |
 | A new app was saved and tested but "not live" | `moderator: STOP … kind=app_live` | Putting in use an app that reaches new hosts by itself passes the moderator, and it did not see that in the user's words | Ask Jenny to put it in use, naming what it is for; an update with the same hosts asks nothing |

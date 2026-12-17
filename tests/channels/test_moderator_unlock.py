@@ -94,7 +94,7 @@ def _unlock_returns(monkeypatch, result: Unlocked | None,
                     always: list[bool] | None = None) -> list[str]:
     seen: list[str] = []
 
-    def fake(token: str, always: bool = False) -> Unlocked | None:
+    def fake(token: str, always: bool = False, **_: Any) -> Unlocked | None:
         seen.append(token)
         if pressed is not None:
             pressed.append(always)

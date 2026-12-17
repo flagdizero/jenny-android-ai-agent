@@ -44,7 +44,7 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -426,11 +426,24 @@ def touch(rule_id: int) -> None:
         store.touch(rule_id)
 
 
-def origin_text(made_in: str) -> str:
-    """Dove è nata una regola, in una frase del codice per le Impostazioni."""
-    from jenny.runtime.user_text import say
-    from jenny.session.keys import project_name, session_kind
+def origin_text(made_in: str, job_name: Callable[[str], str | None] | None = None) -> str:
+    """Dove è nata una regola, in una frase del codice per le Impostazioni.
 
+    Una regola salvata dalla scheda di un promemoria è nata in ``cron:<id>``: il nome
+    lo dà *job_name* (lo scheduler), finché il job c'è; dopo, «Da un promemoria».
+    """
+    from jenny.runtime.user_text import say
+    from jenny.session.keys import CRON_SESSION_PREFIX, project_name, session_kind
+
+    if made_in.startswith(CRON_SESSION_PREFIX):
+        job_id = made_in[len(CRON_SESSION_PREFIX):]
+        try:
+            name = job_name(job_id) if job_name is not None and job_id else None
+        except Exception:  # noqa: BLE001 — una frase delle Impostazioni non rompe l'elenco
+            name = None
+        if name:
+            return say("moderator.rule.origin.reminder", name=name)
+        return say("moderator.rule.origin.reminder_gone")
     kind = session_kind(made_in) if made_in else ""
     if kind == "personal":
         return say("moderator.rule.origin.chat")

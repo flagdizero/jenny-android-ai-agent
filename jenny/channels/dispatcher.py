@@ -86,6 +86,9 @@ class WebSocketDispatcher:
         self.channels: dict[str, Any] = {}
         self._dispatch_task: asyncio.Task | None = None
         self._hot_tasks: list[asyncio.Task] = []
+        # I giri dei promemoria fatti ripartire da un tocco su «Sblocca» (tenuti
+        # vivi qui finché finiscono).
+        self._unlock_runs: set[asyncio.Task] = set()
         self._origin_reply_fingerprints: dict[tuple[str, str, str], str] = {}
         # Un reload di Telegram per volta: v. ``reload_telegram``.
         self._telegram_reload_lock = asyncio.Lock()
@@ -269,10 +272,20 @@ class WebSocketDispatcher:
         vale più: nessun turno parte. Nessuno strumento del modello arriva qui: lo
         chiamano solo la RPC ``moderator.unlock`` e i tasti di Telegram. *always* è
         «Sblocca sempre»: il moderatore salva prima le regole della scheda.
+
+        La scheda di un promemoria fermato non apre un turno in chat: lo sblocco va
+        alla prossima corsa di quel job, e qui la si fa partire subito
+        (:meth:`_run_unlocked_reminder`). Un job che non c'è più (un singolo che ha
+        suonato) torna al turno in chat.
         """
         from jenny.security import moderator
 
-        unlocked = moderator.unlock(token, always=always)
+        cron = self._get_cron_service() if self._get_cron_service is not None else None
+
+        def job_alive(job_id: str) -> bool:
+            return cron is not None and cron.get_job(job_id) is not None
+
+        unlocked = moderator.unlock(token, always=always, job_alive=job_alive)
         # Il tasto su Telegram si toglie comunque: premuto lì o in casa, quella
         # scheda ha avuto la sua risposta (o è scaduta).
         telegram = self.channels.get("telegram")
@@ -281,8 +294,33 @@ class WebSocketDispatcher:
             await clear(token)
         if unlocked is None:
             return False
+        if unlocked.job_id and cron is not None:
+            self._run_unlocked_reminder(cron, unlocked.job_id)
+            return True
         await self._open_unlocked_turn(unlocked)
         return True
+
+    def _run_unlocked_reminder(self, cron: Any, job_id: str) -> None:
+        """Fa ripartire adesso il promemoria sbloccato (``CronService.run_job``).
+
+        In un task a sé: il giro dura quanto un turno, e la RPC o il tasto di
+        Telegram rispondono subito. Il giro trova lo sblocco del job
+        (``moderator._grant_key``) e rifà quelle azioni una volta.
+        """
+
+        async def run() -> None:
+            try:
+                ran = await cron.run_job(job_id, force=True)
+            except Exception:  # noqa: BLE001 — il tasto ha già risposto
+                logger.exception("moderator: reminder {} did not run after unlock", job_id)
+                return
+            if not ran:
+                logger.warning("moderator: reminder {} could not run after unlock", job_id)
+
+        logger.info("moderator: reminder {} runs again after unlock", job_id)
+        task = asyncio.create_task(run(), name=f"moderator-unlock-{job_id}")
+        self._unlock_runs.add(task)
+        task.add_done_callback(self._unlock_runs.discard)
 
     async def _open_unlocked_turn(self, unlocked: Any) -> None:
         """Il turno dell'utente con la riga di ``Unlocked.text``, nella sua chat.

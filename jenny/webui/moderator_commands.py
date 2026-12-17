@@ -15,13 +15,16 @@ Il contratto (la WebUI ci scrive contro, ``shared/unlock-card.js``):
 
 - ``moderator.unlock {token, always?}`` → ``{ok: true}``: le azioni della scheda
   passano una volta, e nella chat della risposta parte un turno dell'utente con la
-  riga del codice («Sbloccato: …. Rifallo.»). Con ``always: true`` («Sblocca
+  riga del codice («Sbloccato: …. Rifallo.»). La scheda di un promemoria fermato
+  (``reminder`` nella scheda) invece sblocca la prossima corsa di quel promemoria e
+  la fa partire subito, senza nessun messaggio in chat. Con ``always: true`` («Sblocca
   sempre») prima si salvano le regole che la scheda proponeva (``always`` della
   scheda): quelle decise dal codice quando l'ha fatta, mai altro da qui.
 - ``moderator.rules.list {}`` → ``{rules: [{id, kind, label, rule, origin,
   made_at, used_at, uses}]}``: le regole salvate, per le Impostazioni. ``made_at``
   e ``used_at`` in millisecondi (``used_at`` ``null`` se mai usata); ``origin`` è
-  una frase del codice su dove è nata («Dalla chat», «Dal quaderno Piante»).
+  una frase del codice su dove è nata («Dalla chat», «Dal quaderno Piante», «Dal
+  promemoria «Smistamento»»).
 - ``moderator.rules.remove {id}`` → ``{ok: true}``: la regola non vale più.
 
 Errori (``CommandError``): ``bad_request`` (manca il gettone o l'id), ``gone`` (il
@@ -64,16 +67,34 @@ async def moderator_unlock(ctx: CommandContext, params: Mapping[str, Any]) -> di
     return {"ok": True}
 
 
+def _job_namer(ctx: CommandContext) -> Any:
+    """Il nome di un promemoria dal suo id, per una regola nata dalla sua scheda; ``None``
+    se il job non c'è più o lo scheduler non c'è."""
+    from jenny.cron.types import job_display_name
+
+    getter = ctx.get_cron_service
+    cron = getter() if getter is not None else None
+    if cron is None:
+        return None
+
+    def name(job_id: str) -> str | None:
+        job = cron.get_job(job_id)
+        return job_display_name(job) if job is not None else None
+
+    return name
+
+
 async def moderator_rules_list(ctx: CommandContext, params: Mapping[str, Any]) -> dict[str, Any]:
     from jenny.security import moderator_rules
 
+    namer = _job_namer(ctx)
     return {"rules": [
         {
             "id": r.id,
             "kind": r.kind,
             "label": moderator_rules.label_of(r),
             "rule": r.rule,
-            "origin": moderator_rules.origin_text(r.made_in),
+            "origin": moderator_rules.origin_text(r.made_in, namer),
             "made_at": r.made_at,
             "used_at": r.used_at,
             "uses": r.uses,
