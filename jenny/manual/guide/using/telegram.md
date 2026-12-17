@@ -115,7 +115,7 @@ Messages from anyone other than the paired chat are ignored completely and silen
 
 ### Unlock button
 
-When the moderator stops an action, the message that says so carries an inline **Unlock and redo** button. Tapping it (only from the paired chat) lets those actions through once and Jenny does them again; a typed "yes" does not. See the chat (page using/chat#anatomy-of-a-response).
+When the moderator stops an action, the message that says so carries an inline **Unlock and redo** button. Tapping it (only from the paired chat) lets those actions through once and Jenny does them again; a typed "yes" does not. When the card offers it, a second button, **Always unlock**, also saves the rule shown on the card. See the chat (page using/chat#anatomy-of-a-response).
 
 ### Outbound messages: final text, then attachments
 

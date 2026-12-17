@@ -269,7 +269,7 @@ def _register_builtin_functions(
             mark_untrusted,
         )
 
-        if refusal := code_egress_refusal(_url_host(url), url):
+        if refusal := code_egress_refusal(_url_host(url), url, method):
             return refusal
         ok, error = validate_url_target(url)
         if not ok:

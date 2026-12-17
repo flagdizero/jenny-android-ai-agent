@@ -2223,6 +2223,20 @@
       "names": {
         "jennilla": "Jennilla"
       }
+    },
+    "rules": {
+      "title": "Sempre permesso",
+      "count": "{n} regole",
+      "none": "nessuna",
+      "loading": "Leggo…",
+      "unavailable": "Non riesco a leggere le regole adesso.",
+      "note": "Quel che hai sbloccato per sempre: passa senza chiedere al moderatore, in chat, nei promemoria e negli aiutanti. Pagamenti, cancellazioni e aggiornamenti si guardano ogni volta.",
+      "empty": "Niente per ora. Quando il moderatore ferma qualcosa, sotto la risposta puoi scegliere «non chiedere più».",
+      "remove": "Togli",
+      "removeLabel": "Togli la regola: {label}",
+      "removeFailed": "Non sono riuscita a togliere la regola.",
+      "meta": "{origin} · {made} · usata {used}",
+      "metaNever": "{origin} · {made} · mai usata"
     }
   },
   "skills": {
@@ -2570,10 +2584,15 @@
     "titleSilentOne": "Non ho ancora fatto: {what}",
     "titleMany": "Non ho fatto {n} cose",
     "titleSilentMany": "Non ho ancora fatto {n} cose",
-    "why": "Se lo sblocchi, rifaccio solo questo, una volta.",
-    "button": "Sblocca e rifai",
     "expired": "Scaduto: chiedimelo di nuovo",
     "unlockedAt": "Sbloccato alle {time}",
-    "failed": "Non sono riuscita a sbloccare, riprova."
+    "failed": "Non sono riuscita a sbloccare, riprova.",
+    "kickerReminder": "Promemoria fermato",
+    "once": "Sì, solo questa volta",
+    "always": "Sì, e non chiedere più per",
+    "todayAt": "oggi alle {time}",
+    "tomorrowAt": "domani alle {time}",
+    "dateAt": "il {date} alle {time}",
+    "alwaysAt": "Sempre permesso dalle {time}"
   }
 }

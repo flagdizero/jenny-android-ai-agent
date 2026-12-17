@@ -911,7 +911,7 @@ class BrowserOpenTool(_BrowserToolBase):
         return {"what": "web", "label": url} if isinstance(url, str) else None
 
     async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
-        return web_actions(self.name, params.get("url"))
+        return web_actions(self.name, params.get("url"), verb="GET")
 
     async def execute(self, url: str, filter: str = "", **kwargs: Any) -> Any:
         url = url.strip(" \t\r\n`\"'")

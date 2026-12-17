@@ -40,6 +40,7 @@ const ROOM_ELEMENTS = {
   workshop: 'home-workshop-room',
   backup: 'home-backup-room',
   reminders: 'home-reminders-room',
+  rules: 'home-rules-room',
   memory: 'home-memory-room',
   store: 'home-store-room',
 };

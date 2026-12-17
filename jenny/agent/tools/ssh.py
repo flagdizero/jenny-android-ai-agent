@@ -54,6 +54,7 @@ from jenny.agent.tools.ssh_transport import (
 from jenny.runtime.power import keep_awake
 from jenny.runtime.where import path as house_path
 from jenny.security.actions import Action
+from jenny.security.moderator_rules import command_verb
 from jenny.security.subagent_policy import journal_touch
 from jenny.security.workspace_access import (
     READONLY_TOOL_REFUSAL,
@@ -164,8 +165,17 @@ class _SshToolMixin:
         if not found:
             return []
         host = " ".join(str(params.get("host") or "").split())[:80]
-        return [Action(tool=self.name, kind="ssh", target=host or "server",  # type: ignore[attr-defined]
-                       detail=str(found.get("label") or ""), names=(host,) if host else ())]
+        # La prima parola del comando, per una regola «Sblocca sempre»
+        # (``security/moderator_rules.py``): solo dove parte un comando —
+        # ``ssh_exec`` e un ``ssh_job`` avviato; un file mandato o un lavoro fermato
+        # non hanno un verbo, e non avranno una regola.
+        name = self.name  # type: ignore[attr-defined]
+        starts = name == "ssh_exec" or (
+            name == "ssh_job" and str(params.get("action") or "").strip().lower() == "start")
+        verb = command_verb(params.get("command")) if starts else ""
+        return [Action(tool=name, kind="ssh", target=host or "server",
+                       detail=str(found.get("label") or ""), names=(host,) if host else (),
+                       verb=verb)]
 
     """Gate di attivazione, risoluzione dell'alias e config fresca, condivisi.
 

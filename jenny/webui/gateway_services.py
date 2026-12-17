@@ -74,7 +74,7 @@ def build_gateway_services(
     get_plan_driver: Callable[[], Any | None] | None = None,
     # «Sblocca e rifai» della scheda del moderatore: lo sblocco e il turno che
     # segue (``WebSocketDispatcher.unlock_moderator``), per la RPC ``moderator.unlock``.
-    unlock_moderator: Callable[[str], Awaitable[bool]] | None = None,
+    unlock_moderator: Callable[[str, bool], Awaitable[bool]] | None = None,
     logger: Any = default_logger,
     onboarding_event: Any | None = None,
     on_settings_changed: Callable[[], None] | None = None,

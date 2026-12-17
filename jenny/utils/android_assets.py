@@ -264,6 +264,7 @@ _UI_MANIFEST = [
     "assets/home-workshop-think.js",
     "assets/home-peers.js",
     "assets/home-reminders.js",
+    "assets/home-rules.js",
     "assets/home-store.js",
     "assets/home-did.js",
     "assets/home-lost.js",

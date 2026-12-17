@@ -12,8 +12,10 @@ as it is in a result already read (opened, never posted to from code), pass with
 the call. What can be undone (files, notes, pages, the board, reminders, skills, app
 data) never reaches it.
 
-**Where the state lives.** Nowhere on disk: what was allowed and stopped is kept
-for one run (a turn, a helper, a reminder) and forgotten after it. A stop is
+**Where the state lives.** What was allowed and stopped is kept
+for one run (a turn, a helper, a reminder) and forgotten after it. The «Always unlock»
+rules are the one thing kept: rows of `moderator_rules` in `state.sqlite`, listed and
+removed in Settings (`moderator.rules.list`, `moderator.rules.remove`). A stop is
 visible under the reply as a card, «Stopped by the moderator» or «The moderator isn't answering», with a button **Unlock and redo** (Telegram: an inline button on the same message); where there is nobody to press it, as a line code appends to the reply ("I stopped before: …"). The model is
 `agents.defaults.moderatorModel`, or the chat's model when it is empty.
 
@@ -21,12 +23,17 @@ visible under the reply as a card, «Stopped by the moderator» or «The moderat
 `moderator: ALLOW|STOP|ASK tool=<tool> kind=<kind> target=<target> (<seconds>s) <reason>`
 (`ASK`: no answer, and the action went to the card; `ALLOW … the user pressed unlock`: the redo after the button);
 `moderator: UNLOCK session=<key> actions=<n>` when the user pressed the button;
+`moderator: RULE added id=<id> kind=<kind> target=<target> scope=<scope>` when they pressed
+**Always unlock**, `moderator: RULE removed id=<id>` when they removed one in Settings, and
+`ALLOW … always allowed by the user (rule <id>)` for an action a rule let through;
 `moderator: no answer (<error>)` when the call failed. Words never unlock anything: a typed
 «yes» is read by the moderator like any message.
 
 | Symptom | Look for | Likely cause | Tell the user |
 |---|---|---|---|
 | A card «Stopped by the moderator» under the reply, on something the user asked | `moderator: STOP` with its reason | The moderator did not see it in the user's words (asked vaguely, or many turns ago) | Press **Unlock and redo**: Jenny does that action again and it passes. Naming it in the next message also works |
+| Something passed without the moderator, and the user did not expect it | `ALLOW … always allowed by the user (rule <id>)` | An «Always unlock» rule the user saved earlier covers it (same host and path prefix and method, same server and command word, same app or function) | Settings lists the rules, with where each was made and how often it was used; remove the one they no longer want |
+| The card has no «Always unlock» button | no `RULE added` | What was stopped cannot have a rule (a tap that costs, a page, settings, an update, an app going live, a compound shell command) | Only «Unlock and redo», once |
 | A card «The moderator isn't answering» on every action | `moderator: no answer`, then `ASK` | The provider failed or took more than 20 s (no credit, network down, a model that can't answer) | Press **Unlock and redo** to do those actions; to stop the cards, check the provider or set a working `moderatorModel` |
 | The user says they answered «yes» and it still stopped | `STOP`/`ASK` again, no `UNLOCK` | A typed yes unlocks nothing, by design: the moderator reads it and a bare yes is no reason | Press the button under the reply instead; it is the only thing that unlocks |
 | No button, only the line «I stopped before: …» | `moderator: STOP` in a run with nobody in front | A reminder, a plan step or another Jenny's request: nobody can press, so the stop is final for that run. Or the channel has no buttons (a notification reply, the floating mascot, the watch): the sentence is text there | Ask in the app chat or on Telegram, where the button is; or reword the reminder |

@@ -48,7 +48,7 @@ export class HomeYou {
    *  @param onModel     la riga che porta a chi risponde.
    *  @param onUpdates   la riga che porta agli aggiornamenti.
    *  @param onBackup    la riga che porta al backup. */
-  constructor({ onWorkshop, onJenny, onModel, onUpdates, onBackup, onPeers, onReminders, onMemory } = {}) {
+  constructor({ onWorkshop, onJenny, onModel, onUpdates, onBackup, onPeers, onReminders, onRules, onMemory } = {}) {
     this.el = document.getElementById('home-you');
     this.themesEl = document.getElementById('home-themes');
     /* La scheda «Aspetto»: il tema in cima, sotto i comandi di lei (quelli li
@@ -71,6 +71,8 @@ export class HomeYou {
     this.peersValue = document.getElementById('home-peers-value');
     this.memoryLabel = document.getElementById('home-memory-label');
     this.memoryValue = document.getElementById('home-memory-value');
+    this.rulesLabel = document.getElementById('home-rules-label');
+    this.rulesValue = document.getElementById('home-rules-value');
     this.remindersLabel = document.getElementById('home-reminders-label');
     this.remindersValue = document.getElementById('home-reminders-value');
     this.launcherRow = document.getElementById('home-row-launcher');
@@ -92,6 +94,8 @@ export class HomeYou {
       ?.addEventListener('click', () => onPeers?.());
     document.getElementById('home-row-memory')
       ?.addEventListener('click', () => onMemory?.());
+    document.getElementById('home-row-rules')
+      ?.addEventListener('click', () => onRules?.());
     document.getElementById('home-row-reminders')
       ?.addEventListener('click', () => onReminders?.());
     this.launcherRow?.addEventListener('click', () => this.chooseHome());
@@ -151,6 +155,11 @@ export class HomeYou {
     if (this.memoryValue) this.memoryValue.textContent = value || '';
   }
 
+  /** Le regole «sempre permesso», sulla loro riga: «3 regole», «nessuna». */
+  sayRules(value) {
+    if (this.rulesValue) this.rulesValue.textContent = value || '';
+  }
+
   /** I promemoria accesi, sulla loro riga: «5 attivi», «nessuno». */
   sayReminders(value) {
     if (this.remindersValue) this.remindersValue.textContent = value || '';
@@ -178,6 +187,7 @@ export class HomeYou {
     if (this.backupLabel) this.backupLabel.textContent = i18n.t('home.backup.title');
     if (this.peersLabel) this.peersLabel.textContent = i18n.t('home.peers.title');
     if (this.memoryLabel) this.memoryLabel.textContent = i18n.t('home.memory.title');
+    if (this.rulesLabel) this.rulesLabel.textContent = i18n.t('home.rules.title');
     if (this.remindersLabel) this.remindersLabel.textContent = i18n.t('home.reminders.title');
     if (this.launcherLabel) this.launcherLabel.textContent = i18n.t('home.homeScreen.title');
     this._sayHome();

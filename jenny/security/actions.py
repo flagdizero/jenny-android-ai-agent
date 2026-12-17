@@ -37,6 +37,10 @@ class Action:
     (il nome dell'app, l'alias del server); un host si confronta da sé.
     *label* è come la riga per l'utente nomina l'azione («WhatsApp», «Paga»);
     vuoto, si usa *detail*.
+    *verb* è quel che una regola «Sblocca sempre» distingue
+    (``security/moderator_rules.py``): per ``web`` il metodo della richiesta
+    (``GET``/``POST``; vuoto per un socket aperto a mano), per ``ssh`` la prima
+    parola di un comando semplice; scritto dal codice dello strumento.
     """
 
     tool: str
@@ -45,6 +49,7 @@ class Action:
     detail: str = ""
     names: tuple[str, ...] = ()
     label: str = ""
+    verb: str = ""
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -63,9 +68,14 @@ def host_of(url: object) -> str:
     return host.lower().rstrip(".").removeprefix("www.")
 
 
-def web_actions(tool: str, url: object) -> list[Action]:
-    """L'azione di una richiesta a *url*: vale per il suo host, mostra l'indirizzo intero."""
+def web_actions(tool: str, url: object, verb: str = "GET") -> list[Action]:
+    """L'azione di una richiesta a *url*: vale per il suo host, mostra l'indirizzo intero.
+
+    *verb* è il metodo: ``GET`` per un'apertura (``web_fetch``, un download, la
+    navigazione del browser), che è quel che fanno tutti i chiamanti di oggi.
+    """
     if not isinstance(url, str) or not url.strip():
         return []
     url = url.strip(" \t\r\n`\"'")
-    return [Action(tool=tool, kind="web", target=host_of(url) or url[:200], detail=url)]
+    return [Action(tool=tool, kind="web", target=host_of(url) or url[:200], detail=url,
+                   verb=verb)]

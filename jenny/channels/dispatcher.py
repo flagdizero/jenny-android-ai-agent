@@ -258,7 +258,7 @@ class WebSocketDispatcher:
 
     # -- «Sblocca e rifai» (``security/moderator.py``) ------------------------
 
-    async def unlock_moderator(self, token: str) -> bool:
+    async def unlock_moderator(self, token: str, always: bool = False) -> bool:
         """Il tasto della scheda del moderatore premuto, dalla casa o da Telegram.
 
         ``moderator.unlock`` lascia passare una volta le azioni fermate; qui si apre
@@ -267,11 +267,12 @@ class WebSocketDispatcher:
         tasto premuto in casa può riaprire un turno nato su Telegram (la scheda è
         anche nella vista della WebUI), e viceversa. ``False`` se il gettone non
         vale più: nessun turno parte. Nessuno strumento del modello arriva qui: lo
-        chiamano solo la RPC ``moderator.unlock`` e il tasto di Telegram.
+        chiamano solo la RPC ``moderator.unlock`` e i tasti di Telegram. *always* è
+        «Sblocca sempre»: il moderatore salva prima le regole della scheda.
         """
         from jenny.security import moderator
 
-        unlocked = moderator.unlock(token)
+        unlocked = moderator.unlock(token, always=always)
         # Il tasto su Telegram si toglie comunque: premuto lì o in casa, quella
         # scheda ha avuto la sua risposta (o è scaduta).
         telegram = self.channels.get("telegram")
@@ -314,9 +315,12 @@ class WebSocketDispatcher:
     async def _on_telegram_button(self, data: str) -> str | None:
         """Un tasto in linea premuto nella chat abbinata (il canale ha già scartato
         gli altri). Torna l'avviso breve per Telegram, o ``None``."""
-        from jenny.channels.telegram import UNLOCK_BUTTON_PREFIX
+        from jenny.channels.telegram import ALWAYS_BUTTON_PREFIX, UNLOCK_BUTTON_PREFIX
         from jenny.runtime.user_text import say
 
+        if data.startswith(ALWAYS_BUTTON_PREFIX):
+            opened = await self.unlock_moderator(data[len(ALWAYS_BUTTON_PREFIX):], always=True)
+            return say("moderator.unlock.always_done" if opened else "moderator.unlock.gone")
         if not data.startswith(UNLOCK_BUTTON_PREFIX):
             return None
         opened = await self.unlock_moderator(data[len(UNLOCK_BUTTON_PREFIX):])

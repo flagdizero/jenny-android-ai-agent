@@ -417,6 +417,14 @@
             <span class="home-row-value" id="home-peers-value"></span>
             <i class="ti ti-chevron-right home-row-go" aria-hidden="true"></i>
           </button>
+          <!-- Le regole «non chiedere più» scelte sotto le schede del moderatore:
+               quante sono, e dentro l'elenco con «Togli» (`home-rules.js`). -->
+          <button class="home-row" id="home-row-rules" type="button">
+            <i class="ti ti-infinity" aria-hidden="true"></i>
+            <span class="home-row-label" id="home-rules-label"></span>
+            <span class="home-row-value" id="home-rules-value"></span>
+            <i class="ti ti-chevron-right home-row-go" aria-hidden="true"></i>
+          </button>
           <!-- Gli aggiornamenti. La riga porta la versione, quindi la riga muta
                che la scriveva in fondo alla pagina non serve piu': un numero e
                basta non e' un'impostazione, e' un'etichetta. -->
@@ -799,6 +807,11 @@
   <!-- «Bottega»: la vetrina e «Già tue». La riempie `home-store.js`. -->
   <section class="home-store-room" id="home-store-room">
     <div class="home-you-scroll" id="home-store-body"></div>
+  </section>
+
+  <!-- «Sempre permesso»: la riempie `home-rules.js`. -->
+  <section class="home-rules-room" id="home-rules-room">
+    <div class="home-you-scroll" id="home-rules-body"></div>
   </section>
 
   <section class="home-peers-room" id="home-peers-room">

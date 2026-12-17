@@ -702,7 +702,7 @@ class AndroidWebFetchTool(AndroidWebGateMixin, Tool):
 
     async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
         """Una richiesta a un indirizzo: l'indirizzo intero può portare dati via."""
-        return web_actions(self.name, params.get("url"))
+        return web_actions(self.name, params.get("url"), verb="GET")
 
     async def execute(
         self,

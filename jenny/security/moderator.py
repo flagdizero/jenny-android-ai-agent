@@ -39,6 +39,12 @@ letto una pagina) e in una chat entrano anche messaggi che l'utente non ha
 scritto con le sue mani. Senza nessuno davanti (un promemoria) resta un no, e
 la riga in fondo alla risposta lo dice.
 
+**«Sblocca sempre»**, accanto al tasto, salva una regola
+(``security/moderator_rules.py``): le azioni che ci cadono dentro passano senza
+chiamare il moderatore, ovunque Jenny lavori per l'utente. L'ampiezza la decide il
+codice quando fa la scheda (:func:`stopped_line`), e il tocco salva quelle regole e
+nessun'altra (:func:`unlock`). Mai per un'altra Jenny (:func:`_rules_apply`).
+
 Lo stato vive in ``ContextVar`` legate dal runner per tutta una corsa
 (:func:`moderating`): il turno di Jenny, un aiutante, un promemoria hanno
 ciascuno il suo. Il codice di ``python_exec`` lo raggiunge dal suo thread col
@@ -115,6 +121,9 @@ class _Unlock:
     chat_id: str
     stops: list[_Stopped]
     at: float
+    # Le regole che «Sblocca sempre» salverebbe, decise dal codice con la scheda: il
+    # tocco salva queste, mai qualcosa rifatto da quel che manda un client.
+    rules: list[Any] = field(default_factory=list)
 
 
 @dataclass
@@ -332,8 +341,10 @@ def _key(action: Action, sc: Scene) -> str:
 
 
 def _exact(action: Action) -> str:
-    """L'azione intera: uno sblocco col tasto vale per quella e basta."""
-    return f"{action.kind}:{action.target.lower()}|{action.detail}"
+    """L'azione intera: uno sblocco col tasto vale per quella e basta. Col metodo,
+    quando c'è: un ``GET`` lasciato passare non apre un ``POST`` allo stesso indirizzo."""
+    verb = f"|{action.verb}" if action.verb else ""
+    return f"{action.kind}:{action.target.lower()}|{action.detail}{verb}"
 
 
 def _new_run(state: RunState) -> None:
@@ -371,8 +382,12 @@ def _new_run(state: RunState) -> None:
             del _GRANTS[facts.session]
 
 
-def unlock(token: str) -> Unlocked | None:
+def unlock(token: str, always: bool = False) -> Unlocked | None:
     """Il tasto premuto: le sue azioni passano una volta, nel turno che segue.
+
+    Con *always* («Sblocca sempre») prima salva le regole che la scheda proponeva
+    (``_Unlock.rules``), poi fa lo stesso; se la scheda non ne proponeva, è uno
+    sblocco di una volta.
 
     ``None`` se il gettone non c'è più (scaduto, già usato, l'utente ha scritto
     altro): chi chiama lo dice all'utente e non apre nessun turno. Lo chiamano
@@ -403,10 +418,69 @@ def unlock(token: str) -> Unlocked | None:
         text = say("moderator.unlocked", what="; ".join(shown))
         _GRANTS[found.session] = _Grant({_exact(s.action) for s in found.stops}, shown, now)
         _SAID_BY_CODE[found.session] = (text, now)
+    if always and found.rules:
+        _save_rules(found.rules, found.session)
     logger.info("moderator: UNLOCK session={} actions={}", found.session, len(found.stops))
     return Unlocked(
         session=found.session, channel=found.channel, chat_id=found.chat_id, text=text,
     )
+
+
+def _save_rules(rules: Sequence[Any], session: str) -> None:
+    """Le regole di «Sblocca sempre», salvate. Un archivio che non scrive non ferma
+    lo sblocco di una volta: il turno che segue rifà comunque l'azione."""
+    from jenny.security import moderator_rules
+
+    try:
+        saved = moderator_rules.add(rules, session)
+    except Exception:  # noqa: BLE001
+        logger.opt(exception=True).error("moderator: rules not saved")
+        return
+    for rule in saved:
+        logger.info("moderator: RULE added id={} kind={} target={} scope={}",
+                    rule.id, rule.kind, rule.target[:120], (rule.scope or rule.verb)[:120])
+
+
+def _rules_apply(state: RunState) -> bool:
+    """Se le regole «Sblocca sempre» valgono in questa corsa.
+
+    Le ha scritte l'utente per sé: non per un'altra Jenny (una richiesta di fare, i
+    suoi aiutanti e i promemoria che ha creato, ``peers.gate``), non per un
+    messaggio arrivato da una linea (è dell'altro telefono), non in una sessione
+    ``peer:``. Valgono invece anche dopo che il lavoro ha letto contenuto da fuori:
+    a proteggere è l'ampiezza stretta della regola (un host e un prefisso, un
+    server e un comando, un'app, una funzione), che il codice ha deciso e che una
+    pagina non può allargare.
+    """
+    from jenny.agent.tools.context import current_request_context, current_turn_facts
+    from jenny.peers.gate import current_act
+    from jenny.peers.line import LINE_PEER_META
+    from jenny.security.subagent_policy import current_subagent_policy
+    from jenny.session.keys import PEER_SESSION_PREFIX
+
+    if current_act() is not None:
+        return False
+    ctx = current_request_context()
+    if ctx is not None and (ctx.metadata or {}).get(LINE_PEER_META):
+        return False
+    policy = current_subagent_policy()
+    sessions = (state.session, current_turn_facts().session,
+                getattr(ctx, "session_key", "") if ctx is not None else "",
+                policy.origin_session if policy is not None else "")
+    return not any(str(s or "").startswith(PEER_SESSION_PREFIX) for s in sessions)
+
+
+def _ruled(action: Action, state: RunState) -> Any:
+    """La regola «Sblocca sempre» che lascia passare *action*, o ``None``."""
+    if not _rules_apply(state):
+        return None
+    from jenny.security import moderator_rules
+
+    try:
+        return moderator_rules.match(action)
+    except Exception:  # noqa: BLE001 — nel dubbio si chiede al moderatore
+        logger.opt(exception=True).warning("moderator: rules not readable")
+        return None
 
 
 def _grant_for(session: str, state: RunState | None) -> _Grant | None:
@@ -649,7 +723,8 @@ def refusal_text(action: Action, reason: str, *, ask: bool = False, button: bool
             "button that only they can press; if they press it you are told, and exactly the "
             "same action, with the same arguments, goes through once. Their words do not "
             "unlock it: do not ask them to say yes, and do not promise that it will pass next "
-            "time."
+            "time. The card may also let them allow such actions from now on; that choice is "
+            "theirs alone: do not suggest it, ask for it or promise it."
         )
     else:
         button_text = ("No one can unlock it from here: do not ask anyone to say yes, and do "
@@ -696,6 +771,18 @@ async def check(actions: Sequence[Action]) -> str | None:
                 state.allowed.add(exact)
                 state.stopped.pop(key, None)
             _log(action, "ALLOW", "the user pressed unlock", 0.0)
+            continue
+        rule = _ruled(action, state)
+        if rule is not None:
+            # «Sblocca sempre»: l'utente ha deciso una volta per tutte, per questa
+            # ampiezza. Vale per l'azione intera, come uno sblocco.
+            with state.lock:
+                state.allowed.add(exact)
+                state.stopped.pop(key, None)
+            from jenny.security import moderator_rules
+
+            moderator_rules.touch(rule.id)
+            _log(action, "ALLOW", f"always allowed by the user (rule {rule.id})", 0.0)
             continue
         if old is not None and old.words == words_now:
             return refusal_text(action, old.reason, ask=old.ask, button=button)
@@ -824,18 +911,25 @@ def stopped_line() -> str | None:
     channel, chat_id = place
     now = time.time()
     token = secrets.token_urlsafe(12)
+    from jenny.security import moderator_rules
+
+    rules = moderator_rules.propose([s.action for s in shown])
     card = {
         "token": token,
         "kind": "silent" if all(s.ask for s in shown) else "stopped",
         "what": [_shown(s, say) for s in shown],
         "expires": int((now + UNLOCK_TTL_S) * 1000),
+        # «Sblocca sempre»: le regole che il tocco salverebbe; vuoto, la scheda ha
+        # solo lo sblocco di una volta.
+        "always": [{"label": r.label, "rule": r.rule} for r in rules],
     }
     line = _line(shown, say, button=True)
     with _ASKS_LOCK:
         for key, old in list(_UNLOCKS.items()):
             if now - old.at > UNLOCK_TTL_S:
                 del _UNLOCKS[key]
-        _UNLOCKS[session] = _Unlock(token, session, channel, chat_id, list(shown), now)
+        _UNLOCKS[session] = _Unlock(token, session, channel, chat_id, list(shown), now,
+                                    rules=list(rules))
         _CARDS[session] = {**card, "text": line}
     with state.lock:
         state.carded = True

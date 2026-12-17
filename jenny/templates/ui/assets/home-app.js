@@ -38,6 +38,7 @@ import { HomeUpdates } from './home-updates.js';
 import { HomeWakes } from './home-wakes.js';
 import { HomeInbox, joinBadges } from './home-inbox.js';
 import { HomeReminders } from './home-reminders.js';
+import { HomeRules } from './home-rules.js';
 import { HomeMemory } from './home-memory.js';
 import { HomeDid } from './home-did.js';
 import { HomeBackup } from './home-backup.js';
@@ -135,6 +136,8 @@ const BACK_TO = {
   peers: 'settings',
   /* «Promemoria»: quelli della chat personale (`home-reminders.js`). */
   reminders: 'settings',
+  /* «Sempre permesso»: le regole «non chiedere più» (`home-rules.js`). */
+  rules: 'settings',
   /* «Cosa ricorda di te»: le voci di memoria (`home-memory.js`). */
   memory: 'settings',
   /* «Bottega» (`home-store.js`): si apre dalla pagina App, o dalla chat con
@@ -320,6 +323,7 @@ class HomeApp {
       onBackup: () => this.openBackup(),
       onPeers: () => this.openPeers(),
       onReminders: () => this.openReminders(),
+      onRules: () => this.openRules(),
       onMemory: () => this.openMemory(),
     });
     /* `jennyRoom` e non `jenny`: quella e' lei, lo sprite che cammina sul
@@ -437,6 +441,10 @@ class HomeApp {
     this.remindersRoom = new HomeReminders({
       onChange: () => this.you.sayReminders(this.remindersRoom.value()),
       onOpenNotebook: (name) => this.openNotebook(name),
+    });
+    /* «Sempre permesso»: le regole scelte sotto le schede del moderatore. */
+    this.rulesRoom = new HomeRules({
+      onChange: () => this.you.sayRules(this.rulesRoom.value()),
     });
     /* «Troppi risvegli»: la pastiglia sopra il campo e il foglio di chi sveglia
        Jenny di piu'. «Tutti i promemoria» apre la stanza qui sopra, e ogni sua
@@ -1654,6 +1662,8 @@ class HomeApp {
     /* La riga di «Cosa ricorda di te» si scrive da sola: una lettura in
        piu', fuori dal giro delle impostazioni. */
     this.memoryRoom?.refresh();
+    /* Idem la riga «Sempre permesso»: quante regole ci sono. */
+    this.rulesRoom?.refresh();
     this._sayJenny();
     const gen = this._settingsGen;
     const cached = this._settings ? await this._settings : null;
@@ -1750,6 +1760,12 @@ class HomeApp {
   openReminders() {
     this._setView('reminders');
     this.remindersRoom.open();
+  }
+
+  /** «Sempre permesso». */
+  openRules() {
+    this._setView('rules');
+    this.rulesRoom.open();
   }
 
   /** «Backup». */
@@ -2356,6 +2372,7 @@ class HomeApp {
     if (this.view === 'updates') this._setHeadTitle(i18n.t('home.updates.title'));
     if (this.view === 'backup') this._setHeadTitle(i18n.t('home.backup.title'));
     if (this.view === 'reminders') this._setHeadTitle(i18n.t('home.reminders.title'));
+    if (this.view === 'rules') this._setHeadTitle(i18n.t('home.rules.title'));
     if (this.view === 'memory') this._setHeadTitle(i18n.t('home.memory.title'));
     if (this.view === 'store') this._setHeadTitle(i18n.t('home.store.title'));
     if (this.view === 'peers') {
@@ -3606,6 +3623,8 @@ class HomeApp {
     this._paintAskApp();
     this._paintStoreDoor();
     this.remindersRoom?.render();
+    this.rulesRoom?.render();
+    this.you?.sayRules(this.rulesRoom?.value());
     this.memoryRoom?.render();
     this.you?.sayMemory(this.memoryRoom?.value());
     this.you?.sayReminders(this.remindersRoom?.value());

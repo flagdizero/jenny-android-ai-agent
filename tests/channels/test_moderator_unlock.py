@@ -90,12 +90,17 @@ def _dispatcher() -> tuple[WebSocketDispatcher, TelegramChannel, _API]:
     return dispatcher, telegram, api
 
 
-def _unlock_returns(monkeypatch, result: Unlocked | None) -> list[str]:
+def _unlock_returns(monkeypatch, result: Unlocked | None,
+                    always: list[bool] | None = None) -> list[str]:
     seen: list[str] = []
 
-    def fake(token: str) -> Unlocked | None:
+    def fake(token: str, always: bool = False) -> Unlocked | None:
         seen.append(token)
+        if pressed is not None:
+            pressed.append(always)
         return result
+
+    pressed = always
 
     monkeypatch.setattr("jenny.security.moderator.unlock", fake)
     return seen
@@ -276,3 +281,65 @@ async def test_the_card_of_a_telegram_turn_is_mirrored_to_the_home_with_its_card
     assert len(sent) == 1
     assert sent[0].metadata[OUTBOUND_META_AGENT_UI]["moderator_stop"]["token"] == TOKEN
     assert sent[0].metadata["origin_channel"] == "telegram"
+
+
+# ── «Sblocca sempre» ──────────────────────────────────────────────────────
+
+
+def _card_always(text: str = "Mi sono fermata prima di: aprire example.org.") -> OutboundMessage:
+    msg = _card(text)
+    msg.metadata[OUTBOUND_META_AGENT_UI]["moderator_stop"]["always"] = [
+        {"label": "Leggere da un sito", "rule": "GET example.org/…"}]
+    return msg
+
+
+async def test_a_card_with_rules_gets_the_always_button() -> None:
+    _dispatcher_, telegram, api = _dispatcher()
+    await telegram.send(_card_always())
+    assert api.sent[0]["buttons"] == [
+        (say("moderator.unlock.button"), f"unlock:{TOKEN}"),
+        (say("moderator.unlock.always"), f"always:{TOKEN}"),
+    ]
+
+
+async def test_a_card_without_rules_has_only_the_one_time_button() -> None:
+    _dispatcher_, telegram, api = _dispatcher()
+    msg = _card()
+    msg.metadata[OUTBOUND_META_AGENT_UI]["moderator_stop"]["always"] = []
+    await telegram.send(msg)
+    assert api.sent[0]["buttons"] == [(say("moderator.unlock.button"), f"unlock:{TOKEN}")]
+
+
+async def test_the_always_button_unlocks_with_always(monkeypatch) -> None:
+    dispatcher, telegram, api = _dispatcher()
+    pressed: list[bool] = []
+    seen = _unlock_returns(monkeypatch, Unlocked("unified:default", "telegram", "42", TEXT),
+                           always=pressed)
+    await telegram.send(_card_always())
+
+    await telegram._handle_update(_press(f"always:{TOKEN}"))
+
+    assert seen == [TOKEN] and pressed == [True]
+    assert api.answered == [("cb1", say("moderator.unlock.always_done"))]
+    assert api.cleared == [("42", 77)]
+    inbound = dispatcher.bus.inbound.get_nowait()
+    assert inbound.content == TEXT and inbound.metadata["moderator_unlock"] is True
+    await telegram._typing.stop()
+
+
+async def test_the_one_time_button_does_not_save_rules(monkeypatch) -> None:
+    _dispatcher_, telegram, _api = _dispatcher()
+    pressed: list[bool] = []
+    _unlock_returns(monkeypatch, Unlocked("unified:default", "telegram", "42", TEXT),
+                    always=pressed)
+    await telegram._handle_update(_press(f"unlock:{TOKEN}"))
+    assert pressed == [False]
+    await telegram._typing.stop()
+
+
+async def test_a_dead_always_token_answers_gone(monkeypatch) -> None:
+    dispatcher, telegram, api = _dispatcher()
+    _unlock_returns(monkeypatch, None)
+    await telegram._handle_update(_press(f"always:{TOKEN}"))
+    assert api.answered == [("cb1", say("moderator.unlock.gone"))]
+    assert dispatcher.bus.inbound.empty()

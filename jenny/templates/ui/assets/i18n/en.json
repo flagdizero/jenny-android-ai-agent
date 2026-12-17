@@ -2223,6 +2223,20 @@
       "names": {
         "jennilla": "Jennilla"
       }
+    },
+    "rules": {
+      "title": "Always allowed",
+      "count": "{n} rules",
+      "none": "none",
+      "loading": "Reading…",
+      "unavailable": "I can't read the rules right now.",
+      "note": "What you unlocked for good: it passes without asking the moderator, in chat, in reminders and in helpers. Payments, deletions and updates are checked every time.",
+      "empty": "Nothing yet. When the moderator stops something, you can choose \"don't ask again\" under the reply.",
+      "remove": "Remove",
+      "removeLabel": "Remove the rule: {label}",
+      "removeFailed": "Couldn't remove the rule.",
+      "meta": "{origin} · {made} · used {used}",
+      "metaNever": "{origin} · {made} · never used"
     }
   },
   "skills": {
@@ -2570,10 +2584,15 @@
     "titleSilentOne": "I haven't done yet: {what}",
     "titleMany": "I didn't do {n} things",
     "titleSilentMany": "I haven't done {n} things yet",
-    "why": "If you unlock it, I redo only this, once.",
-    "button": "Unlock and redo",
     "expired": "Expired: ask me again",
     "unlockedAt": "Unlocked at {time}",
-    "failed": "Couldn't unlock, try again."
+    "failed": "Couldn't unlock, try again.",
+    "kickerReminder": "Reminder stopped",
+    "once": "Yes, just this once",
+    "always": "Yes, and don't ask again for",
+    "todayAt": "today at {time}",
+    "tomorrowAt": "tomorrow at {time}",
+    "dateAt": "{date} at {time}",
+    "alwaysAt": "Always allowed since {time}"
   }
 }

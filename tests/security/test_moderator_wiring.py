@@ -216,3 +216,36 @@ async def test_code_network_asks_from_its_worker_thread() -> None:
             None, ctx.run, code_egress_refusal, "evil.example", "evil.example:443")
         assert again == refusal
     assert len(asked) == 1 and '"evil.example"' in asked[0]
+
+
+async def test_the_code_tells_the_method_and_a_socket_has_none(monkeypatch) -> None:
+    """Una regola «Sblocca sempre» distingue lettura e scrittura: il metodo di
+    ``http_get``/``http_post`` arriva all'azione, un socket aperto a mano non ne ha."""
+    seen: list[Action] = []
+    monkeypatch.setattr(moderator, "check_from_thread",
+                        lambda action: seen.append(action) or None)
+    assert code_egress_refusal("h.example", "https://h.example/a", "post") is None
+    assert code_egress_refusal("h.example", "h.example:443") is None
+    assert [(a.verb, a.detail) for a in seen] == [
+        ("POST", "https://h.example/a"), ("", "h.example:443")]
+
+
+async def test_ssh_tells_the_first_word_of_a_command_it_starts() -> None:
+    from jenny.agent.tools.ssh import SshExecTool, SshJobTool, SshTransferTool
+
+    def bare(cls: type) -> Any:
+        return cls.__new__(cls)
+
+    (run,) = await bare(SshExecTool).to_moderate({"host": "hps", "command": "docker ps"})
+    assert (run.kind, run.target, run.verb) == ("ssh", "hps", "docker")
+    (chained,) = await bare(SshExecTool).to_moderate({"host": "hps", "command": "ls; rm x"})
+    assert chained.verb == ""
+    (job,) = await bare(SshJobTool).to_moderate(
+        {"host": "hps", "action": "start", "command": "make build"})
+    assert job.verb == "make"
+    (stop,) = await bare(SshJobTool).to_moderate(
+        {"host": "hps", "action": "stop", "job_id": "j1"})
+    assert stop.verb == ""
+    (up,) = await bare(SshTransferTool).to_moderate(
+        {"host": "hps", "direction": "up", "local_path": "a", "remote_path": "/tmp/a"})
+    assert up.verb == ""
