@@ -2227,6 +2227,7 @@
     "rules": {
       "title": "Sempre permesso",
       "count": "{n} regole",
+      "countOne": "1 regola",
       "none": "nessuna",
       "loading": "Leggo…",
       "unavailable": "Non riesco a leggere le regole adesso.",

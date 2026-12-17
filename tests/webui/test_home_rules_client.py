@@ -59,6 +59,8 @@ rows()[0].querySelector('.home-always-drop').click();
 assert.equal(rows()[0].querySelector('.home-always-drop').disabled, true);
 await until(() => rows().length === 1);
 assert.deepEqual(sent.filter((s) => s.method === 'moderator.rules.remove').map((s) => s.params), [{ id: 'r1' }]);
+await until(() => /^1 /.test($('home-always-value').textContent));
+assert.match($('home-always-value').textContent, /^1 (regola|rule)$/);
 rows()[0].querySelector('.home-always-drop').click();
 await until(() => rows().length === 0);
 assert.equal(toasts().length, 0);

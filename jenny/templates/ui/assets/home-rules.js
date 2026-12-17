@@ -58,7 +58,9 @@ export class HomeRules {
   /** Il valore della riga di Impostazioni: «3 regole», «nessuna». */
   value() {
     if (!this.rules) return '';
-    return this.rules.length ? t('count', { n: this.rules.length }) : t('none');
+    const n = this.rules.length;
+    if (!n) return t('none');
+    return n === 1 ? t('countOne') : t('count', { n });
   }
 
   async refresh() {

@@ -2227,6 +2227,7 @@
     "rules": {
       "title": "Always allowed",
       "count": "{n} rules",
+      "countOne": "1 rule",
       "none": "none",
       "loading": "Reading…",
       "unavailable": "I can't read the rules right now.",
