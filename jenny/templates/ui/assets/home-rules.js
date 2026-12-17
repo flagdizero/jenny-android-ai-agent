@@ -43,7 +43,7 @@ export function metaText(rule, now = Date.now()) {
 export class HomeRules {
   /** @param onChange  l'elenco e' cambiato: la riga di Impostazioni si riscrive. */
   constructor({ onChange } = {}) {
-    this.body = document.getElementById('home-rules-body');
+    this.body = document.getElementById('home-always-body');
     this.onChange = onChange;
     this.rules = null;
     this.busy = new Set();
@@ -79,13 +79,13 @@ export class HomeRules {
       this.body.replaceChildren(el('div', 'home-card-note', t(this._failed ? 'unavailable' : 'loading')));
       return;
     }
-    const parts = [el('p', 'home-rules-note', t('note'))];
+    const parts = [el('p', 'home-always-note', t('note'))];
     if (!this.rules.length) {
-      const empty = el('div', 'home-rules-empty');
+      const empty = el('div', 'home-always-empty');
       empty.append(icon('ti-infinity'), el('p', null, t('empty')));
       parts.push(empty);
     } else {
-      const list = el('div', 'home-rows home-rules-list');
+      const list = el('div', 'home-rows home-always-list');
       for (const rule of this.rules) list.appendChild(this._row(rule));
       parts.push(list);
     }
@@ -93,15 +93,15 @@ export class HomeRules {
   }
 
   _row(rule) {
-    const node = el('div', 'home-row home-rules-row');
+    const node = el('div', 'home-row home-always-row');
     node.dataset.rule = rule.id;
     node.appendChild(icon(KIND_ICONS[rule.kind] || 'ti-bolt'));
     const text = el('span', 'home-row-label');
-    text.append(el('span', 'home-rules-label', rule.label),
-      el('code', 'home-rules-rule', rule.rule),
-      el('span', 'home-rules-meta', metaText(rule)));
+    text.append(el('span', 'home-always-label', rule.label),
+      el('code', 'home-always-rule', rule.rule),
+      el('span', 'home-always-meta', metaText(rule)));
     node.appendChild(text);
-    const drop = button('home-rules-drop', t('remove'), () => this._remove(rule, drop));
+    const drop = button('home-always-drop', t('remove'), () => this._remove(rule, drop));
     drop.setAttribute('aria-label', t('removeLabel', { label: rule.label }));
     drop.disabled = this.busy.has(rule.id);
     node.appendChild(drop);

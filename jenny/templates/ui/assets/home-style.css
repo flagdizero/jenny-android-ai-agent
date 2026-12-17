@@ -3449,7 +3449,7 @@ button.home-wakes-act:active { background: var(--active); }
 .home-peers-room,
 .home-workshop-room,
 .home-reminders-room,
-.home-rules-room,
+.home-always-room,
 .home-memory-room,
 .home-store-room,
 .home-backup-room {
@@ -3466,7 +3466,7 @@ button.home-wakes-act:active { background: var(--active); }
 .home-shell[data-view='peers'] .home-peers-room,
 .home-shell[data-view='workshop'] .home-workshop-room,
 .home-shell[data-view='reminders'] .home-reminders-room,
-.home-shell[data-view='rules'] .home-rules-room,
+.home-shell[data-view='rules'] .home-always-room,
 .home-shell[data-view='memory'] .home-memory-room,
 .home-shell[data-view='store'] .home-store-room,
 .home-shell[data-view='backup'] .home-backup-room { display: flex; }
@@ -8822,27 +8822,27 @@ button.home-journey-row:active { background: var(--active); }
 /* ── «Sempre permesso» (`home-rules.js`) ─────────────────────────────────
    Una nota, poi una riga per regola: icona del tipo, nome in grassetto, la
    regola in monospazio, da dove viene e quando e' stata usata, e «Togli». */
-#home-rules-room .home-you-scroll { gap: 14px; }
-.home-rules-note { margin: 0 4px; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
-.home-rules-list .home-row { padding-top: 10px; padding-bottom: 10px; }
-.home-rules-row { cursor: default; gap: 10px; align-items: flex-start; }
-.home-rules-row > .ti:first-child { color: var(--warning); font-size: 19px; flex: none; margin-top: 2px; }
-.home-rules-row .home-row-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.home-rules-label { font-weight: 600; overflow-wrap: anywhere; }
-.home-rules-rule {
+#home-always-room .home-you-scroll { gap: 14px; }
+.home-always-note { margin: 0 4px; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+.home-always-list .home-row { padding-top: 10px; padding-bottom: 10px; }
+.home-always-row { cursor: default; gap: 10px; align-items: flex-start; }
+.home-always-row > .ti:first-child { color: var(--warning); font-size: 19px; flex: none; margin-top: 2px; }
+.home-always-row .home-row-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.home-always-label { font-weight: 600; overflow-wrap: anywhere; }
+.home-always-rule {
   font-family: var(--font-mono); font-size: 12px; color: var(--text); overflow-wrap: anywhere;
 }
-.home-rules-meta { color: var(--text-muted); font-size: 12px; line-height: 1.35; }
-.home-rules-drop {
+.home-always-meta { color: var(--text-muted); font-size: 12px; line-height: 1.35; }
+.home-always-drop {
   flex: none; min-height: 34px; padding: 0 12px; border: 1px solid var(--border);
   border-radius: 999px; background: transparent; color: var(--text); font: inherit;
   font-size: 13px; cursor: pointer;
 }
-.home-rules-drop:active { background: var(--hover); }
-.home-rules-drop:disabled { opacity: .5; }
-.home-rules-empty {
+.home-always-drop:active { background: var(--hover); }
+.home-always-drop:disabled { opacity: .5; }
+.home-always-empty {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding: 28px 16px; color: var(--text-muted); text-align: center;
 }
-.home-rules-empty .ti { font-size: 32px; color: var(--text-faint); }
-.home-rules-empty p { margin: 0; line-height: 1.45; }
+.home-always-empty .ti { font-size: 32px; color: var(--text-faint); }
+.home-always-empty p { margin: 0; line-height: 1.45; }

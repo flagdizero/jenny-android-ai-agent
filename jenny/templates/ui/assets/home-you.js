@@ -71,8 +71,8 @@ export class HomeYou {
     this.peersValue = document.getElementById('home-peers-value');
     this.memoryLabel = document.getElementById('home-memory-label');
     this.memoryValue = document.getElementById('home-memory-value');
-    this.rulesLabel = document.getElementById('home-rules-label');
-    this.rulesValue = document.getElementById('home-rules-value');
+    this.rulesLabel = document.getElementById('home-always-label');
+    this.rulesValue = document.getElementById('home-always-value');
     this.remindersLabel = document.getElementById('home-reminders-label');
     this.remindersValue = document.getElementById('home-reminders-value');
     this.launcherRow = document.getElementById('home-row-launcher');
