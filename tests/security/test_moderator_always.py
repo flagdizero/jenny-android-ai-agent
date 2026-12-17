@@ -104,8 +104,8 @@ async def _saved_rule() -> rules.Rule:
 async def test_the_card_offers_the_rules_the_code_decided() -> None:
     card = await _card(_web(STOPPED))
     assert card["always"] == [{"label": "Leggere da un sito",
-                               "rule": "GET waha.casa.example/api/default/chats/…"}]
-    assert moderator._UNLOCKS[USER_CHAT].rules[0].scope == "/api/default/chats"
+                               "rule": "GET waha.casa.example/…"}]
+    assert moderator._UNLOCKS[USER_CHAT].rules[0].scope == "/"
 
 
 async def test_a_card_with_nothing_eligible_offers_no_rule() -> None:
@@ -129,7 +129,7 @@ async def test_always_saves_only_what_the_token_proposed() -> None:
     assert unlocked is not None and unlocked.session == USER_CHAT
     (rule,) = rules.list_rules()
     assert (rule.kind, rule.target, rule.scope, rule.verb, rule.made_in) == (
-        "web", "waha.casa.example", "/api/default/chats", "GET", USER_CHAT)
+        "web", "waha.casa.example", "/", "GET", USER_CHAT)
     assert any("moderator: RULE added" in m and "waha.casa.example" in m for m in messages)
     # E fa anche quel che faceva: lo sblocco di una volta per l'azione esatta.
     assert USER_CHAT in moderator._GRANTS

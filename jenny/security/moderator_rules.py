@@ -10,10 +10,14 @@ promemoria, un aiutante (anche dal thread di ``python_exec``), un passo di piano
 manda un client (:func:`propose`; :func:`jenny.security.moderator.unlock` salva
 esattamente le regole proposte con la scheda):
 
-- ``web``: host (con la porta, se ce n'è una), un prefisso di percorso a segmenti
-  interi e il verbo (``GET``/``POST``): una regola nata da una lettura non apre una
-  scrittura. Un socket aperto a mano dal codice (``host:porta``) dà una regola su
-  quel server intero, e l'etichetta lo dice.
+- ``web``: il server intero (host, con la porta se ce n'è una), **solo in
+  lettura** (``GET``), come i permessi per dominio di Claude Code. Un invio
+  (``POST``) non ha mai una regola: torna sempre al moderatore. Fino al 17/12/2026
+  la regola era un prefisso di percorso, ma un'API che mette l'id della sessione
+  in testa al percorso (WAHA: ``/api/sessions/<id>`` e poi ``/api/<id>/chats/…``)
+  la lasciava fuori alla chiamata dopo. Le regole salvate allora, con un prefisso,
+  valgono ancora per quel prefisso (:func:`covers`). Un socket aperto a mano dal
+  codice (``host:porta``) dà una regola su quel server intero, e l'etichetta lo dice.
 - ``ssh``: il server e la prima parola del comando, solo per un comando semplice
   (niente ``;``, ``&&``, ``|``, sostituzioni, redirezioni) che non sia un
   involucro (``sudo``, ``sh``, ``env``…): ``ls`` non deve aprire ``ls; rm -rf ~``.
@@ -205,8 +209,7 @@ def propose(stops: Sequence[Action]) -> list[Rule]:
     """
     from jenny.runtime.user_text import say
 
-    web: dict[tuple[str, str], list[list[str]]] = {}
-    slots: list[Rule | tuple[str, str]] = []
+    slots: list[Rule] = []
     keys: set[tuple[str, str, str, str]] = set()
 
     def keep(rule: Rule) -> None:
@@ -223,16 +226,12 @@ def propose(stops: Sequence[Action]) -> list[Rule]:
                 keep(Rule("web", target, "", "", _label("web", "", say),
                           _text("web", target, "", "")))
                 continue
-            verb = (action.verb or "").upper()
-            place = _web_place(action.detail) if verb in ("GET", "POST") else None
+            # Solo una lettura: un invio torna sempre al moderatore.
+            place = _web_place(action.detail) if (action.verb or "").upper() == "GET" else None
             if place is None:
                 continue
-            group = (place[0], verb)
-            if group not in web:
-                web[group] = []
-                slots.append(group)
-            if place[1] not in web[group]:
-                web[group].append(place[1])
+            keep(Rule("web", place[0], "/", "GET", _label("web", "GET", say),
+                      _text("web", place[0], "/", "GET")))
             continue
         target = action.target.strip().lower()
         verb = action.verb.strip() if action.kind == "ssh" else ""
@@ -240,30 +239,7 @@ def propose(stops: Sequence[Action]) -> list[Rule]:
             continue
         keep(Rule(action.kind, target, "", verb, _label(action.kind, verb, say),
                   _text(action.kind, target, "", verb, action.label)))
-    rules: list[Rule] = []
-    for slot in slots:
-        if isinstance(slot, Rule):
-            rules.append(slot)
-            continue
-        netloc, verb = slot
-        scope = "/" + "/".join(_common_prefix(web[slot]))
-        rules.append(Rule("web", netloc, scope, verb, _label("web", verb, say),
-                          _text("web", netloc, scope, verb)))
-    return rules
-
-
-def _common_prefix(paths: list[list[str]]) -> list[str]:
-    """Con un indirizzo solo, il suo percorso senza l'ultimo segmento (almeno uno
-    resta); con più indirizzi, i segmenti che hanno in comune."""
-    if len(paths) == 1:
-        segs = paths[0]
-        return segs[:-1] if len(segs) > 1 else list(segs)
-    common: list[str] = []
-    for parts in zip(*paths, strict=False):
-        if len(set(parts)) != 1:
-            break
-        common.append(parts[0])
-    return common
+    return slots
 
 
 def covers(rule: Rule, action: Action) -> bool:

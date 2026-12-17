@@ -53,36 +53,39 @@ def _ssh(command: str, host: str = "hps") -> Action:
 # ── l'ampiezza ─────────────────────────────────────────────────────────────
 
 
-def test_one_address_gives_its_path_without_the_last_segment() -> None:
+def test_a_read_gives_the_whole_server_read_only() -> None:
     (rule,) = rules.propose([_get("https://waha.casa.example/api/default/chats/123?x=1")])
     assert (rule.kind, rule.target, rule.scope, rule.verb) == (
-        "web", "waha.casa.example", "/api/default/chats", "GET")
-    assert rule.rule == "GET waha.casa.example/api/default/chats/…"
+        "web", "waha.casa.example", "/", "GET")
+    assert rule.rule == "GET waha.casa.example/…"
     assert rule.label == "Leggere da un sito"
 
 
-def test_one_segment_stays_and_no_segment_is_the_whole_host() -> None:
-    (one,) = rules.propose([_get("https://x.example/feed")])
-    assert one.scope == "/feed"
-    (root,) = rules.propose([_get("https://x.example/")])
-    assert root.scope == "/" and root.rule == "GET x.example/…"
+def test_the_waha_case_one_rule_covers_the_other_branch_of_the_api() -> None:
+    # Il Motorola, 17/12/2026: fermato su /api/sessions/<id>, poi le chiamate
+    # vanno a /api/<id>/chats/… — un prefisso di percorso le lasciava fuori.
+    (rule,) = rules.propose([_code("http://100.124.67.77:8097/api/sessions/s_01", "GET")])
+    assert rule.target == "100.124.67.77:8097"
+    assert rules.covers(rule, _code(
+        "http://100.124.67.77:8097/api/s_01/chats/39333%40c.us/messages?limit=100", "GET"))
+    assert not rules.covers(rule, _code("http://100.124.67.77:8097/api/sendText", "POST"))
+    assert not rules.covers(rule, _code("http://100.124.67.77:3000/api/x", "GET"))
 
 
-def test_several_addresses_on_a_host_share_their_common_path() -> None:
+def test_several_addresses_give_one_rule_per_server() -> None:
     found = rules.propose([
         _get("https://api.example/v1/chats/1/messages"),
-        _get("https://api.example/v1/chats/2"),
+        _get("https://api.example/v2/other"),
         _get("https://other.example/a/b"),
     ])
-    assert [(r.target, r.scope) for r in found] == [
-        ("api.example", "/v1/chats"), ("other.example", "/a")]
+    assert [(r.target, r.scope) for r in found] == [("api.example", "/"), ("other.example", "/")]
 
 
-def test_a_read_and_a_write_are_two_rules() -> None:
+def test_a_write_has_no_rule() -> None:
     found = rules.propose([_code("https://api.example/v1/x", "GET"),
                            _code("https://api.example/v1/y", "POST")])
-    assert [(r.verb, r.label) for r in found] == [
-        ("GET", "Leggere da un sito"), ("POST", "Mandare a un sito")]
+    assert [(r.verb, r.label) for r in found] == [("GET", "Leggere da un sito")]
+    assert rules.propose([_code("https://api.example/v1/y", "POST")]) == []
 
 
 def test_a_raw_socket_is_the_whole_server_and_says_so() -> None:
@@ -140,18 +143,22 @@ def test_an_app_and_an_app_function() -> None:
 # ── cosa copre ─────────────────────────────────────────────────────────────
 
 
-def test_a_prefix_covers_whole_segments_only() -> None:
+def test_a_rule_covers_its_server_only() -> None:
     (rule,) = rules.propose([_get("https://h.example/api/chats/1")])
-    assert rule.scope == "/api/chats"
-    assert rules.covers(rule, _get("https://h.example/api/chats"))
-    assert rules.covers(rule, _get("https://h.example/api/chats/9/messages?all=1"))
-    assert rules.covers(rule, _get("https://www.h.example/api/chats/2"))
-    assert not rules.covers(rule, _get("https://h.example/api/chatsend"))
-    assert not rules.covers(rule, _get("https://h.example/api"))
-    assert not rules.covers(rule, _get("https://h.example/api/chats/../../admin"))
-    assert not rules.covers(rule, _get("https://h.example/api/chats/%2e%2e/admin"))
+    assert rules.covers(rule, _get("https://h.example/"))
+    assert rules.covers(rule, _get("https://www.h.example/admin/x"))
     assert not rules.covers(rule, _get("https://h.example:8443/api/chats/1"))
     assert not rules.covers(rule, _get("https://evil.h.example/api/chats/1"))
+    assert not rules.covers(rule, _get("https://h.example.evil/api/chats/1"))
+
+
+def test_an_old_rule_with_a_path_prefix_still_covers_whole_segments_only() -> None:
+    # Le regole salvate prima del 17/12/2026 avevano un prefisso: vale ancora quello.
+    rule = rules.Rule("web", "h.example", "/api/chats", "GET")
+    assert rules.covers(rule, _get("https://h.example/api/chats/9/messages?all=1"))
+    assert not rules.covers(rule, _get("https://h.example/api/chatsend"))
+    assert not rules.covers(rule, _get("https://h.example/api/chats/../../admin"))
+    assert not rules.covers(rule, _get("https://h.example/api/chats/%2e%2e/admin"))
 
 
 def test_a_read_does_not_open_a_write() -> None:
@@ -179,7 +186,7 @@ def test_add_match_touch_remove(store, tmp_path) -> None:
     # Una regola uguale non si raddoppia.
     assert [r.id for r in rules.add(proposed, "project:Piante")] == [saved.id]
     assert rules.match(_get("https://h.example/api/chats/7")).id == saved.id
-    assert rules.match(_get("https://h.example/other")) is None
+    assert rules.match(_get("https://other.example/api/chats/7")) is None
     rules.touch(saved.id)
     rules.touch(saved.id)
     (used,) = rules.list_rules()

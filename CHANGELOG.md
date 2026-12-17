@@ -23,6 +23,10 @@ Releases before 1.0 are described only on their
   **Yes, just this once** runs the reminder again right away with those actions unlocked;
   **Yes, and don't ask again for** also saves the rules, listed in Settings as made «From the
   reminder …». The button lasts a day and stays when you write something else.
+- **«Don't ask again» for a site means reading from that whole server.** Like Claude Code's
+  per-domain permission: the rule covers every read (`GET`) from that host and port, while
+  sending (`POST`) is always looked at again. A rule tied to the path broke on APIs that put a
+  session id at the start of the path, and the card came back at the next call.
 
 ### Fixed
 

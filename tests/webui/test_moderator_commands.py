@@ -151,7 +151,7 @@ async def test_rules_list_and_remove(tmp_path, bound_rules) -> None:
     listed = await dispatch_command(_ctx(tmp_path), "moderator.rules.list", {})
     assert listed["rules"] == [
         {"id": first.id, "kind": "web", "label": "Leggere da un sito",
-         "rule": "GET h.example/api/chats/…", "origin": "Dalla chat",
+         "rule": "GET h.example/…", "origin": "Dalla chat",
          "made_at": first.made_at, "used_at": bound_rules.list_rules()[0].used_at, "uses": 1},
         {"id": second.id, "kind": "app_send", "label": "Funzione di un'app",
          "rule": "Mail: send (mail.send)", "origin": "Dal quaderno Piante",
