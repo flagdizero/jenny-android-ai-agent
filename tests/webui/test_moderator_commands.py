@@ -28,9 +28,11 @@ class _Unlock:
     def __init__(self, result: bool) -> None:
         self.result = result
         self.tokens: list[str] = []
+        self.always: list[bool] = []
 
-    async def __call__(self, token: str) -> bool:
+    async def __call__(self, token: str, always: bool = False) -> bool:
         self.tokens.append(token)
+        self.always.append(always)
         return self.result
 
 
@@ -99,3 +101,93 @@ def test_no_tool_reaches_the_unlock() -> None:
     for path in tools.rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert "dispatch_command" not in text and "webui.commands" not in text, path.name
+
+
+# ── «Sblocca sempre» e le regole ───────────────────────────────────────────
+
+
+async def test_always_reaches_the_hook(tmp_path) -> None:
+    unlock = _Unlock(True)
+    await dispatch_command(_ctx(tmp_path, unlock), "moderator.unlock",
+                           {"token": "abcdefghijklmnop", "always": True})
+    await dispatch_command(_ctx(tmp_path, unlock), "moderator.unlock",
+                           {"token": "abcdefghijklmnop"})
+    assert unlock.always == [True, False]
+
+
+async def test_always_must_be_a_boolean(tmp_path) -> None:
+    unlock = _Unlock(True)
+    with pytest.raises(CommandError) as err:
+        await dispatch_command(_ctx(tmp_path, unlock), "moderator.unlock",
+                               {"token": "abcdefghijklmnop", "always": "yes"})
+    assert err.value.code == "bad_request" and unlock.tokens == []
+
+
+@pytest.fixture
+def bound_rules(tmp_path, monkeypatch):
+    from jenny import db
+    from jenny.security import moderator_rules
+    from jenny.utils.locations import runtime_root_for
+
+    monkeypatch.setattr("jenny.runtime.user_text.current_language", lambda: "it")
+    ws = tmp_path / "workspace"
+    ws.mkdir()
+    moderator_rules.bind(ws)
+    yield moderator_rules
+    moderator_rules.unbind()
+    db.forget(runtime_root_for(ws), db.STATE)
+
+
+async def test_rules_list_and_remove(tmp_path, bound_rules) -> None:
+    from jenny.security.actions import Action, web_actions
+
+    proposed = bound_rules.propose([
+        *web_actions("web_fetch", "https://h.example/api/chats/1", verb="GET"),
+        Action(tool="use_app", kind="app_send", target="mail.send", label="Mail: send"),
+    ])
+    first, second = bound_rules.add(proposed[:1], "unified:default") + bound_rules.add(
+        proposed[1:], "project:Piante")
+    bound_rules.touch(first.id)
+    listed = await dispatch_command(_ctx(tmp_path), "moderator.rules.list", {})
+    assert listed["rules"] == [
+        {"id": first.id, "kind": "web", "label": "Leggere da un sito",
+         "rule": "GET h.example/…", "origin": "Dalla chat",
+         "made_at": first.made_at, "used_at": bound_rules.list_rules()[0].used_at, "uses": 1},
+        {"id": second.id, "kind": "app_send", "label": "Funzione di un'app",
+         "rule": "Mail: send (mail.send)", "origin": "Dal quaderno Piante",
+         "made_at": second.made_at, "used_at": None, "uses": 0},
+    ]
+    assert await dispatch_command(_ctx(tmp_path), "moderator.rules.remove",
+                                  {"id": first.id}) == {"ok": True}
+    with pytest.raises(CommandError) as err:
+        await dispatch_command(_ctx(tmp_path), "moderator.rules.remove", {"id": first.id})
+    assert err.value.code == "gone"
+    listed = await dispatch_command(_ctx(tmp_path), "moderator.rules.list", {})
+    assert [r["id"] for r in listed["rules"]] == [second.id]
+
+
+@pytest.mark.parametrize("params", [{}, {"id": "1"}, {"id": True}, {"id": 0}])
+async def test_remove_needs_an_id(tmp_path, bound_rules, params) -> None:
+    with pytest.raises(CommandError) as err:
+        await dispatch_command(_ctx(tmp_path), "moderator.rules.remove", params)
+    assert err.value.code == "bad_request"
+
+
+# Chi scrive le regole: il moderatore (il tocco) e i comandi (le Impostazioni); il
+# composition root lega l'archivio. Nessuno strumento.
+_RULE_WRITERS = {
+    "jenny/security/moderator.py",
+    "jenny/security/moderator_rules.py",
+    "jenny/webui/moderator_commands.py",
+    "jenny/runtime/container.py",
+}
+
+
+def test_no_tool_reaches_the_rules() -> None:
+    pattern = re.compile(r"moderator_rules\.(add|remove|bind|touch)\(|RulesStore\(")
+    found = {
+        str(path.relative_to(ROOT))
+        for path in (ROOT / "jenny").rglob("*.py")
+        if pattern.search(path.read_text(encoding="utf-8"))
+    }
+    assert found <= _RULE_WRITERS, sorted(found - _RULE_WRITERS)

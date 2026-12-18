@@ -814,3 +814,33 @@ class TestASilenceIsNotAYes:
                                fresh_start=fresh_start, place="Garden", distance="30 m")
         assert "silence is not a yes" in text
         assert "only you proposed" in text
+
+
+class TestTheModeratorKnowsTheReminder:
+    """Il moderatore riconosce il giro di un promemoria dai metadati che il runner
+    gli mette (``_cron_trigger``): l'id del job (lo sblocco della sua scheda), il
+    nome e l'ora del giro (la scheda), la chat d'origine (dove arriva)."""
+
+    @pytest.mark.asyncio
+    async def test_the_run_metadata_names_the_job_for_the_moderator(self) -> None:
+        from jenny.agent.tools.context import (
+            TurnFacts,
+            bind_request_context,
+            bind_turn_facts,
+        )
+        from jenny.security import moderator
+
+        agent = _FakeAgent()
+        job = _bound_job(job_id="job-7", name="Smistamento WhatsApp", mode="monitor",
+                         session_key="unified:default", origin_chat_id="project:Piante")
+        await run_bound_cron_job(job, agent=agent, cron=_FakeCronRecorder())
+        (msg,) = agent.received
+        bind_turn_facts(TurnFacts(origin="internal", asker="reminder", asked=msg.content))
+        bind_request_context(RequestContext(channel=msg.channel, chat_id=msg.chat_id,
+                                            session_key=msg.session_key_override,
+                                            metadata=dict(msg.metadata)))
+        reminder = moderator._reminder_run()
+        assert reminder is not None
+        assert (reminder.job_id, reminder.name) == ("job-7", "Smistamento WhatsApp")
+        assert reminder.at > 1_700_000_000_000
+        assert moderator._reminder_place() == ("websocket", "project:Piante")

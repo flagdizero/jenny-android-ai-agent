@@ -348,10 +348,32 @@ _TEXT: dict[str, dict[str, str]] = {
                                      "tap «Unlock and redo» in the app or on Telegram."),
         "moderator.ask": ("The moderator isn't answering, so I haven't done it yet: {what}. "
                           "To have me do it, tap «Unlock and redo» in the app or on Telegram."),
+        "moderator.stopped.reminder": ("The reminder «{name}» stopped before: {what}. To have "
+                                       "it run anyway, tap «Unlock and redo» in the app or on "
+                                       "Telegram."),
+        "moderator.ask.reminder": ("The moderator isn't answering, so the reminder «{name}» "
+                                   "hasn't done it yet: {what}. To have it run, tap «Unlock and "
+                                   "redo» in the app or on Telegram."),
+        "moderator.reminder.unnamed": "A reminder",
         "moderator.unlocked": "Unlocked: {what}. Do it again.",
         "moderator.unlock.button": "Unlock and redo",
         "moderator.unlock.done": "Unlocked",
         "moderator.unlock.gone": "Expired: ask me again",
+        # «Sblocca sempre» (``security/moderator_rules.py``): il tasto, il tipo di
+        # regola sulla scheda e nelle Impostazioni, e dove è nata.
+        "moderator.unlock.always": "Always unlock",
+        "moderator.unlock.always_done": "Unlocked, from now on too",
+        "moderator.rule.web_read": "Reading from a site",
+        "moderator.rule.web_send": "Sending to a site",
+        "moderator.rule.socket": "Connecting to a whole server",
+        "moderator.rule.ssh": "Commands on a server",
+        "moderator.rule.app": "Using an app",
+        "moderator.rule.app_send": "An app's function",
+        "moderator.rule.origin.chat": "From the chat",
+        "moderator.rule.origin.notebook": "From the notebook {name}",
+        "moderator.rule.origin.other": "From another conversation",
+        "moderator.rule.origin.reminder": "From the reminder «{name}»",
+        "moderator.rule.origin.reminder_gone": "From a reminder",
         "moderator.kind.web": "opening {what}",
         "moderator.kind.page": "filling in or sending the page {what}",
         "moderator.kind.app": "using {what}",
@@ -684,10 +706,30 @@ _TEXT: dict[str, dict[str, str]] = {
                                      "stesso, tocca «Sblocca e rifai» nell'app o su Telegram."),
         "moderator.ask": ("Il moderatore non risponde, quindi non l'ho ancora fatto: {what}. "
                           "Per farmelo fare, tocca «Sblocca e rifai» nell'app o su Telegram."),
+        "moderator.stopped.reminder": ("Il promemoria «{name}» si è fermato prima di: {what}. "
+                                       "Per farlo andare lo stesso, tocca «Sblocca e rifai» "
+                                       "nell'app o su Telegram."),
+        "moderator.ask.reminder": ("Il moderatore non risponde, quindi il promemoria «{name}» "
+                                   "non l'ha ancora fatto: {what}. Per farlo andare, tocca "
+                                   "«Sblocca e rifai» nell'app o su Telegram."),
+        "moderator.reminder.unnamed": "Un promemoria",
         "moderator.unlocked": "Sbloccato: {what}. Rifallo.",
         "moderator.unlock.button": "Sblocca e rifai",
         "moderator.unlock.done": "Sbloccato",
         "moderator.unlock.gone": "Scaduto: chiedimelo di nuovo",
+        "moderator.unlock.always": "Sblocca sempre",
+        "moderator.unlock.always_done": "Sbloccato, anche per le prossime volte",
+        "moderator.rule.web_read": "Leggere da un sito",
+        "moderator.rule.web_send": "Mandare a un sito",
+        "moderator.rule.socket": "Collegarsi a un server intero",
+        "moderator.rule.ssh": "Comandi su un server",
+        "moderator.rule.app": "Usare un'app",
+        "moderator.rule.app_send": "Funzione di un'app",
+        "moderator.rule.origin.chat": "Dalla chat",
+        "moderator.rule.origin.notebook": "Dal quaderno {name}",
+        "moderator.rule.origin.other": "Da un'altra conversazione",
+        "moderator.rule.origin.reminder": "Dal promemoria «{name}»",
+        "moderator.rule.origin.reminder_gone": "Da un promemoria",
         "moderator.kind.web": "aprire {what}",
         "moderator.kind.page": "compilare o inviare la pagina {what}",
         "moderator.kind.app": "usare {what}",

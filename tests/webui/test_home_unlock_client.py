@@ -1,6 +1,6 @@
 """La scheda di una fermata del moderatore (``shared/unlock-card.js``), nella casa vera.
 
-Il tasto «Sblocca e rifai» è vivo solo sull'ultima cosa del filo e prima della
+Il tasto «Sì, solo questa volta» è vivo solo sull'ultima cosa del filo e prima della
 scadenza; la pressione chiama ``moderator.unlock`` e basta (il turno nuovo lo
 apre il server). Voci inventate: il repo è pubblico.
 """
@@ -18,7 +18,8 @@ const CARD = (over = {}) => ({ token: 'tk1', kind: 'stopped', what: ['aprire 203
   expires: Date.now() + 600000, ...over });
 const rpcs = (m) => sent.filter((s) => s.type === 'rpc' && s.method === m);
 const cards = () => [...document.querySelectorAll('#home-thread .home-unlock')];
-const btn = (n) => n.querySelector('.home-unlock-btn');
+const btn = (n) => n.querySelector('.home-unlock-opt.is-main, .home-unlock-opt');
+const opts = (n) => [...n.querySelectorAll('.home-unlock-opt')];
 const live = async (card, text = 'Mi sono fermata.') => {
   frame({ event: 'message', chat_id: 'default', turn_id: 't1', text,
           agent_ui: { moderator_stop: card } });
@@ -149,4 +150,78 @@ assert.equal(cards().length, 1);
 const turn = cards()[0].closest('.home-msg-jenny');
 assert.match(turn.querySelector('.home-block').textContent, /Volevo aprire il listino/);
 assert.doesNotMatch(turn.textContent, /Mi sono fermata prima di/);
+""")
+
+
+@requires_jsdom
+def test_two_choices_when_the_card_offers_always_and_one_when_it_does_not() -> None:
+    run_home(_HEAD + """
+const app = await boot();
+await tick(20);
+await live(CARD());
+assert.equal(opts(cards()[0]).length, 1);
+assert.equal(cards()[0].querySelector('.home-unlock-rules'), null);
+await live(CARD({ token: 'tk2', always: [{ label: 'Web', rule: 'https://203.0.113.20/*' },
+                                          { label: 'Web', rule: 'https://198.51.100.7/*' }] }), 'Due.');
+const node = cards()[1];
+const two = opts(node);
+assert.equal(two.length, 2);
+assert.ok(two[0].classList.contains('is-main'));
+assert.ok(two[1].querySelector('.ti-infinity'));
+assert.deepEqual([...two[1].querySelectorAll('code')].map((c) => c.textContent),
+  ['https://203.0.113.20/*', 'https://198.51.100.7/*']);
+""")
+
+
+@requires_jsdom
+def test_the_second_choice_sends_always_and_says_so() -> None:
+    run_home(_HEAD + """
+rpcAnswers['moderator.unlock'] = () => ({ ok: true });
+const app = await boot();
+await tick(20);
+await live(CARD({ always: [{ label: 'Web', rule: 'https://203.0.113.20/*' }] }));
+const node = cards()[0];
+opts(node)[1].click();
+assert.ok(opts(node).every((b) => b.disabled));
+await tick(30);
+assert.deepEqual(rpcs('moderator.unlock').map((s) => s.params), [{ token: 'tk1', always: true }]);
+assert.equal(opts(node).length, 0);
+assert.match(node.querySelector('.home-unlock-done').textContent, /Sempre permesso dalle|Always allowed since/);
+assert.ok(node.querySelector('.home-unlock-done .ti-infinity'));
+""")
+
+
+@requires_jsdom
+def test_a_stopped_reminder_shows_its_name_and_time() -> None:
+    run_home(_HEAD + """
+const app = await boot();
+await tick(20);
+const at = new Date(); at.setHours(23, 59, 0, 0);
+await live(CARD({ reminder: { name: 'Controllo listino', at: at.getTime() },
+                  expires: Date.now() + 86400000 }));
+const node = cards()[0];
+const head = node.querySelector('.home-unlock-rhead');
+assert.ok(head.querySelector('.ti-alarm'));
+assert.equal(head.querySelector('b').textContent, 'Controllo listino');
+assert.match(head.textContent, /(23:59|11:59)/);
+assert.match(node.querySelector('.home-unlock-kicker').textContent, /Promemoria fermato|Reminder stopped/);
+""")
+
+
+@requires_jsdom
+def test_a_new_message_and_expiry_switch_off_both_choices() -> None:
+    run_home(_HEAD + """
+const app = await boot();
+await tick(20);
+const always = [{ label: 'Web', rule: 'https://203.0.113.20/*' }];
+await live(CARD({ expires: Date.now() - 1000, always }));
+const dead = cards()[0];
+assert.equal(opts(dead).length, 2);
+assert.ok(opts(dead).every((b) => b.disabled));
+await live(CARD({ token: 'tk2', always }), 'Altra.');
+const node = cards()[1];
+assert.ok(opts(node).every((b) => !b.disabled));
+app.chat.appendOwn('e adesso?');
+await tick(10);
+assert.equal(opts(node).length, 0);
 """)

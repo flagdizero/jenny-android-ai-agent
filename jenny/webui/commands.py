@@ -140,9 +140,9 @@ class CommandContext:
     # «Sblocca e rifai» sotto la scheda del moderatore (``moderator.unlock``): lo
     # sblocco e il turno dell'utente che segue, nella chat della risposta. Lo lega
     # il dispatcher (``WebSocketDispatcher.unlock_moderator``), l'unico che ha in
-    # mano i canali; torna ``False`` se il gettone non vale più. Senza, la RPC
-    # risponde ``unavailable``.
-    unlock_moderator: Callable[[str], Awaitable[bool]] | None = None
+    # mano i canali; torna ``False`` se il gettone non vale più. Il secondo
+    # argomento è «Sblocca sempre». Senza, la RPC risponde ``unavailable``.
+    unlock_moderator: Callable[[str, bool], Awaitable[bool]] | None = None
 
 
 Command =Callable[[CommandContext, Mapping[str, Any]], Awaitable[dict[str, Any]]]

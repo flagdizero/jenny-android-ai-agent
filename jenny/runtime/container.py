@@ -589,6 +589,11 @@ class GatewayContainer:
 
         run_pending(self.config.workspace_path)
         self._finish_interrupted_undos()
+        # Le regole «Sblocca sempre» del moderatore: lette una volta qui, in
+        # memoria per ogni azione (``security/moderator_rules.py``). Non solleva.
+        from jenny.security import moderator_rules
+
+        moderator_rules.bind(self.config.workspace_path)
         # Un quaderno cancellato a mano lascia la macchina dei suoi pezzi (il
         # codice del corso, un'app di quaderno): va via qui. Non solleva.
         from jenny.store.homes import remove_homeless
@@ -1340,5 +1345,7 @@ class GatewayContainer:
                 logger.exception("Shutdown snapshot failed")
             # Per ultimi: fino a qui chiunque sopra può ancora scrivere lo stato.
             from jenny import db
+            from jenny.security import moderator_rules
 
+            moderator_rules.unbind()
             db.close_all()

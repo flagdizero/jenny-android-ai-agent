@@ -549,7 +549,7 @@ def approved_egress() -> Iterator[None]:
         _EGRESS_STATE.approved = previous
 
 
-def code_egress_refusal(host: str, detail: str) -> str | None:
+def code_egress_refusal(host: str, detail: str, method: str = "") -> str | None:
     """Il rifiuto per la rete aperta dal codice (``python_exec``) verso *host*, o ``None``.
 
     Sincrono: lo chiamano i fili del codice. Prima la regola fissa di una richiesta
@@ -557,6 +557,10 @@ def code_egress_refusal(host: str, detail: str) -> str | None:
     il codice che apre un indirizzo è un'uscita come un'altra
     (``security/moderator.py::check_from_thread``). Fuori da una corsa legata (il
     codice del gateway) non c'è niente da chiedere.
+
+    *method* è il metodo di ``http_get``/``http_post`` (``GET``/``POST``); vuoto per
+    un socket aperto a mano. Lo legge una regola «Sblocca sempre», che non lascia
+    passare una scrittura dove l'utente ha permesso una lettura.
     """
     from jenny.peers.gate import network_refusal
 
@@ -570,6 +574,7 @@ def code_egress_refusal(host: str, detail: str) -> str | None:
     host = (host or "").strip().lower().rstrip(".").removeprefix("www.")
     return check_from_thread(Action(
         tool="python_exec", kind="web", target=host or detail[:200], detail=detail,
+        verb=(method or "").upper(),
     ))
 
 

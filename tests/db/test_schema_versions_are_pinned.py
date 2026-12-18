@@ -36,6 +36,7 @@ PINNED = {
     "memory_locks": 1,
     "memory_themes": 1,
     "migration_runs": 1,
+    "moderator_rules": 1,  # nuovo, 17/12/2026 («Sblocca sempre»)
     "notebook_inbox": 1,   # nuovo, 30/11/2026
     "peers": 4,
     "plans": 1,

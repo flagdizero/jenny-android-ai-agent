@@ -28,6 +28,8 @@ If the moderator says no, the action does not happen, and under Jenny's answer a
 
 If the moderator does not answer — your provider is down or slow — the card says **The moderator isn't answering** and works the same way: nothing is done until you press the button.
 
+When what was stopped allows it, the card has a second choice under the first, **Yes, and don't ask again for**, with the rules it would save — that app, or that site and path: from then on what falls inside them passes without the moderator; **Settings** lists the rules, and removing one puts the moderator back.
+
 On Telegram the same message carries the button. Where there is nothing to press — a notification reply, the floating mascot, the watch — Jenny says in words what she stopped before, and you can ask again in the app. The button works once, for 30 minutes, and disappears as soon as you write something else in that chat.
 
 ### Apps that give no names
@@ -75,7 +77,7 @@ Ask as in the chat; the line about a stopped action arrives in the same message,
 
 ### From a reminder
 
-A reminder has no one in front of it. The moderator reads the reminder's text in place of your words, and what it stops stays stopped and is reported.
+A reminder has no one in front of it. The moderator reads the reminder's text in place of your words. What it stops is not done in that run, and a card with the reminder's name appears in the chat the reminder belongs to: its button runs the reminder again with those actions unlocked once (see [Scheduling](scheduling.md#when-the-moderator-stops-a-reminder)).
 
 ## Limits
 

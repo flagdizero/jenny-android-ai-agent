@@ -58,6 +58,10 @@ _CHUNK_RETRY_DELAYS = (1, 2, 4)
 # Il dato del tasto «Sblocca e rifai» sotto la scheda del moderatore:
 # ``unlock:<gettone>`` (il gettone è di 16 caratteri, Telegram ne tiene 64 byte).
 UNLOCK_BUTTON_PREFIX = "unlock:"
+# Il secondo tasto, «Sblocca sempre» (``security/moderator_rules.py``): lo stesso
+# gettone, e il moderatore salva prima le regole della scheda. C'è solo quando la
+# scheda ne propone (``always`` non vuoto).
+ALWAYS_BUTTON_PREFIX = "always:"
 # Quante schede col tasto si ricordano, per togliere il tasto dopo il tocco: ne
 # vale una per conversazione, le altre sono già scadute o superate.
 _MAX_UNLOCK_MESSAGES = 32
@@ -158,8 +162,9 @@ _TYPING_MAX_S = 300.0
 _LOCATION_TURN_MARKER = "📍 [The user just shared their current location via Telegram.]"
 
 
-def _unlock_token(meta: dict[str, Any]) -> str | None:
-    """Il gettone della scheda del moderatore in un outbound, o ``None``.
+def _unlock_card(meta: dict[str, Any]) -> tuple[str, bool] | None:
+    """Il gettone della scheda del moderatore in un outbound, e se propone «Sblocca
+    sempre»; ``None`` se non c'è una scheda.
 
     La scheda (``agent_ui.moderator_stop``) la mette il loop dopo una risposta in
     cui qualcosa è stato fermato (``AgentLoop._deliver_moderator_card``).
@@ -167,7 +172,10 @@ def _unlock_token(meta: dict[str, Any]) -> str | None:
     agent_ui = meta.get(OUTBOUND_META_AGENT_UI)
     card = agent_ui.get("moderator_stop") if isinstance(agent_ui, dict) else None
     token = card.get("token") if isinstance(card, dict) else None
-    return token if isinstance(token, str) and token else None
+    if not isinstance(token, str) or not token:
+        return None
+    always = card.get("always") if isinstance(card, dict) else None
+    return token, bool(isinstance(always, list) and always)
 
 
 class _TypingHeartbeat:
@@ -446,15 +454,18 @@ class TelegramChannel(NonStreamingChannelMixin):
         await self._typing.start(chat_id)
         return True
 
-    async def _send_unlock_card(self, content: str, token: str) -> bool:
-        """La scheda del moderatore col suo tasto. ``False`` se non è partita: chi
-        chiama manda allora il solo testo, che dice comunque cosa è stato fermato."""
+    async def _send_unlock_card(self, content: str, token: str, always: bool = False) -> bool:
+        """La scheda del moderatore coi suoi tasti: «Sblocca e rifai», e «Sblocca
+        sempre» se la scheda propone regole. ``False`` se non è partita: chi chiama
+        manda allora il solo testo, che dice comunque cosa è stato fermato."""
         data = UNLOCK_BUTTON_PREFIX + token
         if len(data.encode("utf-8")) > 64:
             return False
-        message_id = await self.send_buttons(
-            content, [(say("moderator.unlock.button", language=self._language), data)],
-        )
+        buttons = [(say("moderator.unlock.button", language=self._language), data)]
+        if always and len((ALWAYS_BUTTON_PREFIX + token).encode("utf-8")) <= 64:
+            buttons.append((say("moderator.unlock.always", language=self._language),
+                            ALWAYS_BUTTON_PREFIX + token))
+        message_id = await self.send_buttons(content, buttons)
         if message_id is None:
             return False
         self._unlock_messages[token] = message_id
@@ -868,8 +879,8 @@ class TelegramChannel(NonStreamingChannelMixin):
             return []
 
         chat_id = str(self._paired_chat_id)
-        token = _unlock_token(meta)
-        if token and content.strip() and await self._send_unlock_card(content, token):
+        card = _unlock_card(meta)
+        if card and content.strip() and await self._send_unlock_card(content, *card):
             content = ""
         if content.strip():
             for chunk in split_message(content, _RAW_CHUNK_LIMIT):

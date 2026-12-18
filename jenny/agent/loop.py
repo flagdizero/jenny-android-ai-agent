@@ -75,6 +75,7 @@ from jenny.bus.events import (
     OUTBOUND_META_AGENT_UI,
     WEAR_CHANNEL,
     WEBSOCKET_CHANNEL,
+    WEBUI_MESSAGE_SOURCE_METADATA_KEY,
     WEBUI_TURN_METADATA_KEY,
     InboundMessage,
     OutboundMessage,
@@ -89,6 +90,7 @@ from jenny.command import CommandContext, CommandRouter, register_builtin_comman
 from jenny.config.paths import DEFAULT_WIKIS_DIR, wikis_dir_name
 from jenny.config.schema import AgentDefaults
 from jenny.cron.session_turns import (
+    CRON_MIRROR_META,
     cron_history_overrides,
 )
 from jenny.peers.line import line_runtime_lines
@@ -3112,14 +3114,56 @@ class AgentLoop(
         if not card:
             return
         text = str(card.pop("text", ""))
+        if card.get("reminder") and self._is_silent_turn(msg, session_key):
+            await self._deliver_reminder_card_alone(msg, card, text, channel, chat_id)
+            return
         meta = {
             k: v for k, v in dict(msg.metadata or {}).items()
             if k not in ("_wants_stream", "_stream_delta", "_stream_end", "_streamed")
         }
         meta[OUTBOUND_META_AGENT_UI] = {"moderator_stop": card}
-        await self.bus.publish_outbound(OutboundMessage(
-            channel=channel, chat_id=chat_id, content=text, metadata=meta,
-        ))
+        outbound = OutboundMessage(channel=channel, chat_id=chat_id, content=text, metadata=meta)
+        await self.bus.publish_outbound(outbound)
+        if card.get("reminder") and meta.get(CRON_MIRROR_META) and self.mirror_delivery:
+            # Il promemoria di un quaderno arriva anche su Telegram: la sua scheda
+            # pure, coi tasti (``ChannelDeliverer.mirror``).
+            try:
+                await self.mirror_delivery(outbound)
+            except Exception:  # noqa: BLE001 — la scheda nella chat è già partita
+                logger.exception("moderator: Telegram copy of a reminder card failed")
+
+    async def _deliver_reminder_card_alone(
+        self, msg: InboundMessage, card: dict[str, Any], text: str, channel: str, chat_id: str,
+    ) -> None:
+        """La scheda di un promemoria fermato il cui turno è muto (un controllo).
+
+        Il turno non ha una vista nella casa: la scheda è un turno a sé, col suo id
+        e il suo ``turn_end``, come un avviso proattivo; arriva nella chat da cui il
+        promemoria è nato (``bound_runner.origin_delivery_context``). Senza, il
+        promemoria si fermava ogni giorno senza che l'utente vedesse niente.
+        """
+        meta: dict[str, Any] = {
+            OUTBOUND_META_AGENT_UI: {"moderator_stop": card},
+            WEBUI_TURN_METADATA_KEY: f"proactive:{uuid.uuid4().hex}",
+        }
+        source = (msg.metadata or {}).get(WEBUI_MESSAGE_SOURCE_METADATA_KEY)
+        if channel == WEBSOCKET_CHANNEL and isinstance(source, dict):
+            meta[WEBUI_MESSAGE_SOURCE_METADATA_KEY] = dict(source)
+        outbound = OutboundMessage(channel=channel, chat_id=chat_id, content=text, metadata=meta)
+        await self.bus.publish_outbound(outbound)
+        if channel == WEBSOCKET_CHANNEL:
+            await self.bus.publish_outbound(OutboundMessage(
+                channel=channel, chat_id=chat_id, content="",
+                metadata={WEBUI_TURN_METADATA_KEY: meta[WEBUI_TURN_METADATA_KEY],
+                          "_turn_end": True},
+            ))
+        # Come gli avvisi di un controllo (il tool ``message`` su un turno muto), la
+        # scheda arriva anche su Telegram, coi tasti.
+        if self.mirror_delivery is not None:
+            try:
+                await self.mirror_delivery(outbound)
+            except Exception:  # noqa: BLE001 — la scheda nella chat è già partita
+                logger.exception("moderator: Telegram copy of a reminder card failed")
 
     def _assemble_outbound(
         self,

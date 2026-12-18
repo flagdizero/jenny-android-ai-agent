@@ -147,7 +147,7 @@ class DownloadFileTool(Tool):
 
     async def to_moderate(self, params: dict[str, Any]) -> list[Action]:
         """Scaricare è una richiesta a un indirizzo, come aprirlo."""
-        return web_actions(self.name, params.get("url"))
+        return web_actions(self.name, params.get("url"), verb="GET")
 
     def __init__(self, workspace: str | Path, client: httpx.AsyncClient | None = None):
         self._workspace = safe_expanduser(workspace)
