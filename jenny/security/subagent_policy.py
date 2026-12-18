@@ -81,7 +81,7 @@ _PRIVATE_DIRS = (
     ("memory",),
     ("sessions",),
     # Le conversazioni di prima del database, per i 30 giorni in cui la
-    # migrazione le tiene (``db_migration/sessions.py``).
+    # migrazione le tiene (``db_migration/retired.py`` le toglie).
     ("sessions.migrated",),
     (".jenny", "webui.migrated"),
     (".jenny", "webui"),

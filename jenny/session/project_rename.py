@@ -74,8 +74,8 @@ from jenny.session.project_traces import project_trace_paths
 from jenny.utils.path import atomic_write
 
 # Il giornale degli spostamenti aperti, sotto ``.jenny/`` del workspace. Fino
-# alla 2.x stava in ``sessions/``, accanto ai file di sessione; lo porta qui
-# ``db_migration/sessions.py``.
+# alla 2.x stava in ``sessions/``, accanto ai file di sessione; lo portava qui
+# la migrazione della 2.1.0.
 RENAME_JOURNAL_NAME = "project-rename-pending.json"
 
 

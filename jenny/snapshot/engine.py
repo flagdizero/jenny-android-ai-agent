@@ -55,13 +55,9 @@ DEFAULT_EXCLUDE_GLOBS: tuple[str, ...] = (
 
 # Escluse sempre, anche quando ``exclude_globs`` viene da una config salvata
 # prima che esistessero (la config porta la lista intera, e una voce nuova di
-# ``DEFAULT_EXCLUDE_GLOBS`` non ci arriverebbe). ``subagents/journal`` è dove
-# stava il registro dell'annulla prima di ``undo.sqlite`` (``agent.write_journal``):
-# la migrazione ``undo_cleanup`` la cancella al primo boot, e finché quella non è
-# riuscita le sue copie non devono finire in una foto. Si toglie insieme a lei.
-# ``.jenny-state`` è il posto dello stato in SQLite dentro uno snapshot
-# (``STATE_ENTRY_DIR``): lo scrive il motore, mai un file vero del workspace.
-ALWAYS_EXCLUDED_DIRS: tuple[str, ...] = ("subagents/journal", STATE_ENTRY_DIR)
+# ``DEFAULT_EXCLUDE_GLOBS`` non ci arriverebbe). ``.jenny-state`` è il posto dello
+# stato in SQLite dentro uno snapshot (``STATE_ENTRY_DIR``): lo scrive il motore, mai un file vero del workspace.
+ALWAYS_EXCLUDED_DIRS: tuple[str, ...] = (STATE_ENTRY_DIR,)
 
 # Una cartella ``<nome>.migrated`` è la copia che una migrazione verso SQLite
 # lascia per 30 giorni (``jenny/db_migration``: ``sessions.migrated``,

@@ -367,8 +367,8 @@ class Plan:
         # il piano con un avviso invece di cadere.
         if not isinstance(fmt, int) or fmt > PLAN_FORMAT:
             raise PlanFormatError(f"plan format {fmt!r} is newer than {PLAN_FORMAT}")
-        # Il formato 1 (le foto) lo riscrive la migrazione al boot
-        # (``db_migration/undo_cleanup``): il modello non lo indovina.
+        # Il formato 1 (le foto) lo riscriveva la migrazione della 2.1.0, tolta
+        # nella 3.1.0: il modello non lo indovina.
         if fmt < PLAN_FORMAT:
             raise PlanFormatError(f"plan format {fmt!r} is older than {PLAN_FORMAT}")
         status = str(data.get("status", ""))

@@ -31,7 +31,7 @@ Verify what you downloaded before installing it. The expected hash is published 
 release page:
 
 ```bash
-shasum -a 256 jenny-3.0.0.apk
+shasum -a 256 jenny-3.1.0.apk
 ```
 
 You'll have to allow installation from outside the Play Store; Android will prompt you for
@@ -106,6 +106,10 @@ Jenny requests a specific, short list of permissions at install and at first run
 ## After installing
 
 The app opens straight into a loading screen the first time — that's normal, and covered in [First run](first-run.md), along with the setup wizard that follows it.
+
+**Updating from 2.0.0 or earlier?** Install 3.0.0 first and let it start once: it is the last
+version that converts the files of 2.0.0 and earlier into its database. From 3.1.0 that code is
+gone, and the in-app updater does not offer 3.1.0 to a phone that old.
 
 ## See also
 

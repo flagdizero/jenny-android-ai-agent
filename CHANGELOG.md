@@ -7,10 +7,20 @@ breaks something you rely on gets a new major number.
 Releases before 1.0 are described only on their
 [GitHub release pages](https://github.com/flagdizero/jenny-android-ai-agent/releases).
 
-## Unreleased
+## [3.1.0] — 2026-12-18
+
+The moderator asks with buttons, not words: a stopped action shows a card with **Unlock and
+redo**, and **Yes, and don't ask again for** turns it into a rule you can see and remove in
+Settings. A reminder that was stopped now says so in its chat. Each GitHub build updates to its
+own APK.
 
 ### Changed
 
+- **«Yes, and don't ask again» saves a rule, like Claude Code.** On the moderator's card the
+  second button names what it will allow from then on — a site, a server and command, an app
+  or one of its functions — and Settings → **Always allowed** lists every rule, where it was
+  made and when it was last used, with **Remove**. Rules apply to what Jenny does for you, never
+  to a request from another Jenny.
 - **A button unlocks what the moderator stopped, instead of answering «yes».** When the
   moderator stops an action — or does not answer — a card under Jenny's reply lists it with
   **Unlock and redo**; on Telegram the same message has the button. One press lets exactly
@@ -36,6 +46,14 @@ Releases before 1.0 are described only on their
   only knew one APK, so a phone with the Drive build that updated from inside the app got the
   other build and lost the Drive copy without a word. It works from the version after this one:
   a phone that is updating from 3.0.0 or earlier still receives the build without Google code.
+
+### Removed
+
+- **Updating straight from 2.0.0 or earlier is no longer possible.** The code that converted
+  the files of 2.0.0 and earlier into the database, at the first start of 2.1.0, is gone. A
+  phone on 2.0.0 or earlier is not offered 3.1.0 from inside the app: install 3.0.0 first, let
+  it start once, then update. The copies the conversion left beside your data (`*.migrated`)
+  are still removed 30 days after it ran.
 
 ## [3.0.0] — 2026-12-14
 

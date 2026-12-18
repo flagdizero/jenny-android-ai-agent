@@ -31,8 +31,8 @@ SANITY_FILE_NAME = ".jenny_restore_manifest.json"
 
 # Dove stavano i piani a lista (``jenny/plan/``) fino alla 2.x, un
 # ``plan.json`` per cartella: ora sono righe di ``undo.sqlite`` accanto al
-# diario dell'annulla (``plan/store.py``), e la cartella la importa una volta
-# ``db_migration/plans.py``. Resta il nome per chi la cerca.
+# diario dell'annulla (``plan/store.py``), e la cartella la importava la
+# migrazione della 2.1.0 (tolta nella 3.1.0). Resta il nome per chi la cerca.
 PLANS_DIR_NAME = "plans"
 
 

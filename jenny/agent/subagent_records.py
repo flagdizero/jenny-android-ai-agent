@@ -12,8 +12,8 @@ Il record e volutamente piccolo (~1-2 KB): porta spec, stato finale,
 Dove: tre tabelle di ``state.sqlite`` (lo stato che viaggia con gli snapshot e
 il backup), ``subagent_records`` per gli esiti, ``subagent_running`` per i
 segnaposti e ``subagent_digests`` per l'attività (``subagent_activity``). Fino
-alla 2.x erano file sotto ``<workspace>/subagents/``; li importa una volta
-``jenny/db_migration/subagents.py``.
+alla 2.x erano file sotto ``<workspace>/subagents/``; li importava la migrazione
+della 2.1.0, tolta nella 3.1.0.
 
 Un tentativo **in corso** lascia un *segnaposto* a parte, scritto alla partenza
 e tolto quando il record terminale e salvato. Non sta fra i record perche

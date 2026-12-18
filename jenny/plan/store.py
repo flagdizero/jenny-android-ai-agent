@@ -12,7 +12,7 @@ suo diario («cosa ha fatto il passo», «torna a prima»), e il diario resta su
 telefono e si svuota a ogni ripristino (``jenny/db/restore``): piani e diario
 spariscono insieme, e nessun piano resta a promettere un ritorno che non c'è
 più. Fino alla 2.x i piani stavano in ``<runtime_root>/plans/<id>/plan.json``;
-li importa ``jenny/db_migration/plans.py``.
+li importava la migrazione della 2.1.0, tolta nella 3.1.0.
 
 Le funzioni sono sincrone: i chiamanti async passano da ``asyncio.to_thread``.
 """

@@ -13,6 +13,8 @@ Il salto da 2.1.0 a 3.0.0 (14/12/2026) le avrebbe fatte scadere tutte alla prima
 release dopo quella che le porta: un telefono ancora sulla 2.0.0 avrebbe
 aggiornato senza convertire niente. Le scadenze si sono spostate della stessa
 distanza (2.3.0 → 3.1.0, 2.4.0 → 3.2.0): contano le release, non il numero.
+Le otto scadute con la 3.1.0 (18/12/2026) sono tolte; ne resta la pulizia, in
+``retired.py``.
 """
 
 from __future__ import annotations
@@ -63,38 +65,13 @@ class Migration:
 
 def migrations() -> tuple[Migration, ...]:
     """L'elenco, letto a ogni boot: un modulo per archivio, in ordine."""
-    from jenny.db_migration import (
-        cron,
-        memory_page,
-        notebook_app_data,
-        notebook_skills,
-        plans,
-        sessions,
-        small_state,
-        staged_taint,
-        subagents,
-        transcripts,
-        undo_cleanup,
-    )
+    from jenny.db_migration import memory_page, notebook_app_data, notebook_skills
+    from jenny.db_migration.retired import retired_migrations
 
     return (
-        Migration("undo_cleanup", remove_after="3.1.0", run=undo_cleanup.run,
-                  pending=undo_cleanup.pending),
-        Migration("cron", remove_after="3.1.0", run=cron.run,
-                  pending=cron.pending, cleanup=cron.cleanup),
-        # Dopo ``undo_cleanup``: un piano di formato 1 lo converte comunque da sé.
-        Migration("plans", remove_after="3.1.0", run=plans.run,
-                  pending=plans.pending, cleanup=plans.cleanup),
-        Migration("subagents", remove_after="3.1.0", run=subagents.run,
-                  pending=subagents.pending, cleanup=subagents.cleanup),
-        Migration("staged_taint", remove_after="3.1.0", run=staged_taint.run,
-                  pending=staged_taint.pending, cleanup=staged_taint.cleanup),
-        Migration("small_state", remove_after="3.1.0", run=small_state.run,
-                  pending=small_state.pending, cleanup=small_state.cleanup),
-        Migration("sessions", remove_after="3.1.0", run=sessions.run,
-                  pending=sessions.pending, cleanup=sessions.cleanup),
-        Migration("transcripts", remove_after="3.1.0", run=transcripts.run,
-                  pending=transcripts.pending, cleanup=transcripts.cleanup),
+        # Le otto della 2.1.0, tolte nella 3.1.0: ne resta la pulizia dei
+        # ``*.migrated`` (v. ``retired``).
+        *retired_migrations(),
         # Non tocca il database e non rinomina niente: copia gli appunti di
         # ``MEMORY.md`` in pagine, e il file resta (v. il suo modulo).
         Migration("memory_page", remove_after="3.2.0", run=memory_page.run,

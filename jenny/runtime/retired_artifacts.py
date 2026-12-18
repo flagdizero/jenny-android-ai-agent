@@ -33,8 +33,8 @@ _RETIRED_FILES: tuple[str, ...] = (
 )
 
 # Pattern ``glob`` relativi al workspace, per i file coniati per esecuzione.
-# (Le sessioni di Atlas, una per run, non si portano nel database: le salta
-# ``db_migration/sessions.py``.)
+# (Le sessioni di Atlas, una per run, non si portavano nel database: le saltava
+# la migrazione della 2.1.0.)
 _RETIRED_GLOBS: tuple[str, ...] = ()
 
 

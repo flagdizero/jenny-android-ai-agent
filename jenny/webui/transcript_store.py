@@ -5,7 +5,7 @@ uguale alla riapertura — sta in ``state.sqlite``: una riga per frame
 (``transcript_rows``), con il numero del turno a cui appartiene. Un turno finisce
 con il suo ``turn_end``. Fino alla 2.x era ``.jenny/webui/<chiave>.jsonl``, che
 oltre 8 MB ruotava i turni vecchi in segmenti numerati con un manifest; lo
-importa ``jenny/db_migration/transcripts.py``.
+importava la migrazione della 2.1.0, tolta nella 3.1.0.
 
 Per la paginazione (``transcript.py``) i turni si leggono a gruppi, i *chunk*:
 :data:`TURNS_PER_CHUNK` turni ciascuno, e l'ultimo — quello dove si scrive — si
