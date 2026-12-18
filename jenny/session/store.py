@@ -13,7 +13,8 @@ checkpoint non riscrivessero il file *n²* volte. Qui:
   in append, col suo ``stamp``.
 
 La chiave è quella vera (``project:orto``), non un nome di file che perde i
-``:``. Il formato vecchio lo legge solo ``jenny/db_migration/sessions.py``.
+``:``. Il formato vecchio (``sessions/*.jsonl``) lo importava la migrazione della
+2.1.0, tolta nella 3.1.0.
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@ while the WebUI read view (`token_usage_payload`) surfaces the aggregates.
 
 I conti stanno in ``state.sqlite``, una riga per giorno (``token_usage_days``):
 viaggiano con gli snapshot e il backup, a pezzi per mese. Fino alla 2.x erano
-``.jenny/webui/token-usage.json``; lo importa ``db_migration/small_state.py``.
+``.jenny/webui/token-usage.json``; lo importava la migrazione della 2.1.0.
 """
 
 from __future__ import annotations

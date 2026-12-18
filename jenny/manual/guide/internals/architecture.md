@@ -180,11 +180,11 @@ Defaults (all relative to the workspace root unless noted):
 |---|---|
 | Config | `workspace/config.json` |
 | Workspace | `<filesDir>/workspace` (Android) |
-| Sessions | Tables `sessions` and `session_messages` of `<runtime_root>/db/state.sqlite` (`jenny/session/store.py`): one row per message, a save writes only what changed; the in-flight turn's journal is two more tables. The 2.x `sessions/*.jsonl` are imported once by `jenny/db_migration/sessions.py` |
+| Sessions | Tables `sessions` and `session_messages` of `<runtime_root>/db/state.sqlite` (`jenny/session/store.py`): one row per message, a save writes only what changed; the in-flight turn's journal is two more tables. The 2.x `sessions/*.jsonl` were imported once by 2.1.0's migration (removed in 3.1.0) |
 | Memory | `<workspace>/USER.md`, `<workspace>/memory/` (`wiki/` with Jenny's own pages, `history.jsonl`, `archive/`) |
-| Cron store | Tables `cron_jobs` and `cron_runs` in `<runtime_root>/db/state.sqlite` (`jenny/cron/store.py`), written in one transaction per save; a row that cannot be read is skipped and logged. The 2.x `cron/jobs.json` is imported once by `jenny/db_migration/cron.py` |
+| Cron store | Tables `cron_jobs` and `cron_runs` in `<runtime_root>/db/state.sqlite` (`jenny/cron/store.py`), written in one transaction per save; a row that cannot be read is skipped and logged. The 2.x `cron/jobs.json` was imported once by 2.1.0's migration (removed in 3.1.0) |
 | Uploads (chat attachments) | `<workspace>/uploads/` |
-| WebUI display threads | Table `transcript_rows` of `<runtime_root>/db/state.sqlite` (`jenny/webui/transcript_store.py`): one row per frame. The 2.x `.jenny/webui/*.jsonl` are imported once by `jenny/db_migration/transcripts.py` |
+| WebUI display threads | Table `transcript_rows` of `<runtime_root>/db/state.sqlite` (`jenny/webui/transcript_store.py`): one row per frame. The 2.x `.jenny/webui/*.jsonl` were imported once by 2.1.0's migration (removed in 3.1.0) |
 | Runtime data (media) | `<workspace>/.jenny/` (`media/`) — migrated automatically from the legacy `.minijenny/`/`.nanobot/` names if found. Runtime logs are **not** written here: they go to `<runtime_root>/logs/` (outside the workspace, so in no snapshot or backup) and to an in-memory ring buffer, both read by the `debug` tool (see Tools below) |
 | Snapshots (workspace version history) | Sibling of the workspace directory, so a restore's atomic swap doesn't take snapshot history with it |
 

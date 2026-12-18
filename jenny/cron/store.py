@@ -12,7 +12,8 @@ non entra, e chi scrive non aspetta un lock su file.
   legge nessuno; ne restano gli ultimi ``RUNS_KEEP``.
 - ``cron_wakes``: una riga per ogni risveglio del modello, tenuta ``WAKES_KEEP_MS``.
 
-Il formato vecchio lo legge solo ``jenny/db_migration/cron.py``.
+Il formato vecchio (``cron/jobs.json``) lo importava la migrazione della 2.1.0, tolta
+nella 3.1.0.
 """
 
 from __future__ import annotations

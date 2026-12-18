@@ -12,7 +12,7 @@ viaggia con gli snapshot: un ripristino riporta file e taint dello stesso
 momento. Una voce può essere una cartella (vale per tutto ciò che contiene). Le
 scritture nel registro le fanno solo i lavori non fidati, quindi sono rare; la
 lettura è una ricerca in un dict, in memoria dopo il primo accesso. Fino alla
-2.x era ``.jenny/taint_ledger.json``; lo importa ``db_migration/staged_taint.py``.
+2.x era ``.jenny/taint_ledger.json``; lo importava la migrazione della 2.1.0.
 
 Chi pulisce una voce: una scrittura **completa** fatta da un lavoro fidato (i
 byte ora sono suoi), una scrittura dell'utente dalla WebUI, l'installazione di
