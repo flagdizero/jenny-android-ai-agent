@@ -131,11 +131,12 @@ An unknown `mode` counts as `read`. The receiver answers with an `answer` for th
 ### `answer`
 
 ```
-{"qid": <id>, "status": <status>, "text": <at most 8000 chars>, "files": [<file>…],
+{"qid": <id>, "status": <status>, "text": <at most 40,000 chars>, "files": [<file>…],
  "mode": "act", "working": true|false, "done": [<item>…]}
 ```
 
 - `status` is one of `ok`, `refused` (not allowed), `too_many` (rate limit, 30 an hour per peer in Jenny), `unavailable`, `failed`, `expired`.
+- `text` was cut at 8,000 characters before 21 December 2026, on both sides: an older receiver still keeps the first 8,000. A side that has to cut an answer says so at the end of the text. Jenny shows the first 8,000 on the card and attaches the whole answer as a file.
 - `files` lists at most 3 files sent before the answer as `file_part` messages: `{"fid", "name", "size", "sha256"}`. A file that did not arrive whole is reported as missing, not shown.
 - `mode`, `working` and `done` appear only in answers to `mode: "act"`:
   - `working`: helpers are still at it, and a second answer will follow;

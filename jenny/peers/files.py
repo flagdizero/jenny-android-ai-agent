@@ -21,6 +21,7 @@ import hashlib
 import json
 import re
 import shutil
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -199,6 +200,36 @@ def receive_part(
     }
     _remember(workspace, peer_id, info)
     return info
+
+
+_JSON_FENCE = re.compile(r"```(?:json)?\s*\n(.*)\n\s*```\Z", re.DOTALL)
+
+
+def _json_lines(data: Any) -> str:
+    if isinstance(data, list) and data:
+        rows = ",\n".join(json.dumps(item, ensure_ascii=False) for item in data)
+        return f"[\n{rows}\n]\n"
+    return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+
+
+def save_answer(workspace: Path, peer_name: str, text: str) -> Path:
+    """Una risposta troppo lunga per la scheda, intera, accanto ai file di quella Jenny.
+
+    Un JSON arriva spesso su una riga sola, e ``read_file`` va avanti per righe (con un
+    tetto di 12.000 caratteri a lettura quando Jenny delega): così com'è, non arriverebbe
+    mai in fondo. Si salva un elemento per riga.
+    """
+    fenced = _JSON_FENCE.match(text.strip())
+    try:
+        text = _json_lines(json.loads(fenced.group(1) if fenced else text))
+        ext = "json"
+    except (ValueError, RecursionError):
+        ext = "txt"
+    folder = Path(workspace) / "uploads" / "peers" / safe_name(peer_name)
+    folder.mkdir(parents=True, exist_ok=True)
+    target = _free_name(folder, f"answer {datetime.now():%Y-%m-%d %H.%M}.{ext}")
+    atomic_write(target, text)
+    return target
 
 
 def _free_name(folder: Path, name: str) -> Path:

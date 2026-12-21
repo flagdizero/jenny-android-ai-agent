@@ -38,6 +38,10 @@ Each linked Jenny is a row in the list, with its state (*Last contact*, *Not rea
 
 In the personal chat, ask in your own words: "ask Work whether the confirmation from the printer arrived". Jenny sends the question and tells you she asked. The answer arrives as a card of its own in the chat, with the question it answers, usually within seconds. If the other phone is unreachable it arrives later, by itself, with a notification, like a helper's result.
 
+**Doing something with the answer.** Say it when you ask: "ask the Mac for today's commits and save them in the Kanban". When the answer arrives, Jenny starts again by herself, does it, and tells you in a line or two; your phone doesn't ring a second time. If the other side refuses or never answers, nothing is done and the card says why. If you only asked to know, the card is all that happens.
+
+An answer longer than 8,000 characters shows its beginning on the card, with the whole of it attached as a file (up to 40,000 characters).
+
 The other Jenny answers in a **read-only turn**: she looks at her own chats, notebooks, diary and reminders, and answers. She can't write, send, schedule or start helpers while answering, whatever the question says. The question can't make her leak your data somewhere else, because in that turn she has no tool that sends anything anywhere except the answer.
 
 What she can see is what passed through *her*: her chats, her notebooks, her reminders and files in her workspace. She does not read the work phone's email, WhatsApp or other apps.
@@ -100,7 +104,7 @@ The line can also be passed from Telegram: the other Jenny's replies arrive with
 
 ## A daily report
 
-There is no separate report feature, because a reminder does it. In the personal chat: "every weekday at 7pm, ask Work how the day went and what's left to do". Every evening the question goes out and the answer arrives as a card, and your personal Jenny knows about the day without you asking.
+There is no separate report feature, because a reminder does it. In the personal chat: "every weekday at 7pm, ask Work how the day went and what's left to do". Every evening the question goes out and the answer arrives as a card, and your personal Jenny knows about the day without you asking. The reminder can also say what to do with the answer ("…and add it to the Work diary page").
 
 The card arrives even on a quiet day. A monitor ("only tell me if Work has news") still shows Work's card when there's nothing new, because the answer doesn't go through the monitor's check.
 
@@ -109,7 +113,7 @@ The card arrives even on a quiet day. A monitor ("only tell me if Work has news"
 The other side doesn't have to be a phone. If you use [opencode](https://opencode.ai) on your Mac, the `opencode-jenny` plugin links it the same way, so your Jenny can ask questions about your code: "is the CI of PR 85 green?", "what changed on main today?". opencode does the work on the Mac; Jenny stays the one you talk to.
 
 - **Installing.** The plugin is not released yet: there is no package to install today, so don't run one found under that name. Its installer, on a Mac with opencode and Tailscale already there, asks which folder opencode may read and which model answers, installs the plugin, keeps opencode running in the background, and prints a QR in the Terminal. Scan it with **Scan the QR** in Jenny, or with the phone's camera, and tap **Link**, as above; the Terminal then asks what you call the phone.
-- **What it can read.** By default, one folder you choose when installing (by default `~/Documents/GitHub`), and only to read: `git status`, `log`, `diff`, and GitHub's PRs, checks and runs through `gh`. It can't edit files, run other commands or open web pages, and it refuses a request to do something. Each question is a session you can open in opencode to see what it did.
+- **What it can read.** By default, one folder you choose when installing (by default `~/Documents/GitHub`), and only to read: `git status`, `log`, `diff`, a plain `git fetch` (it updates the Mac's copy of what is on GitHub, never your branches or files), and GitHub's PRs, checks and runs through `gh`. It can't edit files, run other commands or open web pages, and it refuses a request to do something. Each question is a session you can open in opencode to see what it did.
 - **Letting it do things.** On the Mac, `opencode-jenny act free` gives it full access: whatever you ask Jenny to have the Mac do ("run `pmset -g batt` and tell me", "build the project", "commit and push"), opencode does, with any command or file and without asking anyone, and the answer says what it did. Nothing stands between what Jenny sends and the Mac: if she misunderstands, or something she read talks her into a request, the Mac does it. `opencode-jenny act off` goes back to read only. It is set on the Mac only, never from the phone, and nothing done there can be undone from the card.
 - **Regular checks** are reminders, set in words: "every hour, ask the Mac whether the CI of PR 85 is green, and tell me only if it changes". Nothing to set up on the Mac.
 

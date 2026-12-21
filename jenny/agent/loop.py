@@ -115,6 +115,7 @@ from jenny.session.history_meta import (
     APP_DONE_EVENT,
     INJECTED_EVENT_META,
     MID_TURN_META,
+    PEER_ANSWER_EVENT,
     PLAN_DONE_EVENT,
     SUBAGENT_RESULT_EVENT,
     SUBAGENT_TAINT_META,
@@ -1723,7 +1724,13 @@ class AgentLoop(
                 if verdict == "drop":
                     logger.info("Stale plan turn dropped mid-turn for session {}", session_key)
                     continue
-                if verdict == "defer":
+                # La risposta di un'altra Jenny ha sempre un turno suo: iniettata qui
+                # passerebbe per parole dell'utente, e il lavoro da farne si
+                # mescolerebbe a quello in corso.
+                if verdict == "defer" or (
+                    isinstance(queued.metadata, dict)
+                    and queued.metadata.get(INJECTED_EVENT_META) == PEER_ANSWER_EVENT
+                ):
                     deferred.append(queued)
                     continue
                 items.append(_to_user_message(queued))
@@ -2396,7 +2403,7 @@ class AgentLoop(
         # un passo, ma il suo testo lo scrive il codice: in storia va come quello
         # di un passo, riga sintetica e non bolla dell'utente.
         driver_row = is_plan or msg.metadata.get(INJECTED_EVENT_META) in (
-            PLAN_DONE_EVENT, APP_DONE_EVENT)
+            PLAN_DONE_EVENT, APP_DONE_EVENT, PEER_ANSWER_EVENT)
         # Il rientro di un aiutante durante una pianificazione e' ancora
         # pianificazione: sola lettura e ``plan_propose`` (``loop_plan.py``).
         await self._plan_system_turn(msg, key)

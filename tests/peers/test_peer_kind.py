@@ -82,7 +82,7 @@ class _Questions:
         self.which = which
         self.early = early
 
-    async def ask(self, peer: str, question: str, mode: str) -> dict[str, Any]:
+    async def ask(self, peer: str, question: str, mode: str, **_kw) -> dict[str, Any]:
         if self.which:
             raise PeerError("which_peer")
         return {"peer": "Mac", "kind": self.kind, "qid": "q" * 32, "outbox_id": "1"}

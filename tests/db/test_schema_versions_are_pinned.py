@@ -38,6 +38,7 @@ PINNED = {
     "migration_runs": 1,
     "moderator_rules": 1,  # nuovo, 17/12/2026 («Sblocca sempre»)
     "notebook_inbox": 1,   # nuovo, 30/11/2026
+    "peer_followups": 1,   # nuovo, 21/12/2026 (``peer_ask then=…``)
     "peers": 4,
     "plans": 1,
     "sessions": 1,

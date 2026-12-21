@@ -48,7 +48,7 @@ _SYSTEM_PROMPT_TEMPLATES = [
     "agent/readonly.md", "agent/project_init.md", "agent/tidy.md",
     "agent/orchestrator.md", "agent/tool_inventory.md",
     "agent/plan_mode.md", "agent/plan_step.md", "agent/plan_done.md",
-    "agent/peer_request.md", "agent/app_done.md", "agent/app_say.md",
+    "agent/peer_request.md", "agent/peer_answer.md", "agent/app_done.md", "agent/app_say.md",
     "agent/app_reply.md",
     "agent/line_trace.md",
     "agent/memory_themes.md",

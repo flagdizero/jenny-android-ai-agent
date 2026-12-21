@@ -196,7 +196,7 @@ class _Questions:
     def available(self) -> bool:
         return True
 
-    async def ask(self, peer: str, question: str, mode: str) -> dict[str, str]:
+    async def ask(self, peer: str, question: str, mode: str, **_kw) -> dict[str, str]:
         self.asked.append((peer, question, mode))
         return {"peer": "Lavoro", "qid": "q" * 32, "outbox_id": "1"}
 

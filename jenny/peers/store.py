@@ -140,6 +140,25 @@ SCHEMA = Schema(
 )
 
 
+# Cosa fare con la risposta a una domanda (``peer_ask then=…``), finché non arriva.
+# Uno schema a sé e non una colonna di ``peer_questions``: alzare la versione di
+# ``peers`` farebbe rifiutare l'archivio alla build di prima, se la si rimette.
+FOLLOWUPS_SCHEMA = Schema(
+    "peer_followups",
+    (
+        """
+        CREATE TABLE peer_followups (
+          qid TEXT PRIMARY KEY,
+          peer TEXT NOT NULL,
+          session TEXT NOT NULL,
+          todo TEXT NOT NULL,
+          created_ms INTEGER NOT NULL
+        );
+        """,
+    ),
+)
+
+
 def now_ms() -> int:
     return int(time.time() * 1000)
 
@@ -227,6 +246,11 @@ class PeerStore:
         from jenny import db
 
         return db.store_database(self._workspace, db.STATE, SCHEMA)
+
+    def _followups(self):
+        from jenny import db
+
+        return db.store_database(self._workspace, db.STATE, FOLLOWUPS_SCHEMA)
 
     # -- Coda di uscita --
 
@@ -332,6 +356,8 @@ class PeerStore:
             conn.execute("DELETE FROM peer_inbox WHERE peer = ?", (peer,))
             conn.execute("DELETE FROM peer_state WHERE peer = ?", (peer,))
             conn.execute("DELETE FROM peer_lines WHERE peer = ?", (peer,))
+        with self._followups().write() as conn:
+            conn.execute("DELETE FROM peer_followups WHERE peer = ?", (peer,))
 
     # -- Arrivi --
 
@@ -530,6 +556,24 @@ class PeerStore:
             (direction, qid),
         )
         return _question_row(rows[0]) if rows else None
+
+    def add_followup(self, peer: str, qid: str, session: str, todo: str) -> None:
+        """Quel che Jenny farà quando arriva la risposta a *qid*, nella chat *session*."""
+        with self._followups().write() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO peer_followups(qid, peer, session, todo, created_ms) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (qid, peer, session, todo, now_ms()),
+            )
+
+    def take_followup(self, peer: str, qid: str) -> dict[str, Any] | None:
+        """Quel che c'era da fare per *qid*, tolto mentre lo si legge: vale una volta."""
+        with self._followups().write() as conn:
+            row = conn.execute(
+                "SELECT session, todo FROM peer_followups WHERE qid = ? AND peer = ?", (qid, peer)
+            ).fetchone()
+            conn.execute("DELETE FROM peer_followups WHERE qid = ? AND peer = ?", (qid, peer))
+        return {"session": row["session"], "todo": row["todo"]} if row is not None else None
 
     def recent_acts(self, peer: str, limit: int = 20) -> list[dict[str, Any]]:
         """Le ultime richieste di fare arrivate da *peer*, dalla più nuova."""
