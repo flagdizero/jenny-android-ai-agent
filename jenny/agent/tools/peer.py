@@ -37,6 +37,9 @@ _REFUSALS = {
                  "their own Jenny.",
     "from_peer": "This work was asked for by another Jenny, so it can't ask a Jenny in turn: "
                  "only the user of this phone starts questions.",
+    "from_answer": "This turn is already working on the answer to a question of yours: from "
+                   "here you can ask again, but without `then`, or two Jennys could keep "
+                   "each other going with nobody watching.",
 }
 
 
@@ -86,6 +89,15 @@ def _label(name: str, kind: str) -> str:
             enum=("read", "act"),
             nullable=True,
         ),
+        then=StringSchema(
+            "What you will do with the answer when it arrives, written for yourself: which "
+            "tool, app or page, and how (e.g. 'add each commit to the Git section of the "
+            "Kanban app, skipping the hashes already there'). When the answer comes, a turn "
+            "opens by itself and you do it. Set it whenever the user, or the reminder you "
+            "are running, wants something done with the answer: without it nothing happens "
+            "after the card. Leave it empty when they only want to read the answer.",
+            nullable=True,
+        ),
         required=["question"],
     )
 )
@@ -118,7 +130,9 @@ class PeerAskTool(Tool):
             "does things there (commands, files) if the user turned that on on the Mac, and "
             "refuses otherwise. The request is queued and this returns at once: the answer, with "
             "what was done, shows up later in this chat as a separate card, by itself. "
-            "Don't wait for it and never guess what it will say."
+            "Don't wait for it and never guess what it will say. If there is work to do with "
+            "the answer (save it, compare it, put it in an app), say it in `then`: the card "
+            "alone does not wake you up."
         )
 
     @property
@@ -131,12 +145,14 @@ class PeerAskTool(Tool):
         return {"what": "peer", "label": question} if isinstance(question, str) else None
 
     async def execute(
-        self, peer: Any = None, question: Any = None, mode: Any = None, **kwargs: Any
+        self, peer: Any = None, question: Any = None, mode: Any = None, then: Any = None,
+        **kwargs: Any,
     ) -> str:
         from jenny.agent.tools.context import current_request_session_key
         from jenny.peers.gate import current_act
         from jenny.peers.link import PeerError
         from jenny.peers.model import peer_kind
+        from jenny.session.history_meta import INJECTED_EVENT_META, PEER_ANSWER_EVENT
         from jenny.session.keys import CRON_SESSION_PREFIX
 
         if self._questions is None:
@@ -154,9 +170,17 @@ class PeerAskTool(Tool):
         ctx = current_request_context()
         if ctx is not None and line_of(ctx.metadata) is not None:
             return _REFUSALS["from_line"]
+        todo = then.strip() if isinstance(then, str) else ""
+        if todo and ctx is not None and (
+            (ctx.metadata or {}).get(INJECTED_EVENT_META) == PEER_ANSWER_EVENT
+        ):
+            return _REFUSALS["from_answer"]
         mode = "act" if mode == "act" else "read"
         try:
-            asked = await self._questions.ask(str(peer or ""), str(question or ""), mode)
+            asked = await self._questions.ask(
+                str(peer or ""), str(question or ""), mode,
+                then=todo, session=current_request_session_key() or "",
+            )
         except PeerError as exc:
             if exc.code == "which_peer":
                 names = ", ".join(
@@ -171,26 +195,36 @@ class PeerAskTool(Tool):
         device = "computer" if kind == "opencode" else "phone"
         verb = "Asked" if mode == "read" else "Sent the request to"
         who = _label(name, kind)
+        # Cosa succede dopo la scheda, detto uguale in ogni ritorno: senza ``then``
+        # Jenny prometteva «appena arriva li salvo», e non ripartiva (21/12/2026).
+        later = (
+            " When it arrives a turn opens by itself and you do what you wrote in `then`: "
+            "don't do it now."
+            if todo else
+            " Nothing else happens when it arrives: don't promise to work on it by yourself."
+        )
         if (current_request_session_key() or "").startswith(CRON_SESSION_PREFIX):
             # Il giro silenzioso di un monitor: la scheda arriva nella chat
             # personale da sola, un ``message`` per dire «ho chiesto» è rumore.
             return (
                 f"{verb} {who}. The answer will reach the user's chat by itself, as its own "
-                "card, when it arrives. Don't message the user about having asked."
+                f"card, when it arrives.{later} Don't message the user about having asked."
             )
         # Un «no» arriva subito: lo si aspetta un attimo, così Jenny lo dice ora
         # invece di «aspetto la risposta» con il rifiuto già lì sopra.
         early = await self._questions.early_answer(asked["qid"], asked.get("outbox_id", ""))
         if early is not None:
-            return _early_text(early, who=who, name=name, kind=kind, mode=mode)
+            return _early_text(early, who=who, name=name, kind=kind, mode=mode, then=bool(todo))
         return (
             f"{verb} {who}. The answer will appear in this chat as its own card when it "
             f"arrives: in seconds if {name} is reachable, otherwise when that {device} is "
-            "back online. Tell the user you asked; don't repeat or guess the answer."
+            f"back online.{later} Tell the user you asked; don't repeat or guess the answer."
         )
 
 
-def _early_text(early: dict[str, Any], *, who: str, name: str, kind: str, mode: str) -> str:
+def _early_text(
+    early: dict[str, Any], *, who: str, name: str, kind: str, mode: str, then: bool = False,
+) -> str:
     """Cosa dire al modello di una risposta arrivata subito: lo stato, in parole del codice.
 
     Il testo dell'altra non entra qui: lo mostra la scheda, e un testo arrivato
@@ -207,6 +241,8 @@ def _early_text(early: dict[str, Any], *, who: str, name: str, kind: str, mode: 
         return (
             f"{who} already answered: the answer is the card just above in this chat. "
             "Don't repeat or guess it; at most say it answered."
+            + (" A turn opens right after this one to do what you wrote in `then`: don't do "
+               "it now." if then else "")
         )
     tail = (
         " The card just above in this chat shows it too. Tell the user now, in your words, "

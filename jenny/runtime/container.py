@@ -961,6 +961,7 @@ class GatewayContainer:
             Path(config.workspace_path),
             get_agent=lambda: self._agent,
             deliver=self._deliver_to_channel,
+            publish=self.bus.publish_inbound,
         )
 
         acts = PeerActs(

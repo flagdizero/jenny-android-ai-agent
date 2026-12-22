@@ -7,6 +7,14 @@ arriva sempre allo stesso modo: una scheda nella chat personale, disegnata dal
 codice (``agent_ui.peer_answer``) e non riscritta dal modello, consegnata come
 un avviso proattivo (chat, tendina, Telegram se c'è). Il testo della scheda
 resta anche nella sessione, così al turno dopo Jenny sa cosa le è stato detto.
+Una risposta più lunga della scheda (:data:`CARD_TEXT_CHARS`) arriva intera in un
+file allegato, e la scheda ne mostra l'inizio.
+
+La scheda da sola non fa ripartire Jenny. Se chi ha chiesto ha detto cosa farne
+(``peer_ask then=…``: «salva i commit nel Kanban»), all'arrivo si apre un turno
+nella chat da cui era partita la domanda (:meth:`PeerQuestions._wake`): non
+dell'utente, contaminato dalla risposta, e senza un altro ``then`` — un salto solo,
+così due Jenny non si rispondono da sole all'infinito.
 
 **Chi risponde** non lo fa dentro il gestore del messaggio, che deve dare
 l'``ack`` subito: lancia il turno in disparte e manda la risposta come un
@@ -35,7 +43,7 @@ from typing import Any
 
 from loguru import logger
 
-from . import gate
+from . import files, gate
 from .link import PeerError, PeerLink
 from .model import KIND_JENNY, KIND_OPENCODE, is_id, peer_kind, text_field
 from .store import new_id, now_ms
@@ -44,7 +52,14 @@ KIND_ASK = "ask"
 KIND_ANSWER = "answer"
 
 MAX_QUESTION_CHARS = 4000
-MAX_ANSWER_CHARS = 8000
+# Sul filo. Un elenco di 33 commit era di 19.000 caratteri, e il limite di prima
+# (8.000) lo tagliava a metà di una parola (21/12/2026). Sta con margine in un frame
+# (``model.MAX_FRAME_BYTES``) anche con tre byte a carattere e le virgolette raddoppiate.
+MAX_ANSWER_CHARS = 40_000
+# Sulla scheda e nella cronologia, che il modello rilegge a ogni turno: oltre, il file.
+CARD_TEXT_CHARS = 8000
+# Cosa fare con la risposta (``peer_ask then=…``).
+MAX_THEN_CHARS = 1000
 MAX_FILES = 3
 # Quanto può durare un turno di risposta. Una domanda è «guarda e dimmi»: se in
 # quattro minuti non è finita, la risposta è che non ce l'ha fatta.
@@ -167,11 +182,14 @@ class PeerQuestions:
         *,
         get_agent: Callable[[], Any],
         deliver: Deliver | None,
+        publish: Deliver | None = None,
     ) -> None:
         self._link = link
         self._workspace = Path(workspace)
         self._get_agent = get_agent
         self._deliver = deliver
+        # Dove si apre il turno che lavora sulla risposta (``bus.publish_inbound``).
+        self._publish = publish
         self._available = False
         self._tasks: set[asyncio.Task[Any]] = set()
         # Le domande a cui un turno di questo processo sta rispondendo adesso.
@@ -246,12 +264,16 @@ class PeerQuestions:
             return partial[0]
         raise PeerError("which_peer" if partial else "not_found")
 
-    async def ask(self, peer_ref: str, text: str, mode: str = "read") -> dict[str, Any]:
+    async def ask(
+        self, peer_ref: str, text: str, mode: str = "read", *, then: str = "", session: str = "",
+    ) -> dict[str, Any]:
         """Mette in coda *text* per la Jenny *peer_ref*; non aspetta la risposta.
 
         *mode* ``act`` è una richiesta di fare: l'altra la fa se il suo utente
-        l'ha permesso, e risponde con l'elenco di cosa ha toccato.
+        l'ha permesso, e risponde con l'elenco di cosa ha toccato. *then* è cosa
+        farà questa Jenny quando la risposta arriva, nella chat *session*.
         """
+        then = (then or "").strip()[:MAX_THEN_CHARS]
         text = (text or "").strip()[:MAX_QUESTION_CHARS]
         if not text:
             raise PeerError("bad_question")
@@ -262,6 +284,8 @@ class PeerQuestions:
         await asyncio.to_thread(
             self.store.add_question, peer.id, "out", qid, text, state="queued", mode=mode
         )
+        if then:
+            await asyncio.to_thread(self.store.add_followup, peer.id, qid, session, then)
         # E chi la aspetta, prima dell'invio: un rifiuto può arrivare in un attimo.
         # Chi chiede senza poi aspettare lascia la sua voce: se ne tengono poche.
         self._early[qid] = asyncio.get_running_loop().create_future()
@@ -347,11 +371,15 @@ class PeerQuestions:
         # che non riusciva a partire non sarebbe più comparsa, nemmeno al
         # nuovo invio che la coda fa dopo un gestore caduto.
         peer = await self._link._peer(peer_id)
+        name = peer.name if peer is not None else peer_id[:8]
+        shown, whole = await self._fit_card(name, text)
+        if whole is not None:
+            media.append(whole)
         await self._deliver_card(
-            name=peer.name if peer is not None else peer_id[:8],
+            name=name,
             question=question["text"],
             status=status,
-            text=text,
+            text=shown,
             media=media,
             missing=missing,
             mode="act" if act else "read",
@@ -372,6 +400,68 @@ class PeerQuestions:
             {"qid": qid, "status": status, "files": len(media), "mode": question.get("mode"),
              "working": working},
         )
+        if not working:
+            await self._wake(
+                peer_id, name, qid, status=status, question=question["text"],
+                text=shown, whole=whole,
+            )
+
+    async def _fit_card(self, name: str, text: str) -> tuple[str, Path | None]:
+        """Il testo della scheda e, se la risposta è più lunga, il file che la porta intera."""
+        if len(text) <= CARD_TEXT_CHARS:
+            return text, None
+        try:
+            whole = await asyncio.to_thread(files.save_answer, self._workspace, name, text)
+        except OSError:
+            # Senza file la scheda mostra tutto: lungo da scorrere, ma niente perso.
+            logger.opt(exception=True).warning("peers: could not save the long answer from {}", name)
+            return text, None
+        return text[:CARD_TEXT_CHARS].rstrip() + "…", whole
+
+    async def _wake(
+        self, peer_id: str, name: str, qid: str, *, status: str, question: str, text: str,
+        whole: Path | None,
+    ) -> None:
+        """La risposta è arrivata: il turno che ne fa quel che Jenny aveva detto.
+
+        Solo per una risposta vera: un rifiuto o una scadenza non danno niente su
+        cui lavorare, e la scheda li dice già. Un turno che non parte non è un guasto
+        della risposta, che è già in chat.
+        """
+        try:
+            todo = await asyncio.to_thread(self.store.take_followup, peer_id, qid)
+            if todo is None or status != "ok" or self._publish is None:
+                return
+            from jenny.apps.voice import NO_ALERT_META
+            from jenny.bus.events import InboundMessage
+            from jenny.session.history_meta import INJECTED_EVENT_META, PEER_ANSWER_EVENT
+            from jenny.session.places import main_place, place_of_session
+            from jenny.utils.prompt_templates import render_template
+
+            place = (place_of_session(self._workspace, todo["session"])
+                     or main_place(self._workspace))
+            prompt = render_template(
+                "agent/peer_answer.md", strip=True, peer_name=name, question=question[:300],
+                todo=todo["todo"],
+                # Il testo c'è sempre, anche se la scheda è appena sopra: la domanda può
+                # venire dalla chat di un quaderno, e a chat occupata la riga della
+                # scheda entra in storia dopo.
+                answer=text.replace("END ANSWER", "END-ANSWER"),
+                whole=whole.relative_to(self._workspace).as_posix() if whole is not None else "",
+            )
+            await self._publish(InboundMessage(
+                channel="system", sender_id="peer", chat_id=f"websocket:{place.chat_id}",
+                content=prompt, session_key_override=place.session_key,
+                metadata={
+                    INJECTED_EVENT_META: PEER_ANSWER_EVENT,
+                    "_taint": [f"peer:{name}"],
+                    # La scheda ha già suonato.
+                    NO_ALERT_META: True,
+                },
+            ))
+            logger.info("peers: the answer from {} opens a turn in {}", name, place.session_key)
+        except Exception:  # noqa: BLE001
+            logger.opt(exception=True).warning("peers: could not work on the answer from {}", name)
 
     async def _deliver_card(
         self, *, name: str, question: str, status: str, text: str,
@@ -475,6 +565,7 @@ class PeerQuestions:
             await asyncio.to_thread(
                 self.store.set_question, q["peer"], "out", q["qid"], state="expired", answer=""
             )
+            await asyncio.to_thread(self.store.take_followup, q["peer"], q["qid"])
             peer = await self._link._peer(q["peer"])
             await self._deliver_card(
                 name=peer.name if peer is not None else q["peer"][:8],

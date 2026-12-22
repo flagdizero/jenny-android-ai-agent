@@ -136,6 +136,10 @@ PLAN_DONE_EVENT = "plan_done"
 #: di svegliare Jenny (``jenny/apps/wake.py``). Testo scritto dal codice.
 APP_DONE_EVENT = "app_done"
 
+#: Il turno che lavora sulla risposta di un'altra Jenny, quando chi ha chiesto ha
+#: detto cosa farne (``peer_ask then=…``, ``jenny/peers/questions.py``).
+PEER_ANSWER_EVENT = "peer_answer"
+
 #: Ogni turno che il driver apre, per chi deve saltarne il testo (gli appunti).
 PLAN_DRIVER_EVENTS = PLAN_TURN_EVENTS | {PLAN_DONE_EVENT}
 
@@ -147,6 +151,7 @@ _INJECTED_EVENTS = frozenset({
     PLAN_REMINDER_EVENT,
     PLAN_DONE_EVENT,
     APP_DONE_EVENT,
+    PEER_ANSWER_EVENT,
 })
 
 
